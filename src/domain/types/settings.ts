@@ -1,3 +1,4 @@
+import type { HealthMergePreferences } from "../health";
 import type { AiPayloadScope, AiSurface, CatalogVerse } from "./ai";
 
 export interface AppSettings {
@@ -86,4 +87,9 @@ export interface AppSettings {
   syncGtdFolderDir: string;
   /** How this laptop is named to its peers. */
   syncDeviceName: string;
+  /**
+   * Per-metric source precedence for Oura / Google Health data. Always complete after
+   * `normalizeAppSettings`. Device-local like all health data; see docs/health-sources.md.
+   */
+  healthMergePreferences: HealthMergePreferences;
 }

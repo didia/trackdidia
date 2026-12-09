@@ -1,5 +1,6 @@
 import type { AppSettings } from "./types";
 import { tList } from "../i18n";
+import { defaultHealthMergePreferences, normalizeHealthMergePreferences } from "./health";
 
 export type SettingsUpdater = (current: AppSettings) => AppSettings;
 
@@ -96,6 +97,7 @@ export const defaultAppSettings = (): AppSettings => ({
   profileDecisionMadeAt: "",
   syncGtdFolderDir: "",
   syncDeviceName: DEFAULT_SYNC_DEVICE_NAME,
+  healthMergePreferences: defaultHealthMergePreferences(),
 });
 
 export const normalizeAppSettings = (
@@ -168,6 +170,7 @@ export const normalizeAppSettings = (
     typeof settings.syncDeviceName === "string" && settings.syncDeviceName.trim().length > 0
       ? settings.syncDeviceName.trim().slice(0, SYNC_DEVICE_NAME_MAX_LENGTH)
       : defaults.syncDeviceName,
+  healthMergePreferences: normalizeHealthMergePreferences(settings.healthMergePreferences),
 });
 
 /** Only fields edited relative to the form's baseline are submitted. */

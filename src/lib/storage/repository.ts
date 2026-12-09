@@ -25,6 +25,12 @@ import type {
   CalendarSyncSettings,
 } from "../../domain/calendar-sync";
 import type {
+  HealthConnection,
+  HealthDailyRecord,
+  HealthMergePreferences,
+  HealthSource,
+} from "../../domain/health";
+import type {
   AiMemory,
   AiMemoryFilters,
   AiMessage,
@@ -594,6 +600,31 @@ export interface AppRepository {
     reason: CalendarSyncDetachReason,
   ): Promise<void>;
   clearCalendarSyncLinks(): Promise<void>;
+
+  // --- Health sources (Oura, Google Health): device-local, never synced ---------------------
+
+  /** Rows with `from <= date <= to` (inclusive `YYYY-MM-DD`), ordered by date then source. */
+  listHealthDailyRecords(range: {
+    from: string;
+    to: string;
+    source?: HealthSource;
+  }): Promise<HealthDailyRecord[]>;
+  /**
+   * Idempotent upsert keyed by `(source, date)`. A stored row with a newer `fetchedAt` is kept;
+   * otherwise it is replaced. All records are validated first: an unknown source, invalid date or
+   * invalid `fetchedAt` rejects the whole batch (nothing is written).
+   */
+  upsertHealthDailyRecords(records: readonly HealthDailyRecord[]): Promise<void>;
+  /** Removes every record of a source (used on disconnect). Other sources are untouched. */
+  deleteHealthDailyRecords(source: HealthSource): Promise<void>;
+  /** The saved connection, or the default (never connected) one. */
+  getHealthConnection(source: HealthSource): Promise<HealthConnection>;
+  /** One entry per source in `HEALTH_SOURCES` order. */
+  listHealthConnections(): Promise<HealthConnection[]>;
+  saveHealthConnection(connection: HealthConnection): Promise<HealthConnection>;
+  /** Always complete and normalized (`normalizeHealthMergePreferences`). Stored in settings. */
+  getHealthMergePreferences(): Promise<HealthMergePreferences>;
+  saveHealthMergePreferences(preferences: HealthMergePreferences): Promise<HealthMergePreferences>;
 
   // --- Multi-device sync (foundation: identity and status only) -------------------------
 

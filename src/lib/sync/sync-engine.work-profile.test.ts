@@ -399,7 +399,7 @@ describe("the schema and stale-peer gates on the work path", () => {
   it("merges a peer whose schema is older, taking the schema-skew safety backup", async () => {
     const w3 = await createEngineWorld([
       { name: "A" },
-      { name: "W", profile: "work", roles: ["gtd"], engine: { localSchemaVersion: 50 } },
+      { name: "W", profile: "work", roles: ["gtd"], engine: { localSchemaVersion: 51 } },
     ]);
     const [a, w] = [w3.device("A"), w3.device("W")];
     await a.repo.createTask({ id: "from-a", title: "From A", bucket: "inbox" });

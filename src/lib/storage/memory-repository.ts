@@ -19,6 +19,13 @@ import type {
   CalendarSyncLink,
   CalendarSyncSettings,
 } from "../../domain/calendar-sync";
+import type {
+  HealthConnection,
+  HealthDailyRecord,
+  HealthMergePreferences,
+  HealthSource,
+} from "../../domain/health";
+import { normalizeHealthMergePreferences } from "../../domain/health";
 import { cloneEntry, createEmptyDailyEntry } from "../../domain/daily-entry";
 import { mergeObjectiveSecondsPayload } from "../../domain/rescuetime-goals";
 import { journalPeriodOverlaps } from "../../domain/journal-feed";
@@ -164,6 +171,7 @@ import {
 } from "../sync/status";
 import type { AppRepository, BackupOptions, PomodoroStartOptions, StorageInfo } from "./repository";
 import { CalendarSyncMemoryStore } from "./calendar-sync-memory-store";
+import { HealthMemoryStore } from "./health-memory-store";
 import { FinanceMemoryStore } from "./finance-memory-store";
 
 export class MemoryRepository implements AppRepository {
@@ -188,6 +196,7 @@ export class MemoryRepository implements AppRepository {
   private aiProposals = new Map<string, AiProposal>();
   private aiMemories = new Map<string, AiMemory>();
   private readonly calendarSync = new CalendarSyncMemoryStore();
+  private readonly health = new HealthMemoryStore();
   private readonly finance = new FinanceMemoryStore();
 
   async initialize(): Promise<void> {
@@ -2215,6 +2224,48 @@ export class MemoryRepository implements AppRepository {
   async clearCalendarSyncLinks(): Promise<void> {
     this.calendarSync.clearLinks();
     return Promise.resolve();
+  }
+
+  async listHealthDailyRecords(range: {
+    from: string;
+    to: string;
+    source?: HealthSource;
+  }): Promise<HealthDailyRecord[]> {
+    return Promise.resolve(this.health.listRecords(range));
+  }
+
+  async upsertHealthDailyRecords(records: readonly HealthDailyRecord[]): Promise<void> {
+    this.health.upsertRecords(records);
+    return Promise.resolve();
+  }
+
+  async deleteHealthDailyRecords(source: HealthSource): Promise<void> {
+    this.health.deleteRecords(source);
+    return Promise.resolve();
+  }
+
+  async getHealthConnection(source: HealthSource): Promise<HealthConnection> {
+    return Promise.resolve(this.health.getConnection(source));
+  }
+
+  async listHealthConnections(): Promise<HealthConnection[]> {
+    return Promise.resolve(this.health.listConnections());
+  }
+
+  async saveHealthConnection(connection: HealthConnection): Promise<HealthConnection> {
+    return Promise.resolve(this.health.saveConnection(connection));
+  }
+
+  async getHealthMergePreferences(): Promise<HealthMergePreferences> {
+    return normalizeHealthMergePreferences((await this.getSettings()).healthMergePreferences);
+  }
+
+  async saveHealthMergePreferences(
+    preferences: HealthMergePreferences,
+  ): Promise<HealthMergePreferences> {
+    const normalized = normalizeHealthMergePreferences(preferences);
+    await this.updateSettings((current) => ({ ...current, healthMergePreferences: normalized }));
+    return normalized;
   }
 
   // --- Multi-device sync ------------------------------------------------------------------
