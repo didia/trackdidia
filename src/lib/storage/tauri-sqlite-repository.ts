@@ -3374,13 +3374,18 @@ export class TauriSqliteRepository implements AppRepository {
     to: string;
     source?: HealthSource;
   }): Promise<HealthDailyRecord[]> {
-    return this.getHealthStore().listRecords(range);
+    // Through the writer queue (not just `writeExclusive`, which also flushes capture marks): the
+    // native adapter shares one connection, so an unqueued read could observe the half-applied
+    // rows of an open batch transaction that later rolls back.
+    const snapshot = { ...range };
+    return this.writeQueue.run(() => this.getHealthStore().listRecords(snapshot));
   }
 
   async upsertHealthDailyRecords(records: readonly HealthDailyRecord[]): Promise<void> {
-    // Validate before queueing so a bad batch rejects without touching the writer slot.
-    records.forEach(normalizeHealthDailyRecord);
-    await this.writeTransaction(() => this.getHealthStore().upsertRecords(records));
+    // Validate before queueing so a bad batch rejects without touching the writer slot, and keep
+    // the normalized copies: the queued writer must not re-read the caller's (mutable) array.
+    const snapshot = records.map(normalizeHealthDailyRecord);
+    await this.writeTransaction(() => this.getHealthStore().upsertRecords(snapshot));
   }
 
   async deleteHealthDailyRecords(source: HealthSource): Promise<void> {

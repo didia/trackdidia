@@ -10,6 +10,7 @@ import {
   mergeHealthRange,
   normalizeHealthDailyRecord,
   normalizeHealthMergePreferences,
+  parseHealthTimestamp,
   relativeDifference,
   shouldReplaceHealthRecord,
   SLEEP_DISAGREEMENT_MINUTES,
@@ -126,6 +127,31 @@ describe("mergeHealthDay precedence and fallback", () => {
     expect(merged.metrics.sleepDuration).toMatchObject({ value: 400, chosenSource: "oura" });
     expect(merged.metrics.steps).toMatchObject({ value: 5000, chosenSource: "oura" });
     expect(merged.metrics.hrv).toMatchObject({ value: 48, chosenSource: "google_health" });
+  });
+
+  it("treats malformed timing on the preferred source as missing and falls back", () => {
+    const valid = { sleepStart: "2026-11-30T23:00:00Z", sleepEnd: "2026-12-01T06:30:00Z" };
+    const preferredBad: Partial<HealthDailyRecord>[] = [
+      { sleepStart: "not-a-timestamp", sleepEnd: "2026-12-01T06:30:00Z" },
+      { sleepStart: "2026-11-30T23:00:00Z", sleepEnd: null },
+      { sleepStart: null, sleepEnd: "2026-12-01T06:30:00Z" },
+      { sleepStart: "2026-12-01T06:30:00Z", sleepEnd: "2026-11-30T23:00:00Z" },
+      { sleepStart: "2026-11-30T23:00:00", sleepEnd: "2026-12-01T06:30:00" },
+    ];
+    for (const bad of preferredBad) {
+      // Un-normalized input on purpose: the merge must not trust that records were cleaned.
+      const merged = mergeHealthDay(DATE, [record("google_health", bad), record("oura", valid)]);
+      expect(merged.metrics.sleepTiming).toMatchObject({
+        value: { start: valid.sleepStart, end: valid.sleepEnd },
+        chosenSource: "oura",
+        alternatives: [],
+      });
+    }
+    const both = mergeHealthDay(DATE, [
+      record("google_health", { sleepStart: "x", sleepEnd: "y" }),
+      record("oura", { sleepStart: "x", sleepEnd: "y" }),
+    ]);
+    expect(both.metrics.sleepTiming).toMatchObject({ value: null, chosenSource: null });
   });
 
   it("treats zero as a value, not as missing", () => {
@@ -313,6 +339,51 @@ describe("record normalization", () => {
     expect(normalized.fetchedAt).toBe("2026-12-02T08:00:00.000Z");
   });
 
+  it("rejects fetchedAt without an explicit timezone or with an impossible date", () => {
+    for (const fetchedAt of [
+      "2026-12-02T08:00:00",
+      "2026-12-02 08:00:00Z",
+      "2026-02-30T12:00:00Z",
+      "2026-12-02T25:00:00Z",
+      "2026-12-02T08:60:00Z",
+      "2026-12-02T08:00:00+24:00",
+      "+012026-12-02T08:00:00Z",
+      "0000-01-01T00:00:00+01:00",
+      "9999-12-31T23:59:59-01:00",
+      "",
+    ]) {
+      expect(() => normalizeHealthDailyRecord(record("oura", { fetchedAt }))).toThrow(/fetchedAt/);
+    }
+    expect(() =>
+      normalizeHealthDailyRecord(record("oura", { fetchedAt: undefined as never })),
+    ).toThrow(/fetchedAt/);
+  });
+
+  it("canonicalizes valid fetchedAt values, including leap days and fractions", () => {
+    const iso = (fetchedAt: string) => normalizeHealthDailyRecord(record("oura", { fetchedAt }));
+    expect(iso("2028-02-29T12:00:00Z").fetchedAt).toBe("2028-02-29T12:00:00.000Z");
+    expect(iso("2026-12-02T08:00:00.1234567Z").fetchedAt).toBe("2026-12-02T08:00:00.123Z");
+    expect(iso("2026-12-01T22:00:00-05:00").fetchedAt).toBe("2026-12-02T03:00:00.000Z");
+    expect(parseHealthTimestamp("2027-02-29T00:00:00Z")).toBeNull();
+    expect(parseHealthTimestamp(1_700_000_000_000)).toBeNull();
+  });
+
+  it("keeps only a valid, ordered, zoned sleep period", () => {
+    const period = (sleepStart: string | null, sleepEnd: string | null) => {
+      const normalized = normalizeHealthDailyRecord(record("oura", { sleepStart, sleepEnd }));
+      return [normalized.sleepStart, normalized.sleepEnd];
+    };
+    expect(period("2026-11-30T23:00:00-05:00", "2026-12-01T06:30:00-05:00")).toEqual([
+      "2026-11-30T23:00:00-05:00",
+      "2026-12-01T06:30:00-05:00",
+    ]);
+    expect(period("not-a-timestamp", "2026-12-01T06:30:00Z")).toEqual([null, null]);
+    expect(period("2026-11-30T23:00:00Z", null)).toEqual([null, null]);
+    expect(period("2026-11-30T23:00:00", "2026-12-01T06:30:00Z")).toEqual([null, null]);
+    expect(period("2026-12-01T06:30:00Z", "2026-11-30T23:00:00Z")).toEqual([null, null]);
+    expect(period("2026-12-01T06:30:00Z", "2026-12-01T06:30:00Z")).toEqual([null, null]);
+  });
+
   it("replaces unless the stored row is newer", () => {
     const stored = { fetchedAt: "2026-12-02T08:00:00.000Z" };
     expect(shouldReplaceHealthRecord(null, stored)).toBe(true);
@@ -321,5 +392,14 @@ describe("record normalization", () => {
     expect(shouldReplaceHealthRecord(stored, { fetchedAt: "2026-12-02T07:00:00.000Z" })).toBe(
       false,
     );
+  });
+
+  it("compares real instants and never lets an unparseable stamp win", () => {
+    const stored = { fetchedAt: "2026-03-01T12:00:00.000Z" };
+    expect(shouldReplaceHealthRecord(stored, { fetchedAt: "2026-02-30T12:00:00Z" })).toBe(false);
+    expect(shouldReplaceHealthRecord(stored, { fetchedAt: "2026-03-01T08:00:00-05:00" })).toBe(
+      true,
+    );
+    expect(shouldReplaceHealthRecord({ fetchedAt: "garbage" }, stored)).toBe(true);
   });
 });

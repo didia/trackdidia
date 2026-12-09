@@ -32,19 +32,25 @@ ends on). Every metric is nullable:
 | Field | Meaning |
 |---|---|
 | `sleepMinutes` | Total time asleep, minutes |
-| `sleepStart` / `sleepEnd` | ISO timestamps of the main sleep; both present or both `null` |
+| `sleepStart` / `sleepEnd` | ISO timestamps (explicit `Z`/offset) of the main sleep; kept only when both are valid and `sleepEnd` is after `sleepStart`, otherwise both are `null` |
 | `sleepStages` | `{ deepMin, remMin, lightMin, awakeMin }` or `null` (all-or-nothing; stored as four columns) |
 | `sleepEfficiency` | Provider-reported efficiency; display only, not a merge metric |
 | `sleepScore`, `readinessScore` | Provider scores |
 | `hrvMs`, `restingHeartRate` | Nightly HRV and resting heart rate |
 | `steps`, `activeCalories`, `totalCalories` | Daily activity |
 | `sourceUpdatedAt` | The provider's own last-modified stamp, when it gives one |
-| `fetchedAt` | When TrackDidia fetched the row (ISO UTC) |
+| `fetchedAt` | When TrackDidia fetched the row (ISO instant with an explicit `Z`/offset) |
 
 Normalization (`normalizeHealthDailyRecord`, applied by **both** repositories so they store
-identical values): an unknown source, an impossible date or an unparsable `fetchedAt`
-**throws** (and rejects the whole batch); a negative or non-finite number becomes `null`;
-`fetchedAt` is rewritten with `toISOString()` so two stamps compare exactly as strings.
+identical values): an unknown source, an impossible date or an invalid `fetchedAt`
+**throws** (and rejects the whole batch). `fetchedAt` must be a real calendar instant with a
+four-digit year and an explicit `Z` or `±hh:mm` offset (`parseHealthTimestamp`): a timezone-free
+stamp or an impossible date such as `2026-02-30T12:00:00Z` is rejected rather than rolled over or
+read in the local zone, because it decides which snapshot wins. A negative or non-finite number
+becomes `null`. `fetchedAt` is rewritten with `toISOString()` so two stamps compare exactly as
+strings. A sleep period with an unparsable, timezone-free or out-of-order end is stored as no
+timing (both `null`), and the merge re-checks this, so a malformed period on the preferred
+source falls back to the next source instead of hiding it.
 
 ### `HealthConnection` (table `health_connections`)
 
@@ -100,7 +106,10 @@ metric `{ value, chosenSource, alternatives, disagreement }`.
 Upsert is idempotent and keyed by `(source, date)`: the incoming row **replaces the whole
 row** (a metric the provider stopped reporting is cleared) unless the stored row has a
 **newer** `fetchedAt`, in which case it is kept. A batch is validated before anything is
-written. `deleteHealthDailyRecords` removes one source's records and leaves its connection
+written; the SQLite repository snapshots the validated batch before queueing it (a caller
+reusing its array cannot drop it), and its range reads go through the same serialized writer
+queue as the writes, so a read never observes a batch that later rolls back.
+`deleteHealthDailyRecords` removes one source's records and leaves its connection
 row and the other source untouched (it is the data half of a disconnect; the caller also
 updates the connection).
 
@@ -109,8 +118,12 @@ updates the connection).
 - **No raw provider payloads** are stored, only the derived numbers above.
 - **No tokens or secrets** are in these tables or in the settings JSON. Credentials belong in
   the OS credential vault (the pattern used by [calendar-sync.md](calendar-sync.md)).
-- Health data is sensitive personal data. It never leaves the machine through TrackDidia
-  itself (see below); it is only requested from the providers by the device that stores it.
+- Health data is sensitive personal data. TrackDidia never uploads it to a TrackDidia service
+  and it is **excluded from sync bundles**; it is only requested from the providers by the
+  device that stores it. It **is included in full database backups** (below): a backup is a
+  complete copy of the database, so if the backup destination is a cloud-managed folder (for
+  example Google Drive for Desktop), the health tables are written there, and that folder's
+  provider then holds them. Pick the backup folder with that in mind.
 
 ## Multi-device sync and backups
 

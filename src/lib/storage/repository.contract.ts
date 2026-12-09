@@ -166,6 +166,60 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         expect(after.map((r) => r.date)).toEqual(["2026-12-01"]);
       });
 
+      it("rejects an ambiguous or impossible fetchedAt without overwriting a valid snapshot", async () => {
+        const repository = await factory();
+        const valid = row("oura", "2026-12-01", { steps: 100, fetchedAt: "2026-03-01T12:00:00Z" });
+        await repository.upsertHealthDailyRecords([valid]);
+        for (const fetchedAt of ["2026-02-30T12:00:00Z", "2026-12-02T08:00:00"]) {
+          await expect(
+            repository.upsertHealthDailyRecords([
+              row("oura", "2026-12-01", { steps: 999, fetchedAt }),
+            ]),
+          ).rejects.toThrow(/fetchedAt/);
+        }
+        const [stored] = await repository.listHealthDailyRecords(range);
+        expect(stored.steps).toBe(100);
+        expect(stored.fetchedAt).toBe("2026-03-01T12:00:00.000Z");
+      });
+
+      it("stores an unusable sleep period as no timing", async () => {
+        const repository = await factory();
+        await repository.upsertHealthDailyRecords([
+          row("google_health", "2026-12-01", {
+            sleepMinutes: 400,
+            sleepStart: "not-a-timestamp",
+            sleepEnd: "2026-12-01T06:30:00Z",
+          }),
+          row("oura", "2026-12-01", {
+            sleepStart: "2026-12-01T06:30:00Z",
+            sleepEnd: "2026-11-30T23:00:00Z",
+          }),
+        ]);
+        const stored = await repository.listHealthDailyRecords(range);
+        expect(stored.map((r) => [r.sleepStart, r.sleepEnd])).toEqual([
+          [null, null],
+          [null, null],
+        ]);
+        expect(stored[0].sleepMinutes).toBe(400);
+      });
+
+      it("keeps a submitted batch even when the caller reuses its array before it lands", async () => {
+        const repository = await factory();
+        const batch = [row("oura", "2026-12-01", { steps: 7 })];
+        const pending = repository.upsertHealthDailyRecords(batch);
+        batch.length = 0;
+        await pending;
+        const mutable = [row("oura", "2026-12-02", { steps: 8 })];
+        const second = repository.upsertHealthDailyRecords(mutable);
+        mutable[0].steps = 9999;
+        await second;
+        const stored = await repository.listHealthDailyRecords(range);
+        expect(stored.map((r) => [r.date, r.steps])).toEqual([
+          ["2026-12-01", 7],
+          ["2026-12-02", 8],
+        ]);
+      });
+
       it("deletes only the records of the given source", async () => {
         const repository = await factory();
         await repository.upsertHealthDailyRecords([

@@ -134,6 +134,63 @@ export const isHealthLocalDate = (value: unknown): value is string => {
 const finiteNonNegative = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 
+const TIMESTAMP_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Parses a strict ISO-8601 instant to epoch milliseconds, or `null`. Requires a four-digit year,
+ * a real calendar date and clock time, and an explicit `Z` or `±hh:mm` offset: a timezone-free
+ * stamp is ambiguous (it means a different instant per machine) and `Date.parse` silently rolls
+ * an impossible date such as `2026-02-30` into March, so neither is accepted. Fractional seconds
+ * are truncated to milliseconds.
+ */
+export const parseHealthTimestamp = (value: unknown): number | null => {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const match = TIMESTAMP_PATTERN.exec(value);
+  if (!match) {
+    return null;
+  }
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const millis = match[7] ? Number(match[7].slice(0, 3).padEnd(3, "0")) : 0;
+  const offset = match[8] as string;
+  let offsetMinutes = 0;
+  if (offset !== "Z") {
+    const offsetHours = Number(offset.slice(1, 3));
+    const offsetMins = Number(offset.slice(4, 6));
+    if (offsetHours > 23 || offsetMins > 59) {
+      return null;
+    }
+    offsetMinutes = (offsetHours * 60 + offsetMins) * (offset.startsWith("-") ? -1 : 1);
+  }
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+  const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const maxDay = month === 2 ? (isLeapYear ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31;
+  if (day < 1 || day > maxDay) {
+    return null;
+  }
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, millis);
+  const epochMs = date.getTime() - offsetMinutes * 60_000;
+  // An offset can push the instant outside years 0000-9999, where `toISOString` would emit an
+  // expanded `+YYYYYY` year and break lexical ordering.
+  if (!/^\d{4}-/.test(new Date(epochMs).toISOString())) {
+    return null;
+  }
+  return epochMs;
+};
+
 const nonEmptyString = (value: unknown): string | null =>
   typeof value === "string" && value.length > 0 ? value : null;
 
@@ -153,8 +210,11 @@ const normalizeStages = (value: HealthSleepStages | null | undefined): HealthSle
 
 /**
  * Returns a clean copy of a record: unknown source or invalid date/fetchedAt throw; a negative or
- * non-finite number becomes `null`; stages are all-or-nothing; the sleep period is both-or-neither;
- * `fetchedAt` is canonicalized to `toISOString()` so comparing two stamps as strings is exact.
+ * non-finite number becomes `null`; stages are all-or-nothing; the sleep period is kept only when
+ * both ends are valid zoned ISO timestamps with end after start, else both become `null`;
+ * `fetchedAt` must be a real calendar instant with an explicit `Z`/offset (see
+ * `parseHealthTimestamp`) and is canonicalized to `toISOString()` so comparing two stamps as
+ * strings is exact.
  */
 export const normalizeHealthDailyRecord = (record: HealthDailyRecord): HealthDailyRecord => {
   if (!isHealthSource(record.source)) {
@@ -163,13 +223,17 @@ export const normalizeHealthDailyRecord = (record: HealthDailyRecord): HealthDai
   if (!isHealthLocalDate(record.date)) {
     throw new Error(`Invalid health record date: ${String(record.date)}`);
   }
-  const fetchedAtMs = Date.parse(record.fetchedAt);
-  if (Number.isNaN(fetchedAtMs)) {
+  const fetchedAtMs = parseHealthTimestamp(record.fetchedAt);
+  if (fetchedAtMs === null) {
     throw new Error(`Invalid health record fetchedAt: ${String(record.fetchedAt)}`);
   }
   const sleepStart = nonEmptyString(record.sleepStart);
   const sleepEnd = nonEmptyString(record.sleepEnd);
-  const hasPeriod = sleepStart !== null && sleepEnd !== null;
+  const startMs = parseHealthTimestamp(sleepStart);
+  const endMs = parseHealthTimestamp(sleepEnd);
+  // A usable period needs two valid zoned timestamps in chronological order; anything else is
+  // stored as "no timing" so the merge falls back to another source instead of surfacing it.
+  const hasPeriod = startMs !== null && endMs !== null && endMs > startMs;
   return {
     source: record.source,
     date: record.date,
@@ -190,11 +254,25 @@ export const normalizeHealthDailyRecord = (record: HealthDailyRecord): HealthDai
   };
 };
 
-/** Idempotent upsert rule: the incoming row replaces an existing one unless the existing is newer. */
+/**
+ * Idempotent upsert rule: the incoming row replaces an existing one unless the existing is newer.
+ * Compares real instants, so an unparseable stamp never wins: an invalid incoming never replaces
+ * anything and an invalid (corrupt) existing row is always replaced.
+ */
 export const shouldReplaceHealthRecord = (
   existing: Pick<HealthDailyRecord, "fetchedAt"> | null,
   incoming: Pick<HealthDailyRecord, "fetchedAt">,
-): boolean => existing === null || incoming.fetchedAt >= existing.fetchedAt;
+): boolean => {
+  if (existing === null) {
+    return true;
+  }
+  const incomingMs = parseHealthTimestamp(incoming.fetchedAt);
+  if (incomingMs === null) {
+    return false;
+  }
+  const existingMs = parseHealthTimestamp(existing.fetchedAt);
+  return existingMs === null || incomingMs >= existingMs;
+};
 
 // ---------------------------------------------------------------------------------------------
 // Merge preferences
@@ -312,10 +390,15 @@ const extractors: {
   [M in HealthMetric]: (record: HealthDailyRecord) => HealthMetricValues[M] | null;
 } = {
   sleepDuration: (record) => record.sleepMinutes,
-  sleepTiming: (record) =>
-    record.sleepStart !== null && record.sleepEnd !== null
-      ? { start: record.sleepStart, end: record.sleepEnd }
-      : null,
+  sleepTiming: (record) => {
+    // Re-validated here (not only in normalization) so a malformed period on a preferred source
+    // counts as missing and the merge falls back to the next source.
+    const startMs = parseHealthTimestamp(record.sleepStart);
+    const endMs = parseHealthTimestamp(record.sleepEnd);
+    return startMs !== null && endMs !== null && endMs > startMs
+      ? { start: record.sleepStart as string, end: record.sleepEnd as string }
+      : null;
+  },
   sleepStages: (record) => record.sleepStages,
   sleepScore: (record) => record.sleepScore,
   readinessScore: (record) => record.readinessScore,
