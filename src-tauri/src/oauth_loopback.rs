@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -10,7 +10,12 @@ use tauri::State;
 const LOOPBACK_TIMEOUT_SECS: u64 = 180;
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
 const CALLBACK_PATH: &str = "/oauth/callback";
+/// Total time one connection may take to deliver its request line.
 const CONNECTION_READ_TIMEOUT: Duration = Duration::from_secs(2);
+/// Granularity at which a connection read re-checks cancellation.
+const CONNECTION_READ_POLL: Duration = Duration::from_millis(100);
+/// Upper bound on waiting for a cancelled worker to drop its sockets.
+const RELEASE_WAIT: Duration = Duration::from_secs(5);
 const RANDOM_PORT_ATTEMPTS: usize = 8;
 /// A cancelled predecessor releases its sockets within one accept-poll tick; allow a little slack
 /// before reporting a fixed port as taken.
@@ -23,10 +28,15 @@ pub const ERR_PORT_IN_USE: &str = "oauth_loopback_port_in_use";
 pub const ERR_INVALID_HOST: &str = "oauth_loopback_invalid_host";
 pub const ERR_INVALID_PORT: &str = "oauth_loopback_invalid_port";
 pub const ERR_BIND_FAILED: &str = "oauth_loopback_bind_failed";
+pub const ERR_TIMEOUT: &str = "oauth_loopback_timeout";
+/// The session id passed to wait was replaced, cancelled, or already consumed.
+pub const ERR_SUPERSEDED: &str = "oauth_loopback_superseded";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuthLoopbackStartResult {
+    /// Unique per start; required by `oauth_loopback_wait` / `oauth_loopback_cancel`.
+    pub session_id: u64,
     pub port: u16,
     pub redirect_uri: String,
 }
@@ -41,14 +51,17 @@ pub struct OAuthLoopbackCallback {
 }
 
 struct LoopbackSession {
+    id: u64,
     callback: Option<OAuthLoopbackCallback>,
-    generation: u64,
     cancelled: Arc<AtomicBool>,
+    /// Set by the worker once it has dropped every listening socket.
+    released: Arc<AtomicBool>,
 }
 
 #[derive(Clone, Default)]
 pub struct OAuthLoopbackState {
     session: Arc<Mutex<Option<LoopbackSession>>>,
+    next_id: Arc<AtomicU64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -172,15 +185,43 @@ fn parse_query_value(query: &str, key: &str) -> Option<String> {
     None
 }
 
-fn read_request_path(stream: &mut TcpStream) -> Option<String> {
+/// Reads until the request line is complete (through `\n`, i.e. CRLF), under a byte limit and a
+/// connection deadline, so a callback split across TCP reads is neither truncated nor rejected.
+/// Returns the request target of a `GET`, or `None` for anything incomplete, oversized, cancelled
+/// or not a `GET`.
+fn read_request_target(stream: &mut TcpStream, cancelled: &AtomicBool) -> Option<String> {
     // Sockets accepted from a nonblocking listener can inherit O_NONBLOCK (BSD/macOS): read
-    // blockingly, but bounded so a silent preconnect cannot stall the listener thread.
+    // blockingly, but in short slices so a silent preconnect can neither stall the listener thread
+    // for long nor outlive a cancellation.
     stream.set_nonblocking(false).ok()?;
-    stream.set_read_timeout(Some(CONNECTION_READ_TIMEOUT)).ok()?;
-    let mut buffer = [0_u8; MAX_REQUEST_BYTES];
-    let read = stream.read(&mut buffer).ok()?;
-    let request = String::from_utf8_lossy(&buffer[..read]);
-    let first_line = request.lines().next()?;
+    stream.set_read_timeout(Some(CONNECTION_READ_POLL)).ok()?;
+    let deadline = Instant::now() + CONNECTION_READ_TIMEOUT;
+    let mut buffer: Vec<u8> = Vec::with_capacity(1024);
+    let mut chunk = [0_u8; 1024];
+    let line_end = loop {
+        if let Some(position) = buffer.iter().position(|byte| *byte == b'\n') {
+            break position;
+        }
+        if buffer.len() >= MAX_REQUEST_BYTES
+            || cancelled.load(Ordering::SeqCst)
+            || Instant::now() >= deadline
+        {
+            return None;
+        }
+        match stream.read(&mut chunk) {
+            Ok(0) => return None,
+            Ok(read) => buffer.extend_from_slice(&chunk[..read]),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::Interrupted
+                ) => {}
+            Err(_) => return None,
+        }
+    };
+    let first_line = String::from_utf8_lossy(&buffer[..line_end]);
     let mut parts = first_line.split_whitespace();
     let method = parts.next()?;
     let target = parts.next()?;
@@ -211,25 +252,35 @@ fn write_callback_response(stream: &mut TcpStream, success: bool) {
     write_http_response(stream, "200 OK", &body);
 }
 
-/// Handles one connection. Returns `None` for anything that is not a `GET` of the callback path
-/// (browser preconnects, `/favicon.ico`, scans): those get a 404 and the session keeps waiting.
+/// Handles one connection. Returns `Some` only for a `GET` of the callback path that presents the
+/// CURRENT `state`. Everything else (browser preconnects, `/favicon.ico`, scans, and callbacks with
+/// a different or missing `state`, e.g. a tab from an earlier attempt that now hits the same fixed
+/// port) gets an error page and `None`, so the session keeps waiting for the real callback and a
+/// stale provider denial is never mistaken for the current one.
 fn handle_connection(
     mut stream: TcpStream,
     expected_state: &str,
+    cancelled: &AtomicBool,
 ) -> Option<OAuthLoopbackCallback> {
-    let target = read_request_path(&mut stream).unwrap_or_default();
+    let Some(target) = read_request_target(&mut stream, cancelled) else {
+        write_http_response(&mut stream, "400 Bad Request", "");
+        return None;
+    };
     let (path, query) = target.split_once('?').unwrap_or((target.as_str(), ""));
     if path != CALLBACK_PATH {
         write_http_response(&mut stream, "404 Not Found", "");
         return None;
     }
-    let code = parse_query_value(query, "code");
     let state = parse_query_value(query, "state");
+    if state.as_deref() != Some(expected_state) {
+        write_callback_response(&mut stream, false);
+        return None;
+    }
+    let code = parse_query_value(query, "code");
     let error = parse_query_value(query, "error");
     let error_description = parse_query_value(query, "error_description");
 
-    let success = error.is_none() && code.is_some() && state.as_deref() == Some(expected_state);
-    write_callback_response(&mut stream, success);
+    write_callback_response(&mut stream, error.is_none() && code.is_some());
 
     Some(OAuthLoopbackCallback {
         code,
@@ -239,8 +290,8 @@ fn handle_connection(
     })
 }
 
-/// Accepts connections on every listener until a callback arrives, `cancelled` is set, or the
-/// deadline passes. Only loopback peers are served.
+/// Accepts connections on every listener until a callback with the current state arrives,
+/// `cancelled` is set, or the deadline passes. Only loopback peers are served.
 fn run_accept_loop(
     listeners: &[TcpListener],
     expected_state: &str,
@@ -259,7 +310,7 @@ fn run_accept_loop(
                     if !peer.ip().is_loopback() {
                         continue;
                     }
-                    if let Some(callback) = handle_connection(stream, expected_state) {
+                    if let Some(callback) = handle_connection(stream, expected_state, cancelled) {
                         return Some(callback);
                     }
                 }
@@ -272,6 +323,150 @@ fn run_accept_loop(
         }
     }
     None
+}
+
+/// Starts a session: cancels (and waits out) any predecessor, binds, and spawns the worker.
+fn start_session(
+    state: &OAuthLoopbackState,
+    expected_state: &str,
+    fixed_port: Option<u16>,
+    host: RedirectHost,
+    timeout: Duration,
+) -> Result<OAuthLoopbackStartResult, String> {
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let released = Arc::new(AtomicBool::new(false));
+    let session_id = state.next_id.fetch_add(1, Ordering::SeqCst) + 1;
+    let predecessor_released = {
+        let mut session = state
+            .session
+            .lock()
+            .map_err(|_| "Loopback state lock poisoned".to_string())?;
+        let predecessor = session.take().map(|active| {
+            active.cancelled.store(true, Ordering::SeqCst);
+            active.released
+        });
+        *session = Some(LoopbackSession {
+            id: session_id,
+            callback: None,
+            cancelled: cancelled.clone(),
+            released: released.clone(),
+        });
+        predecessor
+    };
+    let replaced_active = predecessor_released.is_some();
+    if let Some(predecessor) = predecessor_released {
+        let give_up = Instant::now() + RELEASE_WAIT;
+        while !predecessor.load(Ordering::SeqCst) && Instant::now() < give_up {
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    let (listeners, port) =
+        match bind_listeners_with_retry(host, fixed_port.unwrap_or(0), replaced_active) {
+            Ok(bound) => bound,
+            Err(error) => {
+                // No listener will ever feed this session: drop it (unless a newer start
+                // already replaced it).
+                if let Ok(mut session) = state.session.lock() {
+                    if session.as_ref().map(|active| active.id) == Some(session_id) {
+                        *session = None;
+                    }
+                }
+                return Err(error);
+            }
+        };
+    let redirect_uri = build_redirect_uri(host, port);
+
+    let state_handle = state.clone();
+    let expected = expected_state.to_string();
+    thread::spawn(move || {
+        let deadline = Instant::now() + timeout;
+        let callback = run_accept_loop(&listeners, &expected, &cancelled, deadline);
+        // Release the sockets before announcing it (and before publishing) so a follow-up flow
+        // can rebind the fixed port.
+        drop(listeners);
+        released.store(true, Ordering::SeqCst);
+        if let Some(callback) = callback {
+            if cancelled.load(Ordering::SeqCst) {
+                return;
+            }
+            if let Ok(mut session) = state_handle.session.lock() {
+                if let Some(active) = session.as_mut() {
+                    if active.id == session_id {
+                        active.callback = Some(callback);
+                    }
+                }
+            }
+        }
+    });
+
+    Ok(OAuthLoopbackStartResult {
+        session_id,
+        port,
+        redirect_uri,
+    })
+}
+
+async fn wait_until_released(released: &AtomicBool) {
+    let give_up = Instant::now() + RELEASE_WAIT;
+    while !released.load(Ordering::SeqCst) && Instant::now() < give_up {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+/// Cancels session `session_id` (a no-op when it is not the current one, so a stale caller can
+/// never cancel its replacement) and returns only once the worker has dropped its sockets.
+async fn cancel_session(state: &OAuthLoopbackState, session_id: u64) {
+    let released = {
+        let Ok(mut session) = state.session.lock() else {
+            return;
+        };
+        match session.as_ref() {
+            Some(active) if active.id == session_id => {
+                active.cancelled.store(true, Ordering::SeqCst);
+                let released = active.released.clone();
+                *session = None;
+                Some(released)
+            }
+            _ => None,
+        }
+    };
+    if let Some(released) = released {
+        wait_until_released(&released).await;
+    }
+}
+
+/// Waits for the callback of session `session_id`. A session that is no longer current (replaced,
+/// cancelled or already consumed) fails with `oauth_loopback_superseded` without touching the
+/// replacement. A timeout cancels this session and returns only after its port is released.
+async fn wait_session(
+    state: &OAuthLoopbackState,
+    session_id: u64,
+    timeout: Duration,
+) -> Result<OAuthLoopbackCallback, String> {
+    let started = Instant::now();
+    loop {
+        {
+            let mut session = state
+                .session
+                .lock()
+                .map_err(|_| "Loopback state lock poisoned".to_string())?;
+            match session.as_mut() {
+                Some(active) if active.id == session_id => {
+                    if let Some(callback) = active.callback.take() {
+                        *session = None;
+                        return Ok(callback);
+                    }
+                }
+                _ => return Err(ERR_SUPERSEDED.to_string()),
+            }
+        }
+        if started.elapsed() >= timeout {
+            cancel_session(state, session_id).await;
+            return Err(ERR_TIMEOUT.to_string());
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
 }
 
 #[tauri::command]
@@ -288,105 +483,32 @@ pub fn oauth_loopback_start(
     if fixed_port == Some(0) {
         return Err(ERR_INVALID_PORT.to_string());
     }
-
-    let cancelled = Arc::new(AtomicBool::new(false));
-    let (generation, replaced_active) = {
-        let mut session = state
-            .session
-            .lock()
-            .map_err(|_| "Loopback state lock poisoned".to_string())?;
-        let replaced_active = session.is_some();
-        if let Some(active) = session.as_ref() {
-            active.cancelled.store(true, Ordering::SeqCst);
-        }
-        let next_generation = session.as_ref().map(|active| active.generation + 1).unwrap_or(1);
-        *session = Some(LoopbackSession {
-            callback: None,
-            generation: next_generation,
-            cancelled: cancelled.clone(),
-        });
-        (next_generation, replaced_active)
-    };
-
-    let (listeners, port) =
-        match bind_listeners_with_retry(host, fixed_port.unwrap_or(0), replaced_active) {
-            Ok(bound) => bound,
-            Err(error) => {
-                // No listener will ever feed this session: drop it (unless a newer start
-                // already replaced it).
-                if let Ok(mut session) = state.session.lock() {
-                    if session.as_ref().map(|active| active.generation) == Some(generation) {
-                        *session = None;
-                    }
-                }
-                return Err(error);
-            }
-        };
-    let redirect_uri = build_redirect_uri(host, port);
-
-    let state_handle = state.inner().clone();
-    let expected = expected_state.clone();
-    thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(LOOPBACK_TIMEOUT_SECS);
-        let callback = run_accept_loop(&listeners, &expected, &cancelled, deadline);
-        // Release the sockets before publishing so a follow-up flow can rebind the fixed port.
-        drop(listeners);
-        if let Some(callback) = callback {
-            if cancelled.load(Ordering::SeqCst) {
-                return;
-            }
-            if let Ok(mut session) = state_handle.session.lock() {
-                if let Some(active) = session.as_mut() {
-                    if active.generation == generation {
-                        active.callback = Some(callback);
-                    }
-                }
-            }
-        }
-    });
-
-    Ok(OAuthLoopbackStartResult { port, redirect_uri })
-}
-
-/// Stops the pending session's listener thread (so it releases its sockets, and with them a fixed
-/// port, within one poll tick) and forgets the session.
-fn cancel_and_clear(state: &OAuthLoopbackState) {
-    if let Ok(mut session) = state.session.lock() {
-        if let Some(active) = session.as_ref() {
-            active.cancelled.store(true, Ordering::SeqCst);
-        }
-        *session = None;
-    }
+    start_session(
+        state.inner(),
+        &expected_state,
+        fixed_port,
+        host,
+        Duration::from_secs(LOOPBACK_TIMEOUT_SECS),
+    )
 }
 
 #[tauri::command]
 pub async fn oauth_loopback_wait(
     state: State<'_, OAuthLoopbackState>,
+    session_id: u64,
     timeout_ms: u32,
 ) -> Result<OAuthLoopbackCallback, String> {
     let timeout = Duration::from_millis(timeout_ms.clamp(1_000, 180_000) as u64);
-    let started = Instant::now();
+    wait_session(state.inner(), session_id, timeout).await
+}
 
-    loop {
-        let callback = {
-            let session = state
-                .session
-                .lock()
-                .map_err(|_| "Loopback state lock poisoned".to_string())?;
-            session.as_ref().and_then(|active| active.callback.clone())
-        };
-        if let Some(result) = callback {
-            if let Ok(mut session) = state.session.lock() {
-                *session = None;
-            }
-            return Ok(result);
-        }
-        if started.elapsed() >= timeout {
-            cancel_and_clear(state.inner());
-            return Err("oauth_loopback_timeout".to_string());
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+#[tauri::command]
+pub async fn oauth_loopback_cancel(
+    state: State<'_, OAuthLoopbackState>,
+    session_id: u64,
+) -> Result<(), String> {
+    cancel_session(state.inner(), session_id).await;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -405,6 +527,18 @@ mod tests {
     fn get(addr: SocketAddr, target: &str) -> String {
         let mut stream = TcpStream::connect(addr).unwrap();
         write!(stream, "GET {target} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        response
+    }
+
+    fn get_chunked(addr: SocketAddr, chunks: &[&str]) -> String {
+        let mut stream = TcpStream::connect(addr).unwrap();
+        for chunk in chunks {
+            stream.write_all(chunk.as_bytes()).unwrap();
+            stream.flush().unwrap();
+            thread::sleep(Duration::from_millis(150));
+        }
         let mut response = String::new();
         stream.read_to_string(&mut response).unwrap();
         response
@@ -529,14 +663,70 @@ mod tests {
     }
 
     #[test]
-    fn state_mismatch_is_reported_as_failed_but_still_returned_for_ts_validation() {
+    fn stale_callback_is_rejected_and_the_listener_keeps_waiting_for_the_current_state() {
         let (listeners, port) = bind_listeners(RedirectHost::Ip, 0).unwrap();
         let handle = serve(listeners, "expected");
         let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
-        let response = get(addr, "/oauth/callback?code=c&state=other");
-        assert!(response.contains("Connexion échouée"));
+        let stale = get(addr, "/oauth/callback?code=old&state=other");
+        assert!(stale.contains("Connexion échouée"));
+        let missing = get(addr, "/oauth/callback?code=old");
+        assert!(missing.contains("Connexion échouée"));
+        // The listener is still serving: the valid callback on the same listener succeeds.
+        let valid = get(addr, "/oauth/callback?code=fresh&state=expected");
+        assert!(valid.contains("Connexion réussie"));
         let callback = handle.join().unwrap().unwrap();
-        assert_eq!(callback.state.as_deref(), Some("other"));
+        assert_eq!(callback.code.as_deref(), Some("fresh"));
+        assert_eq!(callback.state.as_deref(), Some("expected"));
+    }
+
+    #[test]
+    fn stale_provider_denial_does_not_end_the_session() {
+        let (listeners, port) = bind_listeners(RedirectHost::Ip, 0).unwrap();
+        let handle = serve(listeners, "current");
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        get(addr, "/oauth/callback?error=access_denied&state=previous");
+        get(addr, "/oauth/callback?error=access_denied");
+        get(addr, "/oauth/callback?code=c&state=current");
+        let callback = handle.join().unwrap().unwrap();
+        assert!(callback.error.is_none());
+        assert_eq!(callback.code.as_deref(), Some("c"));
+    }
+
+    #[test]
+    fn callback_split_across_several_writes_is_parsed_whole() {
+        let (listeners, port) = bind_listeners(RedirectHost::Ip, 0).unwrap();
+        let handle = serve(listeners, "s1");
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        // Split inside the path, inside the query, and before the CRLF.
+        let response = get_chunked(
+            addr,
+            &[
+                "GET /oauth/ca",
+                "llback?code=ab",
+                "c%20d&sta",
+                "te=s1 HTTP/1.1",
+                "\r\nHost: localhost\r\n\r\n",
+            ],
+        );
+        assert!(response.starts_with("HTTP/1.1 200 OK"));
+        let callback = handle.join().unwrap().unwrap();
+        assert_eq!(callback.code.as_deref(), Some("abc d"));
+        assert_eq!(callback.state.as_deref(), Some("s1"));
+    }
+
+    #[test]
+    fn oversized_or_incomplete_request_lines_do_not_end_the_session() {
+        let (listeners, port) = bind_listeners(RedirectHost::Ip, 0).unwrap();
+        let handle = serve(listeners, "s");
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        let huge = format!("GET /{} HTTP/1.1\r\n", "a".repeat(MAX_REQUEST_BYTES + 10));
+        let mut stream = TcpStream::connect(addr).unwrap();
+        let _ = stream.write_all(huge.as_bytes());
+        let mut response = String::new();
+        let _ = stream.read_to_string(&mut response);
+        assert!(response.starts_with("HTTP/1.1 400"));
+        get(addr, "/oauth/callback?code=c&state=s");
+        assert_eq!(handle.join().unwrap().unwrap().code.as_deref(), Some("c"));
     }
 
     #[test]
@@ -583,36 +773,109 @@ mod tests {
         assert!(result.is_none());
     }
 
+    const TEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+    fn start(
+        state: &OAuthLoopbackState,
+        expected: &str,
+        port: u16,
+    ) -> Result<OAuthLoopbackStartResult, String> {
+        start_session(state, expected, Some(port), RedirectHost::Localhost, TEST_TIMEOUT)
+    }
+
+    fn block_on<F: std::future::Future>(future: F) -> F::Output {
+        tauri::async_runtime::block_on(future)
+    }
+
     #[test]
-    fn wait_timeout_releases_the_fixed_port_for_an_immediate_retry() {
+    fn immediate_restart_after_a_wait_timeout_never_reports_port_in_use() {
         let port = free_port();
         let state = OAuthLoopbackState::default();
-        let cancelled = Arc::new(AtomicBool::new(false));
-        *state.session.lock().unwrap() = Some(LoopbackSession {
-            callback: None,
-            generation: 1,
-            cancelled: cancelled.clone(),
-        });
-        let (listeners, _) = bind_listeners(RedirectHost::Localhost, port).unwrap();
-        let worker_cancelled = cancelled.clone();
-        let worker = thread::spawn(move || {
-            let result = run_accept_loop(
-                &listeners,
-                "s",
-                &worker_cancelled,
-                Instant::now() + Duration::from_secs(30),
-            );
-            drop(listeners);
-            result
-        });
+        let first = start(&state, "s1", port).unwrap();
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        // A browser preconnect that never sends anything keeps the worker inside a connection
+        // read at the moment of the timeout (the case a plain accept-poll test misses).
+        let _preconnect = TcpStream::connect(addr).unwrap();
+        thread::sleep(Duration::from_millis(120));
 
-        cancel_and_clear(&state);
-
+        let result = block_on(wait_session(&state, first.session_id, Duration::from_millis(100)));
+        assert_eq!(result.err(), Some(ERR_TIMEOUT.to_string()));
         assert!(state.session.lock().unwrap().is_none());
-        assert!(worker.join().unwrap().is_none());
-        let (again, bound) = bind_listeners(RedirectHost::Localhost, port).unwrap();
-        assert_eq!(bound, port);
-        assert!(!again.is_empty());
+
+        // The worker is NOT joined: the timeout itself must have waited for the port release.
+        let second = start(&state, "s2", port).expect("immediate restart binds the fixed port");
+        assert_eq!(second.port, port);
+        assert_ne!(second.session_id, first.session_id);
+        get(addr, "/oauth/callback?code=c&state=s2");
+        let callback = block_on(wait_session(&state, second.session_id, Duration::from_secs(5)));
+        assert_eq!(callback.unwrap().code.as_deref(), Some("c"));
+    }
+
+    #[test]
+    fn immediate_restart_after_cancel_never_reports_port_in_use() {
+        let port = free_port();
+        let state = OAuthLoopbackState::default();
+        let first = start(&state, "s1", port).unwrap();
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        let _preconnect = TcpStream::connect(addr).unwrap();
+        thread::sleep(Duration::from_millis(120));
+
+        // Browser launch failed: the helper cancels the native session before releasing its lease.
+        block_on(cancel_session(&state, first.session_id));
+        assert!(state.session.lock().unwrap().is_none());
+
+        let second = start(&state, "s2", port).expect("immediate restart binds the fixed port");
+        assert_eq!(second.port, port);
+        // Cancelling an already-cancelled (stale) id is a harmless no-op for the replacement.
+        block_on(cancel_session(&state, first.session_id));
+        assert_eq!(
+            state.session.lock().unwrap().as_ref().map(|active| active.id),
+            Some(second.session_id)
+        );
+    }
+
+    #[test]
+    fn superseded_waiter_cannot_consume_or_cancel_the_replacement_session() {
+        let port = free_port();
+        let state = OAuthLoopbackState::default();
+        let old = start(&state, "old", port).unwrap();
+        let old_state = state.clone();
+        let old_wait = thread::spawn(move || {
+            block_on(wait_session(&old_state, old.session_id, Duration::from_millis(400)))
+        });
+        thread::sleep(Duration::from_millis(100));
+
+        // A replacement start (as after a webview reload) supersedes the pending wait.
+        let new = start(&state, "new", port).unwrap();
+        assert_ne!(new.session_id, old.session_id);
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        get(addr, "/oauth/callback?code=for-new&state=new");
+
+        // The old waiter fails as superseded (never takes the new callback, and its timeout
+        // never cancels the new worker).
+        assert_eq!(old_wait.join().unwrap().err(), Some(ERR_SUPERSEDED.to_string()));
+        thread::sleep(Duration::from_millis(500));
+        let callback = block_on(wait_session(&state, new.session_id, Duration::from_secs(5)));
+        assert_eq!(callback.unwrap().code.as_deref(), Some("for-new"));
+        // A consumed session cannot be waited again.
+        assert_eq!(
+            block_on(wait_session(&state, new.session_id, Duration::from_millis(100))).err(),
+            Some(ERR_SUPERSEDED.to_string())
+        );
+    }
+
+    #[test]
+    fn replacement_start_waits_for_the_predecessor_to_release_the_port() {
+        let port = free_port();
+        let state = OAuthLoopbackState::default();
+        let first = start(&state, "s1", port).unwrap();
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        let _preconnect = TcpStream::connect(addr).unwrap();
+        thread::sleep(Duration::from_millis(120));
+        let second = start(&state, "s2", port).expect("replacement binds once released");
+        assert_ne!(second.session_id, first.session_id);
+        // The cancelled predecessor cannot publish into the replacement.
+        assert!(state.session.lock().unwrap().as_ref().unwrap().callback.is_none());
     }
 
     #[test]

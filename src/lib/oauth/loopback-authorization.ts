@@ -107,6 +107,8 @@ export interface LoopbackAuthorizationResult {
 }
 
 interface NativeStartResult {
+  /** Unique per native start; `wait` and `cancel` are bound to it. Internal to this helper. */
+  sessionId: number;
   port: number;
   redirectUri: string;
 }
@@ -172,6 +174,7 @@ export const runLoopbackAuthorization = async (
 
     let redirectUri: string;
     let callback: NativeCallback;
+    let sessionId: number | null = null;
     try {
       const started = await invoke<NativeStartResult>("oauth_loopback_start", {
         expectedState: state,
@@ -179,15 +182,31 @@ export const runLoopbackAuthorization = async (
         ...(options.fixedPort !== undefined ? { fixedPort: options.fixedPort } : {}),
         ...(options.redirectHost !== undefined ? { redirectHost: options.redirectHost } : {}),
       });
+      sessionId = started.sessionId;
       redirectUri = started.redirectUri;
       await openUrl(options.buildAuthorizeUrl({ redirectUri, state, codeChallenge }));
       callback = await invoke<NativeCallback>("oauth_loopback_wait", {
+        sessionId,
         timeoutMs: options.timeoutMs ?? OAUTH_LOOPBACK_DEFAULT_TIMEOUT_MS,
       });
     } catch (error) {
+      if (sessionId !== null) {
+        // The native listener may still hold the (fixed) port: cancel THIS session and wait for it
+        // to release the socket before the lease is released, so an immediate retry cannot hit
+        // `oauth_loopback_port_in_use` against our own listener. Native cancel is a no-op for a
+        // session that already ended or was replaced.
+        await invoke("oauth_loopback_cancel", { sessionId }).catch(() => undefined);
+      }
       throw mapNativeLoopbackError(error);
     }
 
+    // Verify `state` before interpreting anything else: a response for another attempt (for
+    // example a late provider denial from an earlier tab) must never be reported as this
+    // attempt's outcome. The native listener already only returns current-state callbacks; this
+    // is the defence in depth.
+    if (!validateOAuthState(state, callback.state)) {
+      throw new LoopbackAuthorizationError("oauth_state_mismatch");
+    }
     if (callback.error) {
       if (callback.error === "access_denied") {
         throw new LoopbackAuthorizationError("access_denied", {
@@ -200,7 +219,7 @@ export const runLoopbackAuthorization = async (
         providerErrorDescription: callback.errorDescription ?? undefined,
       });
     }
-    if (!validateOAuthState(state, callback.state) || !callback.code) {
+    if (!callback.code) {
       throw new LoopbackAuthorizationError("oauth_state_mismatch");
     }
     return codeVerifier

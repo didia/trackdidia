@@ -40,7 +40,14 @@ const nativeFake = (
         throw options.startError;
       }
       state = String(args?.expectedState);
-      return { port: OAUTH_FIXED_PORT, redirectUri: options.redirectUri ?? REDIRECT };
+      return {
+        sessionId: 7,
+        port: OAUTH_FIXED_PORT,
+        redirectUri: options.redirectUri ?? REDIRECT,
+      };
+    }
+    if (command === "oauth_loopback_cancel") {
+      return undefined;
     }
     if (options.waitError) {
       throw options.waitError;
@@ -103,7 +110,10 @@ describe("runLoopbackAuthorization", () => {
       fixedPort: OAUTH_FIXED_PORT,
       redirectHost: "localhost",
     });
-    expect(invokeMock).toHaveBeenCalledWith("oauth_loopback_wait", { timeoutMs: 180_000 });
+    expect(invokeMock).toHaveBeenCalledWith("oauth_loopback_wait", {
+      sessionId: 7,
+      timeoutMs: 180_000,
+    });
     const ctx = buildAuthorizeUrl.mock.calls[0][0];
     expect(ctx.redirectUri).toBe(REDIRECT);
     expect(ctx.codeChallenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -159,15 +169,40 @@ describe("runLoopbackAuthorization", () => {
     expect(__oauthLoopbackGuardForTests.current()).toBeNull();
   });
 
+  it("verifies state before interpreting a provider error (stale denial is not this attempt's)", async () => {
+    nativeFake({
+      callback: () => ({ error: "access_denied", errorDescription: "old tab", state: "previous" }),
+    });
+    expect(
+      (await rejection(runLoopbackAuthorization({ ...baseOptions, buildAuthorizeUrl: () => "u" })))
+        .code,
+    ).toBe("oauth_state_mismatch");
+
+    nativeFake({ callback: () => ({ error: "access_denied" }) });
+    expect(
+      (await rejection(runLoopbackAuthorization({ ...baseOptions, buildAuthorizeUrl: () => "u" })))
+        .code,
+    ).toBe("oauth_state_mismatch");
+
+    // A denial that carries the current state is still reported as the user's denial.
+    nativeFake({ callback: (state) => ({ error: "access_denied", state }) });
+    expect(
+      (await rejection(runLoopbackAuthorization({ ...baseOptions, buildAuthorizeUrl: () => "u" })))
+        .code,
+    ).toBe("access_denied");
+  });
+
   it("maps provider errors, keeping access_denied distinct", async () => {
-    nativeFake({ callback: () => ({ error: "access_denied", errorDescription: "no" }) });
+    nativeFake({
+      callback: (state) => ({ error: "access_denied", errorDescription: "no", state }),
+    });
     const denied = await rejection(
       runLoopbackAuthorization({ ...baseOptions, buildAuthorizeUrl: () => "u" }),
     );
     expect(denied.code).toBe("access_denied");
     expect(denied.providerErrorDescription).toBe("no");
 
-    nativeFake({ callback: () => ({ error: "invalid_scope" }) });
+    nativeFake({ callback: (state) => ({ error: "invalid_scope", state }) });
     const other = await rejection(
       runLoopbackAuthorization({ ...baseOptions, buildAuthorizeUrl: () => "u" }),
     );
@@ -215,6 +250,74 @@ describe("runLoopbackAuthorization", () => {
     expect(__oauthLoopbackGuardForTests.current()).toBeNull();
   });
 
+  it("cancels the native session (awaited) before releasing the lease when the browser cannot be opened", async () => {
+    nativeFake();
+    openUrlMock.mockRejectedValueOnce(new Error("no browser"));
+    let leaseHeldDuringCancel: string | null = null;
+    const baseImpl = invokeMock.getMockImplementation();
+    invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+      if (command === "oauth_loopback_cancel") {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        leaseHeldDuringCancel = __oauthLoopbackGuardForTests.current();
+        return undefined;
+      }
+      return baseImpl?.(command, args);
+    });
+    const error = await rejection(
+      runLoopbackAuthorization({ ...baseOptions, buildAuthorizeUrl: () => "u" }),
+    );
+    expect(error.code).toBe("oauth_loopback_failed");
+    expect(invokeMock).toHaveBeenCalledWith("oauth_loopback_cancel", { sessionId: 7 });
+    expect(leaseHeldDuringCancel).toBe("oura");
+    expect(__oauthLoopbackGuardForTests.current()).toBeNull();
+    // Nothing is waiting on the native side once the launch failed.
+    expect(invokeMock).not.toHaveBeenCalledWith("oauth_loopback_wait", expect.anything());
+  });
+
+  it("allows an immediate restart after a timeout or a failed browser launch", async () => {
+    // Native fake that models the fixed port: it is only free again after cancel/timeout.
+    let portHeld = false;
+    let state = "";
+    let failLaunch = false;
+    invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+      if (command === "oauth_loopback_start") {
+        if (portHeld) throw "oauth_loopback_port_in_use";
+        portHeld = true;
+        state = String(args?.expectedState);
+        return { sessionId: 1, port: OAUTH_FIXED_PORT, redirectUri: REDIRECT };
+      }
+      if (command === "oauth_loopback_cancel") {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        portHeld = false;
+        return undefined;
+      }
+      // wait
+      if (failLaunch) throw new Error("not reached");
+      portHeld = false;
+      throw "oauth_loopback_timeout";
+    });
+    const run = () =>
+      runLoopbackAuthorization({ ...baseOptions, buildAuthorizeUrl: () => "u" }).catch(
+        (error: LoopbackAuthorizationError) => error,
+      );
+
+    const timedOut = await run();
+    expect((timedOut as LoopbackAuthorizationError).code).toBe("oauth_loopback_timeout");
+    const afterTimeout = await run();
+    expect((afterTimeout as LoopbackAuthorizationError).code).toBe("oauth_loopback_timeout");
+
+    failLaunch = true;
+    openUrlMock.mockRejectedValueOnce(new Error("no browser"));
+    const launchFailed = await run();
+    expect((launchFailed as LoopbackAuthorizationError).code).toBe("oauth_loopback_failed");
+    // The port was released by the awaited cancel, so the immediate restart binds.
+    openUrlMock.mockResolvedValue(undefined);
+    failLaunch = false;
+    const restarted = await run();
+    expect((restarted as LoopbackAuthorizationError).code).toBe("oauth_loopback_timeout");
+    expect(state).not.toBe("");
+  });
+
   it("rejects an invalid fixed port before touching native code", async () => {
     for (const fixedPort of [0, -1, 65_536, 1.5]) {
       const error = await rejection(
@@ -244,7 +347,7 @@ describe("runLoopbackAuthorization", () => {
     invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
       if (command === "oauth_loopback_start") {
         state = String(args?.expectedState);
-        return { port: OAUTH_FIXED_PORT, redirectUri: REDIRECT };
+        return { sessionId: 7, port: OAUTH_FIXED_PORT, redirectUri: REDIRECT };
       }
       await new Promise((resolve) => {
         release = resolve;
