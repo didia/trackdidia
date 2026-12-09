@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-09 | Loopback OAuth plumbing for providers with a registered redirect URI: `oauth_loopback_start` accepts an optional fixed port and `localhost` redirect host (dual-stack bind, typed `oauth_loopback_port_in_use` error, callback path enforced); new provider-agnostic `runLoopbackAuthorization` helper with optional PKCE; Calendar connect now uses it with unchanged behavior; the guard gained `oura` and `google_health` owners. | [calendar-sync.md](../calendar-sync.md) | `src-tauri/src/oauth_loopback.rs`, `src/lib/oauth/loopback-authorization.ts`, `src/lib/calendar/connect.ts` |
 | 2026-11-03 | Peer guard no longer treats a manifest older than 24 hours as stale; it rejects only future-dated manifests and those older than the publish heartbeat plus one day. | [calendar-sync.md](../calendar-sync.md) | `src/lib/sync/calendar-peer-guard.ts` |
 | 2026-11-03 | Unreadable calendar state is published conservatively as on; skipped or incomplete publication reports failure. | [calendar-sync.md](../calendar-sync.md) | `src/lib/sync/engine-publish.ts` |
 | 2026-11-03 | Documented the single-reconciler peer guard for folder sync. | [calendar-sync.md](../calendar-sync.md) | `src/lib/sync/calendar-peer-guard.ts` |
