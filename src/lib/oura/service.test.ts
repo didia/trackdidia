@@ -364,12 +364,13 @@ describe("connection epoch (connect / disconnect against an in-flight refresh)",
     await new Promise((done) => setTimeout(done, 0));
     server.refresh.resolve(answer);
     await connect;
+    // Assert only once the stale refresh has run its tail.
+    await fetch;
 
     expect(await store.loadTokens()).toMatchObject({
       accessToken: "access-new",
       refreshToken: "refresh-new",
     });
-    await fetch;
   });
 
   it("revokes the rotated pair and sends nothing more when disconnected mid-refresh", async () => {
