@@ -384,5 +384,135 @@
     "seeding": "Préparation des catégories par défaut...",
     "aiStatementEnabled": "Relire aussi les relevés PDF avec l'IA",
     "aiStatementPrivacyNote": "Après la lecture locale d'un relevé, envoie au modèle IA configuré un extrait borné (en-tête et lignes de solde, période ou date ; numéros de compte et de carte masqués ; lignes de transactions écartées) pour confirmer le solde et la date. Les noms et adresses de l'en-tête ne sont pas masqués. Les deux lectures sont comparées : en cas de désaccord, vous choisissez."
+  },
+  "health": {
+    "title": "Données de santé",
+    "subtitle": "Oura Ring et Google Health : importe vos données de sommeil, d'activité et de récupération depuis Oura et Google Health, et les fusionne par source prioritaire. Ces valeurs ne sont que des suggestions : une valeur saisie dans votre journée prévaut toujours.",
+    "browserPreview": "Disponible uniquement dans l'application de bureau.",
+    "workProfile": "Les données de santé sont réservées au profil personnel : elles ne sont pas disponibles sur le profil travail.",
+    "unavailable": "La synchronisation santé est indisponible dans cette session (démarrage en mode mémoire ou en cours). Redémarrez l'application pour la reprendre.",
+    "loadError": "Impossible de charger l'état des sources de santé.",
+    "retry": "Réessayer",
+    "loading": "Chargement des données de santé…",
+    "privacy": "Les identifiants et jetons restent dans le trousseau de cet appareil. Les données de santé sont stockées localement, ne sont jamais envoyées à un service TrackDidia et ne sont pas incluses dans la synchronisation multi-appareils. Elles figurent dans les sauvegardes complètes de la base. Si l'IA est activée, les pas, les calories totales et le score de sommeil qui en sont tirés peuvent être envoyés au fournisseur d'IA configuré, comme les autres métriques.",
+    "redirectUri": "URI de redirection à enregistrer chez le fournisseur",
+    "redirectUriHint": "Ajoutez exactement cette adresse comme URI de redirection autorisée de votre application OAuth.",
+    "unverifiedApp": "Google peut afficher un écran « application non vérifiée » : c'est normal pour votre propre client OAuth. Choisissez « Paramètres avancés », puis continuez vers l'application.",
+    "sources": {
+      "oura": {
+        "name": "Oura Ring",
+        "description": "Sommeil, récupération (score de préparation, VFC, fréquence cardiaque au repos) et activité."
+      },
+      "google_health": {
+        "name": "Google Health",
+        "description": "Sommeil, pas, calories, fréquence cardiaque au repos et VFC (successeur de l'API Fitbit). Liez d'abord votre compte dans l'application mobile Google Health."
+      }
+    },
+    "card": {
+      "clientId": "Identifiant client",
+      "clientSecret": "Secret client",
+      "clientSecretSaved": "Secret enregistré : laissez vide pour le conserver",
+      "clientSecretHint": "Le secret n'est jamais réaffiché une fois enregistré.",
+      "clientIdPlaceholderOura": "Identifiant de votre application Oura",
+      "clientIdPlaceholderGoogle": "xxxx.apps.googleusercontent.com",
+      "connect": "Connecter",
+      "reconnect": "Reconnecter",
+      "connecting": "Connexion…",
+      "connectHint": "Une fenêtre de votre navigateur s'ouvre pour autoriser l'accès en lecture seule.",
+      "enable": "Activer la synchronisation",
+      "syncNow": "Synchroniser maintenant",
+      "syncing": "Synchronisation…",
+      "disconnect": "Déconnecter",
+      "disconnecting": "Déconnexion…",
+      "confirmTitle": "Confirmer la déconnexion",
+      "confirmBody": "Les données {{source}} enregistrées sur cet appareil seront supprimées et l'accès sera révoqué. Les données de l'autre source ne changent pas.",
+      "forgetClient": "Oublier aussi l'identifiant et le secret client",
+      "forgetSavedClient": "Oublier l'identifiant et le secret enregistrés",
+      "forgetConfirmTitle": "Confirmer l'oubli du client",
+      "forgetConfirmBody": "L'identifiant et le secret client enregistrés seront supprimés du coffre de ce système. Il faudra les saisir à nouveau pour se connecter.",
+      "forgetConfirm": "Oublier",
+      "forgetClient_ok": "Identifiant et secret client oubliés.",
+      "confirm": "Supprimer les données et déconnecter",
+      "cancel": "Annuler",
+      "account": "Compte",
+      "connectedAt": "Connecté le",
+      "lastSync": "Dernière synchronisation",
+      "never": "Jamais",
+      "status": "État",
+      "lastError": "Dernière erreur",
+      "needsReconnect": "Reconnexion nécessaire : l'accès accordé a expiré ou a été révoqué. Reconnectez ce compte pour reprendre la synchronisation.",
+      "state": {
+        "not_configured": "Non configuré",
+        "disconnected": "Déconnecté",
+        "connected": "Connecté",
+        "needs_reconnect": "Reconnexion nécessaire",
+        "error": "Connecté, dernière synchronisation en erreur"
+      },
+      "syncStatus": {
+        "never": "Jamais synchronisé",
+        "ok": "Synchronisation réussie",
+        "error": "Échec de la synchronisation"
+      },
+      "disabledNote": "La synchronisation de cette source est désactivée.",
+      "connectSuccess": "Connecté : {{account}}.",
+      "connectSuccessNoLabel": "Connexion réussie.",
+      "warningsTitle": "À noter :",
+      "syncResult": {
+        "synced_one": "Synchronisation terminée : {{count}} jour reçu.",
+        "synced_other": "Synchronisation terminée : {{count}} jours reçus.",
+        "skipped": "Synchronisation non lancée.",
+        "needs_reconnect": "Reconnexion nécessaire pour synchroniser.",
+        "failed": "Échec de la synchronisation.",
+        "unavailable": "Synchronisation indisponible pour le moment."
+      },
+      "disconnected_ok": "Source déconnectée ; les données locales ont été supprimées.",
+      "toggleError": "Impossible de modifier l'activation de cette source.",
+      "actionError": "Une erreur est survenue. Réessayez."
+    },
+    "precedence": {
+      "title": "Source prioritaire par métrique",
+      "intro": "Pour chaque groupe de métriques, choisissez la source principale ; l'autre sert de repli quand la principale n'a pas de valeur.",
+      "primary": "Source principale",
+      "custom": "Ordre personnalisé : choisissez une source pour l'uniformiser.",
+      "customOption": "Ordre personnalisé",
+      "reset": "Restaurer les valeurs par défaut",
+      "saved": "Préférences enregistrées.",
+      "saveError": "Impossible d'enregistrer les préférences.",
+      "groups": {
+        "sleepBasics": {
+          "label": "Durée et horaires du sommeil",
+          "default": "Par défaut : Google Health (données Fitbit jugées plus précises pour le sommeil), puis Oura."
+        },
+        "sleepDetail": {
+          "label": "Phases et score de sommeil",
+          "default": "Par défaut : Oura (phases détaillées et score), puis Google Health."
+        },
+        "recovery": {
+          "label": "Préparation, VFC et fréquence cardiaque au repos",
+          "default": "Par défaut : Oura (mesure nocturne), puis Google Health."
+        },
+        "steps": {
+          "label": "Pas",
+          "default": "Par défaut : Google Health, puis Oura."
+        },
+        "calories": {
+          "label": "Calories",
+          "default": "Par défaut : Google Health, puis Oura."
+        }
+      }
+    },
+    "preview": {
+      "title": "Dernières données",
+      "caption": "Données fusionnées des 7 derniers jours",
+      "day": "Jour",
+      "sleep": "Sommeil",
+      "steps": "Pas",
+      "calories": "Calories totales",
+      "empty": "Aucune donnée de santé pour le moment. Connectez une source et lancez une synchronisation.",
+      "none": "—",
+      "disagreement": "Écart entre sources",
+      "alsoReported": "aussi : {{source}} {{value}}",
+      "loadError": "Impossible de charger les dernières données."
+    }
   }
 }

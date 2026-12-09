@@ -168,6 +168,7 @@ screen.
 | `bootstrap.ts` | `bootstrapApplication(repository, { onStage, pullBeforeGenerators? })` (pure startup data sequence) and `runOnceWithSettingsMarker` (idempotent one-time steps) |
 | `use-bootstrap.ts` | `useBootstrap({ runExclusive? })`: `createRepository`, runs `bootstrapApplication`, owns the eight-second timeout and the in-memory fallback, and starts the experimental multi-device sync pull when its gate is open |
 | `use-pulse-scheduler.ts` | `usePulseScheduler(...)`: startup + five-minute coach pulse evaluation and app-open interval tracking |
+| `use-health-sync.ts` | `useHealthSync(...)`: startup, day-boundary and focus-triggered health sync (device-local, personal profile only) |
 | `use-auto-backup-scheduler.ts` | `useAutoBackupScheduler(...)`: startup + hourly automatic-backup check |
 | `use-multi-device-sync.ts`, `use-sync-automation.ts` | The experimental multi-device sync controller and its automatic triggers (focus, hourly, debounced, blur, quit); see [Multi-device sync](multi-device-sync.md#automatic-triggers) |
 | `use-local-day-reconciliation.ts` | Local-day boundary reconciliation and `calendarDay` |
@@ -239,11 +240,17 @@ screen.
    preview, startup settled) and runs one reconcile pass; it still no-ops while the
    feature is disabled or disconnected. See [Calendar sync](calendar-sync.md).
 
+9. After bootstrap, the health sync hook (`useHealthSync`) mounts under the same conditions
+   (repository present, not browser preview, startup settled, personal profile). It never takes
+   part in bootstrap: its first automatic run is delayed 5 seconds after startup settles. See
+   [Health sources](health-sources.md#sync).
+
 The startup operation has an eight-second timeout (`BOOTSTRAP_TIMEOUT_MS`). An
 exception from any step or the timeout activates a new `MemoryRepository`, shows a
 warning banner (the timeout message names the stage in progress), and keeps the UI
 usable. Data entered in that fallback is lost when the application reloads. The desktop
-shell hook, the calendar sync hook, and the LLM bridge do not start in that fallback path.
+shell hook, the calendar sync hook, the health sync hook, and the LLM bridge do not start in that
+fallback path.
 
 Once a repository is available, `AppProvider` starts two schedulers. Both read
 changing values (current settings, the running Pomodoro session) through refs, so
@@ -258,6 +265,15 @@ or Pomodoro tick — and both queue their startup check on a shared serial queue
   interval takes effect at the next hourly check rather than immediately. When the
   experimental sync triggers are active it runs the backup in the app's exclusive
   lane, the queue automatic syncs run in, so a backup and a sync never overlap.
+
+`useHealthSync` (`src/app/use-health-sync.ts`) adds Oura / Google Health syncing without touching
+the schedulers above: one run shortly after startup, one at each local-day boundary (its own
+midnight timer plus a `calendarDay` change) and one on window focus or visibility, each throttled
+per source by the sync service and collapsed by its single-flight queue. It exposes
+`healthSyncState`, `triggerHealthSync`, `healthRevision` and `notifyHealthDataChanged` through the
+context (the `healthRevision` counter is the "health data changed" signal, like `pulseRevision`).
+It is a no-op in the browser preview, the startup fallback and the work profile, and errors go to
+the `health_connections` row, never into the UI thread.
 
 The context value is memoized (`useMemo`) and `updateSettings`/`setDebugEnabled` are
 `useCallback`s, so consumers re-render only when a real input changes.
@@ -328,7 +344,10 @@ decorate an entry with suggested values computed from:
 
 - GTD task/event history (`tachesDebut`, `tachesAjoutes`, `tachesRealises`,
   `tachesFin`);
-- completed focus sessions (`pomodoris`).
+- completed focus sessions (`pomodoris`);
+- stored Oura / Google Health records, merged by the saved preferences (`marche`,
+  `depenseCalorique`, `qualiteSommeil`; see
+  [Health sources](health-sources.md#daily-entry-integration)).
 
 `resolveMetricValue()` returns an explicit user value first, then its suggestion.
 
@@ -338,7 +357,9 @@ events, and Pomodoro sessions once and derive suggestions with
 `decorateDailyEntries` (`src/lib/storage/decorate-entries.ts`). `saveDailyEntry`
 stores the entry as given. Callers must not re-apply `applyDailyTaskStats` /
 `applyDailyPomodoroStats` to a repository-returned entry; they only apply them to a
-synthesized empty entry (a day with no row) or to a local, unsaved edit.
+synthesized empty entry (a day with no row) or to a local, unsaved edit. For health data those
+two cases use `withHealthSuggestions` (`src/lib/storage/health-days.ts`) and
+`copyHealthSuggestions` (`src/domain/health-suggestions.ts`).
 
 ### Reviews and goals
 

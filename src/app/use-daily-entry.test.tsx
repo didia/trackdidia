@@ -9,6 +9,7 @@ import { buildPomodoroSessionDetails, buildPomodoroState } from "../lib/pomodoro
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { AppContext, type AppContextValue } from "./app-context";
 import { inertSyncController } from "./use-multi-device-sync";
+import { inertHealthSyncContext } from "./use-health-sync";
 import { notifyGtdExternalChange } from "./gtd-external-change";
 import { useDailyEntry } from "./use-daily-entry";
 
@@ -59,6 +60,7 @@ const wrapRepository = (repository: MemoryRepository) => {
     llmBridgeStatus: { state: "off" },
     retryLlmBridge: () => undefined,
     sync: inertSyncController,
+    ...inertHealthSyncContext,
   };
 
   return ({ children }: PropsWithChildren) => (

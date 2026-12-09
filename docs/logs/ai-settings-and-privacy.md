@@ -1,3 +1,5 @@
+- 2026-12-09: Corrected the health sources privacy contract: health-derived steps, total calories and sleep score can reach the AI provider when AI is enabled (Settings copy updated to say so).
+- 2026-12-09: Added the health sources connection privacy contract (what reaches Oura / Google, where client secrets and tokens live, what Settings reads back, and that disconnect deletes that source's records).
 - 2026-11-03: Documented device-local AI endpoint and work-task coach scope, and removed the obsolete sync debug gate.
 - 2026-10-27: Settings storage lists the four device-local multi-device sync keys (`multiDeviceSyncEnabled`, `syncProfile`, `syncGtdFolderDir`, `syncDeviceName`); debug mode is also the gate of the experimental sync card, page and nav entry.
 - 2026-10-21: The weekly invalid-JSON compatibility snapshot now records the configured model and null usage. Weekly synthesis writes that fallback row itself, so it does not keep the failed calls' model or summed usage.

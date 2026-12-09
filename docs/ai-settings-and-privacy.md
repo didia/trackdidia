@@ -58,6 +58,27 @@ Default highlights:
 The settings object also holds internal timestamps for GTD bootstrap normalizations,
 the last backup, and per-category relationship processing.
 
+## Health sources connection (Oura, Google Health)
+
+The desktop Settings page (personal profile only) connects Oura Ring and Google Health with the
+user's own OAuth client; see [health-sources.md](health-sources.md#settings) for the controls.
+
+- **What leaves the machine:** the OAuth consent (client id, requested read-only scopes) in the
+  system browser, the token exchange (client id, client secret, authorization code or refresh
+  token) and read requests for a local date range, sent to the connected provider; disconnect
+  sends a revocation. No TrackDidia data is uploaded to the providers and no TrackDidia service is
+  involved.
+- **The AI coach:** when AI is enabled, a suggested value counts as that day's metric value, so
+  steps, total calories and the sleep score derived from health data can be sent to the configured
+  AI provider, under the same `aiPayloadScope` rules as typed metrics
+  ([health-sources.md](health-sources.md#daily-entry-integration)).
+- **Where secrets live:** client id/secret and tokens are in the OS credential vault (Google's
+  access token stays in memory), never in SQLite, settings, backups, sync bundles or logs. The
+  Settings page reads back the client id only; the secret field is cleared on submit.
+- **Local data:** the derived daily numbers are plaintext in the local database and in full
+  backups ([health-sources.md](health-sources.md#privacy)). Disconnecting deletes that source's
+  records from this device.
+
 ## Google Calendar connection
 
 The desktop Settings card can connect, reconnect, or disconnect one Google account and
@@ -69,7 +90,8 @@ for settings, links, and identity generations.
 
 OAuth uses PKCE and a loopback callback, requesting `calendar.app.created` and the
 non-sensitive `email` scope to identify the account through Google's userinfo endpoint.
-The refresh token lives only in the OS vault's `calendar_credentials` entry; access tokens
+The refresh token lives only in the OS vault's `calendar_credentials` entry (the vault also
+holds the separate health-source kinds, see [health-sources.md](health-sources.md)); access tokens
 are cached in memory. The shared OAuth lease remains held through profile lookup, calendar
 creation, and the vault/settings commit, preventing a second calendar OAuth flow
 from interleaving it.
@@ -1090,7 +1112,9 @@ RescueTime data) rather than failing outright.
 Calendar sync is a separate, disabled-by-default feature that is not an OpenRouter
 request and carries no task content to Google beyond the mirrored event's title.
 Its Google refresh token lives in the OS vault under its own fixed
-`calendar_credentials` kind, the only kind the vault resolves; the access token stays in
+`calendar_credentials` kind (the health sources use their own `oura_client`, `oura_tokens`,
+`google_health_client` and `google_health_credentials` kinds, see
+[health-sources.md](health-sources.md#oura-client)); the access token stays in
 memory only. The native OAuth loopback listener holds one session, so a shared in-memory
 guard lets only one connect run at a time and rejects the other with a clear error instead
 of silently losing its callback. See [Calendar sync](calendar-sync.md).

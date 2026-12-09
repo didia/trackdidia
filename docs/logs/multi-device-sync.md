@@ -1,5 +1,7 @@
 # 2026-11-02 — Work-profile shell and startup gates
 
+- 2026-12-09: Registered `health_daily_records`, `health_connections` and the `healthMergePreferences` setting as device-local, so health data (Oura / Google Health) never enters a change set or bundle; each laptop fetches from the providers itself. See [Multi-device sync](../multi-device-sync.md) and the [health sources log](health-sources.md).
+
 - 2026-11-03: Documented activated personal/work profiles, conflict transport and queue, filtered-conflict privacy, sync tracking uninstall, calendar peer protection and the remaining real-device and recovery limits. The approved design moved to `specs/done/multi-laptop-sync.md`.
 
 - 2026-11-03: Documented committed-counter publication and the finance categorization total order, and clarified the native menu/Cmd+Q quit limitation. See [Multi-device sync](../multi-device-sync.md#backups-the-safety-backup-and-per-domain-publishing).

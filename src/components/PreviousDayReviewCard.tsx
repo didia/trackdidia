@@ -10,6 +10,7 @@ import {
   updateNote,
   updatePrinciple,
 } from "../domain/daily-entry";
+import { copyHealthSuggestions } from "../domain/health-suggestions";
 import type { DailyEntry, MetricKey, PrincipleKey } from "../domain/types";
 import { formatDateLong } from "../lib/date";
 import { MetricGrid } from "./MetricGrid";
@@ -85,7 +86,8 @@ export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
       <div className="section-stack">
         {missing.metricKeys.length > 0 ? (
           <MetricGrid
-            entry={draft}
+            // The draft is frozen on first load; suggestions follow the latest read.
+            entry={copyHealthSuggestions(draft, entry)}
             keys={missing.metricKeys}
             suggestionKeys={[...autoSuggestedMetricKeys]}
             suggestedValues={draft.suggestedMetrics}

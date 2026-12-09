@@ -19,6 +19,13 @@ import type {
   CalendarSyncLink,
   CalendarSyncSettings,
 } from "../../domain/calendar-sync";
+import type {
+  HealthConnection,
+  HealthDailyRecord,
+  HealthMergePreferences,
+  HealthSource,
+} from "../../domain/health";
+import { normalizeHealthMergePreferences } from "../../domain/health";
 import { cloneEntry, createEmptyDailyEntry } from "../../domain/daily-entry";
 import { mergeObjectiveSecondsPayload } from "../../domain/rescuetime-goals";
 import { journalPeriodOverlaps } from "../../domain/journal-feed";
@@ -80,6 +87,7 @@ import { monthKeyToLocalRange } from "../ai/analytics/month-range";
 import { getTodayDate } from "../date";
 import { reconcileGtdDay, type ReconcileDayResult } from "../gtd/reconcile";
 import { decorateDailyEntries } from "./decorate-entries";
+import { loadHealthDays } from "./health-days";
 import { addCustomVerse } from "../pastor/custom-verse";
 import {
   buildCarryoverEvents,
@@ -164,6 +172,7 @@ import {
 } from "../sync/status";
 import type { AppRepository, BackupOptions, PomodoroStartOptions, StorageInfo } from "./repository";
 import { CalendarSyncMemoryStore } from "./calendar-sync-memory-store";
+import { HealthMemoryStore } from "./health-memory-store";
 import { FinanceMemoryStore } from "./finance-memory-store";
 
 export class MemoryRepository implements AppRepository {
@@ -188,6 +197,7 @@ export class MemoryRepository implements AppRepository {
   private aiProposals = new Map<string, AiProposal>();
   private aiMemories = new Map<string, AiMemory>();
   private readonly calendarSync = new CalendarSyncMemoryStore();
+  private readonly health = new HealthMemoryStore();
   private readonly finance = new FinanceMemoryStore();
 
   async initialize(): Promise<void> {
@@ -369,7 +379,7 @@ export class MemoryRepository implements AppRepository {
 
   async getDailyEntry(date: string): Promise<DailyEntry | null> {
     const existing = this.entries.get(date);
-    return existing ? (this.decorateEntries([existing])[0] ?? null) : null;
+    return existing ? ((await this.decorateEntries([existing]))[0] ?? null) : null;
   }
 
   async saveDailyEntry(entry: DailyEntry): Promise<void> {
@@ -443,7 +453,7 @@ export class MemoryRepository implements AppRepository {
 
   async computeWeeklyReviewSummary(weekStartDate: string) {
     const normalized = buildWeekDates(weekStartDate);
-    const entries = this.decorateEntries(
+    const entries = await this.decorateEntries(
       listWeekDates(normalized).map(
         (date) => this.entries.get(date) ?? createEmptyDailyEntry(date),
       ),
@@ -642,8 +652,10 @@ export class MemoryRepository implements AppRepository {
 
   async computeMonthlyReviewSummary(monthKey: string) {
     const normalized = getMonthKey(`${monthKey}-01`);
-    const entries = this.decorateEntries(
-      [...this.entries.values()].filter((entry) => getMonthKey(entry.date) === normalized),
+    const entries = (
+      await this.decorateEntries(
+        [...this.entries.values()].filter((entry) => getMonthKey(entry.date) === normalized),
+      )
     ).sort((left, right) => left.date.localeCompare(right.date));
     const weekStarts = listWeekStartsForMonth(normalized);
     const weeklySummaries = await Promise.all(
@@ -688,7 +700,7 @@ export class MemoryRepository implements AppRepository {
   }
 
   async computeAnnualGoalSnapshots(year: number, asOfDate: string = getTodayDate()) {
-    const entries = this.decorateEntries(
+    const entries = await this.decorateEntries(
       [...this.entries.values()].filter((entry) => entry.date.startsWith(`${year}-`)),
     );
     const weekStarts = [...new Set(entries.map((entry) => buildWeekDates(entry.date)))].sort();
@@ -1825,8 +1837,13 @@ export class MemoryRepository implements AppRepository {
   }
 
   /** Pure decoration over the current in-memory snapshot; never reconciles or writes. */
-  private decorateEntries(entries: DailyEntry[]): DailyEntry[] {
+  private async decorateEntries(entries: DailyEntry[]): Promise<DailyEntry[]> {
+    const healthDays = await loadHealthDays(
+      this,
+      entries.map((entry) => entry.date),
+    );
     return decorateDailyEntries(entries, {
+      healthDays,
       tasks: [...this.tasks.values()],
       events: [...this.events.values()],
       sessions: [...this.pomodoroSessions.values()],
@@ -2215,6 +2232,48 @@ export class MemoryRepository implements AppRepository {
   async clearCalendarSyncLinks(): Promise<void> {
     this.calendarSync.clearLinks();
     return Promise.resolve();
+  }
+
+  async listHealthDailyRecords(range: {
+    from: string;
+    to: string;
+    source?: HealthSource;
+  }): Promise<HealthDailyRecord[]> {
+    return Promise.resolve(this.health.listRecords(range));
+  }
+
+  async upsertHealthDailyRecords(records: readonly HealthDailyRecord[]): Promise<void> {
+    this.health.upsertRecords(records);
+    return Promise.resolve();
+  }
+
+  async deleteHealthDailyRecords(source: HealthSource): Promise<void> {
+    this.health.deleteRecords(source);
+    return Promise.resolve();
+  }
+
+  async getHealthConnection(source: HealthSource): Promise<HealthConnection> {
+    return Promise.resolve(this.health.getConnection(source));
+  }
+
+  async listHealthConnections(): Promise<HealthConnection[]> {
+    return Promise.resolve(this.health.listConnections());
+  }
+
+  async saveHealthConnection(connection: HealthConnection): Promise<HealthConnection> {
+    return Promise.resolve(this.health.saveConnection(connection));
+  }
+
+  async getHealthMergePreferences(): Promise<HealthMergePreferences> {
+    return normalizeHealthMergePreferences((await this.getSettings()).healthMergePreferences);
+  }
+
+  async saveHealthMergePreferences(
+    preferences: HealthMergePreferences,
+  ): Promise<HealthMergePreferences> {
+    const normalized = normalizeHealthMergePreferences(preferences);
+    await this.updateSettings((current) => ({ ...current, healthMergePreferences: normalized }));
+    return normalized;
   }
 
   // --- Multi-device sync ------------------------------------------------------------------

@@ -74,6 +74,7 @@ export const cloneEntry = (entry: DailyEntry): DailyEntry => ({
   ...entry,
   metrics: { ...entry.metrics },
   suggestedMetrics: entry.suggestedMetrics ? { ...entry.suggestedMetrics } : undefined,
+  ...(entry.healthSuggestions ? { healthSuggestions: { ...entry.healthSuggestions } } : {}),
   principleChecks: { ...entry.principleChecks },
 });
 

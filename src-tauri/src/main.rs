@@ -74,6 +74,7 @@ fn main() {
             vault::vault_delete_secret,
             oauth_loopback::oauth_loopback_start,
             oauth_loopback::oauth_loopback_wait,
+            oauth_loopback::oauth_loopback_cancel,
             provider_http::provider_http_request,
             desktop_shell::desktop_set_run_in_tray,
             desktop_shell::desktop_set_exit_handshake,

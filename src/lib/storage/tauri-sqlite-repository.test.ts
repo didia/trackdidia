@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 // SAFETY: every repository built here is backed by an isolated `:memory:` SQLite database via
 // `createNodeSqliteDatabase`. Never point `TauriSqliteRepository` at a real connection string or
 // an app-data path from a test.
@@ -253,4 +253,82 @@ describe("work profile initialization", () => {
     await personal.relocateDimancheNotesOnce();
     expect((await personal.getSettings()).dimancheNotesRelocatedAt).not.toBe("");
   });
+});
+
+describe("TauriSqliteRepository health reads", () => {
+  const healthRow = (date: string, steps: number) => ({
+    source: "oura" as const,
+    date,
+    sleepMinutes: null,
+    sleepStart: null,
+    sleepEnd: null,
+    sleepStages: null,
+    sleepEfficiency: null,
+    sleepScore: null,
+    readinessScore: null,
+    hrvMs: null,
+    restingHeartRate: null,
+    steps,
+    activeCalories: null,
+    totalCalories: null,
+    sourceUpdatedAt: null,
+    fetchedAt: "2026-12-02T08:00:00.000Z",
+  });
+
+  it("never lets a range read observe a batch that later rolls back", async () => {
+    // An earlier test in this file may have left fake timers on; this one needs a real clock.
+    vi.useRealTimers();
+    const database = createNodeSqliteDatabase();
+    const repository = new TauriSqliteRepository("sqlite::memory:", async () => database);
+
+    const originalExecute = database.execute.bind(database);
+    let inserts = 0;
+    let firstInsertDone!: () => void;
+    const firstInsert = new Promise<void>((resolve) => {
+      firstInsertDone = resolve;
+    });
+    let failSecondInsert!: () => void;
+    const secondInsertGate = new Promise<void>((resolve) => {
+      failSecondInsert = resolve;
+    });
+    database.execute = async (sql, values) => {
+      if (sql.includes("INSERT INTO health_daily_records")) {
+        inserts += 1;
+        if (inserts === 2) {
+          await secondInsertGate;
+          throw new Error("disk full");
+        }
+        const result = await originalExecute(sql, values);
+        firstInsertDone();
+        return result;
+      }
+      return originalExecute(sql, values);
+    };
+
+    // Installed before `initialize` so the repository's own bindings see the wrapped `execute`.
+    await repository.initialize();
+    const write = repository.upsertHealthDailyRecords([
+      healthRow("2026-12-01", 1),
+      healthRow("2026-12-02", 2),
+    ]);
+    const writeOutcome = write.then(
+      () => "ok",
+      (error: Error) => error.message,
+    );
+    await firstInsert;
+    // The first row is inserted inside the open transaction; the read must wait for the outcome.
+    let readSettled = false;
+    const read = repository
+      .listHealthDailyRecords({ from: "2026-12-01", to: "2026-12-31" })
+      .finally(() => {
+        readSettled = true;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(readSettled).toBe(false);
+
+    failSecondInsert();
+    await expect(writeOutcome).resolves.toBe("disk full");
+    await expect(read).resolves.toEqual([]);
+    // Migrations run in `initialize`; allow for a loaded machine.
+  }, 30_000);
 });

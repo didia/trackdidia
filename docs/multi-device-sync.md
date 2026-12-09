@@ -57,6 +57,10 @@ bundle, never applied from one, and a registry/privacy test fails if one is clas
 | `syncGtdFolderDir` | `""` | The shared GTD folder. |
 | `syncDeviceName` | `"Cet ordinateur"` | How this laptop is named to its peers (at most 100 characters). Give each laptop a different name. |
 
+Health data (Oura / Google Health) is deliberately **not** synced: `health_daily_records`,
+`health_connections` and the `healthMergePreferences` setting are device-local, and each laptop
+fetches from the providers itself. See [health-sources.md](health-sources.md).
+
 The **personal** folder is the existing `backupDestinationDir` (the backup folder): the personal
 bundles go beside `backups/` in `{backupDestinationDir}/sync/` (`sync-dev/` in development). No
 setting remembers the last error or the last sync time: both are derived from the engine's reports

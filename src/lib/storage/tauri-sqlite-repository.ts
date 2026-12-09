@@ -34,6 +34,13 @@ import type {
   CalendarSyncLink,
   CalendarSyncSettings,
 } from "../../domain/calendar-sync";
+import type {
+  HealthConnection,
+  HealthDailyRecord,
+  HealthMergePreferences,
+  HealthSource,
+} from "../../domain/health";
+import { normalizeHealthDailyRecords, normalizeHealthMergePreferences } from "../../domain/health";
 import {
   buildAnnualGoalSnapshots,
   cloneAnnualGoal,
@@ -137,6 +144,7 @@ import {
 } from "../gtd/scheduled";
 import { applyScheduleChange } from "../gtd/schedule";
 import { decorateDailyEntries } from "./decorate-entries";
+import { loadHealthDays } from "./health-days";
 import { cloneProject, cloneTask, createEntityId, nowIso } from "../gtd/shared";
 import { addDays, toLocalDateString } from "../date";
 import {
@@ -169,6 +177,7 @@ import {
 } from "../recurring/engine";
 import { buildDailyRelationshipDrawPlan } from "../relationship-draws";
 import { CalendarSyncSqliteStore } from "./calendar-sync-sqlite-store";
+import { HealthSqliteStore } from "./health-sqlite-store";
 import { applyChangeSet, prepareApply, type SyncSettingsAccess } from "../sync/apply-bundle";
 import {
   type SyncBackfillContinueOptions,
@@ -267,6 +276,7 @@ export class TauriSqliteRepository implements AppRepository {
   private financeStore: FinanceSqliteStore | null = null;
   private readonly writeQueue = new DbSerialQueue();
   private calendarSyncStore: CalendarSyncSqliteStore | null = null;
+  private healthStore: HealthSqliteStore | null = null;
   /**
    * Whether multi-device change capture is installed on this database. Loaded in `initialize()`
    * and flipped by `enableSyncCapture`. While false, no write path runs any sync query.
@@ -300,6 +310,13 @@ export class TauriSqliteRepository implements AppRepository {
       this.calendarSyncStore = new CalendarSyncSqliteStore(() => this.getDb());
     }
     return this.calendarSyncStore;
+  }
+
+  private getHealthStore(): HealthSqliteStore {
+    if (!this.healthStore) {
+      this.healthStore = new HealthSqliteStore(() => this.getDb());
+    }
+    return this.healthStore;
   }
 
   private getFinanceStore(): FinanceSqliteStore {
@@ -2634,12 +2651,21 @@ export class TauriSqliteRepository implements AppRepository {
     if (entries.length === 0) {
       return [];
     }
-    const [tasks, events, sessions] = await Promise.all([
+    const [tasks, events, sessions, healthDays] = await Promise.all([
       this.getAllTasks(),
       this.getAllEvents(),
       this.getAllPomodoroSessions(),
+      loadHealthDays(
+        {
+          // Read like the other decoration sources, outside the writer queue: these values are
+          // display-only suggestions, and a daily read must not wait behind a queued write.
+          listHealthDailyRecords: (range) => this.getHealthStore().listRecords(range),
+          getHealthMergePreferences: () => this.getHealthMergePreferences(),
+        },
+        entries.map((entry) => entry.date),
+      ),
     ]);
-    return decorateDailyEntries(entries, { tasks, events, sessions });
+    return decorateDailyEntries(entries, { tasks, events, sessions, healthDays });
   }
 
   private async getAllTasks(): Promise<Task[]> {
@@ -3351,6 +3377,54 @@ export class TauriSqliteRepository implements AppRepository {
 
   async clearCalendarSyncLinks(): Promise<void> {
     await this.writeExclusive(() => this.getCalendarSyncStore().clearLinks());
+  }
+
+  async listHealthDailyRecords(range: {
+    from: string;
+    to: string;
+    source?: HealthSource;
+  }): Promise<HealthDailyRecord[]> {
+    // Through the writer queue (not just `writeExclusive`, which also flushes capture marks): the
+    // native adapter shares one connection, so an unqueued read could observe the half-applied
+    // rows of an open batch transaction that later rolls back.
+    // `runBehindWriters`: waiting out a slow but healthy write (import, backup) is not a deadlock.
+    const snapshot = { ...range };
+    return this.writeQueue.runBehindWriters(() => this.getHealthStore().listRecords(snapshot));
+  }
+
+  async upsertHealthDailyRecords(records: readonly HealthDailyRecord[]): Promise<void> {
+    // Validate before queueing so a bad batch rejects without touching the writer slot, and keep
+    // the normalized copies: the queued writer must not re-read the caller's (mutable) array.
+    const snapshot = normalizeHealthDailyRecords(records);
+    await this.writeTransaction(() => this.getHealthStore().upsertRecords(snapshot));
+  }
+
+  async deleteHealthDailyRecords(source: HealthSource): Promise<void> {
+    await this.writeExclusive(() => this.getHealthStore().deleteRecords(source));
+  }
+
+  async getHealthConnection(source: HealthSource): Promise<HealthConnection> {
+    return this.getHealthStore().getConnection(source);
+  }
+
+  async listHealthConnections(): Promise<HealthConnection[]> {
+    return this.getHealthStore().listConnections();
+  }
+
+  async saveHealthConnection(connection: HealthConnection): Promise<HealthConnection> {
+    return this.writeExclusive(() => this.getHealthStore().saveConnection(connection));
+  }
+
+  async getHealthMergePreferences(): Promise<HealthMergePreferences> {
+    return normalizeHealthMergePreferences((await this.getSettings()).healthMergePreferences);
+  }
+
+  async saveHealthMergePreferences(
+    preferences: HealthMergePreferences,
+  ): Promise<HealthMergePreferences> {
+    const normalized = normalizeHealthMergePreferences(preferences);
+    await this.updateSettings((current) => ({ ...current, healthMergePreferences: normalized }));
+    return normalized;
   }
 
   // --- Multi-device sync (foundation: identity and status only) -------------------------

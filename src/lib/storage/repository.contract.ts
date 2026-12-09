@@ -4,6 +4,11 @@ import { gtdAcceptEffectFromProposal } from "../ai/proposals/accept-effect";
 import { afterEach, vi } from "vitest";
 import { defaultCalendarSyncSettings } from "../../domain/calendar-sync";
 import { createEmptyDailyEntry, defaultAppSettings } from "../../domain/daily-entry";
+import {
+  defaultHealthMergePreferences,
+  type HealthDailyRecord,
+  type HealthSource,
+} from "../../domain/health";
 import { buildCalendarSyncSignatureForTask } from "../calendar/eligibility";
 import type {
   FinanceAccount,
@@ -20,6 +25,7 @@ import { getTodayDate } from "../date";
 import { addDays } from "../date";
 import { loadVerseCatalog } from "../pastor/verse-catalog";
 import type { AppRepository } from "./repository";
+import { loadDecoratedWeekEntries } from "./week-entries";
 
 /**
  * Implementation-agnostic behavioral spec for any `AppRepository`. Run this against every
@@ -33,6 +39,382 @@ import type { AppRepository } from "./repository";
  */
 export const describeRepositoryContract = (name: string, factory: () => Promise<AppRepository>) => {
   describe(name, () => {
+    describe("health sources", () => {
+      const row = (
+        source: HealthSource,
+        date: string,
+        overrides: Partial<HealthDailyRecord> = {},
+      ): HealthDailyRecord => ({
+        source,
+        date,
+        sleepMinutes: null,
+        sleepStart: null,
+        sleepEnd: null,
+        sleepStages: null,
+        sleepEfficiency: null,
+        sleepScore: null,
+        readinessScore: null,
+        hrvMs: null,
+        restingHeartRate: null,
+        steps: null,
+        activeCalories: null,
+        totalCalories: null,
+        sourceUpdatedAt: null,
+        fetchedAt: "2026-12-02T08:00:00.000Z",
+        ...overrides,
+      });
+      const range = { from: "2026-12-01", to: "2026-12-31" };
+
+      it("round-trips every field, including stages and nulls", async () => {
+        const repository = await factory();
+        const full = row("oura", "2026-12-01", {
+          sleepMinutes: 421.5,
+          sleepStart: "2026-11-30T23:05:00.000Z",
+          sleepEnd: "2026-12-01T06:50:00.000Z",
+          sleepStages: { deepMin: 80, remMin: 95, lightMin: 220, awakeMin: 26.5 },
+          sleepEfficiency: 91,
+          sleepScore: 82,
+          readinessScore: 77,
+          hrvMs: 54.2,
+          restingHeartRate: 52,
+          steps: 9123,
+          activeCalories: 610,
+          totalCalories: 2480,
+          sourceUpdatedAt: "2026-12-01T07:00:00.000Z",
+        });
+        const sparse = row("google_health", "2026-12-01", { steps: 0 });
+        await repository.upsertHealthDailyRecords([sparse, full]);
+
+        await expect(repository.listHealthDailyRecords(range)).resolves.toEqual([sparse, full]);
+      });
+
+      it("lists by inclusive date range, ordered by date then source, optionally by source", async () => {
+        const repository = await factory();
+        await repository.upsertHealthDailyRecords([
+          row("oura", "2026-12-03", { steps: 3 }),
+          row("google_health", "2026-12-01", { steps: 1 }),
+          row("oura", "2026-12-01", { steps: 2 }),
+          row("oura", "2026-11-30", { steps: 9 }),
+          row("oura", "2027-01-01", { steps: 9 }),
+        ]);
+
+        const all = await repository.listHealthDailyRecords(range);
+        expect(all.map((r) => `${r.date}/${r.source}`)).toEqual([
+          "2026-12-01/google_health",
+          "2026-12-01/oura",
+          "2026-12-03/oura",
+        ]);
+        const oura = await repository.listHealthDailyRecords({ ...range, source: "oura" });
+        expect(oura.map((r) => r.date)).toEqual(["2026-12-01", "2026-12-03"]);
+        await expect(
+          repository.listHealthDailyRecords({ from: "2026-12-01", to: "2026-12-01" }),
+        ).resolves.toHaveLength(2);
+      });
+
+      it("upserts idempotently, newer fetchedAt replaces and an older one is ignored", async () => {
+        const repository = await factory();
+        const first = row("oura", "2026-12-01", { steps: 100 });
+        await repository.upsertHealthDailyRecords([first]);
+        await repository.upsertHealthDailyRecords([first]);
+        await expect(repository.listHealthDailyRecords(range)).resolves.toEqual([first]);
+
+        const newer = row("oura", "2026-12-01", {
+          steps: 200,
+          fetchedAt: "2026-12-02T09:00:00.000Z",
+        });
+        await repository.upsertHealthDailyRecords([newer]);
+        const older = row("oura", "2026-12-01", {
+          steps: 50,
+          fetchedAt: "2026-12-02T07:00:00.000Z",
+        });
+        await repository.upsertHealthDailyRecords([older]);
+
+        const stored = await repository.listHealthDailyRecords(range);
+        expect(stored).toEqual([newer]);
+      });
+
+      it("replaces the whole row, clearing a metric the provider no longer reports", async () => {
+        const repository = await factory();
+        await repository.upsertHealthDailyRecords([
+          row("oura", "2026-12-01", { steps: 100, hrvMs: 40 }),
+        ]);
+        await repository.upsertHealthDailyRecords([
+          row("oura", "2026-12-01", { steps: 120, fetchedAt: "2026-12-02T09:00:00.000Z" }),
+        ]);
+        const [stored] = await repository.listHealthDailyRecords(range);
+        expect(stored.steps).toBe(120);
+        expect(stored.hrvMs).toBeNull();
+      });
+
+      it("canonicalizes fetchedAt and rejects a whole invalid batch without writing", async () => {
+        const repository = await factory();
+        await repository.upsertHealthDailyRecords([
+          row("oura", "2026-12-01", { fetchedAt: "2026-12-02T09:00:00+01:00" }),
+        ]);
+        const [stored] = await repository.listHealthDailyRecords(range);
+        expect(stored.fetchedAt).toBe("2026-12-02T08:00:00.000Z");
+
+        await expect(
+          repository.upsertHealthDailyRecords([
+            row("oura", "2026-12-05", { steps: 1 }),
+            row("oura", "2026-13-40"),
+          ]),
+        ).rejects.toThrow(/date/);
+        await expect(
+          repository.upsertHealthDailyRecords([row("fitbit" as never, "2026-12-06")]),
+        ).rejects.toThrow(/source/);
+        const after = await repository.listHealthDailyRecords(range);
+        expect(after.map((r) => r.date)).toEqual(["2026-12-01"]);
+      });
+
+      it("rejects an ambiguous or impossible fetchedAt without overwriting a valid snapshot", async () => {
+        const repository = await factory();
+        const valid = row("oura", "2026-12-01", { steps: 100, fetchedAt: "2026-03-01T12:00:00Z" });
+        await repository.upsertHealthDailyRecords([valid]);
+        for (const fetchedAt of ["2026-02-30T12:00:00Z", "2026-12-02T08:00:00"]) {
+          await expect(
+            repository.upsertHealthDailyRecords([
+              row("oura", "2026-12-01", { steps: 999, fetchedAt }),
+            ]),
+          ).rejects.toThrow(/fetchedAt/);
+        }
+        const [stored] = await repository.listHealthDailyRecords(range);
+        expect(stored.steps).toBe(100);
+        expect(stored.fetchedAt).toBe("2026-03-01T12:00:00.000Z");
+      });
+
+      it("stores an unusable sleep period as no timing", async () => {
+        const repository = await factory();
+        await repository.upsertHealthDailyRecords([
+          row("google_health", "2026-12-01", {
+            sleepMinutes: 400,
+            sleepStart: "not-a-timestamp",
+            sleepEnd: "2026-12-01T06:30:00Z",
+          }),
+          row("oura", "2026-12-01", {
+            sleepStart: "2026-12-01T06:30:00Z",
+            sleepEnd: "2026-11-30T23:00:00Z",
+          }),
+        ]);
+        const stored = await repository.listHealthDailyRecords(range);
+        expect(stored.map((r) => [r.sleepStart, r.sleepEnd])).toEqual([
+          [null, null],
+          [null, null],
+        ]);
+        expect(stored[0].sleepMinutes).toBe(400);
+      });
+
+      it("keeps a submitted batch even when the caller reuses its array before it lands", async () => {
+        const repository = await factory();
+        const batch = [row("oura", "2026-12-01", { steps: 7 })];
+        const pending = repository.upsertHealthDailyRecords(batch);
+        batch.length = 0;
+        await pending;
+        const mutable = [row("oura", "2026-12-02", { steps: 8 })];
+        const second = repository.upsertHealthDailyRecords(mutable);
+        mutable[0].steps = 9999;
+        await second;
+        const stored = await repository.listHealthDailyRecords(range);
+        expect(stored.map((r) => [r.date, r.steps])).toEqual([
+          ["2026-12-01", 7],
+          ["2026-12-02", 8],
+        ]);
+      });
+
+      it("writes nothing from a sparse batch", async () => {
+        const repository = await factory();
+        const batch = [row("oura", "2026-12-01")];
+        batch.length = 2;
+        await expect(repository.upsertHealthDailyRecords(batch)).rejects.toThrow(/Missing/);
+        await expect(repository.listHealthDailyRecords(range)).resolves.toEqual([]);
+      });
+
+      it("deletes only the records of the given source", async () => {
+        const repository = await factory();
+        await repository.upsertHealthDailyRecords([
+          row("oura", "2026-12-01"),
+          row("oura", "2026-12-02"),
+          row("google_health", "2026-12-01"),
+        ]);
+        await repository.deleteHealthDailyRecords("oura");
+        const left = await repository.listHealthDailyRecords(range);
+        expect(left.map((r) => r.source)).toEqual(["google_health"]);
+        await repository.deleteHealthDailyRecords("oura");
+      });
+
+      it("returns default connections for both sources until saved, then persists them", async () => {
+        const repository = await factory();
+        const initial = await repository.listHealthConnections();
+        expect(initial.map((c) => c.source)).toEqual(["oura", "google_health"]);
+        expect(
+          initial.every((c) => !c.enabled && !c.connected && c.lastSyncStatus === "never"),
+        ).toBe(true);
+        await expect(repository.getHealthConnection("oura")).resolves.toEqual(initial[0]);
+
+        const saved = await repository.saveHealthConnection({
+          source: "google_health",
+          enabled: true,
+          connected: true,
+          accountLabel: "me@example.com",
+          connectedAt: "2026-12-01T10:00:00.000Z",
+          lastSyncAt: "2026-12-02T08:00:00.000Z",
+          lastSyncStatus: "error",
+          lastError: "token expired",
+          needsReconnect: true,
+          updatedAt: "2026-12-02T08:00:00.000Z",
+        });
+        await expect(repository.getHealthConnection("google_health")).resolves.toEqual(saved);
+        const [oura, google] = await repository.listHealthConnections();
+        expect(oura.connected).toBe(false);
+        expect(google).toEqual(saved);
+        expect(google.needsReconnect).toBe(true);
+
+        await repository.saveHealthConnection({ ...saved, enabled: false, lastError: null });
+        await expect(repository.getHealthConnection("google_health")).resolves.toMatchObject({
+          enabled: false,
+          lastError: null,
+        });
+      });
+
+      it("keeps connection state when records are deleted", async () => {
+        const repository = await factory();
+        await repository.saveHealthConnection({
+          ...(await repository.getHealthConnection("oura")),
+          connected: true,
+          updatedAt: "2026-12-02T08:00:00.000Z",
+        });
+        await repository.deleteHealthDailyRecords("oura");
+        await expect(repository.getHealthConnection("oura")).resolves.toMatchObject({
+          connected: true,
+        });
+      });
+
+      it("returns default merge preferences and persists normalized ones", async () => {
+        const repository = await factory();
+        await expect(repository.getHealthMergePreferences()).resolves.toEqual(
+          defaultHealthMergePreferences(),
+        );
+        const saved = await repository.saveHealthMergePreferences({
+          ...defaultHealthMergePreferences(),
+          steps: ["oura", "fitbit" as never, "oura"],
+        });
+        expect(saved.steps).toEqual(["oura", "google_health"]);
+        await expect(repository.getHealthMergePreferences()).resolves.toEqual(saved);
+        await expect(repository.getSettings()).resolves.toMatchObject({
+          healthMergePreferences: saved,
+        });
+      });
+    });
+
+    describe("health suggestions on daily reads", () => {
+      const record = (
+        source: HealthSource,
+        date: string,
+        overrides: Partial<HealthDailyRecord>,
+      ): HealthDailyRecord => ({
+        source,
+        date,
+        sleepMinutes: null,
+        sleepStart: null,
+        sleepEnd: null,
+        sleepStages: null,
+        sleepEfficiency: null,
+        sleepScore: null,
+        readinessScore: null,
+        hrvMs: null,
+        restingHeartRate: null,
+        steps: null,
+        activeCalories: null,
+        totalCalories: null,
+        sourceUpdatedAt: null,
+        fetchedAt: "2026-04-20T08:00:00.000Z",
+        ...overrides,
+      });
+
+      it("decorates every daily read without storing the values", async () => {
+        const repository = await factory();
+        const date = "2026-04-14";
+        const entry = createEmptyDailyEntry(date);
+        entry.metrics.qualiteSommeil = 55;
+        await repository.saveDailyEntry(entry);
+        await repository.upsertHealthDailyRecords([
+          record("oura", date, { steps: 4000, sleepScore: 82 }),
+          record("google_health", date, { steps: 9000, totalCalories: 2900.4 }),
+        ]);
+
+        const reads = [
+          await repository.getDailyEntry(date),
+          (await repository.listDailyEntries(5))[0],
+          (await repository.listDailyEntriesOnOrBefore(date, 5))[0],
+          (await repository.listDailyEntriesInRange(date, date))[0],
+        ];
+        for (const read of reads) {
+          expect(read?.suggestedMetrics).toMatchObject({
+            marche: 9000,
+            depenseCalorique: 2900,
+            qualiteSommeil: 82,
+          });
+          expect(read?.healthSuggestions?.marche).toEqual({
+            source: "google_health",
+            disagreement: true,
+          });
+          expect(read?.metrics).toMatchObject({ marche: null, qualiteSommeil: 55 });
+        }
+
+        await repository.deleteHealthDailyRecords("oura");
+        await repository.deleteHealthDailyRecords("google_health");
+        const after = await repository.getDailyEntry(date);
+        expect(after?.healthSuggestions).toBeUndefined();
+        expect(after?.suggestedMetrics?.marche).toBeUndefined();
+      });
+
+      it("follows the saved merge preferences", async () => {
+        const repository = await factory();
+        const date = "2026-04-14";
+        await repository.saveDailyEntry(createEmptyDailyEntry(date));
+        await repository.upsertHealthDailyRecords([
+          record("oura", date, { steps: 4000 }),
+          record("google_health", date, { steps: 9000 }),
+        ]);
+        await repository.saveHealthMergePreferences({
+          ...defaultHealthMergePreferences(),
+          steps: ["oura", "google_health"],
+        });
+
+        const read = await repository.getDailyEntry(date);
+        expect(read?.suggestedMetrics?.marche).toBe(4000);
+        expect(read?.healthSuggestions?.marche?.source).toBe("oura");
+      });
+
+      it("feeds the Sunday-Saturday weekly aggregates, including days with no entry", async () => {
+        const repository = await factory();
+        // 2026-04-12 is a Sunday: the 11th and the 19th fall outside its week.
+        await repository.upsertHealthDailyRecords([
+          record("google_health", "2026-04-11", { totalCalories: 9000 }),
+          record("google_health", "2026-04-12", { totalCalories: 2100 }),
+          record("google_health", "2026-04-18", { totalCalories: 2800 }),
+          record("google_health", "2026-04-19", { totalCalories: 9000 }),
+        ]);
+
+        const summary = await repository.computeWeeklyReviewSummary("2026-04-12");
+        expect(summary.days.map((day) => day.calorieExpenditure)).toEqual([
+          2100, 0, 0, 0, 0, 0, 2800,
+        ]);
+        expect(summary.calorieAverage).toBeCloseTo(4900 / 7);
+
+        const week = await loadDecoratedWeekEntries(repository, "2026-04-12");
+        expect(week.map((day) => day.suggestedMetrics?.depenseCalorique ?? null)).toEqual([
+          2100,
+          null,
+          null,
+          null,
+          null,
+          null,
+          2800,
+        ]);
+      });
+    });
+
     describe("core", () => {
       afterEach(() => {
         vi.useRealTimers();

@@ -835,6 +835,25 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     references: [{ column: "task_id", table: "gtd_tasks", kind: "soft" }],
     notes: "Mirror of one machine's external calendar; event ids are meaningless elsewhere.",
   },
+  {
+    table: "health_daily_records",
+    domain: "device",
+    mergeClass: "device-local",
+    primaryKey: ["source", "date"],
+    naturalKeys: noKeys,
+    references: noRefs,
+    notes:
+      "Normalized Oura / Google Health daily metrics (sensitive health data). Each laptop fetches them from the providers itself; never published.",
+  },
+  {
+    table: "health_connections",
+    domain: "device",
+    mergeClass: "device-local",
+    primaryKey: ["source"],
+    naturalKeys: noKeys,
+    references: noRefs,
+    notes: "Per-source connection state of this machine (no tokens).",
+  },
   ...[
     { table: "email_triage_accounts", primaryKey: ["id"] },
     { table: "email_triage_aliases", primaryKey: ["id"] },
@@ -1116,6 +1135,8 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   profileDecisionMadeAt: device,
   syncGtdFolderDir: device,
   syncDeviceName: device,
+  // Health data is device-local (each laptop fetches from the providers itself), so is its precedence.
+  healthMergePreferences: device,
 
   // Personal: AI preferences, pulse/pastor settings, relationship draws, one-time markers.
   aiEnabled: lww("personal"),

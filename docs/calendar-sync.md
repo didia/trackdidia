@@ -289,8 +289,49 @@ Google token endpoint, with a calendar-scoped authorization URL
 account's email address, so `email` is requested alongside it purely to identify
 the connected account (`GoogleCalendarApiClient.getAccountProfile`). The refresh
 token is stored in the OS vault under the fixed `calendar_credentials` kind
-(`src-tauri/src/vault.rs` `resolve_key`; there is only ever one connected account,
+(`src-tauri/src/vault.rs` `resolve_key`, which also resolves the health-source kinds
+`oura_client`, `oura_tokens`, `google_health_client` and `google_health_credentials`, see
+[health-sources.md](health-sources.md); there is only ever one connected calendar account,
 so no `accountId` is needed). The access token stays in memory only (`src/lib/calendar/session.ts`).
+
+**Loopback authorization helper.** The browser step (state, optional PKCE, listener,
+system browser, callback validation) lives in
+`src/lib/oauth/loopback-authorization.ts` (`runLoopbackAuthorization`), shared with
+future OAuth providers. Calendar sync calls it with the default options: a random
+free port on `http://127.0.0.1:{port}/oauth/callback` (Google's installed-app flow) and
+PKCE on. Providers that only accept a pre-registered exact redirect URI pass
+`fixedPort: OAUTH_FIXED_PORT` (47822) and `redirectHost: "localhost"`, i.e.
+`OAUTH_LOCALHOST_REDIRECT_URI` (`http://localhost:47822/oauth/callback`), and may turn
+PKCE off. The helper returns `{ code, redirectUri, codeVerifier? }`; token exchange stays
+with the caller. Failures are a typed `LoopbackAuthorizationError` whose `code` is one of
+`browser_preview` (not the desktop shell), `oauth_loopback_busy`,
+`oauth_loopback_port_in_use`, `oauth_loopback_invalid_host`/`_invalid_port`,
+`oauth_loopback_timeout`, `access_denied`, `oauth_provider_error`, `oauth_state_mismatch`
+and `oauth_loopback_failed`. Calendar sync keeps mapping everything except
+`access_denied` and `oauth_state_mismatch` to `connect_failed`.
+
+The native commands (`src-tauri/src/oauth_loopback.rs`) are bound to a per-start session id.
+`oauth_loopback_start(expectedState, fixedPort?, redirectHost?)` defaults to the previous
+behavior and returns `{ sessionId, port, redirectUri }`; `oauth_loopback_wait(sessionId,
+timeoutMs)` and `oauth_loopback_cancel(sessionId)` act only on that session. The session id is
+internal to `runLoopbackAuthorization` (its public signature and the exported constants are
+unchanged). `redirectHost` accepts only `"localhost"` or `"127.0.0.1"`. With `"localhost"` it
+binds `127.0.0.1` and, when IPv6 loopback exists, `[::1]` on the same port (browsers resolve
+`localhost` to either) and the returned `redirectUri` uses `localhost`. A port that is already
+taken fails with the stable code `oauth_loopback_port_in_use`. Only loopback peers are served,
+and only a `GET /oauth/callback` that presents the **current `state`** completes a session:
+anything else (favicon, preconnects, or a callback with a different or missing `state`, such
+as a consent tab from an earlier attempt hitting the same fixed port) receives an error page
+and the session keeps waiting. The request line is read until complete (under a byte limit and
+a short connection deadline), so a callback split across TCP reads still works. In TypeScript
+`state` is verified before any provider `error`, so a stale provider denial is never reported
+as the current attempt's denial.
+
+A wait that times out, and `oauth_loopback_cancel` (called by the helper when the browser cannot
+be opened), return only after the session's worker has dropped its sockets, so an immediate
+restart never reports `oauth_loopback_port_in_use` against its own listener. A wait whose
+session was replaced or already consumed fails with `oauth_loopback_superseded` (mapped to
+`oauth_loopback_failed`) and can neither take the replacement's callback nor cancel its worker.
 
 **Loopback collision.** `oauth_loopback.rs` holds exactly one global loopback
 session: starting a new OAuth flow silently cancels any pending one, so a second
@@ -298,7 +339,10 @@ connect started while one is pending would cancel the first.
 `src/lib/oauth-loopback-guard.ts` is the TypeScript-side mutex: the first flow
 acquires the lease and holds it until it releases (success, failure, or timeout);
 a second is rejected up front with a clear French error
-(`oauth_loopback_busy`) instead of silently losing its callback.
+(`oauth_loopback_busy`) instead of silently losing its callback. The lease owners are
+`calendar_sync`, `oura` and `google_health`. Calendar sync acquires the lease itself and
+passes it to the helper so it is held through the whole commit; other callers let the
+helper acquire and release it.
 
 ## Settings card
 

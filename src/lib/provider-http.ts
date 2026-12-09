@@ -12,6 +12,8 @@ export interface ProviderHttpRequest {
 export interface ProviderHttpResponse {
   status: number;
   body: string;
+  /** Integer seconds from a numeric `Retry-After` response header, when the host exposes it. */
+  retryAfterSeconds?: number | null;
 }
 
 export class ProviderHttpError extends Error {

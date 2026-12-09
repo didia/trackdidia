@@ -49,8 +49,8 @@ The Today screen is the daily control center. It:
 - shows the GTD-derived start/added/completed/remaining counts;
 - warns when the app is using temporary browser storage.
 
-The daily entry shown here is decorated once by the repository read with GTD and
-Pomodoro suggestions (see [architecture](architecture.md#daily-entry-decoration)).
+The daily entry shown here is decorated once by the repository read with GTD, Pomodoro and
+health suggestions (see [architecture](architecture.md#daily-entry-decoration)).
 
 ## Morning routine (`/routine-matin`)
 
@@ -99,7 +99,8 @@ The card shows only what is still missing for yesterday:
 
 - manual metrics where `resolveMetricValue` is `null` (`findMissingMetricKeys`);
   auto-suggested metrics (`tachesDebut/Fin/Ajoutes/Realises`, `pomodoris`) are
-  never "missing" since they always resolve from `suggestedMetrics`;
+  never "missing" since they always resolve from `suggestedMetrics`, and neither is
+  a metric that has a [health suggestion](health-sources.md#daily-entry-integration);
 - principles still `null` (`findUnansweredPrincipleKeys`); an explicit `false` is
   a real answer and is not re-asked;
 - the night reflection, if empty.
@@ -164,9 +165,12 @@ remain editable so the full day can be corrected before closure.
 | `tachesAjoutes` | Tâches ajoutées | count, min 0 |
 | `tachesRealises` | Tâches réalisées | count, min 0 |
 
-The last four metrics and `pomodoris` can be suggested automatically. Explicit
-values are stored in `metrics`; automatic values are attached as
-`suggestedMetrics` during reads and are not stored in `daily_entries`.
+The last four metrics and `pomodoris` can be suggested automatically. With a connected
+health source, `marche`, `depenseCalorique` and `qualiteSommeil` can be suggested too, with
+their source shown under the field (see
+[health sources](health-sources.md#daily-entry-integration)). Explicit values are stored in
+`metrics`; automatic values are attached as `suggestedMetrics` during reads and are not
+stored in `daily_entries`.
 
 Resolution rule:
 

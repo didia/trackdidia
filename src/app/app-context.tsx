@@ -14,6 +14,7 @@ import { FirstRunProfileChoice } from "../components/FirstRunProfileChoice";
 import { BackupOverlapBanner } from "../components/BackupOverlapBanner";
 import { DebugPanel } from "../components/DebugPanel";
 import type { SettingsUpdater } from "../domain/settings";
+import type { HealthSyncSummary } from "../lib/health-sync";
 import type { AppSettings } from "../domain/types";
 import { CoachPulseService } from "../lib/ai/coach-pulse-service";
 import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
@@ -34,6 +35,11 @@ import { useBootstrap } from "./use-bootstrap";
 import { notifyGtdExternalChange } from "./gtd-external-change";
 import { useCalendarSync } from "./use-calendar-sync";
 import { useDesktopShell } from "./use-desktop-shell";
+import {
+  useHealthSync,
+  type HealthSyncState,
+  type TriggerHealthSyncOptions,
+} from "./use-health-sync";
 import { useLlmBridge, type LlmBridgeStatus } from "./use-llm-bridge";
 import { useLocalDayReconciliation } from "./use-local-day-reconciliation";
 import { type MultiDeviceSyncController, useMultiDeviceSync } from "./use-multi-device-sync";
@@ -60,6 +66,19 @@ export interface AppContextValue {
   retryLlmBridge: () => void;
   /** EXPERIMENTAL multi-device sync (manual and automatic; see `docs/multi-device-sync.md`). */
   sync: MultiDeviceSyncController;
+  /** Oura / Google Health sync (device-local; see `docs/health-sources.md#sync`). */
+  healthSyncState: HealthSyncState;
+  /** False in the browser preview, under the in-memory startup fallback and on the work profile. */
+  healthSyncAvailable: boolean;
+  /**
+   * Runs a health sync now (forced by default: bypasses the 30-minute automatic throttle).
+   * Resolves `null` when sync is unavailable (browser preview, startup fallback, work profile).
+   */
+  triggerHealthSync: (options?: TriggerHealthSyncOptions) => Promise<HealthSyncSummary | null>;
+  /** Increments when health records changed; reload mounted health views when it does. */
+  healthRevision: number;
+  /** Call after changing health data outside a sync (connect, disconnect) to reload views. */
+  notifyHealthDataChanged: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -190,6 +209,13 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     onBlocked: setCalendarPeerWarning,
   });
 
+  const health = useHealthSync(repository, {
+    browserPreview,
+    allowStart: !loading && !startupError,
+    enabled: settings.syncProfile === "personal",
+    calendarDay,
+  });
+
   useEffect(() => {
     installDebugInstrumentation();
     logDebug("info", "app.bootstrap", "Demarrage du bootstrap React", {
@@ -239,6 +265,11 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
             llmBridgeStatus,
             retryLlmBridge,
             sync,
+            healthSyncState: health.state,
+            healthSyncAvailable: health.available,
+            triggerHealthSync: health.trigger,
+            healthRevision: health.revision,
+            notifyHealthDataChanged: health.notifyDataChanged,
           }
         : null,
     [
@@ -255,6 +286,11 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
       llmBridgeStatus,
       retryLlmBridge,
       sync,
+      health.state,
+      health.available,
+      health.trigger,
+      health.revision,
+      health.notifyDataChanged,
     ],
   );
 
