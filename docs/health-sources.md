@@ -226,3 +226,120 @@ for tests and the non-persistent browser preview. Secrets and tokens never appea
 `disconnectOura` revokes the access token best-effort (`GET /oauth/revoke?access_token=`),
 wipes `oura_tokens` and keeps `oura_client` unless `forgetClientCredentials` is set; deleting
 local records stays the caller's job (`deleteHealthDailyRecords`).
+## Google Health client
+
+Shipped in `src/lib/google-health/` (client only: no Settings UI, no sync orchestration and no
+Today integration yet; those are later slices). It talks to the **Google Health API**
+(`https://health.googleapis.com/v4`, the Fitbit Web API successor). The retired Fitbit Web API is
+not implemented. All provider HTTP goes through the Rust `provider_http_request` command
+(`src/lib/provider-http.ts`); every function accepts injectable dependencies (HTTP client,
+credential store, clock, backoff sleeper, authorizer) so it is tested without Tauri.
+
+### Setup the user must do
+
+1. In Google Cloud, enable the Google Health API and create an OAuth client of type **Web
+   application** whose only authorized redirect URI is `http://localhost:47822/oauth/callback`.
+   Its client id and **client secret** are entered in Settings (a later slice) and saved with
+   `saveGoogleHealthClientCredentials`.
+2. Before consent, link a Google Health profile in the **Google Health mobile app** with the same
+   Google Account (or migrate the Fitbit account). Google OAuth cannot check this.
+3. The consent screen should be `In production` so refresh tokens persist (a `Testing` consent
+   screen expires refresh tokens after 7 days).
+
+### OAuth
+
+`connectGoogleHealth` runs `runLoopbackAuthorization({ owner: "google_health", fixedPort:
+OAUTH_FIXED_PORT, redirectHost: "localhost", usePkce: true })` (see
+`src/lib/oauth/loopback-authorization.ts`) against
+`https://accounts.google.com/o/oauth2/v2/auth` with `access_type=offline`, `prompt=consent`,
+`state` and a PKCE challenge, then exchanges the code at `https://oauth2.googleapis.com/token`
+**with the client secret** (the shared installed-app helpers carry no secret, so
+`src/lib/google-health/oauth.ts` has its own small token calls). Refresh uses the same endpoint;
+disconnect revokes at `https://oauth2.googleapis.com/revoke`.
+
+Read-only scopes requested:
+
+| Scope | Data |
+|---|---|
+| `https://www.googleapis.com/auth/googlehealth.sleep.readonly` | sleep |
+| `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly` | steps, total calories, active calories |
+| `https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly` | resting heart rate, HRV |
+
+After the exchange, connect calls `users.getIdentity` (`GET /users/me/identity`) and only then
+stores the refresh token. The account label is `Google Health (…<last 4 of healthUserId>)`
+(the API returns no e-mail).
+
+### Endpoints and data types
+
+| `HealthDailyRecord` field | Data type | Call |
+|---|---|---|
+| `sleepMinutes`, `sleepStart`, `sleepEnd`, `sleepStages`, `sleepEfficiency`, `sourceUpdatedAt` | `sleep` | `GET /users/me/dataTypes/sleep/dataPoints:reconcile`, `filter=sleep.interval.civil_end_time >= "<from>" AND … < "<to+1>"`, `pageSize=25` (the cap), following `nextPageToken` |
+| `steps` | `steps` | `POST …/dataPoints:dailyRollUp` (`steps.countSum`), ranges in chunks of 90 days |
+| `totalCalories` | `total-calories` | `POST …/dataPoints:dailyRollUp` (`totalCalories.kcalSum`), chunks of 14 days (the documented cap) |
+| `activeCalories` | `active-energy-burned` | `POST …/dataPoints:dailyRollUp` (`activeEnergyBurned.kcalSum`), chunks of 90 days |
+| `restingHeartRate` | `daily-resting-heart-rate` | `GET …/dataPoints`, `filter=daily_resting_heart_rate.date >= … AND … < …` |
+| `hrvMs` | `daily-heart-rate-variability` | `GET …/dataPoints`, `filter=daily_heart_rate_variability.date …` (`averageHeartRateVariabilityMilliseconds`, RMSSD) |
+
+`sleepScore` and `readinessScore` stay `null` (Google Health has no such score). Raw `heart-rate`
+samples are not fetched because `HealthDailyRecord` has nowhere to put them. The data source family
+is the API default (`all-sources`, reconciled). The kcal field name of the two calorie rollups
+follows the API's `{field}_{aggregation}` naming rule (as in the documented nutrition rollups); the
+reference pages do not print those two value messages, so a response that names it differently
+maps to `null`, not to a wrong number.
+
+### Day attribution
+
+All dates are local calendar `YYYY-MM-DD`; no date comes from slicing a UTC ISO string.
+
+- **Sleep** belongs to the day the session **ends** on: `interval.civilEndTime.date` when present,
+  otherwise the end instant shifted by its recorded `endUtcOffset`, otherwise (last resort) the
+  `timeZone` option (IANA, default the device zone). A session ending at 23:30 local on the 20th is
+  the 20th even though it is the 21st in UTC. Naps (`metadata.mainSleep: false`) are ignored;
+  among several main sessions ending the same day the one with the most sleep wins.
+- **Rollups** use closed-open **civil** ranges (`[from 00:00, to+1 00:00)`) with `windowSizeDays:
+  1`, so Google applies the user's own offsets and DST days; the response's `civilStartTime.date` is
+  the record date. A window with no value (device not worn) yields `null`, never a fake zero.
+- **Daily types** carry their own civil `date`.
+- Stages come from `summary.stagesSummary` (else the sum of the stage intervals); `CLASSIC` logs
+  have no stage breakdown (`null`). Efficiency is `round(minutesAsleep / minutesInSleepPeriod ×
+  100)`. All data types of a day are merged into one record with `source: "google_health"`;
+  `fetchedAt` comes from an injected clock. A day with no metric produces no record.
+
+### Public API (`src/lib/google-health/index.ts`)
+
+`connectGoogleHealth(options?)`, `disconnectGoogleHealth(options?, { forgetClient? })`,
+`fetchGoogleHealthDailyRecords({ from, to, now?, timeZone? }, options?)` →
+`{ records, needsReconnect?, warnings? }`, `describeGoogleHealthError(error)` (French, UI-safe),
+`saveGoogleHealthClientCredentials(client, options?)`, `readGoogleHealthCredentialStatus(options?)`
+(client id, never the secret) and the typed `GoogleHealthError`.
+
+### Error and warning states
+
+| Situation | Surfaces as |
+|---|---|
+| User unticks some scopes | Connect succeeds with the granted subset and returns a typed `partial_scopes` warning (with `missingScopes`); later fetches skip the missing data groups and put a French warning in `warnings` |
+| User ticks none | `GoogleHealthError("no_scopes_granted")`; nothing stored, the new grant is revoked |
+| No Google Health profile | 400 `ACCOUNT_NOT_LINKED` on `getIdentity` (or any data call) → `GoogleHealthError("account_not_linked")` with a message telling the user to sign in to the Google Health mobile app first; at connect nothing is stored and the grant is revoked |
+| Refresh token revoked/expired (`invalid_grant`), no stored token, or a second 401 after a refresh | `fetchGoogleHealthDailyRecords` resolves with `needsReconnect: true` (records fetched so far are returned); never retried in a loop |
+| 401 | one serialized refresh (concurrent callers share it), one retry |
+| 429 / 500 / 502 / 503 / 504 | backoff 1 s, 2 s, 4 s then `rate_limited` / `server_error` |
+| Hanging request | 30 s timeout → `timeout`; transport failure → `network` |
+| 403 on one data group | that group is skipped with a warning; other groups still sync |
+| Consent denied/closed, port busy, another OAuth running, timeout | `access_denied`, `port_in_use`, `oauth_busy`, `authorization_timeout` |
+
+Errors carry only a code, an HTTP status and a short provider error identifier. Response bodies,
+tokens and the client secret are never put in an error, log or `lastError`.
+
+### What is stored where
+
+| Item | Location |
+|---|---|
+| Client id + client secret (JSON) | OS vault kind `google_health_client` (native key `health-google-client`) |
+| Refresh token, granted scopes (JSON) | OS vault kind `google_health_credentials` (native key `health-google-credentials`) |
+| Access token | In-memory only, per credential store, never persisted |
+| Normalized daily numbers | `health_daily_records` (written by the later sync slice) |
+
+The vault entries are device-local like the rest of the health data and are never synced or put in
+SQLite, settings, backups or logs. Disconnect revokes the grant at Google (best effort), deletes the
+refresh token and the cached access token, and keeps the client id/secret unless `forgetClient` is
+set; deleting stored records remains `deleteHealthDailyRecords("google_health")`.

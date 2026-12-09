@@ -1,0 +1,336 @@
+/**
+ * Public Google Health client API for the sync orchestrator and the Settings UI. Every function
+ * takes optional injectable dependencies (`GoogleHealthOptions`) so it is testable without Tauri.
+ */
+import { isHealthLocalDate, type HealthDailyRecord } from "../../domain/health";
+import {
+  LoopbackAuthorizationError,
+  OAUTH_FIXED_PORT,
+  type LoopbackAuthorizationResult,
+} from "../oauth/loopback-authorization";
+import {
+  GOOGLE_HEALTH_ACTIVITY_SCOPE,
+  GOOGLE_HEALTH_METRICS_SCOPE,
+  GOOGLE_HEALTH_REQUESTED_SCOPES,
+  GOOGLE_HEALTH_SLEEP_SCOPE,
+} from "./constants";
+import { fetchGoogleHealthIdentity } from "./api";
+import type { GoogleHealthClientCredentials } from "./credentials";
+import { resolveGoogleHealthDeps, type GoogleHealthDeps, type GoogleHealthOptions } from "./deps";
+import {
+  fromLoopbackError,
+  forbiddenGroupWarning,
+  GoogleHealthError,
+  noUsableScopesWarning,
+  partialScopesWarning,
+  type GoogleHealthWarning,
+} from "./errors";
+import { fetchDailyRollup, fetchDailyType, fetchSleepSessions } from "./fetch-data";
+import {
+  buildGoogleHealthRecords,
+  mapDailyRollup,
+  mapHeartRateVariability,
+  mapRestingHeartRate,
+  mapSleepSessions,
+  type GoogleHealthDayInputs,
+} from "./mappers";
+import {
+  buildGoogleHealthAuthorizationUrl,
+  exchangeGoogleHealthCode,
+  missingRequestedScopes,
+  parseGrantedScopes,
+  revokeGoogleHealthToken,
+} from "./oauth";
+import { clearCachedGoogleHealthAccessToken, setCachedGoogleHealthAccessToken } from "./session";
+
+// ---------------------------------------------------------------------------------------------
+// Client credentials (entered in Settings, kept in the OS vault)
+// ---------------------------------------------------------------------------------------------
+
+export const saveGoogleHealthClientCredentials = async (
+  client: GoogleHealthClientCredentials,
+  options?: GoogleHealthOptions,
+): Promise<void> => {
+  if (!client.clientId.trim() || !client.clientSecret.trim()) {
+    throw new GoogleHealthError("not_configured");
+  }
+  await resolveGoogleHealthDeps(options).store.saveClient(client);
+};
+
+export interface GoogleHealthCredentialStatus {
+  clientConfigured: boolean;
+  /** The OAuth client id (not secret); the client secret is never returned. */
+  clientId: string;
+  hasRefreshToken: boolean;
+  grantedScopes: string[];
+  missingScopes: string[];
+}
+
+export const readGoogleHealthCredentialStatus = async (
+  options?: GoogleHealthOptions,
+): Promise<GoogleHealthCredentialStatus> => {
+  const { store } = resolveGoogleHealthDeps(options);
+  const [client, tokens] = await Promise.all([store.loadClient(), store.loadTokens()]);
+  const grantedScopes = tokens ? parseGrantedScopes(tokens.scopes.join(" ")) : [];
+  return {
+    clientConfigured: client !== null,
+    clientId: client?.clientId ?? "",
+    hasRefreshToken: tokens !== null,
+    grantedScopes,
+    missingScopes: tokens ? missingRequestedScopes(grantedScopes) : [],
+  };
+};
+
+// ---------------------------------------------------------------------------------------------
+// Connect / disconnect
+// ---------------------------------------------------------------------------------------------
+
+export interface GoogleHealthConnectResult {
+  accountLabel: string;
+  healthUserId: string | null;
+  connectedAt: string;
+  grantedScopes: string[];
+  missingScopes: string[];
+  warnings: GoogleHealthWarning[];
+}
+
+const accountLabelFor = (healthUserId: string | null): string =>
+  healthUserId ? `Google Health (…${healthUserId.slice(-4)})` : "Google Health";
+
+/**
+ * Runs the consent flow (browser + fixed-port loopback `http://localhost:47822/oauth/callback`,
+ * PKCE, `access_type=offline`, `prompt=consent`), exchanges the code with the client secret,
+ * checks the granted scopes, verifies the account with `users.getIdentity`, and only then stores
+ * the refresh token in the vault. On a partial grant it connects with the usable subset and
+ * returns a `partial_scopes` warning; on zero granted scopes or `ACCOUNT_NOT_LINKED` it throws
+ * and stores nothing (the new grant is revoked at Google).
+ */
+export const connectGoogleHealth = async (
+  options?: GoogleHealthOptions,
+): Promise<GoogleHealthConnectResult> => {
+  const deps = resolveGoogleHealthDeps(options);
+  const client = await deps.store.loadClient();
+  if (!client) {
+    throw new GoogleHealthError("not_configured");
+  }
+
+  let authorization: LoopbackAuthorizationResult;
+  try {
+    authorization = await deps.authorize({
+      owner: "google_health",
+      fixedPort: OAUTH_FIXED_PORT,
+      redirectHost: "localhost",
+      usePkce: true,
+      buildAuthorizeUrl: ({ redirectUri, state, codeChallenge }) =>
+        buildGoogleHealthAuthorizationUrl({
+          clientId: client.clientId,
+          redirectUri,
+          state,
+          codeChallenge,
+        }),
+    });
+  } catch (error) {
+    throw error instanceof LoopbackAuthorizationError ? fromLoopbackError(error) : error;
+  }
+
+  const tokens = await exchangeGoogleHealthCode(deps, client, {
+    code: authorization.code,
+    redirectUri: authorization.redirectUri,
+    codeVerifier: authorization.codeVerifier,
+  });
+  if (!tokens.refreshToken) {
+    throw new GoogleHealthError("token_exchange_failed");
+  }
+  const refreshToken = tokens.refreshToken;
+
+  try {
+    const grantedScopes = parseGrantedScopes(tokens.scope);
+    if (grantedScopes.length === 0) {
+      throw new GoogleHealthError("no_scopes_granted");
+    }
+    const identity = await fetchGoogleHealthIdentity(deps, tokens.accessToken);
+    const connectedAt = deps.now().toISOString();
+    await deps.store.saveTokens({
+      refreshToken,
+      scopes: grantedScopes,
+      tokenType: tokens.tokenType,
+      obtainedAt: connectedAt,
+    });
+    setCachedGoogleHealthAccessToken(
+      deps.store,
+      tokens.accessToken,
+      deps.now().getTime() + tokens.expiresInSeconds * 1000,
+    );
+    const missingScopes = missingRequestedScopes(grantedScopes);
+    return {
+      accountLabel: accountLabelFor(identity.healthUserId),
+      healthUserId: identity.healthUserId,
+      connectedAt,
+      grantedScopes,
+      missingScopes,
+      warnings: missingScopes.length > 0 ? [partialScopesWarning(missingScopes)] : [],
+    };
+  } catch (error) {
+    // Not connected: drop the grant we just created so it does not linger at Google.
+    await revokeGoogleHealthToken(deps, refreshToken);
+    throw error;
+  }
+};
+
+/**
+ * Revokes the grant at Google (best effort) and wipes the stored refresh token and the in-memory
+ * access token. The user's own client id/secret are kept unless `forgetClient` is set.
+ * Records already stored in SQLite are the caller's concern (`deleteHealthDailyRecords`).
+ */
+export const disconnectGoogleHealth = async (
+  options?: GoogleHealthOptions,
+  disconnect: { forgetClient?: boolean } = {},
+): Promise<{ revoked: boolean }> => {
+  const deps = resolveGoogleHealthDeps(options);
+  const tokens = await deps.store.loadTokens();
+  const revoked = tokens ? await revokeGoogleHealthToken(deps, tokens.refreshToken) : false;
+  await deps.store.clearTokens();
+  clearCachedGoogleHealthAccessToken(deps.store);
+  if (disconnect.forgetClient) {
+    await deps.store.clearClient();
+  }
+  return { revoked };
+};
+
+// ---------------------------------------------------------------------------------------------
+// Fetch
+// ---------------------------------------------------------------------------------------------
+
+export interface FetchGoogleHealthParams {
+  /** Inclusive local dates `YYYY-MM-DD`. */
+  from: string;
+  to: string;
+  /** Injected clock for `fetchedAt` (defaults to `deps.now()`). */
+  now?: Date;
+  /** IANA zone, only used when a sleep point carries neither civil time nor a UTC offset. */
+  timeZone?: string;
+}
+
+export interface FetchGoogleHealthResult {
+  records: HealthDailyRecord[];
+  /** True when the token is missing/revoked (`invalid_grant`): the caller must reconnect. */
+  needsReconnect?: boolean;
+  /** UI-safe French messages (partial scopes, refused data groups). */
+  warnings?: string[];
+}
+
+const defaultTimeZone = (): string | undefined => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Fetches `[from, to]` and returns one `google_health` record per local day that has data.
+ * Token problems resolve with `needsReconnect: true` (never a loop, never a throw); other
+ * failures (`account_not_linked`, rate limit, network, ...) throw `GoogleHealthError`. Data
+ * groups the user did not grant at consent are skipped with a warning.
+ */
+export const fetchGoogleHealthDailyRecords = async (
+  params: FetchGoogleHealthParams,
+  options?: GoogleHealthOptions,
+): Promise<FetchGoogleHealthResult> => {
+  if (!isHealthLocalDate(params.from) || !isHealthLocalDate(params.to)) {
+    throw new RangeError("Invalid Google Health fetch range");
+  }
+  const deps = resolveGoogleHealthDeps(options);
+  if (params.from > params.to) {
+    return { records: [] };
+  }
+  const tokens = await deps.store.loadTokens();
+  const warnings: GoogleHealthWarning[] = [];
+  if (!tokens) {
+    return { records: [], needsReconnect: true };
+  }
+  const granted = new Set(parseGrantedScopes(tokens.scopes.join(" ")));
+  if (granted.size === 0) {
+    return { records: [], needsReconnect: true, warnings: [noUsableScopesWarning().message] };
+  }
+  const missing = GOOGLE_HEALTH_REQUESTED_SCOPES.filter((scope) => !granted.has(scope));
+  if (missing.length > 0) {
+    warnings.push(partialScopesWarning([...missing]));
+  }
+
+  const range = { from: params.from, to: params.to };
+  const timeZone = params.timeZone ?? defaultTimeZone();
+  const inputs: GoogleHealthDayInputs = {};
+
+  const attempt = async (label: string, run: () => Promise<void>): Promise<void> => {
+    try {
+      await run();
+    } catch (error) {
+      if (error instanceof GoogleHealthError && error.code === "forbidden") {
+        warnings.push(forbiddenGroupWarning(label));
+        return;
+      }
+      throw error;
+    }
+  };
+
+  try {
+    if (granted.has(GOOGLE_HEALTH_SLEEP_SCOPE)) {
+      await attempt("sommeil", async () => {
+        inputs.sleep = mapSleepSessions(await fetchSleepSessions(deps, range), {
+          ...range,
+          timeZone,
+        });
+      });
+    }
+    if (granted.has(GOOGLE_HEALTH_ACTIVITY_SCOPE)) {
+      await attempt("pas", async () => {
+        inputs.steps = mapDailyRollup(await fetchDailyRollup(deps, "steps", range), "steps", range);
+      });
+      await attempt("calories totales", async () => {
+        inputs.totalCalories = mapDailyRollup(
+          await fetchDailyRollup(deps, "total-calories", range),
+          "totalCalories",
+          range,
+        );
+      });
+      await attempt("calories actives", async () => {
+        inputs.activeCalories = mapDailyRollup(
+          await fetchDailyRollup(deps, "active-energy-burned", range),
+          "activeEnergyBurned",
+          range,
+        );
+      });
+    }
+    if (granted.has(GOOGLE_HEALTH_METRICS_SCOPE)) {
+      await attempt("fréquence cardiaque au repos", async () => {
+        inputs.restingHeartRate = mapRestingHeartRate(
+          await fetchDailyType(deps, "daily-resting-heart-rate", range),
+          range,
+        );
+      });
+      await attempt("variabilité cardiaque", async () => {
+        inputs.hrvMs = mapHeartRateVariability(
+          await fetchDailyType(deps, "daily-heart-rate-variability", range),
+          range,
+        );
+      });
+    }
+  } catch (error) {
+    if (error instanceof GoogleHealthError && error.code === "needs_reconnect") {
+      return {
+        records: buildGoogleHealthRecords(inputs, (params.now ?? deps.now()).toISOString()),
+        needsReconnect: true,
+        ...(warnings.length > 0 ? { warnings: warnings.map((w) => w.message) } : {}),
+      };
+    }
+    throw error;
+  }
+
+  return {
+    records: buildGoogleHealthRecords(inputs, (params.now ?? deps.now()).toISOString()),
+    ...(warnings.length > 0 ? { warnings: warnings.map((warning) => warning.message) } : {}),
+  };
+};
+
+export type { GoogleHealthDeps };
