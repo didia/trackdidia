@@ -1090,7 +1090,8 @@ RescueTime data) rather than failing outright.
 Calendar sync is a separate, disabled-by-default feature that is not an OpenRouter
 request and carries no task content to Google beyond the mirrored event's title.
 Its Google refresh token lives in the OS vault under its own fixed
-`calendar_credentials` kind, the only kind the vault resolves; the access token stays in
+`calendar_credentials` kind (Oura uses its own `oura_client` / `oura_tokens` kinds, see
+[health-sources.md](health-sources.md#oura-client)); the access token stays in
 memory only. The native OAuth loopback listener holds one session, so a shared in-memory
 guard lets only one connect run at a time and rejects the other with a clear error instead
 of silently losing its callback. See [Calendar sync](calendar-sync.md).

@@ -13,6 +13,8 @@ pub struct VaultAvailability {
 fn resolve_key(kind: &str) -> Result<&'static str, String> {
     match kind {
         "calendar_credentials" => Ok("calendar-sync-google-credentials"),
+        "oura_client" => Ok("health-oura-client"),
+        "oura_tokens" => Ok("health-oura-tokens"),
         _ => Err("unsupported vault key kind".to_string()),
     }
 }
@@ -81,6 +83,12 @@ mod tests {
             resolve_key("calendar_credentials").unwrap(),
             "calendar-sync-google-credentials"
         );
+    }
+
+    #[test]
+    fn resolve_key_maps_oura_kinds_to_fixed_keys() {
+        assert_eq!(resolve_key("oura_client").unwrap(), "health-oura-client");
+        assert_eq!(resolve_key("oura_tokens").unwrap(), "health-oura-tokens");
     }
 
     #[test]

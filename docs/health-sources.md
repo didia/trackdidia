@@ -137,3 +137,92 @@ updates the connection).
   credential vault may not hold its token on another machine; the later sync slices treat a
   missing credential as `needsReconnect`.
 - Browser preview (`MemoryRepository`) implements the same semantics but is non-persistent.
+
+## Oura client
+
+The Oura Ring API v2 client lives in `src/lib/oura/` (no UI and no startup hook yet: the sync
+orchestrator and Settings are later slices). It is verified against Oura's published OpenAPI
+document (`https://cloud.ouraring.com/v2/docs`) and authentication page.
+
+| Concern | File |
+|---|---|
+| Public API (`connectOura`, `disconnectOura`, `fetchOuraDailyRecords`, `describeOuraError`) | `src/lib/oura/index.ts`, `service.ts` |
+| OAuth URL / token / refresh / revoke primitives | `src/lib/oura/oauth.ts` |
+| Single-use refresh-token rotation, serialized | `src/lib/oura/token-manager.ts` |
+| Collection reads: 401 retry, 429 backoff, `next_token` paging | `src/lib/oura/api-client.ts` |
+| Pure mappers to `HealthDailyRecord` | `src/lib/oura/mappers.ts` |
+| Credential store interface and vault implementation | `src/lib/oura/credential-store.ts` |
+| Typed errors and French UI messages | `src/lib/oura/errors.ts` |
+
+### OAuth and scopes
+
+Authorization-code flow with PKCE (S256), driven by `runLoopbackAuthorization` with owner
+`oura`, fixed port `47822` and host `localhost`, so the redirect URI is exactly
+`http://localhost:47822/oauth/callback` (`OAUTH_LOCALHOST_REDIRECT_URI`). Authorize URL
+`https://cloud.ouraring.com/oauth/authorize`; token URL `https://api.ouraring.com/oauth/token`
+(form POST, `client_id` and the confidential `client_secret` in the body, for both the code
+exchange and refresh).
+
+Requested scopes: `email personal daily`. `daily` covers `daily_sleep`, `sleep`,
+`daily_readiness` and `daily_activity`; `email` and `personal` only serve the account label
+(`personal_info`, masked e-mail), and a failure to read it never fails a connection or a sync.
+`heartrate` is not requested: HRV and lowest heart rate come from the sleep period.
+
+### Endpoints used
+
+All under `https://api.ouraring.com/v2/usercollection/`, with `start_date` / `end_date`
+(`YYYY-MM-DD`) and `next_token` pagination (page cap 50):
+
+| Endpoint | Fields read |
+|---|---|
+| `daily_sleep` | `day`, `score` |
+| `sleep` | only `type = long_sleep` periods: `day`, `total_sleep_duration`, `bedtime_start`, `bedtime_end`, `deep_sleep_duration`, `rem_sleep_duration`, `light_sleep_duration`, `awake_time`, `efficiency`, `average_hrv`, `lowest_heart_rate` |
+| `daily_readiness` | `day`, `score` |
+| `daily_activity` | `day`, `steps`, `active_calories`, `total_calories` |
+| `personal_info` | `email` (account label only) |
+
+Mapping rules: Oura's `day` is already the local calendar date (wake-up day for sleep) and is
+kept as the record `date`; seconds become whole minutes; timestamps are normalized to UTC ISO;
+missing values are `null`; stages are all-or-nothing; naps (`sleep`, `late_nap`), `rest` and
+`deleted` periods are ignored. When several `long_sleep` periods share a day, the longest wins
+(ties: later bedtime, then larger id). `end_date` is requested one day past the range (the
+sleep endpoint treats it as exclusive in practice) and the result is filtered on `day`. One
+record per day, only for days with at least one metric; `fetchedAt` comes from the injected
+clock and `sourceUpdatedAt` is `null` (Oura gives no modification stamp).
+
+### Token rotation
+
+Oura refresh tokens are **single-use**: every refresh returns a new one and invalidates the
+old. `token-manager.ts` therefore (1) serializes all refreshes through one module-level
+`SerialQueue`, re-reading the vault inside the queue so a waiting caller reuses the token the
+first one stored; (2) persists the rotated access + refresh pair in one vault entry **before**
+the new access token is handed out; if it cannot be stored (two attempts) the stored tokens
+are dropped and `token_persist_failed` is raised, because the old refresh token is already
+burned; (3) on `invalid_grant` clears the stored tokens and raises `needs_reconnect` instead
+of retrying. A 401 on a read triggers exactly one refresh and one retry; a second 401 is
+`needs_reconnect`. `fetchOuraDailyRecords` turns every reconnect-class failure (no tokens,
+`needs_reconnect`, `token_persist_failed`, `invalid_client`) into
+`{ records: [], needsReconnect: true }`; other failures throw a typed `OuraError`.
+
+A 429 waits `Retry-After` (up to 30 s, at most 2 retries) and otherwise raises `rate_limited`
+with the value, so a long limit never freezes a sync. `Retry-After` reaches TypeScript through
+the optional `retryAfterSeconds` field that `provider_http_request` now returns; the host
+allowlist gained `api.ouraring.com` (HTTPS only). Every request carries a `User-Agent`
+(`TrackDidia/1.0`), which Oura requires.
+
+### What is stored where
+
+| Data | Location |
+|---|---|
+| Client id + secret (entered in Settings later) | OS vault kind `oura_client` (`health-oura-client`), JSON |
+| Access token, refresh token, expiry, scope | OS vault kind `oura_tokens` (`health-oura-tokens`), one JSON entry |
+| Account label, connected state, errors | `health_connections` (no secret) |
+| Daily numbers | `health_daily_records` |
+
+`OuraCredentialStore` is the injection seam for the orchestrator and Settings;
+`createVaultOuraCredentialStore()` is the default and `createMemoryOuraCredentialStore()` is
+for tests and the non-persistent browser preview. Secrets and tokens never appear in
+`OuraError` messages (an error's message is its code), logs, fixtures or SQLite.
+`disconnectOura` revokes the access token best-effort (`GET /oauth/revoke?access_token=`),
+wipes `oura_tokens` and keeps `oura_client` unless `forgetClientCredentials` is set; deleting
+local records stays the caller's job (`deleteHealthDailyRecords`).
