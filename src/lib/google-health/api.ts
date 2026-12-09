@@ -89,7 +89,11 @@ export const googleHealthRequest = async (
   return payload;
 };
 
-/** Follows `nextPageToken` and concatenates `arrayKey` from every page. */
+/**
+ * Follows `nextPageToken` and concatenates `arrayKey` from every page. A repeated token or a
+ * traversal that still has a next page after `GOOGLE_HEALTH_MAX_PAGES` throws `invalid_response`:
+ * a truncated history must never be reported as a complete one.
+ */
 export const googleHealthPaged = async (
   deps: GoogleHealthDeps,
   options: {
@@ -120,13 +124,18 @@ export const googleHealthPaged = async (
       items.push(...pageItems);
     }
     const next = payload.nextPageToken;
-    if (typeof next !== "string" || next === "" || seen.has(next)) {
+    if (typeof next !== "string" || next === "") {
       return items;
+    }
+    if (seen.has(next)) {
+      // A repeated token means the traversal is broken; what we have is not the whole history.
+      throw new GoogleHealthError("invalid_response");
     }
     seen.add(next);
     pageToken = next;
   }
-  return items;
+  // The bound was reached with another page still pending: incomplete, not complete.
+  throw new GoogleHealthError("invalid_response");
 };
 
 export interface GoogleHealthIdentity {

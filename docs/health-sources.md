@@ -282,10 +282,22 @@ stores the refresh token. The account label is `Google Health (…<last 4 of hea
 
 `sleepScore` and `readinessScore` stay `null` (Google Health has no such score). Raw `heart-rate`
 samples are not fetched because `HealthDailyRecord` has nowhere to put them. The data source family
-is the API default (`all-sources`, reconciled). The kcal field name of the two calorie rollups
-follows the API's `{field}_{aggregation}` naming rule (as in the documented nutrition rollups); the
-reference pages do not print those two value messages, so a response that names it differently
-maps to `null`, not to a wrong number.
+is the API default (`all-sources`, reconciled). Both calorie rollups read the `kcalSum` field, as published in the API schemas for
+[`TotalCaloriesRollupValue`](https://developers.google.com/health/reference/rest/v4/TotalCaloriesRollupValue)
+and
+[`ActiveEnergyBurnedRollupValue`](https://developers.google.com/health/reference/rest/v4/ActiveEnergyBurnedRollupValue);
+steps use `countSum`. A response without the field maps to `null`, not to a wrong number.
+
+Reads are paged with `nextPageToken`. Sleep and the two daily types are fetched in chunks of at
+most 366 civil days (sleep returns 25 points per page), so a long backfill stays far below the
+200-page safety bound. Reaching that bound with a next page pending, or receiving a repeated page
+token, fails the fetch with `invalid_response`: a truncated history is never reported as complete.
+
+All requests and token calls must target a host in the native allowlist
+(`ALLOWED_HOSTS` in `src-tauri/src/provider_http.rs`): `health.googleapis.com`,
+`oauth2.googleapis.com` (token and revoke) and `accounts.google.com`. The injected HTTP mocks of
+the unit tests bypass that gate, so `src/lib/google-health/allowlist.test.ts` checks every
+endpoint constant and every host the client really requests against the Rust list.
 
 ### Day attribution
 
@@ -294,8 +306,10 @@ All dates are local calendar `YYYY-MM-DD`; no date comes from slicing a UTC ISO 
 - **Sleep** belongs to the day the session **ends** on: `interval.civilEndTime.date` when present,
   otherwise the end instant shifted by its recorded `endUtcOffset`, otherwise (last resort) the
   `timeZone` option (IANA, default the device zone). A session ending at 23:30 local on the 20th is
-  the 20th even though it is the 21st in UTC. Naps (`metadata.mainSleep: false` or `metadata.nap: true`) are ignored;
-  among several main sessions ending the same day the one with the most sleep wins.
+  the 20th even though it is the 21st in UTC. Naps (`metadata.mainSleep: false` or `metadata.nap: true`) are ignored.
+  Google designates `mainSleep` (preferring a session with stages), so a session flagged
+  `mainSleep: true` beats any unflagged one, even a longer one; within the same priority the one
+  with the most sleep wins, then the later end, then the earlier start (deterministic).
 - **Rollups** use closed-open **civil** ranges (`[from 00:00, to+1 00:00)`) with `windowSizeDays:
   1`, so Google applies the user's own offsets and DST days; the response's `civilStartTime.date` is
   the record date. A window with no value (device not worn) yields `null`, never a fake zero.
@@ -313,16 +327,37 @@ All dates are local calendar `YYYY-MM-DD`; no date comes from slicing a UTC ISO 
 `saveGoogleHealthClientCredentials(client, options?)`, `readGoogleHealthCredentialStatus(options?)`
 (client id, never the secret) and the typed `GoogleHealthError`.
 
+### Connection epoch and failed reconnects
+
+The session (`src/lib/google-health/session.ts`) keeps a per-store connection epoch that every
+connect and disconnect bumps. A refresh remembers the epoch it started under; if it changed
+while Google was answering (another account connected, or the user disconnected) the result is
+discarded: no access-token cache write, no vault write (so a rotated refresh token of the old
+account cannot overwrite the new one or resurrect a disconnected connection) and the caller gets
+`connection_changed`. `fetchGoogleHealthDailyRecords` compares the epoch before and after it runs
+and discards its records the same way. The vault steps of refresh, connect and disconnect run
+one at a time through a per-store lock.
+
+When a connect fails after the code exchange (identity lookup fails, `ACCOUNT_NOT_LINKED`, zero
+scopes), the new grant is revoked at Google **only if no connection is stored yet**. With an
+existing connection, Google shares the grant between old and new tokens for the same account and
+client, so revoking the new refresh token could kill the working one; the new tokens are just
+dropped and the stored credentials stay intact. (If a different account was authorized and then
+failed, its grant lingers at Google until the user removes it in their Google Account.)
+
 ### Error and warning states
 
 | Situation | Surfaces as |
 |---|---|
 | User unticks some scopes | Connect succeeds with the granted subset and returns a typed `partial_scopes` warning (with `missingScopes`); later fetches skip the missing data groups and put a French warning in `warnings` |
-| User ticks none | `GoogleHealthError("no_scopes_granted")`; nothing stored, the new grant is revoked |
-| No Google Health profile | 400 `ACCOUNT_NOT_LINKED` on `getIdentity` (or any data call) → `GoogleHealthError("account_not_linked")` with a message telling the user to sign in to the Google Health mobile app first; at connect nothing is stored and the grant is revoked |
+| User ticks none | `GoogleHealthError("no_scopes_granted")`; nothing stored. A first connection also revokes the new grant; a *re*connect never revokes (see below) |
+| No Google Health profile | 400 `ACCOUNT_NOT_LINKED` on `getIdentity` (or any data call) → `GoogleHealthError("account_not_linked")` with a message telling the user to sign in to the Google Health mobile app first; at connect nothing is stored (and, for a first connection, the grant is revoked) |
 | Refresh token revoked/expired (`invalid_grant`), no stored token, or a second 401 after a refresh | `fetchGoogleHealthDailyRecords` resolves with `needsReconnect: true` (records fetched so far are returned); never retried in a loop |
 | 401 | one serialized refresh (concurrent callers share it), one retry |
-| 429 / 500 / 502 / 503 / 504 | backoff 1 s, 2 s, 4 s then `rate_limited` / `server_error` |
+| Scopes removed since the last sync | The access token is obtained first and the scopes are re-read from the vault before each data group, so a refresh that reports fewer scopes (also mid-fetch after a 401) skips the removed groups with a `partial_scopes` warning instead of requesting them; no usable scope left → `needsReconnect: true` |
+| 429 / 500 / 502 / 503 / 504 | at most 3 retries. The server's `Retry-After` (`retryAfterSeconds` from the native wrapper) is the wait when present, otherwise backoff 1 s, 2 s, 4 s. A requested wait above 30 s, or more than 60 s of total waiting, is not awaited: the call fails at once with `rate_limited` / `server_error` (carrying `retryAfterSeconds`) |
+| Connection replaced or disconnected mid-refresh/mid-fetch | `GoogleHealthError("connection_changed")`; the stale result is discarded (see below) |
+| Pagination does not terminate | `GoogleHealthError("invalid_response")` (repeated token or 200-page bound) |
 | Hanging request | 30 s timeout → `timeout`; transport failure → `network` |
 | 403 on one data group | that group is skipped with a warning; other groups still sync |
 | Consent denied/closed, port busy, another OAuth running, timeout | `access_denied`, `port_in_use`, `oauth_busy`, `authorization_timeout` |

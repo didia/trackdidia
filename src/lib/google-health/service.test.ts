@@ -237,6 +237,41 @@ describe("connectGoogleHealth", () => {
     expect(h.calls((r) => r.url === REVOKE_URL)).toHaveLength(1);
   });
 
+  it("does not revoke the existing working grant when a reconnect fails after the code exchange", async () => {
+    const { authorize } = stubAuthorize();
+    const h = harness(
+      (request) => {
+        if (isToken(request)) {
+          return okToken(SLEEP_SCOPE, { refresh_token: "SYNTH-REFRESH-NEW" });
+        }
+        if (request.url === REVOKE_URL) return json(200, {});
+        return json(503, {}); // identity lookup keeps failing
+      },
+      { client: CLIENT, tokens: tokensFor([SLEEP_SCOPE, ACTIVITY_SCOPE]) },
+    );
+    await expect(connectGoogleHealth({ ...h.options, authorize })).rejects.toMatchObject({
+      code: "server_error",
+    });
+    expect(h.calls((r) => r.url === REVOKE_URL)).toHaveLength(0);
+    expect(await h.store.loadTokens()).toEqual(tokensFor([SLEEP_SCOPE, ACTIVITY_SCOPE]));
+  });
+
+  it("keeps the existing connection when a reconnect is refused for zero scopes or an unlinked account", async () => {
+    const { authorize } = stubAuthorize();
+    const noScopes = harness(
+      (request) =>
+        isToken(request)
+          ? okToken("openid", { refresh_token: "SYNTH-REFRESH-NEW" })
+          : json(200, {}),
+      { client: CLIENT, tokens: tokensFor([SLEEP_SCOPE]) },
+    );
+    await expect(connectGoogleHealth({ ...noScopes.options, authorize })).rejects.toMatchObject({
+      code: "no_scopes_granted",
+    });
+    expect(noScopes.calls((r) => r.url === REVOKE_URL)).toHaveLength(0);
+    expect((await noScopes.store.loadTokens())?.refreshToken).toBe(REFRESH);
+  });
+
   it("needs a configured client and never opens the browser without one", async () => {
     const { authorize } = stubAuthorize();
     const h = harness(() => json(500, {}), {});
@@ -478,7 +513,7 @@ describe("fetchGoogleHealthDailyRecords", () => {
     ]);
   });
 
-  it("stops on a repeated page token instead of looping", async () => {
+  it("fails with invalid_response on a repeated page token instead of looping or reporting success", async () => {
     let calls = 0;
     const h = harness(
       apiRouter({
@@ -489,8 +524,49 @@ describe("fetchGoogleHealthDailyRecords", () => {
       }),
       allScopes,
     );
-    await fetchGoogleHealthDailyRecords(range, h.options);
+    await expect(fetchGoogleHealthDailyRecords(range, h.options)).rejects.toMatchObject({
+      code: "invalid_response",
+    });
     expect(calls).toBe(2);
+  });
+
+  it("fails with invalid_response when the page bound is hit with a next page pending (no silent truncation)", async () => {
+    let calls = 0;
+    const h = harness(
+      apiRouter({
+        "/users/me/dataTypes/sleep/dataPoints:reconcile": () => {
+          calls += 1;
+          return json(200, { dataPoints: [], nextPageToken: `page-${calls}` });
+        },
+      }),
+      allScopes,
+    );
+    await expect(fetchGoogleHealthDailyRecords(range, h.options)).rejects.toMatchObject({
+      code: "invalid_response",
+    });
+    expect(calls).toBe(200);
+  });
+
+  it("reads a long sleep history in yearly chunks so each stays under the page bound", async () => {
+    const filters: string[] = [];
+    const h = harness(
+      apiRouter({
+        "/users/me/dataTypes/sleep/dataPoints:reconcile": (request) => {
+          filters.push(new URL(request.url).searchParams.get("filter") ?? "");
+          return json(200, { dataPoints: [] });
+        },
+      }),
+      allScopes,
+    );
+    await fetchGoogleHealthDailyRecords(
+      { ...range, from: "2024-01-01", to: "2026-03-10" },
+      h.options,
+    );
+    expect(filters).toEqual([
+      'sleep.interval.civil_end_time >= "2024-01-01" AND sleep.interval.civil_end_time < "2025-01-01"',
+      'sleep.interval.civil_end_time >= "2025-01-01" AND sleep.interval.civil_end_time < "2026-01-02"',
+      'sleep.interval.civil_end_time >= "2026-01-02" AND sleep.interval.civil_end_time < "2026-03-11"',
+    ]);
   });
 
   it("splits long rollups into the documented per-request limits (14 days total-calories, 90 otherwise)", async () => {
@@ -804,6 +880,203 @@ describe("fetchGoogleHealthDailyRecords", () => {
   });
 });
 
+describe("connection epoch (stale refresh protection)", () => {
+  const REFRESH_B = "SYNTH-REFRESH-TOKEN-B";
+  const allScopes = { client: CLIENT, tokens: tokensFor([...GOOGLE_HEALTH_REQUESTED_SCOPES]) };
+  const range = { from: "2026-03-01", to: "2026-03-02", now: NOW, timeZone: "UTC" };
+  const emptyApi = (request: ProviderHttpRequest) =>
+    request.url.includes("/dataPoints:dailyRollUp")
+      ? json(200, { rollupDataPoints: [] })
+      : json(200, { dataPoints: [] });
+
+  it("discards account A's in-flight refresh when account B connects meanwhile", async () => {
+    const { authorize } = stubAuthorize();
+    let releaseA: () => void = () => undefined;
+    const seenAuth: string[] = [];
+    const h = harness(async (request) => {
+      if (isToken(request)) {
+        const form = new URLSearchParams(request.body);
+        if (form.get("grant_type") === "refresh_token" && form.get("refresh_token") === REFRESH) {
+          await new Promise<void>((resolve) => {
+            releaseA = resolve;
+          });
+          return json(200, {
+            access_token: "SYNTH-ACCESS-A",
+            refresh_token: "SYNTH-REFRESH-A-ROTATED",
+            expires_in: 3599,
+            token_type: "Bearer",
+          });
+        }
+        if (form.get("grant_type") === "authorization_code") {
+          return json(200, {
+            access_token: "SYNTH-ACCESS-B",
+            refresh_token: REFRESH_B,
+            expires_in: 3599,
+            token_type: "Bearer",
+            scope: GOOGLE_HEALTH_REQUESTED_SCOPES.join(" "),
+          });
+        }
+      }
+      if (request.url === `${API}/users/me/identity`) return identityOk;
+      seenAuth.push(request.headers.Authorization);
+      return emptyApi(request);
+    }, allScopes);
+
+    const staleFetch = fetchGoogleHealthDailyRecords(range, h.options);
+    const staleOutcome = staleFetch.catch((e: unknown) => e);
+    await vi.waitFor(() => expect(h.calls(isToken)).toHaveLength(1));
+
+    await connectGoogleHealth({ ...h.options, authorize });
+    releaseA();
+    const outcome = await staleOutcome;
+
+    expect(outcome).toMatchObject({ code: "connection_changed" });
+    // A's rotated refresh token must not overwrite B's, and A's access token is not cached.
+    expect((await h.store.loadTokens())?.refreshToken).toBe(REFRESH_B);
+    expect(seenAuth).toEqual([]);
+
+    await fetchGoogleHealthDailyRecords(range, h.options);
+    expect(seenAuth.length).toBeGreaterThan(0);
+    expect(new Set(seenAuth)).toEqual(new Set(["Bearer SYNTH-ACCESS-B"]));
+    expect(
+      h
+        .calls(isToken)
+        .filter((r) => new URLSearchParams(r.body).get("grant_type") === "refresh_token"),
+    ).toHaveLength(1);
+  });
+
+  it("does not let a refresh that finishes after disconnect restore tokens or the cache", async () => {
+    let releaseRefresh: () => void = () => undefined;
+    const h = harness(async (request) => {
+      if (isToken(request)) {
+        await new Promise<void>((resolve) => {
+          releaseRefresh = resolve;
+        });
+        return json(200, {
+          access_token: "SYNTH-ACCESS-A",
+          refresh_token: "SYNTH-REFRESH-A-ROTATED",
+          scope: SLEEP_SCOPE,
+          expires_in: 3599,
+          token_type: "Bearer",
+        });
+      }
+      if (request.url === REVOKE_URL) return json(200, {});
+      return emptyApi(request);
+    }, allScopes);
+
+    const outcome = fetchGoogleHealthDailyRecords(range, h.options).catch((e: unknown) => e);
+    await vi.waitFor(() => expect(h.calls(isToken)).toHaveLength(1));
+    await disconnectGoogleHealth(h.options);
+    releaseRefresh();
+
+    expect(await outcome).toMatchObject({ code: "connection_changed" });
+    expect(await h.store.loadTokens()).toBeNull();
+    // No cached access token survived: a later fetch just asks to reconnect, without API calls.
+    const before = h.calls(isApi).length;
+    expect(await fetchGoogleHealthDailyRecords(range, h.options)).toEqual({
+      records: [],
+      needsReconnect: true,
+    });
+    expect(h.calls(isApi)).toHaveLength(before);
+  });
+
+  it("discards a fetch whose connection was replaced while its data requests were in flight", async () => {
+    const { authorize } = stubAuthorize();
+    let releaseData: () => void = () => undefined;
+    let blocked = false;
+    const h = harness(async (request) => {
+      if (isToken(request)) {
+        const form = new URLSearchParams(request.body);
+        return form.get("grant_type") === "authorization_code"
+          ? json(200, {
+              access_token: "SYNTH-ACCESS-B",
+              refresh_token: REFRESH_B,
+              expires_in: 3599,
+              token_type: "Bearer",
+              scope: GOOGLE_HEALTH_REQUESTED_SCOPES.join(" "),
+            })
+          : okToken("", { scope: undefined });
+      }
+      if (request.url === `${API}/users/me/identity`) return identityOk;
+      if (!blocked) {
+        blocked = true;
+        await new Promise<void>((resolve) => {
+          releaseData = resolve;
+        });
+      }
+      return emptyApi(request);
+    }, allScopes);
+    const outcome = fetchGoogleHealthDailyRecords(range, h.options).catch((e: unknown) => e);
+    await vi.waitFor(() => expect(blocked).toBe(true));
+    await connectGoogleHealth({ ...h.options, authorize });
+    releaseData();
+    expect(await outcome).toMatchObject({ code: "connection_changed" });
+  });
+});
+
+describe("scopes in effect after the token refresh", () => {
+  const range = { from: "2026-03-01", to: "2026-03-02", now: NOW, timeZone: "UTC" };
+  const all = { client: CLIENT, tokens: tokensFor([...GOOGLE_HEALTH_REQUESTED_SCOPES]) };
+  const handlerFor = (refreshScope: string) => (request: ProviderHttpRequest) => {
+    if (isToken(request)) {
+      return json(200, {
+        access_token: "SYNTH-ACCESS-1",
+        expires_in: 3599,
+        token_type: "Bearer",
+        scope: refreshScope,
+      });
+    }
+    return request.url.includes("dailyRollUp")
+      ? json(200, { rollupDataPoints: [] })
+      : json(200, { dataPoints: [] });
+  };
+
+  it("does not request groups the refresh just reported as removed (first sync after a downgrade)", async () => {
+    const h = harness(handlerFor(ACTIVITY_SCOPE), all);
+    const result = await fetchGoogleHealthDailyRecords(range, h.options);
+    expect(h.calls((r) => /sleep|daily-resting|daily-heart-rate/.test(r.url))).toHaveLength(0);
+    expect(h.calls((r) => r.url.includes("dailyRollUp"))).toHaveLength(3);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings?.[0]).toContain("incomplètes");
+    expect(result.needsReconnect).toBeUndefined();
+    expect((await h.store.loadTokens())?.scopes).toEqual([ACTIVITY_SCOPE]);
+  });
+
+  it("asks to reconnect, without data calls, when the refresh reports no usable scope", async () => {
+    const h = harness(handlerFor("openid"), all);
+    const result = await fetchGoogleHealthDailyRecords(range, h.options);
+    expect(h.calls(isApi)).toHaveLength(0);
+    expect(result).toMatchObject({ records: [], needsReconnect: true });
+    expect(result.warnings?.[0]).toContain("Aucune autorisation");
+  });
+
+  it("re-reads the scopes after a mid-fetch 401 refresh and skips the groups it removed", async () => {
+    let tokenCalls = 0;
+    const h = harness((request) => {
+      if (isToken(request)) {
+        tokenCalls += 1;
+        return json(200, {
+          access_token: `SYNTH-ACCESS-${tokenCalls}`,
+          expires_in: 3599,
+          token_type: "Bearer",
+          ...(tokenCalls === 2 ? { scope: SLEEP_SCOPE } : {}),
+        });
+      }
+      // Token 1 is rejected on the first (sleep) call; the second refresh drops the activity scopes.
+      if (request.headers.Authorization === "Bearer SYNTH-ACCESS-1") {
+        return json(401, { error: { code: 401 } });
+      }
+      return json(200, { dataPoints: [] });
+    }, all);
+    const result = await fetchGoogleHealthDailyRecords(range, h.options);
+    expect(h.calls((r) => r.url.includes("dailyRollUp") || r.url.includes("daily-"))).toHaveLength(
+      0,
+    );
+    expect(result.warnings?.some((w) => w.includes("incomplètes"))).toBe(true);
+    expect(result.warnings?.some((w) => w.includes("refusé"))).toBe(false);
+  });
+});
+
 describe("disconnectGoogleHealth", () => {
   it("revokes the refresh token at Google and wipes the stored tokens, keeping the client by default", async () => {
     const h = harness(() => json(200, {}), {
@@ -875,6 +1148,7 @@ describe("credential helpers and messages", () => {
       "account_not_linked",
       "needs_reconnect",
       "forbidden",
+      "connection_changed",
       "rate_limited",
       "server_error",
       "timeout",

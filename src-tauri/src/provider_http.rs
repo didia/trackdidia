@@ -17,6 +17,7 @@ const ALLOWED_HOSTS: &[&str] = &[
     "api.openrouter.ai",
     "www.rescuetime.com",
     "api.ouraring.com",
+    "health.googleapis.com",
 ];
 
 #[derive(Deserialize)]
@@ -146,7 +147,7 @@ pub async fn provider_http_request(request: ProviderHttpRequest) -> Result<Provi
 
 #[cfg(test)]
 mod tests {
-    use super::validate_request_url;
+    use super::{validate_request_url, ALLOWED_HOSTS};
 
     #[test]
     fn rescuetime_is_allowlisted_only_on_https() {
@@ -162,5 +163,39 @@ mod tests {
         assert!(validate_request_url("https://api.ouraring.com/oauth/token").is_ok());
         assert!(validate_request_url("http://api.ouraring.com/oauth/token").is_err());
         assert!(validate_request_url("https://api.ouraring.com.evil.example/oauth/token").is_err());
+    }
+
+    #[test]
+    fn google_health_hosts_are_allowlisted_only_on_https() {
+        assert!(validate_request_url("https://health.googleapis.com/v4/users/me/identity").is_ok());
+        assert!(validate_request_url(
+            "https://health.googleapis.com/v4/users/me/dataTypes/sleep/dataPoints:reconcile?pageSize=25"
+        )
+        .is_ok());
+        assert!(validate_request_url("https://oauth2.googleapis.com/token").is_ok());
+        assert!(validate_request_url("https://oauth2.googleapis.com/revoke").is_ok());
+        assert!(validate_request_url("https://accounts.google.com/o/oauth2/v2/auth").is_ok());
+        assert!(validate_request_url("http://health.googleapis.com/v4/users/me/identity").is_err());
+        assert!(validate_request_url("https://googleapis.com/v4/users/me/identity").is_err());
+        assert!(validate_request_url("https://fitness.googleapis.com/v4/users/me/identity").is_err());
+        assert!(
+            validate_request_url("https://health.googleapis.com.evil.example/v4/users/me/identity")
+                .is_err()
+        );
+        assert!(
+            validate_request_url("https://evil.example/health.googleapis.com/v4/users/me/identity")
+                .is_err()
+        );
+        assert!(validate_request_url("https://health.googleapis.com@evil.example/v4").is_err());
+    }
+
+    #[test]
+    fn allowlist_holds_exact_hostnames_only() {
+        assert!(ALLOWED_HOSTS.contains(&"health.googleapis.com"));
+        for host in ALLOWED_HOSTS {
+            assert!(!host.is_empty());
+            assert!(!host.contains('*') && !host.contains('/') && !host.contains(':'));
+            assert_eq!(*host, host.to_ascii_lowercase());
+        }
     }
 }

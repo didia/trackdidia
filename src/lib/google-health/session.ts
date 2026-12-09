@@ -2,6 +2,14 @@
  * Access-token session: an in-memory token cache plus a serialized refresh, keyed by credential
  * store so concurrent callers share one refresh. The access token is never persisted. A refresh
  * rejected with `invalid_grant` throws `needs_reconnect`; it is never retried in a loop.
+ *
+ * Connection epoch: every connect and disconnect bumps a per-store epoch. A refresh remembers the
+ * epoch it started under; if the connection changed while it was in flight (another account was
+ * connected, or the user disconnected) its result is discarded (no cache write, no vault write)
+ * and the caller gets `connection_changed`. Fetches compare the epoch before and after they run
+ * for the same reason. The vault-touching steps (refresh load, refresh commit, connect commit,
+ * disconnect wipe) run one at a time through a per-store lock, so a stale refresh can never
+ * interleave with a connect or disconnect.
  */
 import type { GoogleHealthDeps } from "./deps";
 import { GoogleHealthError } from "./errors";
@@ -16,27 +24,94 @@ interface CachedToken {
   expiresAtMs: number;
 }
 
-const tokenCache = new WeakMap<GoogleHealthCredentialStore, CachedToken>();
-const refreshInFlight = new WeakMap<GoogleHealthCredentialStore, Promise<CachedToken>>();
+interface SessionState {
+  epoch: number;
+  cache: CachedToken | null;
+  inFlight: { epoch: number; promise: Promise<CachedToken> } | null;
+  /** Tail of the lock chain. */
+  lock: Promise<unknown>;
+}
 
-export const setCachedGoogleHealthAccessToken = (
+const sessions = new WeakMap<GoogleHealthCredentialStore, SessionState>();
+
+const stateFor = (store: GoogleHealthCredentialStore): SessionState => {
+  let state = sessions.get(store);
+  if (!state) {
+    state = { epoch: 0, cache: null, inFlight: null, lock: Promise.resolve() };
+    sessions.set(store, state);
+  }
+  return state;
+};
+
+/** Runs `task` after every earlier locked task of this store has settled. */
+const withLock = <T>(store: GoogleHealthCredentialStore, task: () => Promise<T>): Promise<T> => {
+  const state = stateFor(store);
+  const run = state.lock.then(task, task);
+  state.lock = run.catch(() => undefined);
+  return run;
+};
+
+const invalidate = (state: SessionState): void => {
+  state.epoch += 1;
+  state.cache = null;
+  state.inFlight = null;
+};
+
+/** Current connection epoch of `store`; compare before and after a multi-request operation. */
+export const getGoogleHealthConnectionEpoch = (store: GoogleHealthCredentialStore): number =>
+  stateFor(store).epoch;
+
+export const assertGoogleHealthConnectionEpoch = (
   store: GoogleHealthCredentialStore,
-  accessToken: string,
-  expiresAtMs: number,
+  epoch: number,
 ): void => {
-  tokenCache.set(store, { accessToken, expiresAtMs });
+  if (stateFor(store).epoch !== epoch) {
+    throw new GoogleHealthError("connection_changed");
+  }
 };
 
-export const clearCachedGoogleHealthAccessToken = (store: GoogleHealthCredentialStore): void => {
-  tokenCache.delete(store);
-};
+/**
+ * Stores a newly authorized connection and starts a new epoch: any refresh or fetch that began
+ * under the previous connection is now stale. The vault write happens first, so a failed write
+ * leaves the previous connection (and its epoch) untouched.
+ */
+export const commitGoogleHealthConnection = (
+  store: GoogleHealthCredentialStore,
+  tokens: GoogleHealthStoredTokens,
+  access: CachedToken,
+): Promise<void> =>
+  withLock(store, async () => {
+    await store.saveTokens(tokens);
+    const state = stateFor(store);
+    invalidate(state);
+    state.cache = access;
+  });
+
+/**
+ * Ends the connection: starts a new epoch (so in-flight refreshes cannot restore anything), wipes
+ * the stored tokens and returns the tokens that were stored (for the best-effort revoke).
+ */
+export const wipeGoogleHealthConnection = (
+  store: GoogleHealthCredentialStore,
+): Promise<GoogleHealthStoredTokens | null> =>
+  withLock(store, async () => {
+    const tokens = await store.loadTokens();
+    invalidate(stateFor(store));
+    await store.clearTokens();
+    return tokens;
+  });
 
 const refresh = async (deps: GoogleHealthDeps): Promise<CachedToken> => {
-  const stored = await deps.store.loadTokens();
+  const state = stateFor(deps.store);
+  // Epoch and credentials are read together so they describe the same connection.
+  const { epoch, stored, client } = await withLock(deps.store, async () => ({
+    epoch: state.epoch,
+    stored: await deps.store.loadTokens(),
+    client: await deps.store.loadClient(),
+  }));
   if (!stored) {
     throw new GoogleHealthError("needs_reconnect");
   }
-  const client = await deps.store.loadClient();
   if (!client) {
     throw new GoogleHealthError("not_configured");
   }
@@ -49,30 +124,40 @@ const refresh = async (deps: GoogleHealthDeps): Promise<CachedToken> => {
     scopes: granted,
     tokenType: result.tokenType,
   };
-  if (next.refreshToken !== stored.refreshToken || granted.join(" ") !== stored.scopes.join(" ")) {
-    await deps.store.saveTokens(next);
-  }
   const cached: CachedToken = {
     accessToken: result.accessToken,
     expiresAtMs: deps.now().getTime() + result.expiresInSeconds * 1000,
   };
-  tokenCache.set(deps.store, cached);
-  return cached;
+  return withLock(deps.store, async () => {
+    // Stale: another account was connected or the user disconnected while Google answered.
+    assertGoogleHealthConnectionEpoch(deps.store, epoch);
+    if (
+      next.refreshToken !== stored.refreshToken ||
+      granted.join(" ") !== stored.scopes.join(" ")
+    ) {
+      await deps.store.saveTokens(next);
+    }
+    state.cache = cached;
+    return cached;
+  });
 };
 
-/** One refresh at a time per store; concurrent callers await the same promise. */
+/** One refresh at a time per store and epoch; concurrent callers await the same promise. */
 const serializedRefresh = (deps: GoogleHealthDeps): Promise<CachedToken> => {
-  const pending = refreshInFlight.get(deps.store);
-  if (pending) return pending;
-  const created = refresh(deps).finally(() => {
-    refreshInFlight.delete(deps.store);
+  const state = stateFor(deps.store);
+  if (state.inFlight && state.inFlight.epoch === state.epoch) {
+    return state.inFlight.promise;
+  }
+  const entry = { epoch: state.epoch, promise: null as unknown as Promise<CachedToken> };
+  entry.promise = refresh(deps).finally(() => {
+    if (state.inFlight === entry) state.inFlight = null;
   });
-  refreshInFlight.set(deps.store, created);
-  return created;
+  state.inFlight = entry;
+  return entry.promise;
 };
 
 export const getGoogleHealthAccessToken = async (deps: GoogleHealthDeps): Promise<string> => {
-  const cached = tokenCache.get(deps.store);
+  const cached = stateFor(deps.store).cache;
   if (cached && cached.expiresAtMs - EXPIRY_SKEW_MS > deps.now().getTime()) {
     return cached.accessToken;
   }
@@ -87,10 +172,11 @@ export const refreshAfterUnauthorized = async (
   deps: GoogleHealthDeps,
   rejectedToken: string,
 ): Promise<string> => {
-  const cached = tokenCache.get(deps.store);
+  const state = stateFor(deps.store);
+  const cached = state.cache;
   if (cached && cached.accessToken !== rejectedToken && cached.expiresAtMs > deps.now().getTime()) {
     return cached.accessToken;
   }
-  tokenCache.delete(deps.store);
+  state.cache = null;
   return (await serializedRefresh(deps)).accessToken;
 };

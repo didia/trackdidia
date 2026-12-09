@@ -154,7 +154,8 @@ const stageMinutesFromIntervals = (stages: unknown): HealthSleepStages | null =>
 
 interface SleepCandidate {
   date: string;
-  main: boolean;
+  /** 2: Google flagged it `mainSleep: true`; 1: unflagged (not a nap); 0: a nap. */
+  priority: 0 | 1 | 2;
   day: GoogleHealthSleepDay;
 }
 
@@ -172,7 +173,7 @@ const toSleepCandidate = (point: unknown, timeZone: string | undefined): SleepCa
 
   const metadata = asRecord(sleep.metadata);
   // `mainSleep` is set by `reconcile`; a nap is `false` or flagged `nap`. A session with neither
-  // flag is treated as main.
+  // flag is a fallback candidate, ranked below an explicit `mainSleep: true`.
   const flag = metadata?.mainSleep ?? metadata?.main;
   const summary = asRecord(sleep.summary);
   const isClassic = sleep.type === "CLASSIC";
@@ -191,7 +192,7 @@ const toSleepCandidate = (point: unknown, timeZone: string | undefined): SleepCa
 
   return {
     date,
-    main: flag === true || (flag !== false && metadata?.nap !== true),
+    priority: flag === true ? 2 : flag !== false && metadata?.nap !== true ? 1 : 0,
     day: {
       sleepMinutes: minutesAsleep,
       sleepStart: new Date(Date.parse(start)).toISOString(),
@@ -203,10 +204,22 @@ const toSleepCandidate = (point: unknown, timeZone: string | undefined): SleepCa
   };
 };
 
+/** True when `candidate` should replace `current` as the day's session. Deterministic. */
+const beatsSleepCandidate = (candidate: SleepCandidate, current: SleepCandidate): boolean => {
+  if (candidate.priority !== current.priority) return candidate.priority > current.priority;
+  const minutes = (candidate.day.sleepMinutes ?? -1) - (current.day.sleepMinutes ?? -1);
+  if (minutes !== 0) return minutes > 0;
+  // Same priority and duration: the later-ending session, then the earlier-starting one.
+  const ends = candidate.day.sleepEnd.localeCompare(current.day.sleepEnd);
+  if (ends !== 0) return ends > 0;
+  return candidate.day.sleepStart.localeCompare(current.day.sleepStart) < 0;
+};
+
 /**
- * One main sleep per wake-up date. Naps (`mainSleep: false`) are ignored; when several main
- * sessions end the same day the one with the most sleep wins. Dates outside `[from, to]` are
- * dropped.
+ * One main sleep per wake-up date. Naps (`mainSleep: false` or `nap: true`) are ignored. Google
+ * designates `mainSleep` (preferring a session with stages), so an explicit `mainSleep: true`
+ * beats any unflagged session regardless of length; among sessions of the same priority the one
+ * with the most sleep wins. Dates outside `[from, to]` are dropped.
  */
 export const mapSleepSessions = (
   dataPoints: readonly unknown[],
@@ -215,10 +228,10 @@ export const mapSleepSessions = (
   const best = new Map<string, SleepCandidate>();
   for (const point of dataPoints) {
     const candidate = toSleepCandidate(point, options.timeZone);
-    if (!candidate?.main) continue;
+    if (!candidate || candidate.priority === 0) continue;
     if (candidate.date < options.from || candidate.date > options.to) continue;
     const current = best.get(candidate.date);
-    if (!current || (candidate.day.sleepMinutes ?? -1) > (current.day.sleepMinutes ?? -1)) {
+    if (!current || beatsSleepCandidate(candidate, current)) {
       best.set(candidate.date, candidate);
     }
   }

@@ -27,9 +27,19 @@ export const GOOGLE_HEALTH_SLEEP_PAGE_SIZE = 25;
 export const GOOGLE_HEALTH_ROLLUP_MAX_DAYS_TOTAL_CALORIES = 14;
 export const GOOGLE_HEALTH_ROLLUP_MAX_DAYS_DEFAULT = 90;
 
-/** Safety valve against a server that never stops returning `nextPageToken`. */
+/**
+ * Safety valve against a server that never stops returning `nextPageToken`. Hitting it (or a
+ * repeated token) is an error, never a silent success: callers chunk their ranges (below) so a
+ * legitimate traversal stays far under this bound.
+ */
 export const GOOGLE_HEALTH_MAX_PAGES = 200;
+/** Sleep and daily-type reads are split into chunks of at most this many civil days. */
+export const GOOGLE_HEALTH_LIST_CHUNK_DAYS = 366;
 
 export const GOOGLE_HEALTH_REQUEST_TIMEOUT_MS = 30_000;
 /** Backoff before retry n (0-based) after a 429/5xx; the request is attempted at most 4 times. */
 export const GOOGLE_HEALTH_RETRY_DELAYS_MS: readonly number[] = [1_000, 2_000, 4_000];
+/** A server `Retry-After` longer than this is surfaced (`rate_limited`) instead of awaited. */
+export const GOOGLE_HEALTH_MAX_RETRY_WAIT_MS = 30_000;
+/** Total time one request may spend sleeping between retries. */
+export const GOOGLE_HEALTH_RETRY_BUDGET_MS = 60_000;

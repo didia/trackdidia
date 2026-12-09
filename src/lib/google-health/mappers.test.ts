@@ -210,6 +210,63 @@ describe("mapSleepSessions", () => {
     expect(result.get("2026-03-04")?.sleepMinutes).toBe(280);
   });
 
+  it("prefers Google's explicit mainSleep over a longer unflagged session", () => {
+    const staged = sleepPoint({
+      start: "2026-03-03T21:00:00Z",
+      end: "2026-03-04T04:40:00Z",
+      main: true,
+      minutesAsleep: "400",
+      stagesSummary: FULL_SUMMARY,
+    });
+    const classic = sleepPoint({
+      start: "2026-03-03T20:00:00Z",
+      end: "2026-03-04T05:10:00Z",
+      type: "CLASSIC",
+      minutesAsleep: "430",
+    });
+    for (const order of [
+      [staged, classic],
+      [classic, staged],
+    ]) {
+      const day = mapSleepSessions(order, RANGE).get("2026-03-04");
+      expect(day?.sleepMinutes).toBe(400);
+      expect(day?.sleepStages).not.toBeNull();
+    }
+  });
+
+  it("falls back to the longest unflagged session, then to a deterministic tie-break", () => {
+    const short = sleepPoint({
+      start: "2026-03-03T22:00:00Z",
+      end: "2026-03-04T05:00:00Z",
+      minutesAsleep: "300",
+    });
+    const long = sleepPoint({
+      start: "2026-03-03T21:00:00Z",
+      end: "2026-03-04T06:00:00Z",
+      minutesAsleep: "420",
+    });
+    expect(mapSleepSessions([short, long], RANGE).get("2026-03-04")?.sleepMinutes).toBe(420);
+
+    const earlier = sleepPoint({
+      start: "2026-03-03T21:00:00Z",
+      end: "2026-03-04T05:00:00Z",
+      minutesAsleep: "400",
+    });
+    const later = sleepPoint({
+      start: "2026-03-03T22:00:00Z",
+      end: "2026-03-04T06:00:00Z",
+      minutesAsleep: "400",
+    });
+    for (const order of [
+      [earlier, later],
+      [later, earlier],
+    ]) {
+      expect(mapSleepSessions(order, RANGE).get("2026-03-04")?.sleepEnd).toBe(
+        "2026-03-04T06:00:00.000Z",
+      );
+    }
+  });
+
   it("ignores a session flagged nap even without a mainSleep flag", () => {
     const point = sleepPoint({
       start: "2026-03-04T13:00:00Z",

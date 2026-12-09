@@ -26,6 +26,8 @@ export type GoogleHealthErrorCode =
   /** Refresh token revoked/expired (`invalid_grant`) or the API keeps rejecting the token. */
   | "needs_reconnect"
   | "forbidden"
+  /** The connection was replaced or disconnected while a refresh/fetch was in flight. */
+  | "connection_changed"
   | "rate_limited"
   | "server_error"
   | "timeout"
@@ -38,16 +40,19 @@ export class GoogleHealthError extends Error {
   readonly status?: number;
   /** Short provider error code (for example `invalid_grant`), when it is a plain token. */
   readonly providerError?: string;
+  /** Server-requested wait (`Retry-After`), for `rate_limited` / `server_error`. */
+  readonly retryAfterSeconds?: number;
 
   constructor(
     code: GoogleHealthErrorCode,
-    options: { status?: number; providerError?: string } = {},
+    options: { status?: number; providerError?: string; retryAfterSeconds?: number } = {},
   ) {
     super(code);
     this.name = "GoogleHealthError";
     this.code = code;
     this.status = options.status;
     this.providerError = options.providerError;
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }
 
@@ -150,6 +155,8 @@ const MESSAGES: Record<GoogleHealthErrorCode, string> = {
   needs_reconnect: "L'accès à Google Health a expiré ou a été révoqué. Reconnectez Google Health.",
   forbidden:
     "Google Health a refusé l'accès (autorisation manquante ou compte Fitbit hérité). Reconnectez Google Health avec un compte Google.",
+  connection_changed:
+    "La connexion Google Health a changé pendant la synchronisation. Relancez la synchronisation.",
   rate_limited:
     "Google Health limite temporairement les requêtes. Réessayez dans quelques minutes.",
   server_error: "Google Health est temporairement indisponible. Réessayez plus tard.",
