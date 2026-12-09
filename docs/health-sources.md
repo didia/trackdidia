@@ -294,7 +294,7 @@ All dates are local calendar `YYYY-MM-DD`; no date comes from slicing a UTC ISO 
 - **Sleep** belongs to the day the session **ends** on: `interval.civilEndTime.date` when present,
   otherwise the end instant shifted by its recorded `endUtcOffset`, otherwise (last resort) the
   `timeZone` option (IANA, default the device zone). A session ending at 23:30 local on the 20th is
-  the 20th even though it is the 21st in UTC. Naps (`metadata.mainSleep: false`) are ignored;
+  the 20th even though it is the 21st in UTC. Naps (`metadata.mainSleep: false` or `metadata.nap: true`) are ignored;
   among several main sessions ending the same day the one with the most sleep wins.
 - **Rollups** use closed-open **civil** ranges (`[from 00:00, to+1 00:00)`) with `windowSizeDays:
   1`, so Google applies the user's own offsets and DST days; the response's `civilStartTime.date` is
