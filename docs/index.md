@@ -27,14 +27,14 @@ Chronological documentation activity is recorded in domain logs under
 | [calendar-sync.md](calendar-sync.md) | Disabled-by-default one-way TrackDidia → Google Calendar sync (promotion capture, reconciler, Settings card) |
 | [llm-bridge.md](llm-bridge.md) | Disabled-by-default local MCP endpoint (`127.0.0.1`, bearer token) that lets an LLM client list projects/contexts and add tasks to the Inbox or a project; Rust transport, TypeScript tools, Settings card, stdio adapter |
 | [finance.md](finance.md) | Household finance domain: schema, import/dedupe/transfer detection, the classification pipeline (rules/memory/seeds/AI), the zero-based envelope budget model, net worth/cash flow/reports/recurring-bill detection/daily balance snapshots, proactive runout/cash-flow forecasting and alerts with a rate-limited desktop notification, optional AI merchant categorization (`finance_categorization`), repository contract, and the accounts/import/transactions/budget/reports/review/rules screens behind `financeEnabled` (all 8 phases shipped) |
-| [health-sources.md](health-sources.md) | Oura Ring and Google Health daily records, per-metric source precedence and merge engine (defaults, disagreement thresholds), connection state, sync, the Settings connection/precedence/preview UI, device-local storage and privacy |
+| [health-sources.md](health-sources.md) | Oura Ring and Google Health daily records, per-metric source precedence and merge engine (defaults, disagreement thresholds), connection state, sync, the Settings connection/precedence/preview UI, daily-metric suggestions, device-local storage and privacy |
 | [multi-device-sync.md](multi-device-sync.md) | Opt-in desktop folder sync: profiles, setup, automatic and manual synchronization, conflict handling, safety and limits; links to the engine, bundle format and folder transport |
 
 ## Source map
 
 | Concern | Primary source |
 |---|---|
-| Health sources (types, merge engine, stores) | `src/domain/health.ts`, `src/lib/storage/health-sqlite-store.ts`, `src/lib/storage/health-memory-store.ts` |
+| Health sources (types, merge engine, suggestions, stores) | `src/domain/health.ts`, `src/domain/health-suggestions.ts`, `src/lib/storage/health-days.ts`, `src/lib/storage/health-sqlite-store.ts`, `src/lib/storage/health-memory-store.ts` |
 | Routes | `src/App.tsx` |
 | Global startup and settings | `src/app/app-context.tsx` |
 | Domain models | `src/domain/types.ts` |

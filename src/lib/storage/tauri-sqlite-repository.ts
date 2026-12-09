@@ -144,6 +144,7 @@ import {
 } from "../gtd/scheduled";
 import { applyScheduleChange } from "../gtd/schedule";
 import { decorateDailyEntries } from "./decorate-entries";
+import { loadHealthDays } from "./health-days";
 import { cloneProject, cloneTask, createEntityId, nowIso } from "../gtd/shared";
 import { addDays, toLocalDateString } from "../date";
 import {
@@ -2650,12 +2651,21 @@ export class TauriSqliteRepository implements AppRepository {
     if (entries.length === 0) {
       return [];
     }
-    const [tasks, events, sessions] = await Promise.all([
+    const [tasks, events, sessions, healthDays] = await Promise.all([
       this.getAllTasks(),
       this.getAllEvents(),
       this.getAllPomodoroSessions(),
+      loadHealthDays(
+        {
+          // Read like the other decoration sources, outside the writer queue: these values are
+          // display-only suggestions, and a daily read must not wait behind a queued write.
+          listHealthDailyRecords: (range) => this.getHealthStore().listRecords(range),
+          getHealthMergePreferences: () => this.getHealthMergePreferences(),
+        },
+        entries.map((entry) => entry.date),
+      ),
     ]);
-    return decorateDailyEntries(entries, { tasks, events, sessions });
+    return decorateDailyEntries(entries, { tasks, events, sessions, healthDays });
   }
 
   private async getAllTasks(): Promise<Task[]> {

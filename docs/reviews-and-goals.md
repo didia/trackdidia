@@ -105,7 +105,11 @@ Each day contributes:
 - tasks added;
 - tasks completed.
 
-Explicit daily metrics override suggested GTD/Pomodoro values. Task added and
+Explicit daily metrics override suggested GTD/Pomodoro and
+[health](health-sources.md#daily-entry-integration) values; a health suggestion (calorie
+expenditure, sleep quality) enters the weekly, monthly and annual figures the same way. The
+weekly summary also covers days with no daily entry; figures computed from saved entries only
+(monthly and annual daily values) do not, as for Pomodoro suggestions. Task added and
 completed totals follow the daily GTD event rules in [GTD](gtd.md#daily-task-statistics):
 Scheduled work counts only when it enters Next Actions or is completed while
 still Scheduled; Sunday Next Action carryover still counts as added.

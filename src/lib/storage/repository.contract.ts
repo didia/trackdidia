@@ -25,6 +25,7 @@ import { getTodayDate } from "../date";
 import { addDays } from "../date";
 import { loadVerseCatalog } from "../pastor/verse-catalog";
 import type { AppRepository } from "./repository";
+import { loadDecoratedWeekEntries } from "./week-entries";
 
 /**
  * Implementation-agnostic behavioral spec for any `AppRepository`. Run this against every
@@ -294,6 +295,115 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         await expect(repository.getSettings()).resolves.toMatchObject({
           healthMergePreferences: saved,
         });
+      });
+    });
+
+    describe("health suggestions on daily reads", () => {
+      const record = (
+        source: HealthSource,
+        date: string,
+        overrides: Partial<HealthDailyRecord>,
+      ): HealthDailyRecord => ({
+        source,
+        date,
+        sleepMinutes: null,
+        sleepStart: null,
+        sleepEnd: null,
+        sleepStages: null,
+        sleepEfficiency: null,
+        sleepScore: null,
+        readinessScore: null,
+        hrvMs: null,
+        restingHeartRate: null,
+        steps: null,
+        activeCalories: null,
+        totalCalories: null,
+        sourceUpdatedAt: null,
+        fetchedAt: "2026-04-20T08:00:00.000Z",
+        ...overrides,
+      });
+
+      it("decorates every daily read without storing the values", async () => {
+        const repository = await factory();
+        const date = "2026-04-14";
+        const entry = createEmptyDailyEntry(date);
+        entry.metrics.qualiteSommeil = 55;
+        await repository.saveDailyEntry(entry);
+        await repository.upsertHealthDailyRecords([
+          record("oura", date, { steps: 4000, sleepScore: 82 }),
+          record("google_health", date, { steps: 9000, totalCalories: 2900.4 }),
+        ]);
+
+        const reads = [
+          await repository.getDailyEntry(date),
+          (await repository.listDailyEntries(5))[0],
+          (await repository.listDailyEntriesOnOrBefore(date, 5))[0],
+          (await repository.listDailyEntriesInRange(date, date))[0],
+        ];
+        for (const read of reads) {
+          expect(read?.suggestedMetrics).toMatchObject({
+            marche: 9000,
+            depenseCalorique: 2900,
+            qualiteSommeil: 82,
+          });
+          expect(read?.healthSuggestions?.marche).toEqual({
+            source: "google_health",
+            disagreement: true,
+          });
+          expect(read?.metrics).toMatchObject({ marche: null, qualiteSommeil: 55 });
+        }
+
+        await repository.deleteHealthDailyRecords("oura");
+        await repository.deleteHealthDailyRecords("google_health");
+        const after = await repository.getDailyEntry(date);
+        expect(after?.healthSuggestions).toBeUndefined();
+        expect(after?.suggestedMetrics?.marche).toBeUndefined();
+      });
+
+      it("follows the saved merge preferences", async () => {
+        const repository = await factory();
+        const date = "2026-04-14";
+        await repository.saveDailyEntry(createEmptyDailyEntry(date));
+        await repository.upsertHealthDailyRecords([
+          record("oura", date, { steps: 4000 }),
+          record("google_health", date, { steps: 9000 }),
+        ]);
+        await repository.saveHealthMergePreferences({
+          ...defaultHealthMergePreferences(),
+          steps: ["oura", "google_health"],
+        });
+
+        const read = await repository.getDailyEntry(date);
+        expect(read?.suggestedMetrics?.marche).toBe(4000);
+        expect(read?.healthSuggestions?.marche?.source).toBe("oura");
+      });
+
+      it("feeds the Sunday-Saturday weekly aggregates, including days with no entry", async () => {
+        const repository = await factory();
+        // 2026-04-12 is a Sunday: the 11th and the 19th fall outside its week.
+        await repository.upsertHealthDailyRecords([
+          record("google_health", "2026-04-11", { totalCalories: 9000 }),
+          record("google_health", "2026-04-12", { totalCalories: 2100 }),
+          record("google_health", "2026-04-18", { totalCalories: 2800 }),
+          record("google_health", "2026-04-19", { totalCalories: 9000 }),
+        ]);
+
+        const summary = await repository.computeWeeklyReviewSummary("2026-04-12");
+        expect(summary.days.map((day) => day.calorieExpenditure)).toEqual([
+          2100, 0, 0, 0, 0, 0, 2800,
+        ]);
+        expect(summary.calorieAverage).toBeCloseTo(4900 / 7);
+
+        const week = await loadDecoratedWeekEntries(repository, "2026-04-12");
+        expect(week.map((day) => day.suggestedMetrics?.depenseCalorique ?? null)).toEqual([
+          2100,
+          null,
+          null,
+          null,
+          null,
+          null,
+          2800,
+        ]);
       });
     });
 

@@ -5,12 +5,12 @@ Back to [Documentation Index](index.md). Chronology: [logs/health-sources.md](lo
 TrackDidia can hold daily health metrics from two providers, **Oura Ring** and **Google
 Health** (the successor of the Fitbit Web API), and merge them per metric by a configurable
 source precedence. This page documents what is **shipped**: the storage layer, the pure merge
-engine, the two provider clients ([Oura](#oura-client), [Google Health](#google-health-client))
-the [sync orchestrator](#sync) with its app lifecycle hook, and the [Settings UI](#settings).
-The Today/review integration is a separate slice and is not described here until it ships.
+engine, the two provider clients ([Oura](#oura-client), [Google Health](#google-health-client)),
+the [sync orchestrator](#sync) with its app lifecycle hook, the [Settings UI](#settings) and the
+[daily-entry integration](#daily-entry-integration).
 
 The merged value is a **suggestion only**. An explicit value the user entered in a daily
-entry always wins elsewhere in the app, exactly like the suggested GTD/Pomodoro metrics in
+entry always wins, exactly like the suggested GTD/Pomodoro metrics in
 [daily-routines.md](daily-routines.md). Daily-entry formulas are unchanged.
 
 ## Source files
@@ -18,6 +18,8 @@ entry always wins elsewhere in the app, exactly like the suggested GTD/Pomodoro 
 | Concern | File |
 |---|---|
 | Types, merge engine, preferences, record normalization (pure, no I/O) | `src/domain/health.ts` |
+| Suggested daily metrics from a merged day (pure) | `src/domain/health-suggestions.ts` |
+| Loading merged days for daily reads | `src/lib/storage/health-days.ts` |
 | SQLite store / in-memory store | `src/lib/storage/health-sqlite-store.ts`, `src/lib/storage/health-memory-store.ts` |
 | Repository methods | `AppRepository` in `src/lib/storage/repository.ts`, both `TauriSqliteRepository` and `MemoryRepository` |
 | Sync orchestrator (windows, single-flight, connect/disconnect, provider seam) | `src/lib/health-sync/` |
@@ -31,7 +33,7 @@ entry always wins elsewhere in the app, exactly like the suggested GTD/Pomodoro 
 
 One normalized row per `(source, date)`; `source` is `oura` or `google_health` (also a
 `CHECK` constraint) and `date` is the local calendar day `YYYY-MM-DD` (the day the sleep
-ends on). Every metric is nullable:
+ends on, the day the activity happened on). Every metric is nullable:
 
 | Field | Meaning |
 |---|---|
@@ -112,7 +114,9 @@ row** (a metric the provider stopped reporting is cleared) unless the stored row
 **newer** `fetchedAt`, in which case it is kept. A batch is validated before anything is
 written; the SQLite repository snapshots the validated batch before queueing it (a caller
 reusing its array cannot drop it), and its range reads go through the same serialized writer
-queue as the writes, so a read never observes a batch that later rolls back.
+queue as the writes, so a read never observes a batch that later rolls back. The one exception
+is [daily-entry decoration](#daily-entry-integration), which reads like the other decoration
+sources, outside the queue.
 `deleteHealthDailyRecords` removes one source's records and leaves its connection
 row and the other source untouched (it is the data half of a disconnect; the caller also
 updates the connection).
@@ -124,7 +128,13 @@ updates the connection).
   the OS credential vault (the pattern used by [calendar-sync.md](calendar-sync.md)).
 - Health data is sensitive personal data. TrackDidia never uploads it to a TrackDidia service
   and it is **excluded from sync bundles**; it is only requested from the providers by the
-  device that stores it. It **is included in full database backups** (below): a backup is a
+  device that stores it. The exception to "stays local" is the optional AI coach: a suggested
+  value counts as that day's metric value (see
+  [daily-entry integration](#daily-entry-integration)), so when AI is enabled, steps, calories
+  and the sleep score can be part of the metrics sent to the configured AI provider, under the
+  same `aiPayloadScope` rules as typed ones
+  ([ai-settings-and-privacy.md](ai-settings-and-privacy.md)). It **is included in full database
+  backups** (below): a backup is a
   complete copy of the database, so if the backup destination is a cloud-managed folder (for
   example Google Drive for Desktop), the health tables are written there, and that folder's
   provider then holds them. Pick the backup folder with that in mind.
@@ -230,10 +240,11 @@ for tests and the non-persistent browser preview. Secrets and tokens never appea
 `disconnectOura` revokes the access token best-effort (`GET /oauth/revoke?access_token=`),
 wipes `oura_tokens` and keeps `oura_client` unless `forgetClientCredentials` is set; deleting
 local records stays the caller's job (`deleteHealthDailyRecords`).
+
 ## Google Health client
 
 Shipped in `src/lib/google-health/` (the sync orchestrator in `src/lib/health-sync/` drives it,
-and it is connected from [Settings](#settings); the Today integration is a later slice). It talks to the **Google Health API**
+and it is connected from [Settings](#settings)). It talks to the **Google Health API**
 (`https://health.googleapis.com/v4`, the Fitbit Web API successor). The retired Fitbit Web API is
 not implemented. All provider HTTP goes through the Rust `provider_http_request` command
 (`src/lib/provider-http.ts`); every function accepts injectable dependencies (HTTP client,
@@ -468,7 +479,8 @@ Overlapping triggers collapse through the single-flight rule above.
 `triggerHealthSync(options?)` (forced by default; resolves `null` when unavailable),
 `healthSyncAvailable` (false in the cases listed above), `healthRevision` (increments when a sync
 stored new or changed data) and `notifyHealthDataChanged()` (for connect/disconnect and precedence
-changes, which write outside a sync). Mounted health views reload when `healthRevision` changes.
+changes, which write outside a sync). Mounted health views reload when `healthRevision` changes;
+which daily screens react is listed under [Daily-entry integration](#daily-entry-integration).
 
 ### Device-local
 
@@ -527,3 +539,65 @@ merged sleep duration, steps and total calories from `mergeHealthRange`, each wi
 the chosen source. Where the engine flags a [disagreement](#merge-rules), the cell says "Écart entre
 sources" and shows the other source's value. It reloads when `healthRevision` changes, after a
 finished sync and on a new day. It is read-only.
+
+## Daily-entry integration
+
+Merged health data reaches the daily routine as **suggested metric values**, next to the
+GTD/Pomodoro suggestions (`DailyEntry.suggestedMetrics`). Nothing is written to `daily_entries`
+and there is no new metric, setting or migration.
+
+### Mapping
+
+| Daily metric | Health value | Conversion |
+|---|---|---|
+| `marche` (steps) | `steps` | rounded to a whole number |
+| `depenseCalorique` (kcal) | `totalCalories` | rounded to a whole number |
+| `qualiteSommeil` (0-100) | `sleepScore` | rounded; a value above 100 is dropped, not clamped |
+
+`totalCalories` is used because the app's calorie target (3800 kcal a day) is a total
+expenditure; `activeCalories` is never used as a stand-in. `sleepScore` is only reported by
+Oura. Sleep duration, timing, stages and efficiency, the readiness score, HRV, resting heart
+rate and active calories have no daily metric with a matching meaning, so they are stored and
+merged but not shown on daily screens.
+
+### Precedence
+
+```text
+explicit value ?? GTD/Pomodoro suggestion ?? health suggestion ?? null
+```
+
+Between the two providers, the [merge rules](#merge-rules) and the saved preferences decide
+which value is suggested. No metric currently has both a GTD/Pomodoro and a health source; the
+order above is what the code does if one ever did. A real `0` is a value; a missing value
+suggests nothing. Total calories and steps for **today** are the provider's partial figures at
+the last sync, and later syncs revise them.
+
+### Where it applies
+
+- Repository daily reads (`getDailyEntry`, `listDailyEntries*`) and
+  `computeWeeklyReviewSummary` are decorated with the health data covering their dates, so
+  every consumer of `resolveMetricValue` sees the same values: weekly (Sunday-Saturday) and
+  monthly aggregates, annual goals, the mid-week review, insights, commitment resolution and
+  coach snapshots. Days with no entry row are covered where those paths synthesize one.
+- A suggested value therefore counts as answered: "Finaliser hier" does not ask for it. It does
+  not count toward entry completion, which reads explicit values only.
+- A failed health read only means no health suggestions; the daily read itself still succeeds.
+- Decoration looks at stored records, whatever the connection state: a disabled source's stored
+  days keep suggesting until a disconnect deletes them.
+- Without records (nothing connected, browser preview, startup fallback) entries are unchanged.
+
+### What the user sees
+
+On the metric fields of the morning, evening, history and "Finaliser hier" screens, an empty
+field with a health suggestion shows it as its placeholder, with `Source : Oura.` or
+`Source : Google Health.` and, when the providers differ by at least the
+[disagreement threshold](#merge-rules), `Désaccord entre les sources.` in words. Both lines go
+away while an explicit value is set. Review screens show the values without provenance, like
+pomodoro suggestions.
+
+### Refresh after a sync
+
+When `healthRevision` changes, mounted daily screens re-read their entry (unsaved edits are
+kept), the history editor refreshes only the suggestions, and `/semaine` recomputes its summary
+and its mid-week comparison. The monthly review, annual goals, mid-week review and journal
+pages pick the new values up the next time they load.

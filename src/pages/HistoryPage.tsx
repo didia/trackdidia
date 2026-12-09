@@ -12,8 +12,10 @@ import {
   updateNote,
   updatePrinciple,
 } from "../domain/daily-entry";
+import { copyHealthSuggestions } from "../domain/health-suggestions";
 import type { DailyEntry } from "../domain/types";
 import { useAppContext } from "../app/app-context";
+import { useOnHealthRevision } from "../app/use-on-health-revision";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { PersistedTextarea } from "../components/PersistedTextarea";
 import { MetricGrid } from "../components/MetricGrid";
@@ -21,6 +23,7 @@ import { PrincipleChecklist } from "../components/PrincipleChecklist";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import { formatDateLong, formatDateShort, getTodayDate } from "../lib/date";
+import { withHealthSuggestions } from "../lib/storage/health-days";
 
 type DailyNoteKey = "morningIntention" | "nightReflection" | "tomorrowFocus";
 
@@ -40,25 +43,32 @@ export const HistoryPage = () => {
     setEntries(list);
   };
 
-  const loadEntry = async (date: string) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return;
-    }
-
-    setSelectedDate(date);
+  const readEntry = async (date: string): Promise<DailyEntry> => {
     const [existing, stats, pomodoroStats] = await Promise.all([
       repository.getDailyEntry(date),
       repository.computeDailyTaskStats(date),
       repository.computeDailyPomodoroStats(date),
     ]);
     // `getDailyEntry` already returns suggested metrics; only a day with no row needs them applied.
-    setSelectedEntry(
-      existing ??
-        applyDailyPomodoroStats(
-          applyDailyTaskStats(createEmptyDailyEntry(date), stats),
-          pomodoroStats,
-        ),
-    );
+    if (existing) {
+      return existing;
+    }
+    const [synthesized] = await withHealthSuggestions(repository, [
+      applyDailyPomodoroStats(
+        applyDailyTaskStats(createEmptyDailyEntry(date), stats),
+        pomodoroStats,
+      ),
+    ]);
+    return synthesized as DailyEntry;
+  };
+
+  const loadEntry = async (date: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return;
+    }
+
+    setSelectedDate(date);
+    setSelectedEntry(await readEntry(date));
   };
 
   const persistNoteDraft = (key: DailyNoteKey, value: string) => {
@@ -81,6 +91,19 @@ export const HistoryPage = () => {
     void loadEntries();
     void loadEntry(selectedDate);
   }, [repository]);
+
+  // Only the suggestions are refreshed: edits not saved yet stay as typed.
+  useOnHealthRevision(() => {
+    const date = selectedEntry?.date;
+    if (!date) {
+      return;
+    }
+    void readEntry(date).then((fresh) =>
+      setSelectedEntry((current) =>
+        current?.date === fresh.date ? copyHealthSuggestions(current, fresh) : current,
+      ),
+    );
+  });
 
   if (!selectedEntry) {
     return (

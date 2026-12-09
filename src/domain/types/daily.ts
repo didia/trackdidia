@@ -1,3 +1,5 @@
+import type { HealthSource } from "../health";
+
 export type DailyStatus = "not_started" | "morning_done" | "closed";
 
 export type MetricKey =
@@ -33,11 +35,20 @@ export type DailyMetrics = Record<MetricKey, number | null>;
 export type PrincipleChecks = Record<PrincipleKey, boolean | null>;
 export type SuggestedMetrics = Partial<Record<MetricKey, number | null>>;
 
+/** Where a health-derived suggested value came from (see `src/domain/health-suggestions.ts`). */
+export interface HealthSuggestionProvenance {
+  source: HealthSource;
+  /** The other source reports a materially different value. */
+  disagreement: boolean;
+}
+
 export interface DailyEntry {
   date: string;
   status: DailyStatus;
   metrics: DailyMetrics;
   suggestedMetrics?: SuggestedMetrics;
+  /** Set only for metrics whose suggested value comes from a health source. Never persisted. */
+  healthSuggestions?: Partial<Record<MetricKey, HealthSuggestionProvenance>>;
   principleChecks: PrincipleChecks;
   morningIntention: string;
   nightReflection: string;

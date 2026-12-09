@@ -87,6 +87,7 @@ import { monthKeyToLocalRange } from "../ai/analytics/month-range";
 import { getTodayDate } from "../date";
 import { reconcileGtdDay, type ReconcileDayResult } from "../gtd/reconcile";
 import { decorateDailyEntries } from "./decorate-entries";
+import { loadHealthDays } from "./health-days";
 import { addCustomVerse } from "../pastor/custom-verse";
 import {
   buildCarryoverEvents,
@@ -378,7 +379,7 @@ export class MemoryRepository implements AppRepository {
 
   async getDailyEntry(date: string): Promise<DailyEntry | null> {
     const existing = this.entries.get(date);
-    return existing ? (this.decorateEntries([existing])[0] ?? null) : null;
+    return existing ? ((await this.decorateEntries([existing]))[0] ?? null) : null;
   }
 
   async saveDailyEntry(entry: DailyEntry): Promise<void> {
@@ -452,7 +453,7 @@ export class MemoryRepository implements AppRepository {
 
   async computeWeeklyReviewSummary(weekStartDate: string) {
     const normalized = buildWeekDates(weekStartDate);
-    const entries = this.decorateEntries(
+    const entries = await this.decorateEntries(
       listWeekDates(normalized).map(
         (date) => this.entries.get(date) ?? createEmptyDailyEntry(date),
       ),
@@ -651,8 +652,10 @@ export class MemoryRepository implements AppRepository {
 
   async computeMonthlyReviewSummary(monthKey: string) {
     const normalized = getMonthKey(`${monthKey}-01`);
-    const entries = this.decorateEntries(
-      [...this.entries.values()].filter((entry) => getMonthKey(entry.date) === normalized),
+    const entries = (
+      await this.decorateEntries(
+        [...this.entries.values()].filter((entry) => getMonthKey(entry.date) === normalized),
+      )
     ).sort((left, right) => left.date.localeCompare(right.date));
     const weekStarts = listWeekStartsForMonth(normalized);
     const weeklySummaries = await Promise.all(
@@ -697,7 +700,7 @@ export class MemoryRepository implements AppRepository {
   }
 
   async computeAnnualGoalSnapshots(year: number, asOfDate: string = getTodayDate()) {
-    const entries = this.decorateEntries(
+    const entries = await this.decorateEntries(
       [...this.entries.values()].filter((entry) => entry.date.startsWith(`${year}-`)),
     );
     const weekStarts = [...new Set(entries.map((entry) => buildWeekDates(entry.date)))].sort();
@@ -1834,8 +1837,13 @@ export class MemoryRepository implements AppRepository {
   }
 
   /** Pure decoration over the current in-memory snapshot; never reconciles or writes. */
-  private decorateEntries(entries: DailyEntry[]): DailyEntry[] {
+  private async decorateEntries(entries: DailyEntry[]): Promise<DailyEntry[]> {
+    const healthDays = await loadHealthDays(
+      this,
+      entries.map((entry) => entry.date),
+    );
     return decorateDailyEntries(entries, {
+      healthDays,
       tasks: [...this.tasks.values()],
       events: [...this.events.values()],
       sessions: [...this.pomodoroSessions.values()],

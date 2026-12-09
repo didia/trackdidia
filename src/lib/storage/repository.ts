@@ -167,8 +167,9 @@ export interface AppRepository {
   initialize(): Promise<void>;
   /**
    * Daily entry reads (`getDailyEntry`, `listDailyEntries*`) all return entries decorated once with
-   * suggested GTD/Pomodoro metrics derived from persisted data. They never write or reconcile, so
-   * callers must not re-apply `applyDailyTaskStats`/`applyDailyPomodoroStats` to them.
+   * suggested GTD/Pomodoro/health metrics derived from persisted data. They never write or
+   * reconcile, so callers must not re-apply `applyDailyTaskStats`/`applyDailyPomodoroStats` to
+   * them.
    */
   getDailyEntry(date: string): Promise<DailyEntry | null>;
   saveDailyEntry(entry: DailyEntry): Promise<void>;

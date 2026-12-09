@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-09 | Weekly, monthly and annual figures include health-suggested calorie expenditure and sleep quality when no explicit value was entered | `docs/reviews-and-goals.md`, `docs/health-sources.md` | `decorate-entries.ts`, `repository.contract.ts` |
 | 2026-10-19 | `/semaine` RescueTime Goals list is one compact line per goal (name, actual / weekly target with ≥ or ≤, achievement %) instead of card grid with schedule | `docs/reviews-and-goals.md` | `WeeklyReviewPage.tsx`, `reviews.json`, `styles.css` |
 | 2026-10-18 | `/semaine` Dimanche card: field renamed "Intentions pour cette semaine" and made read-only ("Ce que tu avais posé pour cette semaine") when the opened week is past; next-week field renamed "Intentions pour la semaine du {date}"; `RitualSectionList` gains `readOnlyKeys` and `notesLabel` receives the section key | `docs/reviews-and-goals.md` | `WeeklyReviewPage.tsx`, `RitualSectionList.tsx`, `reviews.json`, `WeeklyReviewPage.test.tsx` |
 | 2026-10-15 | Coach no longer proposes standing `time` objectives that duplicate a RescueTime goal already tracked in the review (prompt rule plus `isCoveredByRescueTimeGoal` filter when proposals are created) | `docs/reviews-and-goals.md` | `weekly-objective-resolution.ts`, `weekly-synthesis-service.ts` |

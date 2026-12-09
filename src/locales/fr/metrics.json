@@ -1,5 +1,7 @@
 {
   "suggestionHint": " Suggestion auto, modifiable si besoin.",
+  "healthSource": "Source : {{source}}.",
+  "healthDisagreement": "Désaccord entre les sources.",
   "course": {
     "label": "Course",
     "helper": "Temps ou volume lié à la course.",

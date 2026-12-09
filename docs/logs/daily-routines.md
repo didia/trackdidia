@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-09 | Steps, calorie expenditure and sleep quality can be suggested from Oura / Google Health, with the source (and any disagreement) written under the field; typed values still win | `docs/daily-routines.md`, `docs/health-sources.md` | `src/domain/health-suggestions.ts`, `MetricGrid.tsx`, `health-suggestions.page.test.tsx` |
 | 2026-10-06 | Today, morning and evening notes stack full width in larger auto-growing fields (evening reflection and tomorrow's focus no longer share a row) | `docs/conventions.md` | `TodayPage.tsx`, `MorningRoutinePage.tsx`, `EveningClosurePage.tsx` |
 | 2026-10-03 | Daily entry reads (`getDailyEntry`, `listDailyEntries*`, now including `listDailyEntriesInRange`) are decorated once and purely by the repository; `useDailyEntry`/History no longer re-apply stats to repository entries ([#110](https://github.com/didia/trackdidia/issues/110)) | `docs/daily-routines.md`, `docs/architecture.md` | `src/lib/storage/decorate-entries.ts`, `use-daily-entry.ts`, `HistoryPage.tsx` |
 | 2026-10-03 | Renamed principle label `respectDeVieCommeJesus` from « Respect de vie comme Jésus » to « Aucune violation de mes principes » | `docs/daily-routines.md` | `src/locales/fr/principles.json` |

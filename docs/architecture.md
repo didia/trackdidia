@@ -344,7 +344,10 @@ decorate an entry with suggested values computed from:
 
 - GTD task/event history (`tachesDebut`, `tachesAjoutes`, `tachesRealises`,
   `tachesFin`);
-- completed focus sessions (`pomodoris`).
+- completed focus sessions (`pomodoris`);
+- stored Oura / Google Health records, merged by the saved preferences (`marche`,
+  `depenseCalorique`, `qualiteSommeil`; see
+  [Health sources](health-sources.md#daily-entry-integration)).
 
 `resolveMetricValue()` returns an explicit user value first, then its suggestion.
 
@@ -354,7 +357,9 @@ events, and Pomodoro sessions once and derive suggestions with
 `decorateDailyEntries` (`src/lib/storage/decorate-entries.ts`). `saveDailyEntry`
 stores the entry as given. Callers must not re-apply `applyDailyTaskStats` /
 `applyDailyPomodoroStats` to a repository-returned entry; they only apply them to a
-synthesized empty entry (a day with no row) or to a local, unsaved edit.
+synthesized empty entry (a day with no row) or to a local, unsaved edit. For health data those
+two cases use `withHealthSuggestions` (`src/lib/storage/health-days.ts`) and
+`copyHealthSuggestions` (`src/domain/health-suggestions.ts`).
 
 ### Reviews and goals
 

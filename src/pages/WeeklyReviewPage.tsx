@@ -15,6 +15,7 @@ import { useRescueTimeWeek } from "../app/reviews/use-rescuetime-week";
 import { useWeeklyMemoryProposals } from "../app/reviews/use-weekly-memory-proposals";
 import { useWeeklyReviewNotes } from "../app/reviews/use-weekly-review-notes";
 import { useAsyncResource, useLatestRequest } from "../app/use-latest-request";
+import { useOnHealthRevision } from "../app/use-on-health-revision";
 import { FinanceAccountFreshnessCard } from "../components/finance/FinanceAccountFreshnessCard";
 import { PageHeader } from "../components/PageHeader";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
@@ -326,6 +327,17 @@ export const WeeklyReviewPage = () => {
     () =>
       midWeekSnapshot ? loadDecoratedWeekEntries(repository, midWeekWeek) : Promise.resolve(null),
   );
+  // A health sync stored new data: recompute the aggregates without reloading notes or coach.
+  useOnHealthRevision(() => {
+    void repository
+      .computeWeeklyReviewSummary(selectedWeekStart)
+      .then((fresh) =>
+        setSummary((current) => (current?.weekStartDate === fresh.weekStartDate ? fresh : current)),
+      );
+    if (midWeekSnapshot) {
+      void midWeekEntries.reload();
+    }
+  });
   const midWeekWeekEnd = addDays(midWeekWeek, 6);
   const midWeekToDate = midWeekWeekEnd >= calendarDay;
   const midWeekComparison = useMemo(() => {
