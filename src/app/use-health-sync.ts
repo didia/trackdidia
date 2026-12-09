@@ -3,6 +3,7 @@ import type { HealthSource } from "../domain/health";
 import { msUntilNextLocalMidnight } from "../lib/date";
 import { logDebug } from "../lib/debug";
 import {
+  HEALTH_STORAGE_ERROR_MESSAGE,
   syncHealthSources,
   type HealthProviders,
   type HealthSyncSummary,
@@ -121,7 +122,12 @@ export const useHealthSync = (
               lastRun: summary,
             }));
           }
-          if (summary.changed) setRevision((current) => current + 1);
+          // A rolled-back write counts too: decorated daily reads run outside the writer queue,
+          // so a mounted view may have read rows that were never committed.
+          const rolledBack = summary.results.some(
+            (result) => result.error === HEALTH_STORAGE_ERROR_MESSAGE,
+          );
+          if (summary.changed || rolledBack) setRevision((current) => current + 1);
         }
         return summary;
       } catch {

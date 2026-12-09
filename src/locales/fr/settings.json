@@ -394,7 +394,7 @@
     "loadError": "Impossible de charger l'état des sources de santé.",
     "retry": "Réessayer",
     "loading": "Chargement des données de santé…",
-    "privacy": "Les identifiants et jetons restent dans le trousseau de cet appareil. Les données de santé sont stockées localement, ne sont jamais envoyées à un service TrackDidia et ne sont pas incluses dans la synchronisation multi-appareils. Elles figurent dans les sauvegardes complètes de la base.",
+    "privacy": "Les identifiants et jetons restent dans le trousseau de cet appareil. Les données de santé sont stockées localement, ne sont jamais envoyées à un service TrackDidia et ne sont pas incluses dans la synchronisation multi-appareils. Elles figurent dans les sauvegardes complètes de la base. Si l'IA est activée, les pas, les calories totales et le score de sommeil qui en sont tirés peuvent être envoyés au fournisseur d'IA configuré, comme les autres métriques.",
     "redirectUri": "URI de redirection à enregistrer chez le fournisseur",
     "redirectUriHint": "Ajoutez exactement cette adresse comme URI de redirection autorisée de votre application OAuth.",
     "unverifiedApp": "Google peut afficher un écran « application non vérifiée » : c'est normal pour votre propre client OAuth. Choisissez « Paramètres avancés », puis continuez vers l'application.",

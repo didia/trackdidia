@@ -274,3 +274,20 @@ describe("useHealthSync running status", () => {
     }
   });
 });
+
+describe("useHealthSync revision", () => {
+  it("bumps after a rolled-back write so mounted views drop uncommitted values", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      const repository = await makeConnectedRepository();
+      vi.spyOn(repository, "upsertHealthDailyRecords").mockRejectedValue(new Error("rollback"));
+      const { providers } = makeFakeProviders();
+      render(<Harness {...baseProps(repository, providers)} />);
+      await advance(HEALTH_SYNC_STARTUP_DELAY_MS);
+      expect(latest.state.lastRun?.changed).toBe(false);
+      expect(latest.revision).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

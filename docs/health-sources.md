@@ -489,7 +489,8 @@ Overlapping triggers collapse through the single-flight rule above.
 `AppContextValue` exposes `healthSyncState` (`{ status: "idle" | "running", lastRun }`),
 `triggerHealthSync(options?)` (forced by default; resolves `null` when unavailable),
 `healthSyncAvailable` (false in the cases listed above), `healthRevision` (increments when a sync
-stored new or changed data) and `notifyHealthDataChanged()` (for connect/disconnect and precedence
+stored new or changed data, or a write failed and rolled back) and
+`notifyHealthDataChanged()` (for connect/disconnect and precedence
 changes, which write outside a sync). Mounted health views reload when `healthRevision` changes;
 which daily screens react is listed under [Daily-entry integration](#daily-entry-integration).
 

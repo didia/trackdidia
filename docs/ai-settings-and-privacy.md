@@ -66,8 +66,12 @@ user's own OAuth client; see [health-sources.md](health-sources.md#settings) for
 - **What leaves the machine:** the OAuth consent (client id, requested read-only scopes) in the
   system browser, the token exchange (client id, client secret, authorization code or refresh
   token) and read requests for a local date range, sent to the connected provider; disconnect
-  sends a revocation. No TrackDidia data is uploaded, no TrackDidia service is involved, and health
-  data is not part of the AI coach's payload.
+  sends a revocation. No TrackDidia data is uploaded to the providers and no TrackDidia service is
+  involved.
+- **The AI coach:** when AI is enabled, a suggested value counts as that day's metric value, so
+  steps, total calories and the sleep score derived from health data can be sent to the configured
+  AI provider, under the same `aiPayloadScope` rules as typed metrics
+  ([health-sources.md](health-sources.md#daily-entry-integration)).
 - **Where secrets live:** client id/secret and tokens are in the OS credential vault (Google's
   access token stays in memory), never in SQLite, settings, backups, sync bundles or logs. The
   Settings page reads back the client id only; the secret field is cleared on submit.
