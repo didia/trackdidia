@@ -54,7 +54,7 @@ export const sendWithRetry = async (
   }
 };
 
-/** Reads `{ "error": "<code>" }` (token endpoints) or `{ "error": { "status": ... } }`. */
+/** Parses a JSON body; `null` when it is not valid JSON. */
 export const readJson = (body: string): unknown => {
   try {
     return JSON.parse(body) as unknown;

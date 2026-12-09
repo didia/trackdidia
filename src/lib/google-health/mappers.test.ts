@@ -210,6 +210,16 @@ describe("mapSleepSessions", () => {
     expect(result.get("2026-03-04")?.sleepMinutes).toBe(280);
   });
 
+  it("ignores a session flagged nap even without a mainSleep flag", () => {
+    const point = sleepPoint({
+      start: "2026-03-04T13:00:00Z",
+      end: "2026-03-04T14:00:00Z",
+      minutesAsleep: "55",
+    });
+    (point.sleep.metadata as Record<string, unknown>).nap = true;
+    expect(mapSleepSessions([point], RANGE).size).toBe(0);
+  });
+
   it("drops nap-only days, malformed points and dates outside the range", () => {
     const result = mapSleepSessions(
       [

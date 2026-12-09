@@ -596,6 +596,64 @@ describe("fetchGoogleHealthDailyRecords", () => {
     expect((await h.store.loadTokens())?.refreshToken).toBe("SYNTH-REFRESH-ROTATED");
   });
 
+  it("on a 401 for a cached token refreshes and retries once, then succeeds", async () => {
+    let tokenCalls = 0;
+    const h = harness((request) => {
+      if (isToken(request)) {
+        tokenCalls += 1;
+        return json(200, {
+          access_token: `SYNTH-ACCESS-${tokenCalls}`,
+          expires_in: 3599,
+          token_type: "Bearer",
+        });
+      }
+      // The first minted token is rejected by the API (revoked server-side); the second works.
+      return request.headers.Authorization === "Bearer SYNTH-ACCESS-1"
+        ? json(401, { error: { code: 401 } })
+        : apiRouter()(request);
+    }, allScopes);
+    const result = await fetchGoogleHealthDailyRecords(range, h.options);
+    expect(result.needsReconnect).toBeUndefined();
+    expect(result.records).toHaveLength(1);
+    expect(tokenCalls).toBe(2);
+    // The refreshed token is cached: later calls reuse it without another refresh.
+    await fetchGoogleHealthDailyRecords(range, h.options);
+    expect(tokenCalls).toBe(2);
+  });
+
+  it("reuses a token another caller already refreshed instead of refreshing again", async () => {
+    let tokenCalls = 0;
+    const releases: (() => void)[] = [];
+    const h = harness(async (request) => {
+      if (isToken(request)) {
+        tokenCalls += 1;
+        const n = tokenCalls;
+        if (n === 2) await new Promise<void>((resolve) => releases.push(resolve));
+        return json(200, {
+          access_token: `SYNTH-ACCESS-${n}`,
+          expires_in: 3599,
+          token_type: "Bearer",
+        });
+      }
+      return request.headers.Authorization === "Bearer SYNTH-ACCESS-1"
+        ? json(401, { error: { code: 401 } })
+        : apiRouter()(request);
+    }, allScopes);
+    const [first, second] = await Promise.all([
+      (async () => {
+        const pending = fetchGoogleHealthDailyRecords(range, h.options);
+        await vi.waitFor(() => expect(releases.length).toBe(1));
+        releases[0]();
+        return pending;
+      })(),
+      fetchGoogleHealthDailyRecords(range, h.options),
+    ]);
+    expect(first.records).toHaveLength(1);
+    expect(second.records).toHaveLength(1);
+    // One initial mint plus exactly one refresh, shared by both callers.
+    expect(tokenCalls).toBe(2);
+  });
+
   it("retries a 401 exactly once, then asks to reconnect", async () => {
     let tokenCalls = 0;
     let apiCalls = 0;

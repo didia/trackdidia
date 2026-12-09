@@ -16,7 +16,7 @@ fn resolve_key(kind: &str) -> Result<&'static str, String> {
         "oura_client" => Ok("health-oura-client"),
         "oura_tokens" => Ok("health-oura-tokens"),
         // Google Health (health sources): the user's OAuth client id/secret JSON and the
-        // refresh-token JSON. See `src/lib/google-health/vault.ts`.
+        // refresh-token JSON. See `src/lib/google-health/credentials.ts`.
         "google_health_client" => Ok("health-google-client"),
         "google_health_credentials" => Ok("health-google-credentials"),
         _ => Err("unsupported vault key kind".to_string()),

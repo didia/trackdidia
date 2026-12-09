@@ -171,7 +171,8 @@ const toSleepCandidate = (point: unknown, timeZone: string | undefined): SleepCa
   if (!date) return null;
 
   const metadata = asRecord(sleep.metadata);
-  // `mainSleep` is set by `reconcile`; a nap is `false`. A missing flag is treated as main.
+  // `mainSleep` is set by `reconcile`; a nap is `false` or flagged `nap`. A session with neither
+  // flag is treated as main.
   const flag = metadata?.mainSleep ?? metadata?.main;
   const summary = asRecord(sleep.summary);
   const isClassic = sleep.type === "CLASSIC";
@@ -190,7 +191,7 @@ const toSleepCandidate = (point: unknown, timeZone: string | undefined): SleepCa
 
   return {
     date,
-    main: flag !== false,
+    main: flag === true || (flag !== false && metadata?.nap !== true),
     day: {
       sleepMinutes: minutesAsleep,
       sleepStart: new Date(Date.parse(start)).toISOString(),
