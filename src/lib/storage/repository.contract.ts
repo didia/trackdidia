@@ -221,6 +221,14 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         ]);
       });
 
+      it("writes nothing from a sparse batch", async () => {
+        const repository = await factory();
+        const batch = [row("oura", "2026-12-01")];
+        batch.length = 2;
+        await expect(repository.upsertHealthDailyRecords(batch)).rejects.toThrow(/Missing/);
+        await expect(repository.listHealthDailyRecords(range)).resolves.toEqual([]);
+      });
+
       it("deletes only the records of the given source", async () => {
         const repository = await factory();
         await repository.upsertHealthDailyRecords([

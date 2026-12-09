@@ -63,6 +63,9 @@ describe("buildHealthConnectInput", () => {
       clientSecret: "",
     });
   });
+  it("forwards a cleared id so the service rejects it instead of reusing the saved client", () => {
+    expect(buildHealthConnectInput("", "", "old")).toEqual({ clientId: "", clientSecret: "" });
+  });
   it("forwards nothing useful when everything is empty", () => {
     expect(buildHealthConnectInput("", "", "")).toEqual({});
   });

@@ -6,7 +6,7 @@ import {
   type HealthSource,
   type HealthSyncStatus,
   normalizeHealthConnection,
-  normalizeHealthDailyRecord,
+  normalizeHealthDailyRecords,
 } from "../../domain/health";
 import type { Database } from "./sqlite-db";
 
@@ -121,7 +121,7 @@ export class HealthSqliteStore {
 
   /** Idempotent: an existing row with a newer `fetched_at` is kept, otherwise it is replaced. */
   async upsertRecords(records: readonly HealthDailyRecord[]): Promise<void> {
-    const normalized = records.map(normalizeHealthDailyRecord);
+    const normalized = normalizeHealthDailyRecords(records);
     const db = await this.getDb();
     for (const record of normalized) {
       await db.execute(

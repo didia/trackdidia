@@ -18,6 +18,8 @@ export type OuraErrorCode =
   | "authorization_failed"
   /** The OS credential vault could not be read or written. */
   | "vault_unavailable"
+  /** Oura was reconnected or disconnected while this operation was running. */
+  | "connection_changed"
   /** A refresh succeeded at Oura but the rotated token could not be stored. */
   | "token_persist_failed"
   /** 403: subscription expired or scopes missing. */
@@ -62,6 +64,7 @@ const MESSAGES: Record<OuraErrorCode, string> = {
     "Oura a refusé l'identifiant ou le secret client. Vérifiez-les dans les réglages.",
   authorization_failed: "L'autorisation Oura a échoué. Réessayez.",
   vault_unavailable: "Le coffre d'identifiants du système est indisponible.",
+  connection_changed: "La connexion Oura a changé pendant l'opération. Réessayez.",
   token_persist_failed: "Le nouveau jeton Oura n'a pas pu être enregistré. Reconnectez Oura.",
   forbidden:
     "Oura a refusé l'accès (abonnement expiré ou autorisations manquantes). Reconnectez Oura.",

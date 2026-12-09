@@ -88,6 +88,7 @@ export const HealthSourceCard = ({
     setClientSecretDraft("");
     onConnectingChange(true);
     await runAction("connect", async () => {
+      setConfirming(false);
       const result = await connectHealthSource(source, input, { repository, providers });
       // Reload either way: the client id may have been saved before the consent failed.
       await onChanged();
@@ -142,6 +143,22 @@ export const HealthSourceCard = ({
       await onChanged();
       notifyHealthDataChanged();
       return { tone: "success", message: t("health.card.disconnected_ok"), notes: [] };
+    });
+
+  /** Not connected, but the client id/secret are still in the vault: remove them. */
+  const forgetSavedClient = () =>
+    runAction("disconnect", async () => {
+      const result = await disconnectHealthSource(source, {
+        repository,
+        providers,
+        forgetClient: true,
+      });
+      if (!result.ok) return { tone: "error", message: result.message, notes: [] };
+      setConfirming(false);
+      setClientIdDraft(null);
+      setClientSecretDraft("");
+      await onChanged();
+      return { tone: "success", message: t("health.card.forgetClient_ok"), notes: [] };
     });
 
   return (
@@ -281,6 +298,45 @@ export const HealthSourceCard = ({
             </button>
           </div>
         </>
+      ) : null}
+
+      {!connection.connected && savedClientId !== "" ? (
+        <div className="form-actions">
+          <button
+            className="button"
+            type="button"
+            disabled={disabled || confirming}
+            aria-label={named(t("health.card.forgetSavedClient"))}
+            onClick={() => setConfirming(true)}
+          >
+            {t("health.card.forgetSavedClient")}
+          </button>
+        </div>
+      ) : null}
+
+      {!connection.connected && savedClientId !== "" && confirming ? (
+        <fieldset className="banner" aria-labelledby={confirmTitleId}>
+          <strong id={confirmTitleId}>{named(t("health.card.forgetConfirmTitle"))}</strong>
+          <p>{t("health.card.forgetConfirmBody")}</p>
+          <div className="form-actions">
+            <button
+              className="button button--primary"
+              type="button"
+              disabled={disabled}
+              onClick={() => void forgetSavedClient()}
+            >
+              {t("health.card.forgetConfirm")}
+            </button>
+            <button
+              className="button"
+              type="button"
+              disabled={disabled}
+              onClick={() => setConfirming(false)}
+            >
+              {t("health.card.cancel")}
+            </button>
+          </div>
+        </fieldset>
       ) : null}
 
       {connection.connected && confirming ? (

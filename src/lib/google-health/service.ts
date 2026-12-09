@@ -2,7 +2,11 @@
  * Public Google Health client API for the sync orchestrator and the Settings UI. Every function
  * takes optional injectable dependencies (`GoogleHealthOptions`) so it is testable without Tauri.
  */
-import { isHealthLocalDate, type HealthDailyRecord } from "../../domain/health";
+import {
+  isHealthLocalDate,
+  type HealthDailyRecord,
+  type HealthRecordMetricField,
+} from "../../domain/health";
 import {
   LoopbackAuthorizationError,
   OAUTH_FIXED_PORT,
@@ -110,12 +114,14 @@ const accountLabelFor = (healthUserId: string | null): string =>
  * the refresh token in the vault. On a partial grant it connects with the usable subset and
  * returns a `partial_scopes` warning; on zero granted scopes or `ACCOUNT_NOT_LINKED` it throws
  * and stores nothing. A failed first connection also revokes the new grant at Google; a failed
- * *re*connect leaves the existing connection and its grant untouched (see below).
+ * *re*connect leaves the existing connection and its grant untouched (see below). A disconnect
+ * that arrives while this is still waiting wins: nothing is stored (`connection_changed`).
  */
 export const connectGoogleHealth = async (
   options?: GoogleHealthOptions,
 ): Promise<GoogleHealthConnectResult> => {
   const deps = resolveGoogleHealthDeps(options);
+  const epoch = getGoogleHealthConnectionEpoch(deps.store);
   const client = await deps.store.loadClient();
   if (!client) {
     throw new GoogleHealthError("not_configured");
@@ -169,6 +175,7 @@ export const connectGoogleHealth = async (
         accessToken: tokens.accessToken,
         expiresAtMs: deps.now().getTime() + tokens.expiresInSeconds * 1000,
       },
+      epoch,
     );
     const missingScopes = missingRequestedScopes(grantedScopes);
     return {
@@ -237,6 +244,11 @@ export interface FetchGoogleHealthResult {
   needsReconnect?: boolean;
   /** UI-safe French messages (partial scopes, refused data groups). */
   warnings?: string[];
+  /**
+   * Record fields whose data group was not read (scope not granted, refused, or the run stopped):
+   * their `null` means "unknown", so the caller must keep what it already stored for them.
+   */
+  unfetchedFields?: HealthRecordMetricField[];
 }
 
 const defaultTimeZone = (): string | undefined => {
@@ -296,6 +308,13 @@ export const fetchGoogleHealthDailyRecords = async (
   const timeZone = params.timeZone ?? defaultTimeZone();
   const inputs: GoogleHealthDayInputs = {};
   const fetchedAt = (): string => (params.now ?? deps.now()).toISOString();
+  const fetchedGroups = new Set<string>();
+  const unfetched = (): { unfetchedFields?: HealthRecordMetricField[] } => {
+    const fields = groups
+      .filter((group) => !fetchedGroups.has(group.label))
+      .flatMap((group) => group.fields);
+    return fields.length > 0 ? { unfetchedFields: fields } : {};
+  };
 
   const finish = (needsReconnect: boolean): FetchGoogleHealthResult => {
     assertGoogleHealthConnectionEpoch(deps.store, epoch);
@@ -303,13 +322,27 @@ export const fetchGoogleHealthDailyRecords = async (
       records: buildGoogleHealthRecords(inputs, fetchedAt()),
       ...(needsReconnect ? { needsReconnect: true } : {}),
       ...(warnings.length > 0 ? { warnings: warnings.map((warning) => warning.message) } : {}),
+      ...unfetched(),
     };
   };
 
-  const groups: { scope: string; label: string; run: () => Promise<void> }[] = [
+  const groups: {
+    scope: string;
+    label: string;
+    fields: HealthRecordMetricField[];
+    run: () => Promise<void>;
+  }[] = [
     {
       scope: GOOGLE_HEALTH_SLEEP_SCOPE,
       label: "sommeil",
+      fields: [
+        "sleepMinutes",
+        "sleepStart",
+        "sleepEnd",
+        "sleepStages",
+        "sleepEfficiency",
+        "sourceUpdatedAt",
+      ],
       run: async () => {
         inputs.sleep = mapSleepSessions(await fetchSleepSessions(deps, range), {
           ...range,
@@ -320,6 +353,7 @@ export const fetchGoogleHealthDailyRecords = async (
     {
       scope: GOOGLE_HEALTH_ACTIVITY_SCOPE,
       label: "pas",
+      fields: ["steps"],
       run: async () => {
         inputs.steps = mapDailyRollup(await fetchDailyRollup(deps, "steps", range), "steps", range);
       },
@@ -327,6 +361,7 @@ export const fetchGoogleHealthDailyRecords = async (
     {
       scope: GOOGLE_HEALTH_ACTIVITY_SCOPE,
       label: "calories totales",
+      fields: ["totalCalories"],
       run: async () => {
         inputs.totalCalories = mapDailyRollup(
           await fetchDailyRollup(deps, "total-calories", range),
@@ -338,6 +373,7 @@ export const fetchGoogleHealthDailyRecords = async (
     {
       scope: GOOGLE_HEALTH_ACTIVITY_SCOPE,
       label: "calories actives",
+      fields: ["activeCalories"],
       run: async () => {
         inputs.activeCalories = mapDailyRollup(
           await fetchDailyRollup(deps, "active-energy-burned", range),
@@ -349,6 +385,7 @@ export const fetchGoogleHealthDailyRecords = async (
     {
       scope: GOOGLE_HEALTH_METRICS_SCOPE,
       label: "fréquence cardiaque au repos",
+      fields: ["restingHeartRate"],
       run: async () => {
         inputs.restingHeartRate = mapRestingHeartRate(
           await fetchDailyType(deps, "daily-resting-heart-rate", range),
@@ -359,6 +396,7 @@ export const fetchGoogleHealthDailyRecords = async (
     {
       scope: GOOGLE_HEALTH_METRICS_SCOPE,
       label: "variabilité cardiaque",
+      fields: ["hrvMs"],
       run: async () => {
         inputs.hrvMs = mapHeartRateVariability(
           await fetchDailyType(deps, "daily-heart-rate-variability", range),
@@ -379,11 +417,13 @@ export const fetchGoogleHealthDailyRecords = async (
           records: buildGoogleHealthRecords(inputs, fetchedAt()),
           needsReconnect: true,
           warnings: [noUsableScopesWarning().message],
+          ...unfetched(),
         };
       }
       if (!lastScopes.has(group.scope)) continue;
       try {
         await group.run();
+        fetchedGroups.add(group.label);
       } catch (error) {
         if (error instanceof GoogleHealthError && error.code === "forbidden") {
           // A scope removed by a mid-group refresh is reported as missing, not as refused.

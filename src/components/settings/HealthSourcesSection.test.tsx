@@ -353,3 +353,29 @@ describe("HealthSourcesSection preview", () => {
     expect(calories).toHaveTextContent("kcal Google Health");
   });
 });
+
+describe("HealthSourcesSection forget saved client", () => {
+  const forgetName = /^Oublier l'identifiant et le secret enregistrés/;
+
+  it("lets a saved client be removed while the source is not connected, after confirmation", async () => {
+    const { oura } = await renderSection({ clientIds: { oura: "saved-id", google_health: "" } });
+    await screen.findByRole("region", { name: "Oura Ring" });
+    const scope = card("Oura Ring");
+    expect(card("Google Health").queryByRole("button", { name: forgetName })).toBeNull();
+
+    fireEvent.click(button(scope, forgetName));
+    expect(oura.disconnects).toEqual([]);
+    fireEvent.click(button(scope, /^Oublier$/));
+
+    await waitFor(() => expect(oura.disconnects).toEqual([{ forgetClient: true }]));
+    expect(await scope.findByText("Identifiant et secret client oubliés.")).toBeInTheDocument();
+  });
+
+  it("is not offered for a connected source", async () => {
+    const repository = new MemoryRepository();
+    await connectSource(repository, "oura");
+    await renderSection({ repository, clientIds: { oura: "saved-id", google_health: "" } });
+    await screen.findByRole("region", { name: "Oura Ring" });
+    expect(card("Oura Ring").queryByRole("button", { name: forgetName })).toBeNull();
+  });
+});

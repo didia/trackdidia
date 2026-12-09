@@ -87,9 +87,10 @@ const requestTokens = async (
         retryAfterSeconds: response.retryAfterSeconds ?? undefined,
       });
     }
-    throw new OuraError(response.status >= 500 ? "api_error" : failure, {
-      status: response.status,
-    });
+    // On refresh only `invalid_grant` (above) means the token is dead: any other status must not
+    // drop a refresh token that was probably never consumed.
+    const transient = response.status >= 500 || failure === "needs_reconnect";
+    throw new OuraError(transient ? "api_error" : failure, { status: response.status });
   }
   let payload: TokenPayload | null;
   try {

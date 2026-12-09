@@ -21,7 +21,13 @@ import {
   exchangeOuraAuthorizationCode,
   revokeOuraAccessToken,
 } from "./oauth";
-import { createOuraTokenManager, runAfterOuraRefresh } from "./token-manager";
+import {
+  assertOuraConnectionEpoch,
+  bumpOuraConnectionEpoch,
+  createOuraTokenManager,
+  getOuraConnectionEpoch,
+  runAfterOuraRefresh,
+} from "./token-manager";
 import { createOuraHttpClient } from "./transport";
 
 export interface OuraDeps {
@@ -43,7 +49,7 @@ const resolve = (deps: OuraDeps) => {
   const now = deps.now ?? (() => new Date());
   const tokens = createOuraTokenManager({ store, http, now });
   const api: OuraApiClient = createOuraApiClient({ http, tokens, sleep: deps.sleep });
-  return { store, http, now, api };
+  return { store, http, now, tokens, api };
 };
 
 /** What the orchestrator merges into the stored `HealthConnection` after a successful connect. */
@@ -57,10 +63,12 @@ const DEFAULT_ACCOUNT_LABEL = "Oura";
 /**
  * Runs the OAuth flow (system browser + loopback on `OAUTH_LOCALHOST_REDIRECT_URI`), stores the
  * tokens in the vault, and reads an account label (masked e-mail) when the scope allows it.
- * Throws `OuraError` / `LoopbackAuthorizationError`; see `describeOuraError`.
+ * Throws `OuraError` / `LoopbackAuthorizationError`; see `describeOuraError`. A disconnect that
+ * arrives before the tokens are stored wins: nothing is saved (`connection_changed`).
  */
 export const connectOura = async (deps: OuraDeps = {}): Promise<OuraConnectionInfo> => {
-  const { store, http, now, api } = resolve(deps);
+  const { store, http, now } = resolve(deps);
+  const epoch = getOuraConnectionEpoch();
   const client = await store.loadClient();
   if (!client) throw new OuraError("not_configured");
 
@@ -89,10 +97,26 @@ export const connectOura = async (deps: OuraDeps = {}): Promise<OuraConnectionIn
     },
     now(),
   );
-  await store.saveTokens(tokens);
+  try {
+    // Behind any in-flight refresh, so its tail cannot wipe or overwrite the new pair.
+    await runAfterOuraRefresh(async () => {
+      assertOuraConnectionEpoch(epoch);
+      await store.saveTokens(tokens);
+      bumpOuraConnectionEpoch();
+    });
+  } catch (error) {
+    if (error instanceof OuraError && error.code === "connection_changed") {
+      // Do not leave the unused grant behind, unless another connection is stored by now.
+      const stored = await store.loadTokens().catch(() => undefined);
+      if (stored === null) await revokeOuraAccessToken(http, tokens.accessToken);
+    }
+    throw error;
+  }
 
   let accountLabel = DEFAULT_ACCOUNT_LABEL;
   try {
+    // A client created now belongs to the connection that was just committed.
+    const { api } = resolve({ ...deps, store, http });
     const email = mapOuraAccountEmail(await api.getPersonalInfo());
     if (email) accountLabel = maskEmailAddress(email);
   } catch {
@@ -118,10 +142,15 @@ export const disconnectOura = async (
   options: OuraDeps & { forgetClientCredentials?: boolean } = {},
 ): Promise<{ revoked: boolean }> => {
   const { store, http } = resolve(options);
-  let revoked = false;
-  const tokens = await store.loadTokens().catch(() => null);
-  if (tokens) revoked = await revokeOuraAccessToken(http, tokens.accessToken);
-  await runAfterOuraRefresh(() => store.clearTokens());
+  // Before queueing: a running fetch stops, and a connect still waiting will not save.
+  bumpOuraConnectionEpoch();
+  // Load and wipe behind any in-flight refresh, so the pair revoked below is the latest one.
+  const tokens = await runAfterOuraRefresh(async () => {
+    const current = await store.loadTokens().catch(() => null);
+    await store.clearTokens();
+    return current;
+  });
+  const revoked = tokens ? await revokeOuraAccessToken(http, tokens.accessToken) : false;
   if (options.forgetClientCredentials) await store.clearClient();
   return { revoked };
 };
@@ -142,12 +171,13 @@ export interface FetchOuraDailyRecordsResult {
 /**
  * Reads the four collections for `[from, to]` and maps them to one record per day. Reconnect-class
  * failures return `{ records: [], needsReconnect: true }`; other failures (rate limit, network,
- * 403, missing client credentials, vault) throw a typed `OuraError`.
+ * 403, missing client credentials, vault) throw a typed `OuraError`. A reconnect or disconnect
+ * during the fetch discards its result (`connection_changed`).
  */
 export const fetchOuraDailyRecords = async (
   input: FetchOuraDailyRecordsInput,
 ): Promise<FetchOuraDailyRecordsResult> => {
-  const { api, now } = resolve(input);
+  const { api, now, tokens } = resolve(input);
   // The sleep endpoint treats `end_date` as exclusive in practice, so ask one day further and
   // filter on Oura's own `day` locally.
   const range = { startDate: input.from, endDate: addDays(input.to, 1) };
@@ -156,6 +186,7 @@ export const fetchOuraDailyRecords = async (
     const sleep = await api.getCollection("sleep", range);
     const dailyReadiness = await api.getCollection("daily_readiness", range);
     const dailyActivity = await api.getCollection("daily_activity", range);
+    tokens.assertCurrent();
     return {
       records: mapOuraToDailyRecords(
         { dailySleep, sleep, dailyReadiness, dailyActivity },
@@ -163,6 +194,8 @@ export const fetchOuraDailyRecords = async (
       ),
     };
   } catch (error) {
+    // A failure of a stale connection says nothing about the current one.
+    tokens.assertCurrent();
     if (ouraErrorNeedsReconnect(error)) {
       return { records: [], needsReconnect: true };
     }

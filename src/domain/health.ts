@@ -217,6 +217,9 @@ const normalizeStages = (value: HealthSleepStages | null | undefined): HealthSle
  * strings is exact.
  */
 export const normalizeHealthDailyRecord = (record: HealthDailyRecord): HealthDailyRecord => {
+  if (!record) {
+    throw new Error("Missing health record");
+  }
   if (!isHealthSource(record.source)) {
     throw new Error(`Unknown health source: ${String(record.source)}`);
   }
@@ -253,6 +256,35 @@ export const normalizeHealthDailyRecord = (record: HealthDailyRecord): HealthDai
     fetchedAt: new Date(fetchedAtMs).toISOString(),
   };
 };
+
+/** A record field that carries provider data (everything but the key and the fetch stamp). */
+export type HealthRecordMetricField = Exclude<
+  keyof HealthDailyRecord,
+  "source" | "date" | "fetchedAt"
+>;
+
+/**
+ * For a partial fetch: returns `incoming` with each field in `unfetched` taken from `existing`
+ * (the stored row of the same source and date), so a data group that was not read never erases
+ * stored values. Fields that were read are left as fetched, `null` included.
+ */
+export const preserveHealthFields = (
+  existing: HealthDailyRecord | undefined,
+  incoming: HealthDailyRecord,
+  unfetched: readonly HealthRecordMetricField[],
+): HealthDailyRecord => {
+  if (!existing) return incoming;
+  const kept = Object.fromEntries(unfetched.map((field) => [field, existing[field]]));
+  return { ...incoming, ...kept } as HealthDailyRecord;
+};
+
+/**
+ * Validates a whole batch before anything is written (both repositories). `Array.from` also visits
+ * the holes of a sparse array, so a hole rejects the batch instead of surfacing mid-write.
+ */
+export const normalizeHealthDailyRecords = (
+  records: readonly HealthDailyRecord[],
+): HealthDailyRecord[] => Array.from(records, normalizeHealthDailyRecord);
 
 /**
  * Idempotent upsert rule: the incoming row replaces an existing one unless the existing is newer.

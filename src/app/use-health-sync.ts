@@ -116,7 +116,8 @@ export const useHealthSync = (
           );
           if (request.force || !allThrottled) {
             setState((current) => ({
-              status: request.force && visibleRunsRef.current > 1 ? current.status : "idle",
+              // A manual run other than this one may still be queued or fetching.
+              status: visibleRunsRef.current > (request.force ? 1 : 0) ? current.status : "idle",
               lastRun: summary,
             }));
           }

@@ -99,6 +99,16 @@ describe("token requests", () => {
     ).rejects.toMatchObject({ code: "needs_reconnect" });
   });
 
+  it.each([400, 401, 403, 408])(
+    "does not treat a %i without invalid_grant as a dead refresh token",
+    async (status) => {
+      const { http } = createFakeHttp(() => jsonResponse(status, { error: "invalid_request" }));
+      await expect(
+        refreshOuraTokens(http, { ...TEST_CLIENT, refreshToken: "r", scope: "daily" }, NOW),
+      ).rejects.toMatchObject({ code: "api_error", status });
+    },
+  );
+
   it("keeps the previous scope when a refresh response omits it", async () => {
     const { http } = createFakeHttp(() =>
       jsonResponse(200, { access_token: "a", refresh_token: "r2" }),

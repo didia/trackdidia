@@ -110,11 +110,13 @@ metric `{ value, chosenSource, alternatives, disagreement }`.
 `saveHealthMergePreferences(preferences)`.
 
 Upsert is idempotent and keyed by `(source, date)`: the incoming row **replaces the whole
-row** (a metric the provider stopped reporting is cleared) unless the stored row has a
-**newer** `fetchedAt`, in which case it is kept. A batch is validated before anything is
-written; the SQLite repository snapshots the validated batch before queueing it (a caller
+row** (a metric the provider stopped reporting is cleared; partial fetches are handled by the
+[sync](#error-semantics) before the upsert) unless the stored row has a **newer** `fetchedAt`, in
+which case it is kept. A batch is all-or-nothing: it is validated (a missing entry, such as a
+hole in a sparse array, rejects it) before anything is written; the SQLite repository snapshots the validated batch before queueing it (a caller
 reusing its array cannot drop it), and its range reads go through the same serialized writer
-queue as the writes, so a read never observes a batch that later rolls back. The one exception
+queue as the writes, so a read never observes a batch that later rolls back (it may wait up to
+5 minutes behind a slow write before reporting a stuck queue). The one exception
 is [daily-entry decoration](#daily-entry-integration), which reads like the other decoration
 sources, outside the queue.
 `deleteHealthDailyRecords` removes one source's records and leaves its connection
@@ -213,7 +215,11 @@ first one stored; (2) persists the rotated access + refresh pair in one vault en
 the new access token is handed out; if it cannot be stored (two attempts) the stored tokens
 are dropped and `token_persist_failed` is raised, because the old refresh token is already
 burned; (3) on `invalid_grant` clears the stored tokens and raises `needs_reconnect` instead
-of retrying. A 401 on a read triggers exactly one refresh and one retry; a second 401 is
+of retrying; no other refresh failure drops the stored tokens (another 4xx is `api_error` and the
+next sync tries again). The vault writes of refresh, connect and disconnect all go through that
+queue, and connect and disconnect each start a new connection epoch: a fetch that overlaps either
+one sends no further request and is discarded (`connection_changed`), and a disconnect that
+arrives while a connect is still waiting wins. A 401 on a read triggers exactly one refresh and one retry; a second 401 is
 `needs_reconnect`. `fetchOuraDailyRecords` turns every reconnect-class failure (no tokens,
 `needs_reconnect`, `token_persist_failed`, `invalid_client`) into
 `{ records: [], needsReconnect: true }`; other failures throw a typed `OuraError`.
@@ -237,8 +243,8 @@ allowlist gained `api.ouraring.com` (HTTPS only). Every request carries a `User-
 `createVaultOuraCredentialStore()` is the default and `createMemoryOuraCredentialStore()` is
 for tests and the non-persistent browser preview. Secrets and tokens never appear in
 `OuraError` messages (an error's message is its code), logs, fixtures or SQLite.
-`disconnectOura` revokes the access token best-effort (`GET /oauth/revoke?access_token=`),
-wipes `oura_tokens` and keeps `oura_client` unless `forgetClientCredentials` is set; deleting
+`disconnectOura` wipes `oura_tokens` (after any in-flight refresh), then revokes the latest access
+token best-effort (`GET /oauth/revoke?access_token=`). It keeps `oura_client` unless `forgetClientCredentials` is set; deleting
 local records stays the caller's job (`deleteHealthDailyRecords`).
 
 ## Google Health client
@@ -350,7 +356,9 @@ while Google was answering (another account connected, or the user disconnected)
 discarded: no access-token cache write, no vault write (so a rotated refresh token of the old
 account cannot overwrite the new one or resurrect a disconnected connection) and the caller gets
 `connection_changed`. `fetchGoogleHealthDailyRecords` compares the epoch before and after it runs
-and discards its records the same way. The vault steps of refresh, connect and disconnect run
+and discards its records the same way. Connect records the epoch when it starts and stores nothing
+if it has changed by the time it commits (a disconnect arrived while the browser, token exchange
+or identity call was pending). The vault steps of refresh, connect and disconnect run
 one at a time through a per-store lock.
 
 When a connect fails after the code exchange (identity lookup fails, `ACCOUNT_NOT_LINKED`, zero
@@ -365,13 +373,13 @@ failed, its grant lingers at Google until the user removes it in their Google Ac
 | Situation | Surfaces as |
 |---|---|
 | User unticks some scopes | Connect succeeds with the granted subset and returns a typed `partial_scopes` warning (with `missingScopes`); later fetches skip the missing data groups and put a French warning in `warnings` |
-| User ticks none | `GoogleHealthError("no_scopes_granted")`; nothing stored. A first connection also revokes the new grant; a *re*connect never revokes (see below) |
+| User ticks none | `GoogleHealthError("no_scopes_granted")`; nothing stored. A first connection also revokes the new grant; a *re*connect never revokes (see above) |
 | No Google Health profile | 400 `ACCOUNT_NOT_LINKED` on `getIdentity` (or any data call) → `GoogleHealthError("account_not_linked")` with a message telling the user to sign in to the Google Health mobile app first; at connect nothing is stored (and, for a first connection, the grant is revoked) |
 | Refresh token revoked/expired (`invalid_grant`), no stored token, or a second 401 after a refresh | `fetchGoogleHealthDailyRecords` resolves with `needsReconnect: true` (records fetched so far are returned); never retried in a loop |
 | 401 | one serialized refresh (concurrent callers share it), one retry |
 | Scopes removed since the last sync | The access token is obtained first and the scopes are re-read from the vault before each data group, so a refresh that reports fewer scopes (also mid-fetch after a 401) skips the removed groups with a `partial_scopes` warning instead of requesting them; no usable scope left → `needsReconnect: true` |
 | 429 / 500 / 502 / 503 / 504 | at most 3 retries. The server's `Retry-After` (`retryAfterSeconds` from the native wrapper) is the wait when present, otherwise backoff 1 s, 2 s, 4 s. A requested wait above 30 s, or more than 60 s of total waiting, is not awaited: the call fails at once with `rate_limited` / `server_error` (carrying `retryAfterSeconds`) |
-| Connection replaced or disconnected mid-refresh/mid-fetch | `GoogleHealthError("connection_changed")`; the stale result is discarded (see below) |
+| Connection replaced or disconnected mid-refresh/mid-fetch | `GoogleHealthError("connection_changed")`; the stale result is discarded (see above) |
 | Pagination does not terminate | `GoogleHealthError("invalid_response")` (repeated token or 200-page bound) |
 | Hanging request | 30 s timeout → `timeout`; transport failure → `network` |
 | 403 on one data group | that group is skipped with a warning; other groups still sync |
@@ -435,7 +443,8 @@ during a sync waits for it, so the run's upsert can never resurrect records afte
 |---|---|
 | Success | `lastSyncStatus: "ok"`, `lastSyncAt`, `lastError: null`, `needsReconnect: false` |
 | Provider throws | `lastSyncStatus: "error"`, `lastSyncAt`, `lastError` = the provider's French UI-safe message (`describeOuraError` / `describeGoogleHealthError`), `needsReconnect: false`. The next run retries the full backfill. |
-| Provider reports `needsReconnect` | Records fetched so far are stored (Google may return partial data); `lastSyncStatus: "error"`, `needsReconnect: true`, `lastError` = `HEALTH_NEEDS_RECONNECT_MESSAGE`. |
+| Provider reports `needsReconnect` | Nothing is written, even if Google returned partial records (an upsert replaces whole days; reconnecting backfills 30 days). `lastSyncStatus: "error"`, `needsReconnect: true`, `lastError` = `HEALTH_NEEDS_RECONNECT_MESSAGE`. |
+| Provider did not read some data groups (Google scope not granted or group refused) | The fetch lists those fields in `unfetchedFields`; for each returned day the stored values of exactly those fields are kept (`preserveHealthFields`), and fields that were read are replaced, `null` included. A day the fetch did not return is left as it is. |
 | Local storage fails | `lastError` = `HEALTH_STORAGE_ERROR_MESSAGE`; the row bookkeeping is attempted, and a failure of even that is logged by source name only. |
 
 Provider warnings (Google partial scopes, a refused data group) are returned in the summary's
@@ -452,7 +461,9 @@ per-source `warnings`; they are not persisted. No token, secret or response body
   source. It resolves `{ ok: true, connection, warnings, sync }` or `{ ok: false, code, message }`
   and never throws; `warnings` carries provider details such as Google's `partial_scopes`, `code`
   carries `account_not_linked`, `access_denied`, `not_configured`, and so on. If the row cannot be
-  written after the grant was stored, the grant is revoked again.
+  written after the grant was stored, the grant is revoked again. A disconnect requested while the
+  connect was still pending wins: no row is written and the result is `connection_changed`. A
+  provided but empty client id and secret are rejected like half a pair.
 - `disconnectHealthSource(source, { forgetClient? })`: provider disconnect (revoke and token wipe),
   then `deleteHealthDailyRecords(source)` and a reset connection row. If the provider cannot
   disconnect, nothing local changes and `{ ok: false, message }` is returned, so there are never
@@ -507,11 +518,12 @@ may show an "unverified app" screen for the user's own OAuth client.
 
 | Control | Behavior |
 |---|---|
-| Client id, client secret | The saved client **id** is pre-filled from the vault; the secret is a password field that is never read back into the UI and is cleared on submit. Leaving it empty with an unchanged id reuses the saved pair; changing the id requires the secret. |
+| Client id, client secret | The saved client **id** is pre-filled from the vault; the secret is a password field that is never read back into the UI and is cleared on submit. Leaving it empty with an unchanged id reuses the saved pair; changing or clearing the id requires both. |
 | Connect / Reconnect | `connectHealthSource` (consent in the system browser, then a first backfill). Warnings (partial scopes, refused data groups, a failed backfill) are listed; failures show the provider's message, for `account_not_linked` the instruction to sign in to the Google Health mobile app first. While one source is in consent, the other source's connect button is disabled (shared loopback port). |
 | Enable toggle | `setHealthSourceEnabled`; a disabled source keeps its data and is not synced. |
 | Synchroniser maintenant | `triggerHealthSync({ force: true, sources: [source] })`; disabled while a sync runs, when the source is disabled or when it needs reconnection. |
 | Disconnect | Asks for confirmation, stating that this source's local records will be deleted, with an option to also forget the client id/secret, then `disconnectHealthSource`. |
+| Forget saved client | Offered when the source is not connected but a client id is saved (failed first connect, or a disconnect that kept it). Asks for confirmation, then `disconnectHealthSource(source, { forgetClient: true })`. |
 | Status | State (not configured, disconnected, connected, reconnection required, connected with a failed sync), account label, connection date, last sync time and result, and `lastError`, all as text. |
 
 ### Merge precedence

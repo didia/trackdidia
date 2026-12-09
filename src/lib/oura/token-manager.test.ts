@@ -108,6 +108,14 @@ describe("createOuraTokenManager", () => {
     expect(await inner.loadTokens()).toBeNull();
   });
 
+  it("keeps the stored tokens on a refresh 4xx that is not invalid_grant", async () => {
+    const store = createMemoryOuraCredentialStore({ client: TEST_CLIENT, tokens: expired() });
+    const { http } = createFakeHttp(() => ({ status: 403, body: "<html>blocked</html>" }));
+    const manager = createOuraTokenManager({ store, http, now: () => NOW });
+    await expect(manager.getAccessToken()).rejects.toMatchObject({ code: "api_error" });
+    expect(await store.loadTokens()).toMatchObject({ refreshToken: "refresh-old" });
+  });
+
   it("clears the tokens and reports needs_reconnect on invalid_grant, without looping", async () => {
     const store = createMemoryOuraCredentialStore({ client: TEST_CLIENT, tokens: expired() });
     const { http, requests } = createFakeHttp(() => jsonResponse(400, { error: "invalid_grant" }));

@@ -286,6 +286,7 @@ describe("describeOuraError", () => {
       "authorization_failed",
       "vault_unavailable",
       "token_persist_failed",
+      "connection_changed",
       "forbidden",
       "rate_limited",
       "timeout",
@@ -302,5 +303,138 @@ describe("describeOuraError", () => {
     expect(describeOuraError("a thrown string")).toBe(
       describeOuraError(new OuraError("api_error")),
     );
+  });
+});
+
+/** A promise the test resolves by hand, to hold one provider call in flight. */
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+
+describe("connection epoch (connect / disconnect against an in-flight refresh)", () => {
+  const range = { from: "2026-03-08", to: "2026-03-10" };
+  const expired = () => makeTokens({ expiresAt: new Date(NOW.getTime() - 1000).toISOString() });
+  const authorize = (async () => ({
+    code: "auth-code",
+    redirectUri: "http://localhost:47822/oauth/callback",
+    codeVerifier: "v",
+  })) as never;
+  const rotated = jsonResponse(200, {
+    access_token: "access-rotated",
+    refresh_token: "refresh-rotated",
+    expires_in: 86_400,
+  });
+  const reconnected = jsonResponse(200, {
+    access_token: "access-new",
+    refresh_token: "refresh-new",
+    expires_in: 86_400,
+  });
+
+  /** The refresh call hangs until released; the code exchange answers at once. */
+  const heldRefreshServer = () => {
+    const refresh = deferred<ReturnType<typeof jsonResponse>>();
+    const started = deferred<void>();
+    const server = createFakeHttp((request) => {
+      if (!request.url.endsWith("/oauth/token")) return jsonResponse(200, { data: [] });
+      if (new URLSearchParams(request.body).get("grant_type") === "refresh_token") {
+        started.resolve();
+        return refresh.promise;
+      }
+      return reconnected;
+    });
+    return { ...server, refresh, refreshStarted: started.promise };
+  };
+
+  it.each([
+    ["is rejected with invalid_grant", jsonResponse(400, { error: "invalid_grant" })],
+    ["succeeds", rotated],
+  ])("keeps the reconnected tokens when the stale refresh %s", async (_label, answer) => {
+    const store = createMemoryOuraCredentialStore({ client: TEST_CLIENT, tokens: expired() });
+    const server = heldRefreshServer();
+    const deps = { store, http: server.http, now: () => NOW };
+    const fetch = fetchOuraDailyRecords({ ...range, ...deps }).catch((error: unknown) => error);
+    await server.refreshStarted;
+
+    const connect = connectOura({ ...deps, authorize });
+    // Let the code exchange finish: the commit now waits behind the refresh.
+    await new Promise((done) => setTimeout(done, 0));
+    server.refresh.resolve(answer);
+    await connect;
+
+    expect(await store.loadTokens()).toMatchObject({
+      accessToken: "access-new",
+      refreshToken: "refresh-new",
+    });
+    await fetch;
+  });
+
+  it("revokes the rotated pair and sends nothing more when disconnected mid-refresh", async () => {
+    const store = createMemoryOuraCredentialStore({ client: TEST_CLIENT, tokens: expired() });
+    const server = heldRefreshServer();
+    const deps = { store, http: server.http, now: () => NOW };
+    const fetch = fetchOuraDailyRecords({ ...range, ...deps }).catch((error: unknown) => error);
+    await server.refreshStarted;
+
+    const disconnect = disconnectOura(deps);
+    server.refresh.resolve(rotated);
+
+    expect(await disconnect).toEqual({ revoked: true });
+    expect(await fetch).toMatchObject({ code: "connection_changed" });
+    expect(await store.loadTokens()).toBeNull();
+    const urls = server.requests.map((request) => request.url);
+    expect(urls.filter((url) => url.includes("/revoke"))).toEqual([
+      "https://api.ouraring.com/oauth/revoke?access_token=access-rotated",
+    ]);
+    expect(urls.filter((url) => url.includes("/usercollection/"))).toEqual([]);
+  });
+
+  it("discards a fetch disconnected between two data requests", async () => {
+    const store = createMemoryOuraCredentialStore({ client: TEST_CLIENT, tokens: makeTokens() });
+    const first = deferred<ReturnType<typeof jsonResponse>>();
+    const started = deferred<void>();
+    const { http, requests } = createFakeHttp((request) => {
+      if (request.url.includes("/revoke")) return { status: 200, body: "" };
+      started.resolve();
+      return first.promise;
+    });
+    const fetch = fetchOuraDailyRecords({ ...range, store, http, now: () => NOW }).catch(
+      (error: unknown) => error,
+    );
+    await started.promise;
+    await disconnectOura({ store, http });
+    first.resolve(jsonResponse(200, { data: [] }));
+
+    expect(await fetch).toMatchObject({ code: "connection_changed" });
+    expect(requests.filter((r) => r.url.includes("/usercollection/"))).toHaveLength(1);
+  });
+
+  it("saves nothing, and revokes the new grant, when disconnected while connect waits", async () => {
+    const store = createMemoryOuraCredentialStore({ client: TEST_CLIENT });
+    const browser = deferred<void>();
+    const opened = deferred<void>();
+    const { http, requests } = createFakeHttp((request) =>
+      request.url.endsWith("/oauth/token") ? reconnected : { status: 200, body: "" },
+    );
+    const connect = connectOura({
+      store,
+      http,
+      now: () => NOW,
+      authorize: (async () => {
+        opened.resolve();
+        await browser.promise;
+        return { code: "c", redirectUri: "http://localhost:47822/oauth/callback" };
+      }) as never,
+    }).catch((error: unknown) => error);
+    await opened.promise;
+    await disconnectOura({ store, http });
+    browser.resolve();
+
+    expect(await connect).toMatchObject({ code: "connection_changed" });
+    expect(await store.loadTokens()).toBeNull();
+    expect(requests.at(-1)?.url).toContain("/oauth/revoke?access_token=access-new");
   });
 });

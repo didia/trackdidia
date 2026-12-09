@@ -237,3 +237,40 @@ describe("useHealthSync", () => {
     expect(oura.fetches).toHaveLength(0);
   });
 });
+
+describe("useHealthSync running status", () => {
+  it("stays running when an automatic run finishes while a manual one is queued", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      const repository = await makeConnectedRepository();
+      const { providers, oura } = makeFakeProviders();
+      const release: Array<() => void> = [];
+      oura.fetchImpl = () =>
+        new Promise((resolve) => {
+          release.push(() => resolve({ records: [] }));
+        });
+      render(<Harness {...baseProps(repository, providers)} />);
+      await advance(HEALTH_SYNC_STARTUP_DELAY_MS);
+      expect(release).toHaveLength(1);
+
+      let manual!: Promise<unknown>;
+      act(() => {
+        manual = latest.trigger();
+      });
+      await act(async () => {
+        release[0]();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(release).toHaveLength(2);
+      expect(latest.state.status).toBe("running");
+
+      await act(async () => {
+        release[1]();
+        await manual;
+      });
+      expect(latest.state.status).toBe("idle");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

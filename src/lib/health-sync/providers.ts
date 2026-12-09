@@ -3,7 +3,7 @@
  * `HealthProvider`; tests pass fakes, production uses `createHealthProviders()` which wires the
  * Oura and Google Health clients (and, through their own deps, the OS vault and Rust HTTP).
  */
-import type { HealthDailyRecord, HealthSource } from "../../domain/health";
+import type { HealthDailyRecord, HealthRecordMetricField, HealthSource } from "../../domain/health";
 import {
   connectGoogleHealth,
   describeGoogleHealthError,
@@ -49,6 +49,8 @@ export interface HealthProviderFetchResult {
   needsReconnect?: boolean;
   /** UI-safe French messages (partial scopes, refused data groups). */
   warnings?: string[];
+  /** Fields this fetch did not read: stored values are kept for them. */
+  unfetchedFields?: readonly HealthRecordMetricField[];
 }
 
 export interface HealthProvider {

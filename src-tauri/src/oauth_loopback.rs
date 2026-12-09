@@ -366,7 +366,8 @@ fn start_session(
             Ok(bound) => bound,
             Err(error) => {
                 // No listener will ever feed this session: drop it (unless a newer start
-                // already replaced it).
+                // already replaced it, which must not wait for it to release anything).
+                released.store(true, Ordering::SeqCst);
                 if let Ok(mut session) = state.session.lock() {
                     if session.as_ref().map(|active| active.id) == Some(session_id) {
                         *session = None;
@@ -469,7 +470,9 @@ async fn wait_session(
     }
 }
 
-#[tauri::command]
+/// `async`: replacing a stuck session waits for its sockets (up to a few seconds), which must not
+/// run on the main thread.
+#[tauri::command(async)]
 pub fn oauth_loopback_start(
     state: State<'_, OAuthLoopbackState>,
     expected_state: String,
@@ -557,6 +560,14 @@ mod tests {
                 Instant::now() + Duration::from_secs(10),
             )
         })
+    }
+
+    /// `start` can wait seconds for a stuck predecessor: as a plain command it would do so on the
+    /// main thread and freeze the window.
+    #[test]
+    fn start_command_is_declared_async() {
+        let source = include_str!("oauth_loopback.rs").replace("\r\n", "\n");
+        assert!(source.contains("#[tauri::command(async)]\npub fn oauth_loopback_start("));
     }
 
     #[test]

@@ -62,6 +62,8 @@ export const createOuraApiClient = (options: OuraApiClientOptions): OuraApiClien
     let refreshed = false;
     let rateLimitRetries = 0;
     for (;;) {
+      // A disconnect or reconnect since this operation began: send nothing more.
+      tokens.assertCurrent();
       const response = await send(url, accessToken);
       const { status } = response;
       if (status >= 200 && status < 300) {

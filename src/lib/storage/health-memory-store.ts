@@ -5,7 +5,7 @@ import {
   type HealthDailyRecord,
   type HealthSource,
   normalizeHealthConnection,
-  normalizeHealthDailyRecord,
+  normalizeHealthDailyRecords,
   shouldReplaceHealthRecord,
 } from "../../domain/health";
 
@@ -31,7 +31,7 @@ export class HealthMemoryStore {
   }
 
   upsertRecords(records: readonly HealthDailyRecord[]): void {
-    const normalized = records.map(normalizeHealthDailyRecord);
+    const normalized = normalizeHealthDailyRecords(records);
     for (const record of normalized) {
       const key = recordKey(record.source, record.date);
       if (shouldReplaceHealthRecord(this.records.get(key) ?? null, record)) {

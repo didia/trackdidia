@@ -14,6 +14,7 @@
 import {
   defaultHealthConnection,
   HEALTH_SOURCES,
+  preserveHealthFields,
   type HealthConnection,
   type HealthDailyRecord,
   type HealthSource,
@@ -48,7 +49,7 @@ export interface HealthSourceSyncResult {
   /** The fetched window (local dates); `null` when skipped. */
   from: string | null;
   to: string | null;
-  /** Records the provider returned and that were written. */
+  /** Records the provider returned and that were written (0 for a `needs_reconnect` run). */
   recordCount: number;
   /** True when stored data differs from before (a new day or a changed value). */
   changed: boolean;
@@ -98,6 +99,8 @@ interface PendingRun {
 interface RepositoryState {
   queue: ReturnType<typeof createSerialQueue>;
   pending: PendingRun | null;
+  /** Disconnects requested per source, so a connect that was still waiting can step aside. */
+  disconnects: Record<HealthSource, number>;
 }
 
 const states = new WeakMap<AppRepository, RepositoryState>();
@@ -105,7 +108,11 @@ const states = new WeakMap<AppRepository, RepositoryState>();
 const stateFor = (repository: AppRepository): RepositoryState => {
   let state = states.get(repository);
   if (!state) {
-    state = { queue: createSerialQueue(), pending: null };
+    state = {
+      queue: createSerialQueue(),
+      pending: null,
+      disconnects: { oura: 0, google_health: 0 },
+    };
     states.set(repository, state);
   }
   return state;
@@ -200,8 +207,11 @@ const syncOneSource = async (
   }
 
   // One consistent stamp for the run; the source is forced so a provider bug cannot write the
-  // other source's rows.
-  const records = fetched.records.map((record) => ({ ...record, source, fetchedAt: stamp }));
+  // other source's rows. A run that ends in `needsReconnect` is partial and an upsert replaces
+  // whole days, so nothing of it is written (reconnecting backfills the full window).
+  let records = fetched.needsReconnect
+    ? []
+    : fetched.records.map((record) => ({ ...record, source, fetchedAt: stamp }));
   const warnings = fetched.warnings ?? [];
   let changed = false;
   try {
@@ -211,6 +221,13 @@ const syncOneSource = async (
         to: window.to,
         source,
       });
+      const unfetched = fetched.unfetchedFields ?? [];
+      if (unfetched.length > 0) {
+        const stored = new Map(existing.map((record) => [record.date, record]));
+        records = records.map((record) =>
+          preserveHealthFields(stored.get(record.date), record, unfetched),
+        );
+      }
       changed = anyRecordChanged(existing, records);
       await repository.upsertHealthDailyRecords(records);
     }
@@ -239,8 +256,8 @@ const syncOneSource = async (
     return {
       ...base,
       status: "needs_reconnect",
-      recordCount: records.length,
-      changed,
+      recordCount: 0,
+      changed: false,
       warnings,
       error: HEALTH_NEEDS_RECONNECT_MESSAGE,
     };
@@ -381,6 +398,8 @@ export type ConnectHealthSourceResult =
     };
 
 const MISSING_CLIENT_MESSAGE = "Renseignez l'identifiant client et le secret client.";
+const DISCONNECTED_MEANWHILE_MESSAGE =
+  "La source a été déconnectée pendant l'autorisation. Reconnectez-la si besoin.";
 
 export const connectHealthSource = async (
   source: HealthSource,
@@ -390,11 +409,14 @@ export const connectHealthSource = async (
   const { repository } = options;
   const now = options.now ?? (() => new Date());
   const provider = (options.providers ?? createHealthProviders())[source];
+  const state = stateFor(repository);
+  const disconnectsAtStart = state.disconnects[source];
 
   try {
     const clientId = input.clientId?.trim() ?? "";
     const clientSecret = input.clientSecret?.trim() ?? "";
-    if (clientId || clientSecret) {
+    // Only a fully omitted pair reuses the vault: two emptied fields are a missing pair.
+    if (input.clientId !== undefined || input.clientSecret !== undefined) {
       if (!clientId || !clientSecret) {
         return { ok: false, code: "not_configured", message: MISSING_CLIENT_MESSAGE };
       }
@@ -407,12 +429,17 @@ export const connectHealthSource = async (
     // The browser consent step can take minutes: it runs outside the queue so syncs are not held.
     const connected = await provider.connect();
 
-    const state = stateFor(repository);
+    let superseded = false;
     try {
       await state.queue.run(async () => {
+        // A disconnect queued ahead of this write has already wiped the new tokens.
+        if (state.disconnects[source] !== disconnectsAtStart) {
+          superseded = true;
+          return;
+        }
         const stamp = now().toISOString();
         const fresh = await repository.getHealthConnection(source);
-        return repository.saveHealthConnection({
+        await repository.saveHealthConnection({
           ...fresh,
           enabled: true,
           connected: true,
@@ -430,6 +457,9 @@ export const connectHealthSource = async (
       // Tokens are stored but the row is not: undo so no hidden grant lingers.
       await provider.disconnect().catch(() => undefined);
       throw error;
+    }
+    if (superseded) {
+      return { ok: false, code: "connection_changed", message: DISCONNECTED_MEANWHILE_MESSAGE };
     }
 
     const sync =
@@ -465,7 +495,9 @@ export const disconnectHealthSource = async (
   const provider = (options.providers ?? createHealthProviders())[source];
   try {
     // Queued behind any running sync, so its upsert cannot land after the delete below.
-    await stateFor(repository).queue.run(async () => {
+    const state = stateFor(repository);
+    state.disconnects[source] += 1;
+    await state.queue.run(async () => {
       await provider.disconnect({ forgetClient: options.forgetClient });
       await repository.deleteHealthDailyRecords(source);
       await repository.saveHealthConnection({

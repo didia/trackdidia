@@ -40,7 +40,7 @@ import type {
   HealthMergePreferences,
   HealthSource,
 } from "../../domain/health";
-import { normalizeHealthDailyRecord, normalizeHealthMergePreferences } from "../../domain/health";
+import { normalizeHealthDailyRecords, normalizeHealthMergePreferences } from "../../domain/health";
 import {
   buildAnnualGoalSnapshots,
   cloneAnnualGoal,
@@ -3387,14 +3387,15 @@ export class TauriSqliteRepository implements AppRepository {
     // Through the writer queue (not just `writeExclusive`, which also flushes capture marks): the
     // native adapter shares one connection, so an unqueued read could observe the half-applied
     // rows of an open batch transaction that later rolls back.
+    // `runBehindWriters`: waiting out a slow but healthy write (import, backup) is not a deadlock.
     const snapshot = { ...range };
-    return this.writeQueue.run(() => this.getHealthStore().listRecords(snapshot));
+    return this.writeQueue.runBehindWriters(() => this.getHealthStore().listRecords(snapshot));
   }
 
   async upsertHealthDailyRecords(records: readonly HealthDailyRecord[]): Promise<void> {
     // Validate before queueing so a bad batch rejects without touching the writer slot, and keep
     // the normalized copies: the queued writer must not re-read the caller's (mutable) array.
-    const snapshot = records.map(normalizeHealthDailyRecord);
+    const snapshot = normalizeHealthDailyRecords(records);
     await this.writeTransaction(() => this.getHealthStore().upsertRecords(snapshot));
   }
 

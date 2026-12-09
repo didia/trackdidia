@@ -73,14 +73,18 @@ export const assertGoogleHealthConnectionEpoch = (
 /**
  * Stores a newly authorized connection and starts a new epoch: any refresh or fetch that began
  * under the previous connection is now stale. The vault write happens first, so a failed write
- * leaves the previous connection (and its epoch) untouched.
+ * leaves the previous connection (and its epoch) untouched. `expectedEpoch` is the epoch read when
+ * the connect started: if it moved since (a disconnect, or another connect), nothing is stored and
+ * `connection_changed` is thrown.
  */
 export const commitGoogleHealthConnection = (
   store: GoogleHealthCredentialStore,
   tokens: GoogleHealthStoredTokens,
   access: CachedToken,
+  expectedEpoch: number,
 ): Promise<void> =>
   withLock(store, async () => {
+    assertGoogleHealthConnectionEpoch(store, expectedEpoch);
     await store.saveTokens(tokens);
     const state = stateFor(store);
     invalidate(state);

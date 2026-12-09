@@ -1077,6 +1077,91 @@ describe("scopes in effect after the token refresh", () => {
   });
 });
 
+describe("disconnect while a connect is still waiting", () => {
+  it.each(["browser", "token exchange", "identity"] as const)(
+    "stores nothing when it lands during the %s step",
+    async (step) => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reached!: () => void;
+      const waiting = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const pause = async (at: typeof step) => {
+        if (at !== step) return;
+        reached();
+        await gate;
+      };
+      const h = harness(async (request) => {
+        if (isToken(request)) {
+          await pause("token exchange");
+          return okToken(GOOGLE_HEALTH_REQUESTED_SCOPES.join(" "), {
+            refresh_token: "SYNTH-NEW-REFRESH",
+          });
+        }
+        if (isApi(request)) {
+          await pause("identity");
+          return identityOk;
+        }
+        return json(200, {});
+      });
+      const { authorize } = stubAuthorize();
+      const connect = connectGoogleHealth({
+        ...h.options,
+        authorize: async (options) => {
+          await pause("browser");
+          return authorize(options);
+        },
+      }).catch((error: unknown) => error);
+      await waiting;
+      await disconnectGoogleHealth(h.options);
+      release();
+
+      expect(await connect).toMatchObject({ code: "connection_changed" });
+      expect(await h.store.loadTokens()).toBeNull();
+      expect(h.calls((request) => request.url === REVOKE_URL)).toHaveLength(1);
+    },
+  );
+});
+
+describe("unfetched fields", () => {
+  const sleepFields = [
+    "sleepMinutes",
+    "sleepStart",
+    "sleepEnd",
+    "sleepStages",
+    "sleepEfficiency",
+    "sourceUpdatedAt",
+  ];
+
+  it("lists the fields of groups that were not granted or were refused, and nothing otherwise", async () => {
+    const respond =
+      (refused: string | null): Handler =>
+      (request) => {
+        if (isToken(request)) return okToken(`${ACTIVITY_SCOPE} ${METRICS_SCOPE}`);
+        if (refused && request.url.includes(refused)) return json(403, {});
+        return json(200, {});
+      };
+    const range = { from: "2026-03-01", to: "2026-03-02" };
+    const run = async (refused: string | null, scopes: string[]) => {
+      const h = harness(respond(refused), { client: CLIENT, tokens: tokensFor(scopes) });
+      return fetchGoogleHealthDailyRecords(range, h.options);
+    };
+
+    const partial = await run("/dataTypes/steps/", [ACTIVITY_SCOPE, METRICS_SCOPE]);
+    expect(partial.unfetchedFields).toEqual([...sleepFields, "steps"]);
+
+    const h = harness(
+      (request) =>
+        isToken(request) ? okToken(GOOGLE_HEALTH_REQUESTED_SCOPES.join(" ")) : json(200, {}),
+      { client: CLIENT, tokens: tokensFor([SLEEP_SCOPE, ACTIVITY_SCOPE, METRICS_SCOPE]) },
+    );
+    expect((await fetchGoogleHealthDailyRecords(range, h.options)).unfetchedFields).toBeUndefined();
+  });
+});
+
 describe("disconnectGoogleHealth", () => {
   it("revokes the refresh token at Google and wipes the stored tokens, keeping the client by default", async () => {
     const h = harness(() => json(200, {}), {

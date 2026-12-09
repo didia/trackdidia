@@ -79,7 +79,7 @@ describe("syncHealthSources", () => {
     expect((await repository.getHealthConnection("oura")).lastSyncStatus).toBe("ok");
   });
 
-  it("flags needsReconnect from the provider, keeps partial records, then skips the source", async () => {
+  it("flags needsReconnect from the provider, writes no partial record, then skips the source", async () => {
     const repository = await makeConnectedRepository();
     const { providers, google } = makeFakeProviders();
     google.fetchImpl = async (range) => ({
@@ -90,7 +90,8 @@ describe("syncHealthSources", () => {
     const first = await syncHealthSources({ repository, providers, now: () => NOW });
     expect(first.results[1]).toMatchObject({
       status: "needs_reconnect",
-      recordCount: 1,
+      recordCount: 0,
+      changed: false,
       warnings: ["partiel"],
       error: HEALTH_NEEDS_RECONNECT_MESSAGE,
     });
@@ -105,7 +106,7 @@ describe("syncHealthSources", () => {
         to: "2026-12-09",
         source: "google_health",
       }),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
 
     const second = await syncHealthSources({
       repository,
@@ -115,6 +116,75 @@ describe("syncHealthSources", () => {
     });
     expect(second.results[1]).toMatchObject({ status: "skipped", skipReason: "needs_reconnect" });
     expect(google.fetches).toHaveLength(1);
+  });
+
+  it("never replaces a stored day with the partial result of a needsReconnect run", async () => {
+    const repository = await makeConnectedRepository();
+    const { providers, google } = makeFakeProviders();
+    await syncHealthSources({ repository, providers, now: () => NOW });
+    google.fetchImpl = async (range) => ({
+      records: [makeRecord("google_health", range.to, { steps: null, sleepMinutes: 300 })],
+      needsReconnect: true,
+    });
+    const summary = await syncHealthSources({
+      repository,
+      providers,
+      now: () => later(60),
+      force: true,
+    });
+    expect(summary.results[1]).toMatchObject({ status: "needs_reconnect", changed: false });
+    const [stored] = await repository.listHealthDailyRecords({
+      from: "2026-12-09",
+      to: "2026-12-09",
+      source: "google_health",
+    });
+    expect(stored).toMatchObject({ steps: 8000, sleepMinutes: 420, fetchedAt: STAMP });
+  });
+
+  it("keeps stored values of unfetched fields, and replaces the fetched ones", async () => {
+    const repository = await makeConnectedRepository();
+    const { providers, google } = makeFakeProviders();
+    google.fetchImpl = async (range) => ({
+      records: [
+        makeRecord("google_health", range.to, {
+          steps: 9000,
+          restingHeartRate: 55,
+          totalCalories: 2500,
+        }),
+      ],
+    });
+    await syncHealthSources({ repository, providers, now: () => NOW });
+    google.fetchImpl = async (range) => ({
+      records: [
+        makeRecord("google_health", range.to, {
+          steps: null,
+          restingHeartRate: null,
+          totalCalories: null,
+          sleepMinutes: 400,
+        }),
+      ],
+      warnings: ["groupe refusé"],
+      unfetchedFields: ["steps", "restingHeartRate"],
+    });
+    const summary = await syncHealthSources({
+      repository,
+      providers,
+      now: () => later(60),
+      force: true,
+    });
+    expect(summary.results[1]).toMatchObject({ status: "synced", changed: true });
+    const [stored] = await repository.listHealthDailyRecords({
+      from: "2026-12-09",
+      to: "2026-12-09",
+      source: "google_health",
+    });
+    // `totalCalories` was read and came back empty, so it is cleared.
+    expect(stored).toMatchObject({
+      steps: 9000,
+      restingHeartRate: 55,
+      totalCalories: null,
+      sleepMinutes: 400,
+    });
   });
 
   it("skips disabled and disconnected sources without touching their rows", async () => {
@@ -475,5 +545,50 @@ describe("setHealthSourceEnabled", () => {
       updatedAt: STAMP,
     });
     expect((await setHealthSourceEnabled("oura", true, { repository })).enabled).toBe(true);
+  });
+});
+
+describe("connect and disconnect edge cases", () => {
+  it("rejects an emptied client id and secret instead of reusing the saved pair", async () => {
+    const repository = await makeConnectedRepository();
+    const { providers, oura } = makeFakeProviders();
+    const result = await connectHealthSource(
+      "oura",
+      { clientId: "", clientSecret: "" },
+      { repository, providers },
+    );
+    expect(result).toMatchObject({ ok: false, code: "not_configured" });
+    expect(oura.saved).toEqual([]);
+  });
+
+  it("does not mark connected when a disconnect was requested while connect was pending", async () => {
+    const repository = await makeConnectedRepository();
+    const { providers, oura, google } = makeFakeProviders();
+    let finishFetch!: () => void;
+    const fetching = new Promise<void>((resolve) => {
+      finishFetch = resolve;
+    });
+    // A running sync holds the queue, so the disconnect is only queued when connect returns.
+    oura.fetchImpl = async () => {
+      await fetching;
+      return { records: [] };
+    };
+    const sync = syncHealthSources({ repository, providers, now: () => NOW, sources: ["oura"] });
+    let consent!: () => void;
+    google.connectImpl = () =>
+      new Promise((resolve) => {
+        consent = () => resolve({ accountLabel: "late", connectedAt: STAMP, warnings: [] });
+      });
+    const connect = connectHealthSource("google_health", {}, { repository, providers });
+    const disconnect = disconnectHealthSource("google_health", { repository, providers });
+    consent();
+    finishFetch();
+
+    await expect(disconnect).resolves.toEqual({ ok: true });
+    await expect(connect).resolves.toMatchObject({ ok: false, code: "connection_changed" });
+    await sync;
+    expect(await repository.getHealthConnection("google_health")).toMatchObject({
+      connected: false,
+    });
   });
 });
