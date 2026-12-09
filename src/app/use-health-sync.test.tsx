@@ -111,10 +111,13 @@ describe("useHealthSync", () => {
     await advance(HEALTH_SYNC_STARTUP_DELAY_MS);
     expect(oura.fetches).toHaveLength(1);
 
+    const firstRun = latest.state.lastRun;
     await advance(10 * 60_000);
     fire(window, "focus");
     await advance(10);
     expect(oura.fetches).toHaveLength(1);
+    // A fully throttled automatic pass leaves the visible state untouched.
+    expect(latest.state.lastRun).toBe(firstRun);
 
     await advance(25 * 60_000);
     fire(window, "focus");

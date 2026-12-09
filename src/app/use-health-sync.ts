@@ -86,9 +86,16 @@ export const useHealthSync = (
 
   const notifyDataChanged = useCallback(() => setRevision((current) => current + 1), []);
 
+  // Manual runs show "running"; automatic ones stay silent (a focus event that every source
+  // throttles must not re-render the app twice). The counter keeps overlapping runs honest.
+  const visibleRunsRef = useRef(0);
+
   const run = useCallback(
     async (candidate: AppRepository, request: TriggerHealthSyncOptions & { force: boolean }) => {
-      if (aliveRef.current) setState((current) => ({ ...current, status: "running" }));
+      if (request.force) {
+        visibleRunsRef.current += 1;
+        if (aliveRef.current) setState((current) => ({ ...current, status: "running" }));
+      }
       try {
         const summary = await syncHealthSources({
           repository: candidate,
@@ -99,15 +106,31 @@ export const useHealthSync = (
         });
         // The repository may have been replaced or sync switched off while this ran.
         if (aliveRef.current && activeRef.current && repositoryRef.current === candidate) {
-          setState({ status: "idle", lastRun: summary });
+          const allThrottled = summary.results.every(
+            (result) => result.status === "skipped" && result.skipReason === "throttled",
+          );
+          if (request.force || !allThrottled) {
+            setState((current) => ({
+              status: request.force && visibleRunsRef.current > 1 ? current.status : "idle",
+              lastRun: summary,
+            }));
+          }
           if (summary.changed) setRevision((current) => current + 1);
         }
         return summary;
       } catch {
         // `syncHealthSources` never rejects; this is the last line of defence for the UI.
         logDebug("error", "health.sync", "Echec inattendu de la synchronisation sante");
-        if (aliveRef.current) setState((current) => ({ ...current, status: "idle" }));
         return null;
+      } finally {
+        if (request.force) {
+          visibleRunsRef.current -= 1;
+          if (aliveRef.current && visibleRunsRef.current === 0) {
+            setState((current) =>
+              current.status === "idle" ? current : { ...current, status: "idle" },
+            );
+          }
+        }
       }
     },
     [],

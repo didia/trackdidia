@@ -87,7 +87,7 @@ export const createOuraHealthProvider = (deps: OuraDeps = {}): HealthProvider =>
       const info = await connectOura(shared);
       return {
         accountLabel: info.accountLabel,
-        connectedAt: info.connectedAt ?? new Date().toISOString(),
+        connectedAt: info.connectedAt ?? (deps.now ?? (() => new Date()))().toISOString(),
         warnings: [],
       };
     },
