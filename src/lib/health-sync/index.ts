@@ -33,3 +33,20 @@ export {
   type SyncHealthSourcesOptions,
 } from "./service";
 export { computeHealthSyncWindow, isHealthAutoSyncDue, type HealthSyncWindow } from "./windows";
+export { readHealthClientIds, type HealthClientIds } from "./client-ids";
+export {
+  buildHealthConnectInput,
+  buildHealthPreviewDays,
+  collectHealthConnectNotes,
+  describeHealthSync,
+  formatSleepMinutes,
+  getHealthCardState,
+  getHealthSectionGate,
+  HEALTH_PREVIEW_DAYS,
+  healthPreviewRange,
+  type HealthCardState,
+  type HealthPreviewCell,
+  type HealthPreviewDay,
+  type HealthSectionGate,
+  type HealthSyncFeedback,
+} from "./ui-state";

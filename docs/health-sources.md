@@ -6,8 +6,8 @@ TrackDidia can hold daily health metrics from two providers, **Oura Ring** and *
 Health** (the successor of the Fitbit Web API), and merge them per metric by a configurable
 source precedence. This page documents what is **shipped**: the storage layer, the pure merge
 engine, the two provider clients ([Oura](#oura-client), [Google Health](#google-health-client))
-and the [sync orchestrator](#sync) with its app lifecycle hook. The Settings UI and the
-Today/review integration are separate slices and are not described here until they ship.
+the [sync orchestrator](#sync) with its app lifecycle hook, and the [Settings UI](#settings).
+The Today/review integration is a separate slice and is not described here until it ships.
 
 The merged value is a **suggestion only**. An explicit value the user entered in a daily
 entry always wins elsewhere in the app, exactly like the suggested GTD/Pomodoro metrics in
@@ -22,6 +22,7 @@ entry always wins elsewhere in the app, exactly like the suggested GTD/Pomodoro 
 | Repository methods | `AppRepository` in `src/lib/storage/repository.ts`, both `TauriSqliteRepository` and `MemoryRepository` |
 | Sync orchestrator (windows, single-flight, connect/disconnect, provider seam) | `src/lib/health-sync/` |
 | App lifecycle hook and context fields | `src/app/use-health-sync.ts`, `src/app/app-context.tsx` |
+| Settings UI and its pure rules | `src/components/settings/HealthSourcesSection.tsx`, `src/components/settings/health/`, `src/domain/health-precedence.ts`, `src/lib/health-sync/ui-state.ts`, `client-ids.ts` |
 | Schema | migration 50 `create_health_sources` in `src/lib/storage/migrations/index.ts` |
 
 ## Data model
@@ -144,7 +145,7 @@ updates the connection).
 ## Oura client
 
 The Oura Ring API v2 client lives in `src/lib/oura/` (the sync orchestrator in
-`src/lib/health-sync/` drives it; the Settings UI is a later slice). It is verified against Oura's published OpenAPI
+`src/lib/health-sync/` drives it, and it is connected from [Settings](#settings)). It is verified against Oura's published OpenAPI
 document (`https://cloud.ouraring.com/v2/docs`) and authentication page.
 
 | Concern | File |
@@ -217,7 +218,7 @@ allowlist gained `api.ouraring.com` (HTTPS only). Every request carries a `User-
 
 | Data | Location |
 |---|---|
-| Client id + secret (entered in Settings later) | OS vault kind `oura_client` (`health-oura-client`), JSON |
+| Client id + secret (entered in [Settings](#settings)) | OS vault kind `oura_client` (`health-oura-client`), JSON |
 | Access token, refresh token, expiry, scope | OS vault kind `oura_tokens` (`health-oura-tokens`), one JSON entry |
 | Account label, connected state, errors | `health_connections` (no secret) |
 | Daily numbers | `health_daily_records` |
@@ -231,8 +232,8 @@ wipes `oura_tokens` and keeps `oura_client` unless `forgetClientCredentials` is 
 local records stays the caller's job (`deleteHealthDailyRecords`).
 ## Google Health client
 
-Shipped in `src/lib/google-health/` (the sync orchestrator in `src/lib/health-sync/` drives it;
-the Settings UI and the Today integration are later slices). It talks to the **Google Health API**
+Shipped in `src/lib/google-health/` (the sync orchestrator in `src/lib/health-sync/` drives it,
+and it is connected from [Settings](#settings); the Today integration is a later slice). It talks to the **Google Health API**
 (`https://health.googleapis.com/v4`, the Fitbit Web API successor). The retired Fitbit Web API is
 not implemented. All provider HTTP goes through the Rust `provider_http_request` command
 (`src/lib/provider-http.ts`); every function accepts injectable dependencies (HTTP client,
@@ -242,7 +243,7 @@ credential store, clock, backoff sleeper, authorizer) so it is tested without Ta
 
 1. In Google Cloud, enable the Google Health API and create an OAuth client of type **Web
    application** whose only authorized redirect URI is `http://localhost:47822/oauth/callback`.
-   Its client id and **client secret** are entered in Settings (a later slice) and saved with
+   Its client id and **client secret** are entered in [Settings](#settings) and saved with
    `saveGoogleHealthClientCredentials`.
 2. Before consent, link a Google Health profile in the **Google Health mobile app** with the same
    Google Account (or migrate the Fitbit account). Google OAuth cannot check this.
@@ -465,12 +466,64 @@ Overlapping triggers collapse through the single-flight rule above.
 
 `AppContextValue` exposes `healthSyncState` (`{ status: "idle" | "running", lastRun }`),
 `triggerHealthSync(options?)` (forced by default; resolves `null` when unavailable),
-`healthRevision` (increments when a sync stored new or changed data) and
-`notifyHealthDataChanged()` (for connect/disconnect, which write outside a sync). Mounted health
-views reload when `healthRevision` changes.
+`healthSyncAvailable` (false in the cases listed above), `healthRevision` (increments when a sync
+stored new or changed data) and `notifyHealthDataChanged()` (for connect/disconnect and precedence
+changes, which write outside a sync). Mounted health views reload when `healthRevision` changes.
 
 ### Device-local
 
 Sync state is per device: each laptop fetches for itself, `health_connections` and
 `health_daily_records` are never synced (see [Multi-device sync and backups](#multi-device-sync-and-backups)),
 and the vault entries never leave the machine.
+
+## Settings
+
+The **Données de santé** section of the Settings page
+(`src/components/settings/HealthSourcesSection.tsx`).
+
+### Availability
+
+The section is replaced by an explanation, with no controls and no vault or database reads, in the
+browser preview, on the work profile, and whenever health sync is not running in this session
+(`healthSyncAvailable` false: startup not settled or the in-memory startup fallback).
+
+### Source cards
+
+One card per source (Oura Ring, Google Health), plus the redirect URI to register at the provider
+(`http://localhost:47822/oauth/callback`) shown once above them. The Google card warns that Google
+may show an "unverified app" screen for the user's own OAuth client.
+
+| Control | Behavior |
+|---|---|
+| Client id, client secret | The saved client **id** is pre-filled from the vault; the secret is a password field that is never read back into the UI and is cleared on submit. Leaving it empty with an unchanged id reuses the saved pair; changing the id requires the secret. |
+| Connect / Reconnect | `connectHealthSource` (consent in the system browser, then a first backfill). Warnings (partial scopes, refused data groups, a failed backfill) are listed; failures show the provider's message, for `account_not_linked` the instruction to sign in to the Google Health mobile app first. While one source is in consent, the other source's connect button is disabled (shared loopback port). |
+| Enable toggle | `setHealthSourceEnabled`; a disabled source keeps its data and is not synced. |
+| Synchroniser maintenant | `triggerHealthSync({ force: true, sources: [source] })`; disabled while a sync runs, when the source is disabled or when it needs reconnection. |
+| Disconnect | Asks for confirmation, stating that this source's local records will be deleted, with an option to also forget the client id/secret, then `disconnectHealthSource`. |
+| Status | State (not configured, disconnected, connected, reconnection required, connected with a failed sync), account label, connection date, last sync time and result, and `lastError`, all as text. |
+
+### Merge precedence
+
+Five groups each choose a primary source; the other is the fallback. The mapping is the pure module
+`src/domain/health-precedence.ts`:
+
+| Group | Metrics | Default primary |
+|---|---|---|
+| Sleep duration and timing | `sleepDuration`, `sleepTiming` | Google Health |
+| Sleep stages and score | `sleepStages`, `sleepScore` | Oura |
+| Readiness, HRV, resting heart rate | `readinessScore`, `hrv`, `restingHeartRate` | Oura |
+| Steps | `steps` | Google Health |
+| Calories | `activeCalories`, `totalCalories` | Google Health |
+
+A change is saved immediately with `saveHealthMergePreferences`, then
+`notifyHealthDataChanged()`. A group whose metrics disagree in the stored preferences is shown as a
+custom order and left alone until a source is picked. "Restaurer les valeurs par défaut" saves the
+defaults.
+
+### Recent data
+
+**Dernières données** lists the last 7 local days (ending on the app's current day, newest first):
+merged sleep duration, steps and total calories from `mergeHealthRange`, each with a badge naming
+the chosen source. Where the engine flags a [disagreement](#merge-rules), the cell says "Écart entre
+sources" and shows the other source's value. It reloads when `healthRevision` changes, after a
+finished sync and on a new day. It is read-only.

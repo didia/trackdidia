@@ -58,6 +58,23 @@ Default highlights:
 The settings object also holds internal timestamps for GTD bootstrap normalizations,
 the last backup, and per-category relationship processing.
 
+## Health sources connection (Oura, Google Health)
+
+The desktop Settings page (personal profile only) connects Oura Ring and Google Health with the
+user's own OAuth client; see [health-sources.md](health-sources.md#settings) for the controls.
+
+- **What leaves the machine:** the OAuth consent (client id, requested read-only scopes) in the
+  system browser, the token exchange (client id, client secret, authorization code or refresh
+  token) and read requests for a local date range, sent to the connected provider; disconnect
+  sends a revocation. No TrackDidia data is uploaded, no TrackDidia service is involved, and health
+  data is not part of the AI coach's payload.
+- **Where secrets live:** client id/secret and tokens are in the OS credential vault (Google's
+  access token stays in memory), never in SQLite, settings, backups, sync bundles or logs. The
+  Settings page reads back the client id only; the secret field is cleared on submit.
+- **Local data:** the derived daily numbers are plaintext in the local database and in full
+  backups ([health-sources.md](health-sources.md#privacy)). Disconnecting deletes that source's
+  records from this device.
+
 ## Google Calendar connection
 
 The desktop Settings card can connect, reconnect, or disconnect one Google account and

@@ -11,6 +11,7 @@ import { RichTextarea } from "../components/RichTextarea";
 import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
 import { DesktopShellSection } from "../components/settings/DesktopShellSection";
+import { HealthSourcesSection } from "../components/settings/HealthSourcesSection";
 import { LlmBridgeSection } from "../components/settings/LlmBridgeSection";
 import { SyncJoinSection } from "../components/settings/SyncJoinSection";
 import { MultiDeviceSyncSection } from "../components/settings/MultiDeviceSyncSection";
@@ -1193,6 +1194,8 @@ export const SettingsPage = () => {
           </>
         )}
       </SectionCard>
+
+      <HealthSourcesSection />
 
       <SectionCard
         title={t("backup.title")}

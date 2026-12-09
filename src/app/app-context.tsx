@@ -68,6 +68,8 @@ export interface AppContextValue {
   sync: MultiDeviceSyncController;
   /** Oura / Google Health sync (device-local; see `docs/health-sources.md#sync`). */
   healthSyncState: HealthSyncState;
+  /** False in the browser preview, under the in-memory startup fallback and on the work profile. */
+  healthSyncAvailable: boolean;
   /**
    * Runs a health sync now (forced by default: bypasses the 30-minute automatic throttle).
    * Resolves `null` when sync is unavailable (browser preview, startup fallback, work profile).
@@ -264,6 +266,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
             retryLlmBridge,
             sync,
             healthSyncState: health.state,
+            healthSyncAvailable: health.available,
             triggerHealthSync: health.trigger,
             healthRevision: health.revision,
             notifyHealthDataChanged: health.notifyDataChanged,
@@ -284,6 +287,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
       retryLlmBridge,
       sync,
       health.state,
+      health.available,
       health.trigger,
       health.revision,
       health.notifyDataChanged,

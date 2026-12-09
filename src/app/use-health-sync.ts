@@ -28,6 +28,11 @@ export interface TriggerHealthSyncOptions {
 
 export interface HealthSyncController {
   state: HealthSyncState;
+  /**
+   * False in the browser preview, under the in-memory startup fallback, before startup settles and
+   * outside the personal profile: health sync, connect and disconnect are not offered there.
+   */
+  available: boolean;
   /** Increments whenever a sync stored new or changed data (or `notifyDataChanged` is called). */
   revision: number;
   /**
@@ -200,12 +205,13 @@ export const useHealthSync = (
     setState(idleState);
   }, [repository, active]);
 
-  return { state, revision, trigger, notifyDataChanged };
+  return { state, available: active, revision, trigger, notifyDataChanged };
 };
 
 /** Context fields for tests and previews that render without `AppProvider`. */
 export const inertHealthSyncContext = {
   healthSyncState: idleState,
+  healthSyncAvailable: true,
   triggerHealthSync: async () => null,
   healthRevision: 0,
   notifyHealthDataChanged: () => undefined,
