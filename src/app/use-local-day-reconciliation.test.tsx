@@ -9,6 +9,7 @@ import { buildPomodoroSessionDetails, buildPomodoroState } from "../lib/pomodoro
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { AppContext, type AppContextValue } from "./app-context";
 import { inertSyncController } from "./use-multi-device-sync";
+import { inertHealthSyncContext } from "./use-health-sync";
 import { useGtdWorkspace } from "./use-gtd";
 import { useLocalDayReconciliation } from "./use-local-day-reconciliation";
 
@@ -104,6 +105,7 @@ const MountedGtdView = ({
       llmBridgeStatus: { state: "off" },
       retryLlmBridge: () => undefined,
       sync: inertSyncController,
+      ...inertHealthSyncContext,
     }),
     [calendarDay, repository],
   );

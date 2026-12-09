@@ -289,7 +289,9 @@ Google token endpoint, with a calendar-scoped authorization URL
 account's email address, so `email` is requested alongside it purely to identify
 the connected account (`GoogleCalendarApiClient.getAccountProfile`). The refresh
 token is stored in the OS vault under the fixed `calendar_credentials` kind
-(`src-tauri/src/vault.rs` `resolve_key`; there is only ever one connected account,
+(`src-tauri/src/vault.rs` `resolve_key`, which also resolves the health-source kinds
+`oura_client`, `oura_tokens`, `google_health_client` and `google_health_credentials`, see
+[health-sources.md](health-sources.md); there is only ever one connected calendar account,
 so no `accountId` is needed). The access token stays in memory only (`src/lib/calendar/session.ts`).
 
 **Loopback authorization helper.** The browser step (state, optional PKCE, listener,

@@ -69,7 +69,8 @@ for settings, links, and identity generations.
 
 OAuth uses PKCE and a loopback callback, requesting `calendar.app.created` and the
 non-sensitive `email` scope to identify the account through Google's userinfo endpoint.
-The refresh token lives only in the OS vault's `calendar_credentials` entry; access tokens
+The refresh token lives only in the OS vault's `calendar_credentials` entry (the vault also
+holds the separate health-source kinds, see [health-sources.md](health-sources.md)); access tokens
 are cached in memory. The shared OAuth lease remains held through profile lookup, calendar
 creation, and the vault/settings commit, preventing a second calendar OAuth flow
 from interleaving it.
@@ -1090,7 +1091,8 @@ RescueTime data) rather than failing outright.
 Calendar sync is a separate, disabled-by-default feature that is not an OpenRouter
 request and carries no task content to Google beyond the mirrored event's title.
 Its Google refresh token lives in the OS vault under its own fixed
-`calendar_credentials` kind (Oura uses its own `oura_client` / `oura_tokens` kinds, see
+`calendar_credentials` kind (the health sources use their own `oura_client`, `oura_tokens`,
+`google_health_client` and `google_health_credentials` kinds, see
 [health-sources.md](health-sources.md#oura-client)); the access token stays in
 memory only. The native OAuth loopback listener holds one session, so a shared in-memory
 guard lets only one connect run at a time and rejects the other with a clear error instead

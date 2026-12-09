@@ -3,6 +3,7 @@ import { StrictMode, useEffect, useState, type PropsWithChildren, type ReactElem
 import { MemoryRouter } from "react-router-dom";
 import { AppContext, type AppContextValue } from "../app/app-context";
 import { inertSyncController } from "../app/use-multi-device-sync";
+import { inertHealthSyncContext } from "../app/use-health-sync";
 import { defaultAppSettings } from "../domain/daily-entry";
 import { CoachPulseService } from "../lib/ai/coach-pulse-service";
 import type { AiProvider } from "../lib/ai/provider";
@@ -74,6 +75,7 @@ export const renderWithApp = async (ui: ReactElement, options: RenderOptions = {
     llmBridgeStatus: { state: "off" },
     retryLlmBridge: () => undefined,
     sync: inertSyncController,
+    ...inertHealthSyncContext,
     ...options.contextOverrides,
   };
 

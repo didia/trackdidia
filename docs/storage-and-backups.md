@@ -2501,7 +2501,7 @@ live: it holds the link-back URL of tasks created through the MCP `add_tasks` to
 tasks created by the old triage keep `source = 'email_triage'`.
 
 Provider refresh tokens and the triage classifier key that the old feature wrote to the OS
-vault are no longer addressable (`vault.rs` only resolves `calendar_credentials`, `oura_client` and `oura_tokens`); they remain
+vault are no longer addressable (`vault.rs` only resolves `calendar_credentials`, `oura_client`, `oura_tokens`, `google_health_client` and `google_health_credentials`); they remain
 as orphaned entries in the macOS Keychain under the `trackdidia` service until deleted there.
 
 ### Finance tables

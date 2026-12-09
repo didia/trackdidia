@@ -4,9 +4,10 @@ Back to [Documentation Index](index.md). Chronology: [logs/health-sources.md](lo
 
 TrackDidia can hold daily health metrics from two providers, **Oura Ring** and **Google
 Health** (the successor of the Fitbit Web API), and merge them per metric by a configurable
-source precedence. This page documents what is **shipped**: the storage layer and the pure
-merge engine. Provider clients, fetching, the Settings UI and the Today/review integration
-are separate slices and are not described here until they ship.
+source precedence. This page documents what is **shipped**: the storage layer, the pure merge
+engine, the two provider clients ([Oura](#oura-client), [Google Health](#google-health-client))
+and the [sync orchestrator](#sync) with its app lifecycle hook. The Settings UI and the
+Today/review integration are separate slices and are not described here until they ship.
 
 The merged value is a **suggestion only**. An explicit value the user entered in a daily
 entry always wins elsewhere in the app, exactly like the suggested GTD/Pomodoro metrics in
@@ -19,6 +20,8 @@ entry always wins elsewhere in the app, exactly like the suggested GTD/Pomodoro 
 | Types, merge engine, preferences, record normalization (pure, no I/O) | `src/domain/health.ts` |
 | SQLite store / in-memory store | `src/lib/storage/health-sqlite-store.ts`, `src/lib/storage/health-memory-store.ts` |
 | Repository methods | `AppRepository` in `src/lib/storage/repository.ts`, both `TauriSqliteRepository` and `MemoryRepository` |
+| Sync orchestrator (windows, single-flight, connect/disconnect, provider seam) | `src/lib/health-sync/` |
+| App lifecycle hook and context fields | `src/app/use-health-sync.ts`, `src/app/app-context.tsx` |
 | Schema | migration 50 `create_health_sources` in `src/lib/storage/migrations/index.ts` |
 
 ## Data model
@@ -134,14 +137,14 @@ updates the connection).
 - **Backups.** Manual and automatic backups use `VACUUM INTO`, which copies the whole database,
   so both tables and the preferences are included without any backup change. A restored
   database keeps the records but connection rows say a source is connected while the
-  credential vault may not hold its token on another machine; the later sync slices treat a
-  missing credential as `needsReconnect`.
+  credential vault may not hold its token on another machine; a source whose credential is missing
+  fails its fetch with a reconnect-class result, which the [sync](#sync) turns into `needsReconnect`.
 - Browser preview (`MemoryRepository`) implements the same semantics but is non-persistent.
 
 ## Oura client
 
-The Oura Ring API v2 client lives in `src/lib/oura/` (no UI and no startup hook yet: the sync
-orchestrator and Settings are later slices). It is verified against Oura's published OpenAPI
+The Oura Ring API v2 client lives in `src/lib/oura/` (the sync orchestrator in
+`src/lib/health-sync/` drives it; the Settings UI is a later slice). It is verified against Oura's published OpenAPI
 document (`https://cloud.ouraring.com/v2/docs`) and authentication page.
 
 | Concern | File |
@@ -228,8 +231,8 @@ wipes `oura_tokens` and keeps `oura_client` unless `forgetClientCredentials` is 
 local records stays the caller's job (`deleteHealthDailyRecords`).
 ## Google Health client
 
-Shipped in `src/lib/google-health/` (client only: no Settings UI, no sync orchestration and no
-Today integration yet; those are later slices). It talks to the **Google Health API**
+Shipped in `src/lib/google-health/` (the sync orchestrator in `src/lib/health-sync/` drives it;
+the Settings UI and the Today integration are later slices). It talks to the **Google Health API**
 (`https://health.googleapis.com/v4`, the Fitbit Web API successor). The retired Fitbit Web API is
 not implemented. All provider HTTP goes through the Rust `provider_http_request` command
 (`src/lib/provider-http.ts`); every function accepts injectable dependencies (HTTP client,
@@ -372,9 +375,102 @@ tokens and the client secret are never put in an error, log or `lastError`.
 | Client id + client secret (JSON) | OS vault kind `google_health_client` (native key `health-google-client`) |
 | Refresh token, granted scopes (JSON) | OS vault kind `google_health_credentials` (native key `health-google-credentials`) |
 | Access token | In-memory only, per credential store, never persisted |
-| Normalized daily numbers | `health_daily_records` (written by the later sync slice) |
+| Normalized daily numbers | `health_daily_records` (written by the [sync orchestrator](#sync)) |
 
 The vault entries are device-local like the rest of the health data and are never synced or put in
 SQLite, settings, backups or logs. Disconnect revokes the grant at Google (best effort), deletes the
 refresh token and the cached access token, and keeps the client id/secret unless `forgetClient` is
 set; deleting stored records remains `deleteHealthDailyRecords("google_health")`.
+
+## Sync
+
+`src/lib/health-sync/` is the orchestrator between the two clients and the repository; it has
+no React. The provider clients sit behind the injectable `HealthProvider` interface
+(`providers.ts`: `createHealthProviders()` wires the real Oura and Google Health clients, tests
+pass fakes), so nothing in it needs the network, tokens or Tauri to be tested.
+
+### What a run does
+
+`syncHealthSources({ repository, providers?, now?, force?, sources?, minIntervalMs? })` runs, in
+order `oura` then `google_health`, every source that is `enabled && connected &&
+!needsReconnect`; others are reported as `skipped` with a `skipReason` (`disabled`,
+`not_connected`, `needs_reconnect`, `throttled`). It resolves a typed `HealthSyncSummary`
+(`results` per source with `status`, window, `recordCount`, `changed`, `warnings`, `error`, plus
+`changed` overall) and never rejects.
+
+| Rule | Behavior |
+|---|---|
+| Window | Local calendar dates only (`src/lib/date.ts`, no UTC arithmetic), ending today. First sync, or after a failed attempt (`lastSyncStatus !== "ok"`): the last `HEALTH_BACKFILL_DAYS` = 30 days. Otherwise the last `HEALTH_REFETCH_DAYS` = 7 days (providers revise recent sleep and activity); if the previous successful sync was on an earlier day, the window starts 6 days before that day instead, so a laptop that slept for two weeks leaves no gap, capped at the 30-day backfill. |
+| `fetchedAt` | One stamp per source run (the run's `now`), written on every record; the record `source` is forced to the source being synced. |
+| Automatic throttle | An automatic run (no `force`) skips a source whose `lastSyncAt` (the last attempt, successful or not) is younger than `HEALTH_MIN_AUTO_SYNC_INTERVAL_MS` = 30 minutes. The first automatic run of a new local day always goes through, as does a `lastSyncAt` in the future (clock set back). |
+| `force` (manual) | Bypasses the throttle. It never bypasses `needsReconnect`: a source that needs the user stays skipped until reconnected. |
+| Isolation | Sources run one after the other and a failure of one never blocks the other. |
+| `changed` | A source is `changed` only when a stored day is new or differs (ignoring `fetchedAt`); an unchanged re-fetch does not signal the UI. |
+
+### Single-flight and ordering
+
+All writers for one repository (a sync, `connectHealthSource`'s row write,
+`disconnectHealthSource`, `setHealthSourceEnabled`) go through one serial queue. A second
+`syncHealthSources` call while an equivalent run is queued or running **joins it** (it receives
+the same promise); a forced call behind an automatic run waits for it and then runs forced, so a
+manual request is never lost. Consequences: two syncs never overlap, and a disconnect that arrives
+during a sync waits for it, so the run's upsert can never resurrect records after
+`deleteHealthDailyRecords`.
+
+### Error semantics
+
+| Outcome | Stored in the connection row |
+|---|---|
+| Success | `lastSyncStatus: "ok"`, `lastSyncAt`, `lastError: null`, `needsReconnect: false` |
+| Provider throws | `lastSyncStatus: "error"`, `lastSyncAt`, `lastError` = the provider's French UI-safe message (`describeOuraError` / `describeGoogleHealthError`), `needsReconnect: false`. The next run retries the full backfill. |
+| Provider reports `needsReconnect` | Records fetched so far are stored (Google may return partial data); `lastSyncStatus: "error"`, `needsReconnect: true`, `lastError` = `HEALTH_NEEDS_RECONNECT_MESSAGE`. |
+| Local storage fails | `lastError` = `HEALTH_STORAGE_ERROR_MESSAGE`; the row bookkeeping is attempted, and a failure of even that is logged by source name only. |
+
+Provider warnings (Google partial scopes, a refused data group) are returned in the summary's
+per-source `warnings`; they are not persisted. No token, secret or response body ever reaches
+`lastError`, the summary or a log.
+
+### Connection management (for Settings)
+
+- `connectHealthSource(source, { clientId?, clientSecret? }, options)`: saves the client
+  id/secret in the provider's vault store when given (both or neither; omit to reuse the saved
+  ones), runs the consent flow **outside** the queue (it can take minutes), then writes the row
+  (`enabled`, `connected`, `accountLabel`, `connectedAt`, `needsReconnect: false`, `lastError:
+  null`, sync stamps reset) and, unless `syncAfterConnect: false`, runs a forced backfill of that
+  source. It resolves `{ ok: true, connection, warnings, sync }` or `{ ok: false, code, message }`
+  and never throws; `warnings` carries provider details such as Google's `partial_scopes`, `code`
+  carries `account_not_linked`, `access_denied`, `not_configured`, and so on. If the row cannot be
+  written after the grant was stored, the grant is revoked again.
+- `disconnectHealthSource(source, { forgetClient? })`: provider disconnect (revoke and token wipe),
+  then `deleteHealthDailyRecords(source)` and a reset connection row. If the provider cannot
+  disconnect, nothing local changes and `{ ok: false, message }` is returned, so there are never
+  orphan records without a connection. The client id/secret stay in the vault unless
+  `forgetClient`.
+- `setHealthSourceEnabled(source, enabled)`: flips `enabled` on the freshest row.
+
+### App lifecycle
+
+`useHealthSync` (`src/app/use-health-sync.ts`, mounted by `AppProvider` next to the calendar sync
+hook) starts automatic runs and never takes part in bootstrap:
+
+| Trigger | Detail |
+|---|---|
+| Startup | One run `HEALTH_SYNC_STARTUP_DELAY_MS` = 5 s after startup has settled (`allowStart`: bootstrap finished without falling back). |
+| Local-day boundary | A timer at the next local midnight (+1 s), and a change of the reconciled `calendarDay`; the first run of a new day bypasses the throttle. |
+| Focus / visibility | Window `focus` and `visibilitychange` to visible; throttled to one run per source per 30 minutes. |
+
+It is a complete no-op in the browser preview, under the in-memory startup fallback (no
+`allowStart`), without a repository, and on the work profile (health data is personal).
+Overlapping triggers collapse through the single-flight rule above.
+
+`AppContextValue` exposes `healthSyncState` (`{ status: "idle" | "running", lastRun }`),
+`triggerHealthSync(options?)` (forced by default; resolves `null` when unavailable),
+`healthRevision` (increments when a sync stored new or changed data) and
+`notifyHealthDataChanged()` (for connect/disconnect, which write outside a sync). Mounted health
+views reload when `healthRevision` changes.
+
+### Device-local
+
+Sync state is per device: each laptop fetches for itself, `health_connections` and
+`health_daily_records` are never synced (see [Multi-device sync and backups](#multi-device-sync-and-backups)),
+and the vault entries never leave the machine.
