@@ -2148,6 +2148,23 @@ button.tag-chip:active:not(:disabled) {
   margin: 0 0 8px;
 }
 
+.allocation-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.allocation-figures dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.allocation-figures dd {
+  margin: 0;
+  font-weight: 700;
+}
+
 .allocation-day__actions {
   margin: 18px 0 8px;
 }
@@ -2276,6 +2293,12 @@ button.tag-chip:active:not(:disabled) {
 .allocation-correct__row input:not([type="checkbox"]) {
   max-width: 100%;
   min-width: 0;
+}
+
+.allocation-correct__row > select {
+  flex: 1 1 240px;
+  width: auto;
+  max-width: 420px;
 }
 
 .allocation-correct__field {

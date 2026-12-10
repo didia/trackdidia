@@ -207,14 +207,14 @@ export const DayProposalView = (props: ViewProps) => {
 
   return (
     <div className="allocation-day">
-      <div className="status-grid">
+      <dl className="allocation-figures">
         {figures.map(([key, seconds]) => (
-          <article key={key} className="status-card">
-            <span>{t(`day.${key}`)}</span>
-            <strong>{formatSeconds(seconds)}</strong>
-          </article>
+          <div key={key}>
+            <dt>{t(`day.${key}`)}</dt>
+            <dd>{formatSeconds(seconds)}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
       <section className="allocation-review" aria-label={t("review.title")}>
         <h3>{t("review.title")}</h3>
