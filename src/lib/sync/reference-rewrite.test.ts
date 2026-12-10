@@ -52,6 +52,8 @@ describe("which references get rewritten", () => {
       "finance_import_batches",
       "finance_account_balance_snapshots",
       "calendar_sync_links",
+      "time_entries",
+      "time_allocation_rules",
     ]);
   });
 
@@ -183,6 +185,19 @@ describe("plain references", () => {
   it("returns null when nothing changes and never touches unrelated tables", () => {
     expect(rewriteReferences("gtd_tasks", { project_id: "p" }, tasks)).toBeNull();
     expect(rewriteReferences("daily_entries", { date: "task:z" }, tasks)).toBeNull();
+  });
+
+  it("re-points device-local time entries and rules when a project or task is merged", () => {
+    const merged = resolver({
+      gtd_projects: { "proj:z": "proj:a" },
+      gtd_tasks: { "task:z": "task:a" },
+    });
+    for (const table of ["time_entries", "time_allocation_rules"]) {
+      expect(
+        rewriteReferences(table, { project_id: "proj:z", task_id: "task:z" }, merged),
+        table,
+      ).toEqual({ project_id: "proj:a", task_id: "task:a" });
+    }
   });
 
   it("leaves NULL and non-string values alone", () => {
@@ -424,6 +439,8 @@ describe("identity and keys", () => {
         "gtd_task_events.task_id",
         "gtd_tasks.parent_task_id",
         "pomodoro_segments.task_id",
+        "time_allocation_rules.task_id",
+        "time_entries.task_id",
       ].sort(),
     );
   });

@@ -977,8 +977,10 @@ would store (`snapshot-refresh.ts`), so a verifying scan restamps nothing.
 | | `ai_proposals.payload_json` | json-payload `$.taskId` | JSON path |
 | | `ai_proposals.applied_entity_id` | polymorphic | column |
 | | `calendar_sync_links.task_id` | soft (device-local) | `UPDATE OR IGNORE`: a link the canonical task already has for that occurrence wins |
+| | `time_entries.task_id`, `time_allocation_rules.task_id` | soft (device-local) | column |
 | `gtd_projects` | `gtd_tasks.project_id` | soft | column; the lifecycle tuple keeps its clock |
 | | `recurring_task_templates.project_id` | soft | column |
+| | `time_entries.project_id`, `time_allocation_rules.project_id` | soft (device-local) | column |
 | `finance_accounts` | `finance_transactions.account_id` | soft | column, together with the hash below |
 | | `finance_transactions.dedupe_hash` | derived (`account-dedupe-hash`) | re-derived for the canonical account |
 | | `finance_merchant_memory.account_id`, `finance_account_balance_snapshots.account_id` | soft, part of the primary key | the row is re-keyed through the merge pipeline (two rows that become one key merge by their rule; statement anchors keep one standing anchor) |

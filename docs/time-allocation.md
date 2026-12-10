@@ -127,6 +127,9 @@ duplicate or alter anything. `confirmTimeEntries` runs in one write transaction 
 the whole batch on any overlap (`time_entry_overlap`). Entries are independent of Pomodoro
 sessions and do not change daily metrics.
 
+When multi-device sync merges two projects or tasks under one id, the local entries and rules
+are re-pointed to the surviving id.
+
 ## Settings
 
 All device-local:
