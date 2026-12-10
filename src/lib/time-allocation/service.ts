@@ -126,6 +126,20 @@ export const loadDay = async (
   const rows = await fetchDayActivity(apiKey, date, dependencies.fetchJson);
   const range = getZonedDayRange(date, timeZone);
 
+  let listing: GitCommitListing = { commits: [], failed: [] };
+  try {
+    listing = await (dependencies.listCommits ?? listGitCommits)(
+      settings.timeAllocationGitRepos,
+      range.startMs - COMMIT_BEFORE_MS,
+      range.endMs + COMMIT_AFTER_MS,
+    );
+  } catch (error) {
+    // Commits only refine the proposal: a failure must not lose the day.
+    logDebug("warn", "time-allocation", "Git commits unavailable", formatUnknownError(error));
+    listing = { commits: [], failed: [...settings.timeAllocationGitRepos] };
+  }
+
+  // Stored data is read last: it may change while the network and git are answering.
   const [projects, tasks, events, sessions, rules, entries, history] = await Promise.all([
     repository.listProjects(),
     repository.listTasks({ includeCompleted: true }),
@@ -143,19 +157,6 @@ export const loadDay = async (
       to: today > date ? today : date,
     }),
   ]);
-
-  let listing: GitCommitListing = { commits: [], failed: [] };
-  try {
-    listing = await (dependencies.listCommits ?? listGitCommits)(
-      settings.timeAllocationGitRepos,
-      range.startMs - COMMIT_BEFORE_MS,
-      range.endMs + COMMIT_AFTER_MS,
-    );
-  } catch (error) {
-    // Commits only refine the proposal: a failure must not lose the day.
-    logDebug("warn", "time-allocation", "Git commits unavailable", formatUnknownError(error));
-    listing = { commits: [], failed: [...settings.timeAllocationGitRepos] };
-  }
 
   const segments = pomodoroSegments(sessions.flat());
   return {

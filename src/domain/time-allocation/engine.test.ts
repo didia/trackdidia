@@ -24,6 +24,53 @@ const reconciles = ({ reconciliation: r }: DayProposal) =>
   r.assignedSeconds + r.reviewSeconds + r.ignoredSeconds + r.confirmedSeconds + r.idleSeconds;
 
 describe("allocation engine", () => {
+  const atlasTasks = (...titles: string[]) =>
+    titles.map((title, index) => ({
+      id: `t${index + 1}`,
+      title,
+      notes: "",
+      projectId: "p-atlas",
+    }));
+
+  it("keeps only the project when the keywords of one slot name two tasks", () => {
+    const proposal = buildDayProposal(
+      dayInput({
+        tasks: atlasTasks("Calibrate telemetry", "Prepare warehouse", "Review latency throughput"),
+        dayTaskIds: ["t1", "t2", "t3"],
+        rows: [
+          ...rows("09:00", 1, "docs.google.com", "telemetry warehouse latency"),
+          ...rows("09:05", 1, "docs.google.com", "latency throughput"),
+        ],
+      }),
+    );
+    expect(proposal.blocks).toHaveLength(1);
+    expect(proposal.blocks[0]).toMatchObject({ projectId: "p-atlas", taskId: null });
+  });
+
+  it("never merges away a task the user picked", () => {
+    const input = dayInput({
+      tasks: atlasTasks("First", "Second"),
+      rules: [rule("domain", "a.example", "p-atlas", { taskId: "t2" })],
+      rows: [...rows("09:00", 2, "a.example"), ...rows("09:10", 2, "tool.example")],
+    });
+    const pick = (time: number, taskId: string) => ({
+      [new Date(Date.parse("2026-11-10T14:00:00.000Z") + time * 60_000).toISOString()]: {
+        kind: "assign" as const,
+        projectId: "p-atlas",
+        taskId,
+      },
+    });
+    const tasksOf = (overrides: ReturnType<typeof pick>) =>
+      buildDayProposal(input, { overrides }).blocks.map((block) => [block.minutes, block.taskId]);
+
+    expect(tasksOf({ ...pick(10, "t1"), ...pick(15, "t1") })).toEqual([
+      [10, "t2"],
+      [10, "t1"],
+    ]);
+    // Agreeing with the neighbour still gives one block.
+    expect(tasksOf({ ...pick(10, "t2"), ...pick(15, "t2") })).toEqual([[20, "t2"]]);
+  });
+
   it("keeps only the project once two tasks disagree, whatever comes after", () => {
     const tasks = ["t1", "t2", "t3"].map((id) => ({
       id,

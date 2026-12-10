@@ -44,14 +44,43 @@ interface Run {
   end: number;
 }
 
+const chosenTask = (decision: SlotDecision): string | null =>
+  decision.candidate?.reason === "manual" ? (decision.candidate.target?.taskId ?? null) : null;
+
+/**
+ * Slots of one project normally merge, and the block keeps no task when they disagree. A task the
+ * user picked is never merged away: slots naming another task stay in their own block.
+ */
+const keepsChosenTasks = (slots: readonly SlotDecision[]): boolean => {
+  const chosen = new Set(slots.map(chosenTask).filter((id): id is string => id !== null));
+  if (chosen.size === 0) return true;
+  const [task] = chosen;
+  return (
+    chosen.size === 1 &&
+    slots.every(
+      (decision) =>
+        !decision.candidate?.taskConflict && (decision.candidate?.target?.taskId ?? task) === task,
+    )
+  );
+};
+
+const directSlots = (run: Run, decisions: readonly SlotDecision[]): SlotDecision[] =>
+  decisions.slice(run.start, run.end).filter((decision) => isDirect(decision, run.group));
+
 const assignedRuns = (decisions: readonly SlotDecision[]): Run[] => {
   const runs: Run[] = [];
   decisions.forEach((decision, index) => {
     if (decision.state !== "assigned") return;
     const group = groupKey(decision.candidate?.target ?? null);
     const last = runs[runs.length - 1];
-    if (last && last.end === index && last.group === group) last.end = index + 1;
-    else runs.push({ group, start: index, end: index + 1 });
+    if (
+      last &&
+      last.end === index &&
+      last.group === group &&
+      keepsChosenTasks([...directSlots(last, decisions), decision])
+    ) {
+      last.end = index + 1;
+    } else runs.push({ group, start: index, end: index + 1 });
   });
   return runs;
 };
@@ -70,7 +99,8 @@ const fillHoles = (runs: readonly Run[], decisions: readonly SlotDecision[]): Ru
       last &&
       last.group === run.group &&
       run.start - last.end <= MAX_HOLE_SLOTS &&
-      decisions.slice(last.end, run.start).every((decision) => fillable(decision, run.group))
+      decisions.slice(last.end, run.start).every((decision) => fillable(decision, run.group)) &&
+      keepsChosenTasks([...directSlots(last, decisions), ...directSlots(run, decisions)])
     ) {
       last.end = run.end;
     } else {

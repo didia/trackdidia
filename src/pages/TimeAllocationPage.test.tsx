@@ -275,6 +275,27 @@ describe("TimeAllocationPage", () => {
     expect(await screen.findByText(/entrée\(s\) créée\(s\)/)).toBeInTheDocument();
   });
 
+  it("ignores a retry that answers after a newer run", async () => {
+    fetchMock.mockImplementationOnce(async () => new Response("down", { status: 503 }));
+    const { user } = await render();
+    await user.click(screen.getByRole("button", { name: "Remplir ma journée" }));
+    await screen.findByRole("button", { name: "Réessayer" });
+
+    let release = () => {};
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(new Response("down", { status: 503 }));
+        }),
+    );
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await fill(user);
+
+    await act(async () => release());
+    expect(screen.getByRole("region", { name: "À vérifier" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("evaluates the engine against confirmed days", async () => {
     const { user } = await render();
     await user.click(screen.getByRole("button", { name: "Évaluer le moteur" }));

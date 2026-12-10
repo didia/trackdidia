@@ -307,7 +307,7 @@ const heuristicCandidate = (
   const tallies = new Map<string, Tally>();
   const keywords = new Map<
     string,
-    { target: AllocationTarget; words: Set<string>; seconds: number }
+    { target: AllocationTarget; taskIds: Set<string>; words: Set<string>; seconds: number }
   >();
 
   for (const info of rows) {
@@ -362,10 +362,13 @@ const heuristicCandidate = (
     const counted = new Set<string>();
     for (const hit of keywordHits(context.heuristics, text)) {
       const group = groupKey(hit.target);
-      const entry = keywords.get(group) ?? { target: hit.target, words: new Set(), seconds: 0 };
-      if (entry.target.taskId !== hit.target.taskId) {
-        entry.target = { ...entry.target, taskId: null };
-      }
+      const entry = keywords.get(group) ?? {
+        target: hit.target,
+        taskIds: new Set<string>(),
+        words: new Set<string>(),
+        seconds: 0,
+      };
+      if (hit.target.taskId) entry.taskIds.add(hit.target.taskId);
       entry.words.add(hit.keyword);
       if (!counted.has(group)) entry.seconds += seconds;
       counted.add(group);
@@ -377,7 +380,11 @@ const heuristicCandidate = (
     addTally(
       tallies,
       {
-        target: entry.target,
+        target: {
+          ...entry.target,
+          taskId: entry.taskIds.size === 1 ? [...entry.taskIds][0] : null,
+        },
+        taskConflict: entry.taskIds.size > 1,
         reason: "heuristic",
         detail: [...entry.words].sort().join(", "),
         // The words were read in window titles: only the preview shows them.

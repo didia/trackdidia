@@ -90,6 +90,7 @@ export const TimeAllocationPage = () => {
   dateRef.current = date;
   const externalGtdRevision = useGtdExternalChangeRevision();
   const autoRunDone = useRef(false);
+  const dayLoads = useRef(new Map<string, number>());
 
   const hasKey = settings.rescuetimeApiKey.trim().length > 0;
   const timeZone = settings.timeAllocationTimeZone;
@@ -108,6 +109,13 @@ export const TimeAllocationPage = () => {
 
   const updateDay = useCallback((day: string, change: (current: DayState) => DayState) => {
     setDays((current) => current.map((item) => (item.date === day ? change(item) : item)));
+  }, []);
+
+  /** Starts a load of a day: the returned check turns false once a newer one starts. */
+  const claimDay = useCallback((day: string) => {
+    const load = (dayLoads.current.get(day) ?? 0) + 1;
+    dayLoads.current.set(day, load);
+    return () => dayLoads.current.get(day) === load;
   }, []);
 
   const reloadReference = useCallback(async () => {
@@ -178,6 +186,8 @@ export const TimeAllocationPage = () => {
       setPageError("");
       setRunning(true);
       setDays(dates.map(emptyDay));
+      // Retries still waiting for these days are now out of date.
+      for (const day of dates) claimDay(day);
       await latestRun.run(async (signal) => {
         // One day at a time: RescueTime is rate limited and one failure must not lose the others.
         for (const [index, day] of dates.entries()) {
@@ -206,7 +216,7 @@ export const TimeAllocationPage = () => {
       });
       await reloadReference().catch((error) => setPageError(describeError(error)));
     },
-    [hasKey, latestRun, updateDay, repository, settings, describeError, reloadReference],
+    [hasKey, latestRun, claimDay, updateDay, repository, settings, describeError, reloadReference],
   );
 
   // "Remplir ma journée" on a day view lands here with `run=1`.
@@ -220,11 +230,14 @@ export const TimeAllocationPage = () => {
   }, [searchParams]);
 
   const retryDay = async (day: string) => {
+    const isCurrent = claimDay(day);
     updateDay(day, (current) => ({ ...current, status: "loading", error: "" }));
     try {
       const loaded = await loadDay(repository, settings, day);
+      if (!isCurrent()) return;
       updateDay(day, (current) => ({ ...current, status: "ready", loaded }));
     } catch (error) {
+      if (!isCurrent()) return;
       updateDay(day, (current) => ({
         ...current,
         status: "error",
