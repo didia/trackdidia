@@ -79,7 +79,8 @@ describe("allocation engine", () => {
     expect(keyword.blocks[0]).toMatchObject({
       projectId: "p-atlas",
       taskId: "t1",
-      reasonDetail: "sensors, telemetry",
+      reasonDetail: "mots-clés",
+      reasons: [{ reason: "heuristic", detail: "sensors, telemetry", minutes: 10 }],
     });
 
     const repo = buildDayProposal(
@@ -174,6 +175,32 @@ describe("allocation engine", () => {
     expect(sandwiched.mode).toBe("recent");
     expect(summary(sandwiched)).toEqual([["09:00", "09:40", "p-ic", "rule", "medium"]]);
     expect(sandwiched.review).toEqual([]);
+  });
+
+  it("never lets a neighbour be more confident than its sources", () => {
+    const input = dayInput({
+      today: TEST_DATE,
+      rows: [
+        ...rows("09:00", 3, "linear.app"),
+        ...rows("09:15", 2, "Claude"),
+        ...rows("09:25", 3, "linear.app"),
+      ],
+      // Under 5 confirmed minutes: history only ever says "low".
+      history: [
+        entry("2026-11-09T14:00:00.000Z", "2026-11-09T14:05:00.000Z", "p-ic", {
+          "domain:linear.app": 200,
+        }),
+      ],
+    });
+    const recent = buildDayProposal(input);
+    expect(recent.mode).toBe("recent");
+    expect(recent.blocks).toEqual([]);
+    expect(recent.reconciliation.assignedSeconds).toBe(0);
+    expect(recent.reconciliation.reviewSeconds).toBe(8 * 300);
+    expect(recent.review.flatMap((item) => item.slotStarts)).toHaveLength(8);
+    for (const item of recent.review) {
+      expect(item.suggestion).toMatchObject({ confidence: "low", target: { projectId: "p-ic" } });
+    }
   });
 
   it("assigns best effort in past days and asks for recent ones", () => {

@@ -20,7 +20,13 @@ import {
 import { buildHistoryIndex, type HistoryIndex, lookupHistory } from "./history";
 import { leisureLabel } from "./leisure";
 import { compareRules, ruleMatches } from "./rules";
-import { extractSignals, historyKeys, type RowSignals } from "./signals";
+import {
+  extractSignals,
+  historyKeys,
+  isPrivateChannelKey,
+  PRIVATE_CONVERSATION_DETAIL,
+  type RowSignals,
+} from "./signals";
 import { ACTIVE_SLOT_SECONDS, buildDaySlots, SLOT_MS, type Slot } from "./slots";
 import { groupKey } from "./targets";
 import type {
@@ -56,7 +62,7 @@ export interface SlotDecision {
   state: SlotState;
   /** The chosen allocation when assigned, else the suggestion. */
   candidate: Candidate | null;
-  ignored: { reason: IgnoredReason; detail: string } | null;
+  ignored: { reason: IgnoredReason; detail: string; storedDetail?: string } | null;
   /** Decided from the slot's own evidence, so neighbours may learn from it. */
   own: boolean;
   /** Commits that supported the candidate. */
@@ -147,10 +153,21 @@ const addTally = (
   });
 };
 
-const ruleCandidate = (rule: TimeAllocationRule): Candidate => ({
+/** A title or private conversation pattern is shown in the preview but never copied to an entry. */
+const ruleDetail = (rule: TimeAllocationRule, signals: RowSignals) => ({
+  detail: `${rule.field}: ${rule.pattern}`,
+  storedDetail:
+    rule.field === "title"
+      ? rule.field
+      : rule.field === "channel" && signals.isPrivateConversation
+        ? PRIVATE_CONVERSATION_DETAIL
+        : undefined,
+});
+
+const ruleCandidate = (rule: TimeAllocationRule, signals: RowSignals): Candidate => ({
   target: rule.action === "ignore" ? null : { projectId: rule.projectId, taskId: rule.taskId },
   reason: "rule",
-  detail: `${rule.field}: ${rule.pattern}`,
+  ...ruleDetail(rule, signals),
   confidence: "high",
 });
 
@@ -175,7 +192,9 @@ const historyCandidate = (
       {
         target: hit.target,
         reason: "history",
-        detail: hit.key.replace(":", " "),
+        detail: isPrivateChannelKey(hit.key)
+          ? PRIVATE_CONVERSATION_DETAIL
+          : hit.key.replace(":", " "),
         confidence: hit.confidence,
       },
       info.row.seconds * hit.share,
@@ -244,7 +263,9 @@ const resolveCommit = (context: Context, commit: GitCommit): Candidate | null =>
   const detail = commit.slug ?? commit.repo;
   const rule = context.rules.find((item) => item.field === "repo" && ruleMatches(item, signals));
   if (rule) {
-    return rule.action === "assign" ? { ...ruleCandidate(rule), reason: "commit", detail } : null;
+    return rule.action === "assign"
+      ? { ...ruleCandidate(rule, signals), reason: "commit", detail, storedDetail: undefined }
+      : null;
   }
   const hit = lookupHistory(context.history, signals);
   if (hit?.target) {
@@ -283,7 +304,9 @@ const heuristicCandidate = (
           {
             target: match.target,
             reason: "heuristic",
-            detail: `repo ${signals.repoSlug ?? signals.repo}`,
+            detail: signals.isPrivateConversation
+              ? PRIVATE_CONVERSATION_DETAIL
+              : `repo ${signals.repoSlug ?? signals.repo}`,
             confidence: match.confidence,
           },
           seconds,
@@ -299,7 +322,9 @@ const heuristicCandidate = (
           {
             target: match.target,
             reason: "heuristic",
-            detail: `channel ${signals.channel}`,
+            detail: signals.isPrivateConversation
+              ? PRIVATE_CONVERSATION_DETAIL
+              : `channel ${signals.channel}`,
             confidence: "medium",
           },
           seconds,
@@ -338,6 +363,8 @@ const heuristicCandidate = (
         target: entry.target,
         reason: "heuristic",
         detail: [...entry.words].sort().join(", "),
+        // The words were read in window titles: only the preview shows them.
+        storedDetail: "mots-clés",
         confidence: entry.words.size >= 2 ? "medium" : "low",
       },
       entry.seconds,
@@ -390,14 +417,15 @@ const decideOwn = (context: Context, decision: SlotDecision): void => {
       .sort((a, b) => b.row.seconds - a.row.seconds)[0];
     decision.state = "ignored";
     decision.ignored = byRule
-      ? { reason: "rule", detail: `${top.rule?.field}: ${top.rule?.pattern}` }
+      ? { reason: "rule", ...ruleDetail(top.rule as TimeAllocationRule, top.signals) }
       : { reason: "leisure", detail: top.leisure ?? "" };
     return;
   }
 
   const ruleTallies = new Map<string, Tally>();
   for (const info of ruled) {
-    addTally(ruleTallies, ruleCandidate(info.rule as TimeAllocationRule), info.row.seconds, 0);
+    const found = ruleCandidate(info.rule as TimeAllocationRule, info.signals);
+    addTally(ruleTallies, found, info.row.seconds, 0);
   }
   const byRule = bestByTime(ruleTallies);
   let candidate: Candidate | null =
@@ -433,7 +461,14 @@ const propagate = (
     if (decision.state !== "unassigned" || decision.own) return;
     const scores = new Map<
       string,
-      { target: AllocationTarget; weight: number; before: boolean; after: boolean }
+      {
+        target: AllocationTarget;
+        weight: number;
+        before: boolean;
+        after: boolean;
+        /** Rank of the most confident slot voting for the group; confirmed counts as high. */
+        strongest: number;
+      }
     >();
     let total = 0;
     for (let distance = 1; distance <= NEIGHBOUR_SLOTS; distance += 1) {
@@ -444,7 +479,10 @@ const propagate = (
         const confirmed = confirmedTargets.get(at);
         const target = confirmed ?? (other.own ? other.candidate?.target : null);
         if (!target) continue;
-        const certainty = !confirmed && other.candidate?.confidence === "low" ? 0.5 : 1;
+        const source: AllocationConfidence = confirmed
+          ? "high"
+          : (other.candidate?.confidence ?? "low");
+        const certainty = source === "low" ? 0.5 : 1;
         const weight = ((NEIGHBOUR_SLOTS + 1 - distance) / NEIGHBOUR_SLOTS) * certainty;
         const group = groupKey(target);
         const score = scores.get(group) ?? {
@@ -452,8 +490,10 @@ const propagate = (
           weight: 0,
           before: false,
           after: false,
+          strongest: RANK.low,
         };
         score.weight += weight;
+        score.strongest = Math.max(score.strongest, RANK[source]);
         if (direction < 0) score.before = true;
         else score.after = true;
         scores.set(group, score);
@@ -464,14 +504,13 @@ const propagate = (
       (a, b) => b[1].weight - a[1].weight || a[0].localeCompare(b[0]),
     )[0]?.[1];
     if (!best) return;
+    const surrounded = best.before && best.after && best.weight / total >= 0.6 && best.weight >= 1;
     const candidate: Candidate = {
       target: best.target,
       reason: "neighbour",
       detail: "",
-      confidence:
-        best.before && best.after && best.weight / total >= 0.6 && best.weight >= 1
-          ? "medium"
-          : "low",
+      // Never more confident than the strongest slot it was inferred from.
+      confidence: surrounded && best.strongest >= RANK.medium ? "medium" : "low",
     };
     decision.candidate = candidate;
     if (accepts(context.mode, candidate)) decision.state = "assigned";

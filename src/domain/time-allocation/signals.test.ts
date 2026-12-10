@@ -73,6 +73,18 @@ describe("signals", () => {
     expect(historyKeys(signals("linear.app", "ATL-12"))).toEqual(["domain:linear.app"]);
   });
 
+  it("hashes private conversation names in history keys and keeps nothing else of them", () => {
+    const direct = historyKeys(signals("Slack", "Priya Quill (DM) - Example Co - Slack"));
+    expect(direct).toEqual([expect.stringMatching(/^channel:private:[0-9a-f]+$/)]);
+    expect(historyKeys(signals("Slack", "Priya Quill (DM) - Example Co - Slack"))).toEqual(direct);
+    expect(historyKeys(signals("Slack", "Noor Vale (DM) - Example Co - Slack"))).not.toEqual(
+      direct,
+    );
+    expect(
+      historyKeys(signals("WhatsApp", "Priya https://priyaquill.example github.com/priya/quill")),
+    ).toEqual(["app:whatsapp"]);
+  });
+
   it("detects leisure, but not meetings or work categories", () => {
     const label = (activity: string, category: string) => {
       const value = row("09:00", activity, "No Details", { category });

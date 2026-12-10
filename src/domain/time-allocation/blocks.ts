@@ -184,7 +184,10 @@ const toBlock = (run: Run, decisions: readonly SlotDecision[]): ProposedBlock =>
   const candidates = direct.map(
     (decision) => decision.candidate as NonNullable<SlotDecision["candidate"]>,
   );
-  const reasons = new Map<string, { reason: AllocationReason; detail: string; minutes: number }>();
+  const reasons = new Map<
+    string,
+    { reason: AllocationReason; detail: string; storedDetail?: string; minutes: number }
+  >();
   for (const candidate of candidates) {
     const key = `${candidate.reason}\u0000${candidate.detail}`;
     const entry = reasons.get(key) ?? {
@@ -192,6 +195,7 @@ const toBlock = (run: Run, decisions: readonly SlotDecision[]): ProposedBlock =>
       detail: candidate.detail,
       minutes: 0,
     };
+    entry.storedDetail ??= candidate.storedDetail;
     entry.minutes += SLOT_SECONDS / 60;
     reasons.set(key, entry);
   }
@@ -210,9 +214,9 @@ const toBlock = (run: Run, decisions: readonly SlotDecision[]): ProposedBlock =>
     projectId,
     taskId: taskIds.size === 1 ? [...taskIds][0] : null,
     reason: sorted[0].reason,
-    reasonDetail: sorted[0].detail,
+    reasonDetail: sorted[0].storedDetail ?? sorted[0].detail,
     confidence: mostCommonConfidence(candidates.map((candidate) => candidate.confidence)),
-    reasons: sorted,
+    reasons: sorted.map(({ reason, detail, minutes }) => ({ reason, detail, minutes })),
   };
 };
 
@@ -309,6 +313,7 @@ export const assembleProposal = (
       ...span(slots, slots),
       reason,
       detail: slots[0].ignored?.detail ?? "",
+      storedDetail: slots[0].ignored?.storedDetail,
       explicit: reason === "manual" || reason === "rule",
     };
   });

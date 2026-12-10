@@ -90,7 +90,8 @@ T3 Code, Codex, ChatGPT, terminals, an editor without a recognised workspace).
    minutes before to 15 minutes after the slot start.
 7. **Neighbours** within 30 minutes that have their own evidence (or are confirmed), with a
    decaying weight, never transitively. Medium confidence only when the same project is found
-   on both sides.
+   on both sides and at least one of those slots is confirmed or itself high or medium: a
+   neighbour is never more confident than its strongest source.
 8. **AI suggestions** (opt-in, below), only for what is left or has a weak neighbour.
 
 **Modes.** A day older than `timeAllocationRecentDays` (7) is *past*: best effort, low
@@ -174,9 +175,18 @@ never hide time by themselves, and neither the payload nor the answer is persist
   header, and is absent from errors, logs, proposals and the new tables.
 - Window titles live in memory during a preview and in `evidence_json` for the retention
   period (purged at startup, on a new day, on a settings change and on confirm).
-- What outlives the retention period: signal keys (apps, sites, repository, file and
-  conversation names, which can be a person's name for a direct message), rule patterns the
-  user saved, and the reason detail (rule pattern, signal key, task words, repository).
+- On a confirmed entry, window titles are stored in `evidence_json` only. With a retention of
+  0 they are never written.
+- What outlives the retention period: signal keys (apps, sites, repository and file names,
+  names of channels marked as such), the reason detail (rule pattern, signal key, project or
+  Pomodoro task title, repository) and the rule patterns the user saved.
+- For a possibly private conversation (see **AI residue**), the signal key is
+  `channel:private:<hash>` of the name, the reason detail is `conversation privée`, and no
+  repository or title-borne site is kept from its title. The hash lets history learn without
+  storing the name. It is a pseudonym, not encryption: someone who guesses a name can check it.
+- A title rule is recorded on entries as `title`, and a keyword match as `mots-clés`; the
+  pattern and the words are shown in the preview only. A saved rule keeps its pattern as
+  typed, including a title or a person's name.
 - Backups contain these tables like the rest of the database; an older backup keeps the titles
   it was made with.
 

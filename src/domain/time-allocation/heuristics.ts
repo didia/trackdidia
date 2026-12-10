@@ -16,6 +16,8 @@ export interface Candidate {
   target: AllocationTarget | null;
   reason: AllocationReason;
   detail: string;
+  /** What to store instead of `detail` when that one holds text read on screen. */
+  storedDetail?: string;
   confidence: AllocationConfidence;
 }
 

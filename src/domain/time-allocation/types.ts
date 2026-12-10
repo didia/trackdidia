@@ -214,6 +214,7 @@ export interface ProposedBlock extends SlotRun {
   projectId: string | null;
   taskId: string | null;
   reason: AllocationReason;
+  /** Stored with the entry, so it never holds text read in a title. */
   reasonDetail: string;
   confidence: AllocationConfidence;
   /** Every distinct reason that contributed, strongest first. */
@@ -227,6 +228,8 @@ export interface ReviewItem extends SlotRun {
 export interface IgnoredRun extends SlotRun {
   reason: IgnoredReason;
   detail: string;
+  /** What to store instead of `detail`. */
+  storedDetail?: string;
   /** True when the user asked for it (rule or correction): only those are written on confirm. */
   explicit: boolean;
 }

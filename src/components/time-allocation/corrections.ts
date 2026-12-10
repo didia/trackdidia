@@ -5,6 +5,7 @@ import type {
   ReviewItem,
   TimeAllocationRuleField,
 } from "../../domain/time-allocation/types";
+import { isPrivateChannelKey } from "../../domain/time-allocation/signals";
 import { TIME_ALLOCATION_RULE_FIELDS } from "../../domain/time-allocation/types";
 
 export interface TargetOption {
@@ -60,6 +61,8 @@ export const matchersFor = (line: ProposedBlock | ReviewItem): Matcher[] => {
     matchers.push({ field, pattern });
   };
   for (const key of Object.keys(line.signals)) {
+    // A rule matches the conversation name, which the evidence below provides.
+    if (isPrivateChannelKey(key)) continue;
     const separator = key.indexOf(":");
     add(key.slice(0, separator), key.slice(separator + 1));
   }

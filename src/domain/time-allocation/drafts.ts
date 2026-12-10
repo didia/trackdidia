@@ -28,7 +28,7 @@ export const buildEntryDrafts = (
       taskId: null,
       kind: "ignored",
       reason: run.reason === "rule" ? "rule" : "manual",
-      reasonDetail: run.detail,
+      reasonDetail: run.storedDetail ?? run.detail,
       confidence: "high",
       signals: run.signals,
       evidence: options.keepEvidence ? run.evidence : null,

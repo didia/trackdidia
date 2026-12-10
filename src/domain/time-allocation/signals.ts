@@ -2,6 +2,7 @@
  * What one RescueTime row says about the work: app, website, window title, chat channel, GitHub
  * repository, open file, meeting.
  */
+import { hashString } from "../../lib/hash";
 import type { ActivityRow } from "./types";
 
 export interface RowSignals {
@@ -237,13 +238,31 @@ const UNSPECIFIC_DOMAINS = new Set([
 const UNSPECIFIC_FILES =
   /^(?:index\.[a-z]+|main\.[a-z]+|mod\.rs|lib\.rs|package\.json|tsconfig\.json|cargo\.toml|readme\.md|agents\.md|claude\.md)$/i;
 
-/** Signal keys of a row, most specific first. Only specific ones: used to learn from history. */
+/** Stands in for anything read from a private conversation in what gets stored. */
+export const PRIVATE_CONVERSATION_DETAIL = "conversation privée";
+
+const PRIVATE_CHANNEL_PREFIX = "channel:private:";
+
+/** A hashed key identifies a conversation for history, but says nothing a user could read. */
+export const isPrivateChannelKey = (key: string): boolean => key.startsWith(PRIVATE_CHANNEL_PREFIX);
+
+const channelKey = (channel: string, isPrivate: boolean): string =>
+  isPrivate ? `${PRIVATE_CHANNEL_PREFIX}${hashString(channel).toString(16)}` : `channel:${channel}`;
+
+/**
+ * Signal keys of a row, most specific first. Only specific ones: used to learn from history.
+ * They are stored with confirmed entries and outlive the title retention, so a private
+ * conversation's name is hashed and nothing else is taken from its title.
+ */
 export const historyKeys = (signals: RowSignals): string[] => {
   const keys: string[] = [];
+  const isPrivate = signals.isPrivateConversation;
+  // In an app (not a website), the domain can only have come from the title.
+  const domainFromPrivateTitle = isPrivate && signals.app !== null;
   if (signals.file && !UNSPECIFIC_FILES.test(signals.file)) keys.push(`file:${signals.file}`);
-  if (signals.repo) keys.push(`repo:${signals.repo}`);
-  if (signals.channel) keys.push(`channel:${signals.channel}`);
-  if (signals.domain && !UNSPECIFIC_DOMAINS.has(signals.domain))
+  if (signals.repo && !isPrivate) keys.push(`repo:${signals.repo}`);
+  if (signals.channel) keys.push(channelKey(signals.channel, isPrivate));
+  if (signals.domain && !domainFromPrivateTitle && !UNSPECIFIC_DOMAINS.has(signals.domain))
     keys.push(`domain:${signals.domain}`);
   if (signals.app && !UNSPECIFIC_APPS.has(signals.app) && !GENERIC_TOOLS.test(signals.app)) {
     keys.push(`app:${signals.app}`);
