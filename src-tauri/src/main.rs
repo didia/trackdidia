@@ -5,6 +5,7 @@ mod backup;
 mod db;
 mod desktop_shell;
 mod device_id;
+mod git_log;
 mod llm_bridge;
 mod oauth_loopback;
 mod pomodoro_alarm;
@@ -76,6 +77,7 @@ fn main() {
             oauth_loopback::oauth_loopback_wait,
             oauth_loopback::oauth_loopback_cancel,
             provider_http::provider_http_request,
+            git_log::git_log_commits,
             desktop_shell::desktop_set_run_in_tray,
             desktop_shell::desktop_set_exit_handshake,
             desktop_shell::desktop_exit,

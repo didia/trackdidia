@@ -40,6 +40,7 @@ import {
   type HealthSyncState,
   type TriggerHealthSyncOptions,
 } from "./use-health-sync";
+import { useTimeEvidenceRetention } from "./use-time-evidence-retention";
 import { useLlmBridge, type LlmBridgeStatus } from "./use-llm-bridge";
 import { useLocalDayReconciliation } from "./use-local-day-reconciliation";
 import { type MultiDeviceSyncController, useMultiDeviceSync } from "./use-multi-device-sync";
@@ -213,6 +214,11 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     browserPreview,
     allowStart: !loading && !startupError,
     enabled: settings.syncProfile === "personal",
+    calendarDay,
+  });
+
+  useTimeEvidenceRetention(repository, settings, {
+    allowStart: !loading && !startupError,
     calendarDay,
   });
 
