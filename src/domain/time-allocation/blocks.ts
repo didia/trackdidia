@@ -208,6 +208,27 @@ const mostCommonConfidence = (values: readonly AllocationConfidence[]): Allocati
   return order.slice().sort((a, b) => count(b) - count(a))[0];
 };
 
+/**
+ * The user's pick, else the one task named for this project anywhere in the block, filled holes
+ * included.
+ */
+const blockTask = (
+  group: string,
+  all: readonly SlotDecision[],
+  direct: readonly SlotDecision[],
+): string | null => {
+  const chosen = direct.map(chosenTask).find((id) => id !== null);
+  if (chosen) return chosen;
+  const evidence = all.flatMap(({ candidate }) =>
+    candidate?.target && groupKey(candidate.target) === group ? [candidate] : [],
+  );
+  const taskIds = new Set(
+    evidence.flatMap(({ target }) => (target?.taskId ? [target.taskId] : [])),
+  );
+  const agreed = taskIds.size === 1 && !evidence.some((candidate) => candidate.taskConflict);
+  return agreed ? [...taskIds][0] : null;
+};
+
 const toBlock = (run: Run, decisions: readonly SlotDecision[]): ProposedBlock => {
   const all = decisions.slice(run.start, run.end);
   const direct = all.filter((decision) => isDirect(decision, run.group));
@@ -236,16 +257,10 @@ const toBlock = (run: Run, decisions: readonly SlotDecision[]): ProposedBlock =>
       a.detail.localeCompare(b.detail),
   );
   const projectId = candidates[0].target?.projectId ?? null;
-  const taskIds = new Set(
-    candidates.map((candidate) => candidate.target?.taskId).filter((id): id is string => !!id),
-  );
   return {
     ...span(all, direct),
     projectId,
-    taskId:
-      taskIds.size === 1 && !candidates.some((candidate) => candidate.taskConflict)
-        ? [...taskIds][0]
-        : null,
+    taskId: blockTask(run.group, all, direct),
     reason: sorted[0].reason,
     reasonDetail: sorted[0].storedDetail ?? sorted[0].detail,
     confidence: mostCommonConfidence(candidates.map((candidate) => candidate.confidence)),

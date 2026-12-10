@@ -293,8 +293,17 @@ const resolveCommit = (context: Context, commit: GitCommit): Candidate | null =>
   if (named) return { target: named.target, reason: "commit", detail, confidence: "medium" };
   const phrase = matchProjectPhrase(context.heuristics, commit.subject);
   if (phrase) return { target: phrase.target, reason: "commit", detail, confidence: "medium" };
-  const keyword = keywordHits(context.heuristics, commit.subject)[0];
-  return keyword ? { target: keyword.target, reason: "commit", detail, confidence: "low" } : null;
+  // Word order must not choose: two projects say nothing, two tasks leave the project only.
+  const hits = keywordHits(context.heuristics, commit.subject);
+  if (new Set(hits.map((hit) => groupKey(hit.target))).size !== 1) return null;
+  const taskIds = new Set(hits.flatMap((hit) => (hit.target.taskId ? [hit.target.taskId] : [])));
+  return {
+    target: { ...hits[0].target, taskId: taskIds.size === 1 ? [...taskIds][0] : null },
+    taskConflict: taskIds.size > 1,
+    reason: "commit",
+    detail,
+    confidence: "low",
+  };
 };
 
 const heuristicCandidate = (

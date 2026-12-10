@@ -47,6 +47,41 @@ describe("allocation engine", () => {
     expect(proposal.blocks[0]).toMatchObject({ projectId: "p-atlas", taskId: null });
   });
 
+  it("does not let the word order of a commit subject choose between two tasks", () => {
+    const tasks = atlasTasks("Calibrate telemetry", "Prepare warehouse");
+    for (const subject of ["Telemetry warehouse", "Warehouse telemetry"]) {
+      const proposal = buildDayProposal(
+        dayInput({
+          tasks,
+          dayTaskIds: ["t1", "t2"],
+          rows: rows("09:00", 2, "Claude"),
+          commits: [
+            { repo: "sandbox", slug: null, authoredAt: "2026-11-10T14:05:00.000Z", subject },
+          ],
+        }),
+      );
+      expect(proposal.blocks[0]).toMatchObject({ projectId: "p-atlas", taskId: null });
+    }
+  });
+
+  it("counts the task named inside a filled hole", () => {
+    const proposal = buildDayProposal(
+      dayInput({
+        today: "2026-11-12",
+        tasks: atlasTasks("Calibrate telemetry", "Prepare warehouse"),
+        dayTaskIds: ["t2"],
+        rules: [rule("domain", "a.example", "p-atlas", { taskId: "t1" })],
+        rows: [
+          ...rows("09:00", 2, "a.example"),
+          ...rows("09:10", 1, "docs.google.com", "warehouse"),
+          ...rows("09:15", 2, "a.example"),
+        ],
+      }),
+    );
+    expect(proposal.blocks).toHaveLength(1);
+    expect(proposal.blocks[0]).toMatchObject({ minutes: 25, taskId: null });
+  });
+
   it("never merges away a task the user picked", () => {
     const input = dayInput({
       tasks: atlasTasks("First", "Second"),
