@@ -15,6 +15,7 @@ import { PastorVerseCard } from "../components/PastorVerseCard";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
+import { FillDayLink } from "../components/time-allocation/FillDayLink";
 import { resolveMetricValue, updateNote } from "../domain/daily-entry";
 import { getDefaultMonthlyReviewMonthKey, isFirstSaturdayOfMonth } from "../domain/monthly-review";
 import { getDefaultWeeklyReviewWeekStart } from "../domain/weekly-review";
@@ -117,6 +118,7 @@ export const TodayPage = () => {
             <Link className="button" to="/fermeture-soir">
               {t("hero.closeEvening")}
             </Link>
+            <FillDayLink date={entry.date} />
           </>
         }
       />

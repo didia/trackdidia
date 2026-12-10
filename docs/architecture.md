@@ -131,6 +131,7 @@ listed only when `isSyncPageEnabled(debugEnabled, settings)` (`multiDeviceSyncEn
 | `/next-actions` | Next Actions | Executable work, context/deadline filters |
 | `/projects` | Projects | Multi-step outcomes and status management |
 | `/pomodoro` | Pomodoro | Focus/break timer, task switching, daily history |
+| `/temps` | Mon temps | Propose time entries from RescueTime activity, correct, confirm and undo them (see [time-allocation.md](time-allocation.md)) |
 | `/recurrences` | Recurrences | Create, filter, pause/resume/cancel recurring series |
 | `/finances` | Finance overview | Net worth, this month's cash flow, proactive runout/cash-flow alerts grouped by severity, account list with derived balances, 6-month spending trend, top categories, upcoming recurring bills; always registered, redirects to `/` while `financeEnabled` is false |
 | `/finances/transactions` | Finance transactions | Paged, filtered transaction list with inline category edit, splits, transfer/exclude toggles, bulk toolbar |

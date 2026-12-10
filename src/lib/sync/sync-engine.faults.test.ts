@@ -397,7 +397,7 @@ describe("schema skew", () => {
 
   it("merges a peer whose schema is older than ours", async () => {
     const world = await createEngineWorld([
-      { name: "A", engine: { localSchemaVersion: 51 } },
+      { name: "A", engine: { localSchemaVersion: LATEST_MIGRATION_ID + 1 } },
       { name: "B" },
     ]);
     const [a] = [world.device("A")];

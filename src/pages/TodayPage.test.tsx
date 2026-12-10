@@ -1343,3 +1343,14 @@ describe("TodayPage finance alerts card", () => {
     expect(await screen.findByText(/enveloppe épuisée/i)).toBeInTheDocument();
   });
 });
+
+describe("TodayPage time allocation", () => {
+  it("offers to fill today", async () => {
+    await renderWithApp(<TodayPage />);
+
+    expect(await screen.findByRole("link", { name: "Remplir ma journée" })).toHaveAttribute(
+      "href",
+      `/temps?date=${getTodayDate()}&run=1`,
+    );
+  });
+});

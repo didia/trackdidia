@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createEmptyDailyEntry } from "../../domain/daily-entry";
 import { bootstrapApplication } from "../../app/bootstrap";
+import { LATEST_MIGRATION_ID } from "../storage/migrations";
 import { STALE_PEER_MS } from "./engine-gates";
 import { PROFILE_RECHECK_MS } from "./engine-profile";
 import type { PullReport, SyncIssue } from "./engine-types";
@@ -399,7 +400,12 @@ describe("the schema and stale-peer gates on the work path", () => {
   it("merges a peer whose schema is older, taking the schema-skew safety backup", async () => {
     const w3 = await createEngineWorld([
       { name: "A" },
-      { name: "W", profile: "work", roles: ["gtd"], engine: { localSchemaVersion: 51 } },
+      {
+        name: "W",
+        profile: "work",
+        roles: ["gtd"],
+        engine: { localSchemaVersion: LATEST_MIGRATION_ID + 1 },
+      },
     ]);
     const [a, w] = [w3.device("A"), w3.device("W")];
     await a.repo.createTask({ id: "from-a", title: "From A", bucket: "inbox" });

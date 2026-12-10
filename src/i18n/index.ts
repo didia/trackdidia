@@ -22,6 +22,7 @@ import relativeTime from "../locales/fr/relativeTime.json";
 import reviews from "../locales/fr/reviews.json";
 import settings from "../locales/fr/settings.json";
 import sync from "../locales/fr/sync.json";
+import timeAllocation from "../locales/fr/timeAllocation.json";
 import today from "../locales/fr/today.json";
 
 export const defaultNS = "common";
@@ -50,6 +51,7 @@ export const resources = {
     relationship,
     finance,
     sync,
+    timeAllocation,
   },
 } as const;
 

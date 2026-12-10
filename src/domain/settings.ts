@@ -1,6 +1,7 @@
 import type { AppSettings } from "./types";
 import { tList } from "../i18n";
 import { defaultHealthMergePreferences, normalizeHealthMergePreferences } from "./health";
+import { DEFAULT_ALLOCATION_TIME_ZONE, isValidTimeZone } from "./time-allocation/timezone";
 
 export type SettingsUpdater = (current: AppSettings) => AppSettings;
 
@@ -36,6 +37,15 @@ export const isValidLlmBridgePort = (value: unknown): value is number =>
 
 export const DEFAULT_SYNC_DEVICE_NAME = "Cet ordinateur";
 export const SYNC_DEVICE_NAME_MAX_LENGTH = 100;
+
+export const DEFAULT_ALLOCATION_RECENT_DAYS = 7;
+export const MAX_RECENT_DAYS = 365;
+export const DEFAULT_EVIDENCE_RETENTION_DAYS = 30;
+export const MAX_EVIDENCE_RETENTION_DAYS = 3_650;
+export const MAX_GIT_REPOS = 30;
+
+export const isDayCount = (value: unknown, max: number): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max;
 
 export const defaultAppSettings = (): AppSettings => ({
   language: "fr",
@@ -98,6 +108,11 @@ export const defaultAppSettings = (): AppSettings => ({
   syncGtdFolderDir: "",
   syncDeviceName: DEFAULT_SYNC_DEVICE_NAME,
   healthMergePreferences: defaultHealthMergePreferences(),
+  timeAllocationTimeZone: DEFAULT_ALLOCATION_TIME_ZONE,
+  timeAllocationRecentDays: DEFAULT_ALLOCATION_RECENT_DAYS,
+  timeAllocationEvidenceRetentionDays: DEFAULT_EVIDENCE_RETENTION_DAYS,
+  timeAllocationGitRepos: [],
+  timeAllocationAiEnabled: false,
 });
 
 export const normalizeAppSettings = (
@@ -171,6 +186,29 @@ export const normalizeAppSettings = (
       ? settings.syncDeviceName.trim().slice(0, SYNC_DEVICE_NAME_MAX_LENGTH)
       : defaults.syncDeviceName,
   healthMergePreferences: normalizeHealthMergePreferences(settings.healthMergePreferences),
+  timeAllocationTimeZone: isValidTimeZone(settings.timeAllocationTimeZone)
+    ? settings.timeAllocationTimeZone
+    : defaults.timeAllocationTimeZone,
+  timeAllocationRecentDays: isDayCount(settings.timeAllocationRecentDays, MAX_RECENT_DAYS)
+    ? settings.timeAllocationRecentDays
+    : defaults.timeAllocationRecentDays,
+  timeAllocationEvidenceRetentionDays: isDayCount(
+    settings.timeAllocationEvidenceRetentionDays,
+    MAX_EVIDENCE_RETENTION_DAYS,
+  )
+    ? settings.timeAllocationEvidenceRetentionDays
+    : defaults.timeAllocationEvidenceRetentionDays,
+  timeAllocationGitRepos: Array.isArray(settings.timeAllocationGitRepos)
+    ? [
+        ...new Set(
+          settings.timeAllocationGitRepos
+            .filter((path): path is string => typeof path === "string")
+            .map((path) => path.trim())
+            .filter(Boolean),
+        ),
+      ].slice(0, MAX_GIT_REPOS)
+    : defaults.timeAllocationGitRepos,
+  timeAllocationAiEnabled: settings.timeAllocationAiEnabled === true,
 });
 
 /** Only fields edited relative to the form's baseline are submitted. */

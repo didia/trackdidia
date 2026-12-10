@@ -514,5 +514,31 @@
       "alsoReported": "aussi : {{source}} {{value}}",
       "loadError": "Impossible de charger les dernières données."
     }
+  },
+  "timeAllocation": {
+    "title": "Remplir ma journée",
+    "subtitle": "Transforme le temps RescueTime en entrées par projet. La clé API est celle de RescueTime ; elle reste sur cet appareil.",
+    "apiKey": "Clé API RescueTime de ce poste de travail",
+    "timeZone": "Fuseau horaire du compte RescueTime",
+    "timeZoneInvalid": "Fuseau horaire inconnu (exemple : America/Toronto).",
+    "recentDays": "Journées récentes (prudentes), en jours",
+    "retention": "Conserver les titres de fenêtres, en jours",
+    "retentionHint": "Les titres sont des données personnelles. 0 : jamais enregistrés. Passé ce délai, ils sont effacés des entrées ; les sites, dépôts, conversations et fichiers reconnus restent pour l'apprentissage.",
+    "daysInvalid": "Les durées doivent être des nombres entiers de jours (récentes : 0 à 365, titres : 0 à 3650).",
+    "repos": "Dépôts git locaux",
+    "reposHint": "Tes commits servent à attribuer le temps passé dans Claude, T3 Code ou un terminal. Lecture seule.",
+    "noRepo": "Aucun dépôt.",
+    "repoPath": "Chemin absolu d'un dépôt",
+    "addRepo": "Ajouter",
+    "chooseRepo": "Choisir un dossier",
+    "folderError": "Impossible d'ouvrir le sélecteur de dossier.",
+    "remove": "Retirer",
+    "removeRepo": "Retirer le dépôt {{path}}",
+    "ai": "Permettre à l'IA de proposer un projet pour le temps non attribué",
+    "aiHint": "Désactivé par défaut. N'agit que sur clic, avec l'IA activée, une clé et une portée autre que « metrics ». Envoie les titres de fenêtres expurgés (courriels, identifiants d'URL, longs nombres, messages directs), les sites, dépôts et noms de projets. Les noms écrits en toutes lettres dans un titre ne sont pas masqués.",
+    "save": "Enregistrer le suivi du temps",
+    "saving": "Enregistrement…",
+    "saved": "Réglages du suivi du temps enregistrés.",
+    "saveError": "Impossible d'enregistrer les réglages."
   }
 }

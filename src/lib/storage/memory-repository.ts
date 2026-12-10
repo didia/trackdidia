@@ -25,6 +25,12 @@ import type {
   HealthMergePreferences,
   HealthSource,
 } from "../../domain/health";
+import type {
+  TimeAllocationRule,
+  TimeAllocationRuleInput,
+  TimeEntry,
+  TimeEntryDraft,
+} from "../../domain/time-allocation/types";
 import { normalizeHealthMergePreferences } from "../../domain/health";
 import { cloneEntry, createEmptyDailyEntry } from "../../domain/daily-entry";
 import { mergeObjectiveSecondsPayload } from "../../domain/rescuetime-goals";
@@ -173,6 +179,7 @@ import {
 import type { AppRepository, BackupOptions, PomodoroStartOptions, StorageInfo } from "./repository";
 import { CalendarSyncMemoryStore } from "./calendar-sync-memory-store";
 import { HealthMemoryStore } from "./health-memory-store";
+import { TimeAllocationMemoryStore } from "./time-allocation-memory-store";
 import { FinanceMemoryStore } from "./finance-memory-store";
 
 export class MemoryRepository implements AppRepository {
@@ -198,6 +205,7 @@ export class MemoryRepository implements AppRepository {
   private aiMemories = new Map<string, AiMemory>();
   private readonly calendarSync = new CalendarSyncMemoryStore();
   private readonly health = new HealthMemoryStore();
+  private readonly timeAllocation = new TimeAllocationMemoryStore();
   private readonly finance = new FinanceMemoryStore();
 
   async initialize(): Promise<void> {
@@ -2232,6 +2240,38 @@ export class MemoryRepository implements AppRepository {
   async clearCalendarSyncLinks(): Promise<void> {
     this.calendarSync.clearLinks();
     return Promise.resolve();
+  }
+
+  async listTimeEntries(range: { from: string; to: string }): Promise<TimeEntry[]> {
+    return this.timeAllocation.listEntries(range);
+  }
+
+  async confirmTimeEntries(drafts: readonly TimeEntryDraft[]): Promise<TimeEntry[]> {
+    return this.timeAllocation.confirmEntries(drafts);
+  }
+
+  async deleteTimeEntry(id: string): Promise<void> {
+    this.timeAllocation.deleteEntry(id);
+  }
+
+  async deleteTimeEntryBatch(batchId: string): Promise<number> {
+    return this.timeAllocation.deleteBatch(batchId);
+  }
+
+  async purgeTimeEntryEvidence(beforeDate: string): Promise<number> {
+    return this.timeAllocation.purgeEvidence(beforeDate);
+  }
+
+  async listTimeAllocationRules(): Promise<TimeAllocationRule[]> {
+    return this.timeAllocation.listRules();
+  }
+
+  async saveTimeAllocationRule(input: TimeAllocationRuleInput): Promise<TimeAllocationRule> {
+    return this.timeAllocation.saveRule(input);
+  }
+
+  async deleteTimeAllocationRule(id: string): Promise<void> {
+    this.timeAllocation.deleteRule(id);
   }
 
   async listHealthDailyRecords(range: {

@@ -708,6 +708,8 @@ describe("domain and merge-class sanity", () => {
       "calendar_sync_links",
       "health_daily_records",
       "health_connections",
+      "time_entries",
+      "time_allocation_rules",
       "sync_identity",
       "sync_peers",
       "sync_dirty",
@@ -1044,6 +1046,11 @@ describe("settings registry", () => {
         "syncDeviceName",
         "syncGtdFolderDir",
         "syncProfile",
+        "timeAllocationAiEnabled",
+        "timeAllocationEvidenceRetentionDays",
+        "timeAllocationGitRepos",
+        "timeAllocationRecentDays",
+        "timeAllocationTimeZone",
       ].sort(),
     );
   });

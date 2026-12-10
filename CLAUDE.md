@@ -25,6 +25,7 @@ Quick reference:
 | Weekly/monthly reviews and annual goals | [docs/reviews-and-goals.md](docs/reviews-and-goals.md) |
 | GTD buckets, task events, import, projects, contexts | [docs/gtd.md](docs/gtd.md) |
 | Recurring tasks and Pomodoro behavior | [docs/recurrences-and-pomodoro.md](docs/recurrences-and-pomodoro.md) |
+| "Remplir ma journée": RescueTime activity into proposed time entries, rules, confirmation, privacy | [docs/time-allocation.md](docs/time-allocation.md) |
 | AI coach, settings, relationship draws, debug mode | [docs/ai-settings-and-privacy.md](docs/ai-settings-and-privacy.md) |
 | Calendar sync (disabled by default) | [docs/calendar-sync.md](docs/calendar-sync.md) |
 | LLM bridge: local MCP endpoint so an LLM client can add tasks/projects, including from email (off by default) | [docs/llm-bridge.md](docs/llm-bridge.md) |
