@@ -212,7 +212,10 @@ const toBlock = (run: Run, decisions: readonly SlotDecision[]): ProposedBlock =>
   return {
     ...span(all, direct),
     projectId,
-    taskId: taskIds.size === 1 ? [...taskIds][0] : null,
+    taskId:
+      taskIds.size === 1 && !candidates.some((candidate) => candidate.taskConflict)
+        ? [...taskIds][0]
+        : null,
     reason: sorted[0].reason,
     reasonDetail: sorted[0].storedDetail ?? sorted[0].detail,
     confidence: mostCommonConfidence(candidates.map((candidate) => candidate.confidence)),

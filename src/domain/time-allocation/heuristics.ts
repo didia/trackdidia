@@ -19,6 +19,8 @@ export interface Candidate {
   /** What to store instead of `detail` when that one holds text read on screen. */
   storedDetail?: string;
   confidence: AllocationConfidence;
+  /** Evidence pointed at different tasks of the project: no later evidence may pick one. */
+  taskConflict?: boolean;
 }
 
 const STOPWORDS = new Set(

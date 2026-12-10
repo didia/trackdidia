@@ -82,9 +82,12 @@ export const TimeAllocationPage = () => {
   const [rules, setRules] = useState<TimeAllocationRule[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [selectedEntries, setSelectedEntries] = useState<TimeEntry[]>([]);
+  const [selected, setSelected] = useState<{ date: string; entries: TimeEntry[] } | null>(null);
   const [pageError, setPageError] = useState("");
   const latestRun = useLatestRequest();
+  const latestSelected = useLatestRequest();
+  const dateRef = useRef(date);
+  dateRef.current = date;
   const externalGtdRevision = useGtdExternalChangeRevision();
   const autoRunDone = useRef(false);
 
@@ -122,9 +125,17 @@ export const TimeAllocationPage = () => {
     void reloadReference().catch((error) => setPageError(describeError(error)));
   }, [reloadReference, externalGtdRevision, describeError]);
 
-  const reloadSelectedEntries = useCallback(async () => {
-    setSelectedEntries(await repository.listTimeEntries({ from: date, to: date }));
-  }, [repository, date]);
+  // Reads the date from a ref: a delete started on another date must not bring that date back.
+  const reloadSelectedEntries = useCallback(
+    () =>
+      latestSelected.run(async (signal) => {
+        const requested = dateRef.current;
+        if (!DATE_PATTERN.test(requested)) return;
+        const entries = await repository.listTimeEntries({ from: requested, to: requested });
+        if (signal.isLatest()) setSelected({ date: requested, entries });
+      }),
+    [repository, latestSelected],
+  );
 
   useEffect(() => {
     if (!DATE_PATTERN.test(date)) return;
@@ -477,12 +488,15 @@ export const TimeAllocationPage = () => {
                 {proposal.reconciliation.importedSeconds === 0 ? (
                   <p className="empty-copy">{t("day.empty")}</p>
                 ) : (
-                  <DayProposalView
-                    proposal={proposal}
-                    names={names}
-                    options={optionsFor(day)}
-                    onCorrect={correct(day.date)}
-                  />
+                  // A correction made while saving would be dropped with the saved snapshot.
+                  <fieldset className="allocation-fieldset" disabled={day.busy === "confirm"}>
+                    <DayProposalView
+                      proposal={proposal}
+                      names={names}
+                      options={optionsFor(day)}
+                      onCorrect={correct(day.date)}
+                    />
+                  </fieldset>
                 )}
 
                 <div className="form-actions allocation-day__actions">
@@ -507,6 +521,7 @@ export const TimeAllocationPage = () => {
                     <button
                       className="button"
                       type="button"
+                      disabled={day.busy === "confirm"}
                       onClick={() =>
                         updateDay(day.date, (current) => ({ ...current, overrides: {} }))
                       }
@@ -540,7 +555,11 @@ export const TimeAllocationPage = () => {
       {days.some((day) => day.date === date && day.status === "ready") ||
       !DATE_PATTERN.test(date) ? null : (
         <SectionCard title={t("entries.titleFor", { date: formatDateLong(date) })}>
-          {entriesList(selectedEntries)}
+          {selected?.date === date ? (
+            entriesList(selected.entries)
+          ) : (
+            <p role="status">{t("entries.loading")}</p>
+          )}
         </SectionCard>
       )}
 

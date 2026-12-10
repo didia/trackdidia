@@ -139,6 +139,7 @@
     "title": "Entrées confirmées",
     "titleFor": "Entrées confirmées — {{date}}",
     "empty": "Aucune entrée confirmée.",
+    "loading": "Chargement des entrées…",
     "delete": "Supprimer",
     "deleteLabel": "Supprimer l'entrée de {{time}}",
     "undo": "Annuler cette confirmation ({{count}})"

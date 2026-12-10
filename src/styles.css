@@ -2180,6 +2180,13 @@ button.tag-chip:active:not(:disabled) {
   margin-top: 0;
 }
 
+.allocation-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
 .allocation-lines,
 .allocation-totals,
 .allocation-screen ul {

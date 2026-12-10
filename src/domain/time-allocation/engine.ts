@@ -117,6 +117,17 @@ interface Tally {
   order: number;
 }
 
+/** "No task" is not a disagreement; two different tasks leave the project only, for good. */
+const mergeTasks = (a: Candidate, b: Candidate): { taskId: string | null; conflict: boolean } => {
+  const previous = a.target?.taskId ?? null;
+  const next = b.target?.taskId ?? null;
+  const conflict =
+    !!a.taskConflict ||
+    !!b.taskConflict ||
+    (previous !== null && next !== null && previous !== next);
+  return { taskId: conflict ? null : (previous ?? next), conflict };
+};
+
 /** Adds one piece of evidence; the strongest evidence of a group keeps its reason. */
 const addTally = (
   tallies: Map<string, Tally>,
@@ -133,11 +144,7 @@ const addTally = (
   const stronger =
     RANK[candidate.confidence] > RANK[existing.candidate.confidence] ||
     (candidate.confidence === existing.candidate.confidence && order < existing.order);
-  // "No task" is not a disagreement; two different tasks leave the project only.
-  const previousTask = existing.candidate.target?.taskId ?? null;
-  const nextTask = candidate.target?.taskId ?? null;
-  const taskId =
-    previousTask && nextTask && previousTask !== nextTask ? null : (previousTask ?? nextTask);
+  const { taskId, conflict } = mergeTasks(existing.candidate, candidate);
   const winner = stronger ? candidate : existing.candidate;
   const projectId = winner.target?.projectId ?? null;
   tallies.set(group, {
@@ -146,6 +153,7 @@ const addTally = (
       target: winner.target
         ? { projectId, taskId: projectId ? taskId : winner.target.taskId }
         : null,
+      taskConflict: conflict,
     },
     group,
     seconds: existing.seconds + seconds,
@@ -234,6 +242,15 @@ const commitCandidate = (
       distance: Math.abs(at - slotStartMs),
     };
     entry.commits.push(commit);
+    const { taskId, conflict } = mergeTasks(entry.candidate, candidate);
+    const { target } = entry.candidate;
+    if (target?.projectId) {
+      entry.candidate = {
+        ...entry.candidate,
+        target: { projectId: target.projectId, taskId },
+        taskConflict: conflict,
+      };
+    }
     groups.set(group, entry);
   }
   const best = [...groups.entries()].sort(

@@ -89,6 +89,32 @@ describe("AI residue", () => {
     expect(Object.values(result)[0]).toEqual({ projectId: "p-atlas", ignore: false });
   });
 
+  it("sends nothing that was read in a private title, links included", async () => {
+    const chat = reply([]);
+    const privateProposal = buildDayProposal(
+      dayInput({
+        today: "2026-11-12",
+        rows: rows(
+          "09:00",
+          2,
+          "Slack",
+          "Sam Example (DM) - https://github.com/private-org/secret-client123456 - Slack",
+        ),
+      }),
+    );
+    await askAiResidue(allowed, privateProposal, PROJECTS, chat);
+
+    const payload = chat.mock.calls[0][0].messages[1].content as string;
+    expect(payload).not.toMatch(/Sam Example|private-org|secret-client|github/i);
+    expect(JSON.parse(payload).items[0].screen[0]).toMatchObject({
+      app: "slack",
+      domain: null,
+      repo: null,
+      file: null,
+      channel: null,
+    });
+  });
+
   it("rejects an unreadable answer without echoing it", async () => {
     const chat = vi.fn<ResidueChat>(async () => ({
       text: "not json: Sam Example",

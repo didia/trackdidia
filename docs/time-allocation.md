@@ -99,7 +99,7 @@ confidence included. A *recent* day assigns only high and medium; the rest goes 
 **À vérifier** with its suggestion.
 
 **Blocks.** Adjacent slots of one project merge; the task is kept when the slots naming one
-agree. Holes of at most 10 minutes between blocks of the same project are filled, never over
+agree, and one disagreement anywhere in the block leaves the project only. Holes of at most 10 minutes between blocks of the same project are filled, never over
 ignored, confirmed or other-project time. A block under 10 minutes without high-confidence
 evidence returns to **À vérifier**. Blocks are aligned on 5 minutes, never overlap each other
 or a confirmed entry. A block shows every reason with its minutes; its confidence is that of
@@ -163,8 +163,9 @@ the **À vérifier** runs with no suggestion or only a weak neighbour (at most 4
 project names and ids, and per run: apps, sites, repositories, files, channel names and window
 titles. Titles and names are passed through `redactText` (emails, URL queries, fragments and
 id-like path segments, home folder names, long numbers and tokens, phone-like groups,
-`@mentions`). Anything that may be a private conversation (direct messages, Slack or Teams
-titles not marked as a channel, messaging apps) is replaced entirely. **Names written as free
+`@mentions`). For anything that may be a private conversation (direct messages, Slack or Teams
+titles not marked as a channel, messaging apps), the title is replaced and the channel,
+repository, file and any site read in an app's title are left out. **Names written as free
 words elsewhere, for instance in an email subject or a document title, are not masked.**
 Answers are validated against the sent ids and projects, count as low-confidence suggestions,
 never hide time by themselves, and neither the payload nor the answer is persisted.

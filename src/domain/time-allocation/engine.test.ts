@@ -24,6 +24,33 @@ const reconciles = ({ reconciliation: r }: DayProposal) =>
   r.assignedSeconds + r.reviewSeconds + r.ignoredSeconds + r.confirmedSeconds + r.idleSeconds;
 
 describe("allocation engine", () => {
+  it("keeps only the project once two tasks disagree, whatever comes after", () => {
+    const tasks = ["t1", "t2", "t3"].map((id) => ({
+      id,
+      title: `Task ${id}`,
+      notes: "",
+      projectId: "p-atlas",
+    }));
+    const rules = [
+      rule("domain", "a.example", "p-atlas", { taskId: "t1" }),
+      rule("domain", "b.example", "p-atlas", { taskId: "t2" }),
+      rule("domain", "c.example", "p-atlas", { taskId: "t3" }),
+    ];
+    const mixed = (time: string) =>
+      ["a.example", "b.example", "c.example"].map((site) =>
+        row(time, site, "No Details", { seconds: 100 }),
+      );
+    // The last slot alone points at t3: the block still holds a disagreement.
+    for (const input of [
+      [...mixed("09:00"), ...mixed("09:05")],
+      [...mixed("09:00"), ...rows("09:05", 1, "c.example")],
+    ]) {
+      const proposal = buildDayProposal(dayInput({ tasks, rules, rows: input }));
+      expect(proposal.blocks).toHaveLength(1);
+      expect(proposal.blocks[0]).toMatchObject({ projectId: "p-atlas", taskId: null });
+    }
+  });
+
   it("applies an explicit rule over history and heuristics", () => {
     const proposal = buildDayProposal(
       dayInput({

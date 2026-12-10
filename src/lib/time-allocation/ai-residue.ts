@@ -8,6 +8,7 @@ import type {
   AllocationProject,
   DayProposal,
   ReviewItem,
+  ScreenItem,
 } from "../../domain/time-allocation/types";
 import type { AppSettings } from "../../domain/types";
 import { chatCompletion } from "../ai/openrouter-client";
@@ -33,6 +34,25 @@ export const residueItems = (proposal: DayProposal): ReviewItem[] =>
     )
     .slice(0, MAX_ITEMS);
 
+const redacted = (value: string | null): string | null => (value ? redactText(value) : null);
+
+/**
+ * A private conversation names people. Besides the app (or the website, when the activity is one),
+ * everything known about its row was read in its title, so none of it is sent.
+ */
+const screenPayload = (screen: ScreenItem) => {
+  const isPrivate = screen.isPrivateConversation;
+  return {
+    app: redacted(screen.app),
+    domain: isPrivate && screen.app ? null : redacted(screen.domain),
+    title: isPrivate ? "[conversation privée]" : redacted(screen.title),
+    channel: isPrivate ? null : redacted(screen.channel),
+    repo: isPrivate ? null : redacted(screen.repo),
+    file: isPrivate ? null : redacted(screen.file),
+    seconds: screen.seconds,
+  };
+};
+
 export const buildResiduePayload = (
   items: readonly ReviewItem[],
   projects: readonly AllocationProject[],
@@ -43,20 +63,7 @@ export const buildResiduePayload = (
   items: items.map((item, index) => ({
     id: `r${index + 1}`,
     minutes: item.minutes,
-    screen: item.onScreen.map((screen) => ({
-      app: screen.app,
-      domain: screen.domain,
-      // A private conversation names people in its title and its name: neither is sent.
-      title: screen.isPrivateConversation
-        ? "[conversation privée]"
-        : screen.title
-          ? redactText(screen.title)
-          : null,
-      channel: screen.isPrivateConversation || !screen.channel ? null : redactText(screen.channel),
-      repo: screen.repo,
-      file: screen.file,
-      seconds: screen.seconds,
-    })),
+    screen: item.onScreen.map(screenPayload),
   })),
 });
 

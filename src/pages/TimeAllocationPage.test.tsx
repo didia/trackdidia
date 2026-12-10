@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultAppSettings } from "../domain/settings";
@@ -203,6 +203,76 @@ describe("TimeAllocationPage", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(7));
     expect(await screen.findAllByRole("region", { name: "À vérifier" })).toHaveLength(6);
     expect(screen.getByRole("alert")).toHaveTextContent("503");
+  });
+
+  const confirmedEntry = (date: string) => ({
+    date,
+    startAt: `${date}T14:00:00.000Z`,
+    endAt: `${date}T14:30:00.000Z`,
+    projectId: "p-atlas",
+    taskId: null,
+    kind: "work" as const,
+    reason: "manual" as const,
+    reasonDetail: "",
+    confidence: "high" as const,
+    signals: {},
+    evidence: null,
+  });
+
+  it("never offers to delete another day's entries while a date loads or answers late", async () => {
+    const { repository } = await render();
+    await repository.confirmTimeEntries([confirmedEntry(DATE)]);
+    const list = repository.listTimeEntries.bind(repository);
+    const pending = new Map<string, () => void>();
+    vi.spyOn(repository, "listTimeEntries").mockImplementation(
+      (range) =>
+        new Promise((resolve) => {
+          pending.set(range.from, () => resolve(list(range)));
+        }),
+    );
+    const picker = screen.getByLabelText("Journée");
+    const show = (date: string) => fireEvent.change(picker, { target: { value: date } });
+    const answer = async (date: string) => {
+      await act(async () => pending.get(date)?.());
+    };
+
+    show("2026-01-14");
+    expect(screen.queryByRole("button", { name: /Supprimer l'entrée/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Chargement des entrées…")).toBeInTheDocument();
+
+    // The older day answers last and must not come back.
+    show(DATE);
+    show("2026-01-14");
+    await answer("2026-01-14");
+    await answer(DATE);
+    expect(screen.getByText("Aucune entrée confirmée.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Supprimer l'entrée/ })).not.toBeInTheDocument();
+  });
+
+  it("freezes corrections while a confirmation is being saved", async () => {
+    const { repository, user } = await render();
+    const review = await fill(user);
+    const choice = within(review).getByRole("combobox", {
+      name: "Projet ou tâche pour 11:00 – 11:10",
+    });
+    await user.selectOptions(choice, "p:p-atlas");
+    const confirm = repository.confirmTimeEntries.bind(repository);
+    let release = () => {};
+    vi.spyOn(repository, "confirmTimeEntries").mockImplementation(
+      (drafts) =>
+        new Promise((resolve) => {
+          release = () => resolve(confirm(drafts));
+        }),
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Confirmer/ }));
+    for (const control of within(blocks()).getAllByRole("combobox")) {
+      expect(control).toBeDisabled();
+    }
+    expect(screen.getByRole("button", { name: "Annuler mes corrections" })).toBeDisabled();
+
+    await act(async () => release());
+    expect(await screen.findByText(/entrée\(s\) créée\(s\)/)).toBeInTheDocument();
   });
 
   it("evaluates the engine against confirmed days", async () => {
