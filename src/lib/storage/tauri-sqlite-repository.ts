@@ -40,6 +40,12 @@ import type {
   HealthMergePreferences,
   HealthSource,
 } from "../../domain/health";
+import type {
+  TimeAllocationRule,
+  TimeAllocationRuleInput,
+  TimeEntry,
+  TimeEntryDraft,
+} from "../../domain/time-allocation/types";
 import { normalizeHealthDailyRecords, normalizeHealthMergePreferences } from "../../domain/health";
 import {
   buildAnnualGoalSnapshots,
@@ -178,6 +184,7 @@ import {
 import { buildDailyRelationshipDrawPlan } from "../relationship-draws";
 import { CalendarSyncSqliteStore } from "./calendar-sync-sqlite-store";
 import { HealthSqliteStore } from "./health-sqlite-store";
+import { TimeAllocationSqliteStore } from "./time-allocation-sqlite-store";
 import { applyChangeSet, prepareApply, type SyncSettingsAccess } from "../sync/apply-bundle";
 import {
   type SyncBackfillContinueOptions,
@@ -277,6 +284,7 @@ export class TauriSqliteRepository implements AppRepository {
   private readonly writeQueue = new DbSerialQueue();
   private calendarSyncStore: CalendarSyncSqliteStore | null = null;
   private healthStore: HealthSqliteStore | null = null;
+  private timeAllocationStore: TimeAllocationSqliteStore | null = null;
   /**
    * Whether multi-device change capture is installed on this database. Loaded in `initialize()`
    * and flipped by `enableSyncCapture`. While false, no write path runs any sync query.
@@ -310,6 +318,13 @@ export class TauriSqliteRepository implements AppRepository {
       this.calendarSyncStore = new CalendarSyncSqliteStore(() => this.getDb());
     }
     return this.calendarSyncStore;
+  }
+
+  private getTimeAllocationStore(): TimeAllocationSqliteStore {
+    if (!this.timeAllocationStore) {
+      this.timeAllocationStore = new TimeAllocationSqliteStore(() => this.getDb());
+    }
+    return this.timeAllocationStore;
   }
 
   private getHealthStore(): HealthSqliteStore {
@@ -3377,6 +3392,44 @@ export class TauriSqliteRepository implements AppRepository {
 
   async clearCalendarSyncLinks(): Promise<void> {
     await this.writeExclusive(() => this.getCalendarSyncStore().clearLinks());
+  }
+
+  async listTimeEntries(range: { from: string; to: string }): Promise<TimeEntry[]> {
+    // Behind writers: a read must not see a confirmation half written.
+    const snapshot = { ...range };
+    return this.writeQueue.runBehindWriters(() =>
+      this.getTimeAllocationStore().listEntries(snapshot),
+    );
+  }
+
+  async confirmTimeEntries(drafts: readonly TimeEntryDraft[]): Promise<TimeEntry[]> {
+    const snapshot = structuredClone([...drafts]);
+    return this.writeTransaction(() => this.getTimeAllocationStore().confirmEntries(snapshot));
+  }
+
+  async deleteTimeEntry(id: string): Promise<void> {
+    await this.writeExclusive(() => this.getTimeAllocationStore().deleteEntry(id));
+  }
+
+  async deleteTimeEntryBatch(batchId: string): Promise<number> {
+    return this.writeExclusive(() => this.getTimeAllocationStore().deleteBatch(batchId));
+  }
+
+  async purgeTimeEntryEvidence(beforeDate: string): Promise<number> {
+    return this.writeExclusive(() => this.getTimeAllocationStore().purgeEvidence(beforeDate));
+  }
+
+  async listTimeAllocationRules(): Promise<TimeAllocationRule[]> {
+    return this.writeQueue.runBehindWriters(() => this.getTimeAllocationStore().listRules());
+  }
+
+  async saveTimeAllocationRule(input: TimeAllocationRuleInput): Promise<TimeAllocationRule> {
+    const snapshot = { ...input };
+    return this.writeTransaction(() => this.getTimeAllocationStore().saveRule(snapshot));
+  }
+
+  async deleteTimeAllocationRule(id: string): Promise<void> {
+    await this.writeExclusive(() => this.getTimeAllocationStore().deleteRule(id));
   }
 
   async listHealthDailyRecords(range: {

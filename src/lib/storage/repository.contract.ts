@@ -9,6 +9,7 @@ import {
   type HealthDailyRecord,
   type HealthSource,
 } from "../../domain/health";
+import type { TimeEntryDraft } from "../../domain/time-allocation/types";
 import { buildCalendarSyncSignatureForTask } from "../calendar/eligibility";
 import type {
   FinanceAccount,
@@ -39,6 +40,161 @@ import { loadDecoratedWeekEntries } from "./week-entries";
  */
 export const describeRepositoryContract = (name: string, factory: () => Promise<AppRepository>) => {
   describe(name, () => {
+    describe("time allocation", () => {
+      const draft = (
+        start: string,
+        end: string,
+        overrides: Partial<TimeEntryDraft> = {},
+      ): TimeEntryDraft => ({
+        date: start.slice(0, 10),
+        startAt: start,
+        endAt: end,
+        projectId: "p-atlas",
+        taskId: null,
+        kind: "work",
+        reason: "rule",
+        reasonDetail: "domain: linear.app",
+        confidence: "high",
+        signals: { "domain:linear.app": 600 },
+        evidence: {
+          apps: ["terminal"],
+          domains: ["linear.app"],
+          titles: ["ATL-1"],
+          channels: [],
+          repos: [],
+          files: [],
+          commits: [],
+        },
+        ...overrides,
+      });
+      const range = { from: "2026-11-01", to: "2026-11-30" };
+
+      it("stores a confirmed batch and returns it ordered by start", async () => {
+        const repository = await factory();
+        const saved = await repository.confirmTimeEntries([
+          draft("2026-11-10T15:00:00.000Z", "2026-11-10T15:30:00.000Z"),
+          draft("2026-11-10T14:00:00.000Z", "2026-11-10T15:00:00.000Z", {
+            kind: "ignored",
+            projectId: "p-atlas",
+            evidence: null,
+          }),
+        ]);
+        expect(new Set(saved.map((entry) => entry.batchId)).size).toBe(1);
+        const listed = await repository.listTimeEntries(range);
+        expect(listed).toEqual(saved);
+        expect(listed.map((entry) => [entry.kind, entry.projectId])).toEqual([
+          ["ignored", null],
+          ["work", "p-atlas"],
+        ]);
+        expect(listed[1].signals).toEqual({ "domain:linear.app": 600 });
+        expect(listed[1].evidence?.titles).toEqual(["ATL-1"]);
+        await expect(
+          repository.listTimeEntries({ from: "2026-12-01", to: "2026-12-31" }),
+        ).resolves.toEqual([]);
+      });
+
+      it("rejects overlaps with stored entries and within a batch, writing nothing", async () => {
+        const repository = await factory();
+        const first = await repository.confirmTimeEntries([
+          draft("2026-11-10T14:00:00.000Z", "2026-11-10T15:00:00.000Z"),
+        ]);
+        await expect(
+          repository.confirmTimeEntries([
+            draft("2026-11-10T16:00:00.000Z", "2026-11-10T17:00:00.000Z"),
+            draft("2026-11-10T14:55:00.000Z", "2026-11-10T15:30:00.000Z"),
+          ]),
+        ).rejects.toThrow("time_entry_overlap");
+        await expect(
+          repository.confirmTimeEntries([
+            draft("2026-11-11T14:00:00.000Z", "2026-11-11T15:00:00.000Z"),
+            draft("2026-11-11T14:30:00.000Z", "2026-11-11T14:45:00.000Z"),
+          ]),
+        ).rejects.toThrow("time_entry_overlap");
+        await expect(repository.listTimeEntries(range)).resolves.toEqual(first);
+        // Touching is not overlapping.
+        await expect(
+          repository.confirmTimeEntries([
+            draft("2026-11-10T15:00:00.000Z", "2026-11-10T15:05:00.000Z"),
+          ]),
+        ).resolves.toHaveLength(1);
+      });
+
+      it("rejects invalid ranges and work without a target", async () => {
+        const repository = await factory();
+        await expect(
+          repository.confirmTimeEntries([
+            draft("2026-11-10T15:00:00.000Z", "2026-11-10T15:00:00.000Z"),
+          ]),
+        ).rejects.toThrow("invalid_time_entry_range");
+        await expect(
+          repository.confirmTimeEntries([
+            draft("2026-11-10T15:00:00.000Z", "2026-11-10T15:05:00.000Z", { projectId: null }),
+          ]),
+        ).rejects.toThrow("time_entry_target_required");
+        await expect(repository.listTimeEntries(range)).resolves.toEqual([]);
+      });
+
+      it("deletes one entry or a whole batch", async () => {
+        const repository = await factory();
+        const batch = await repository.confirmTimeEntries([
+          draft("2026-11-10T14:00:00.000Z", "2026-11-10T14:30:00.000Z"),
+          draft("2026-11-10T14:30:00.000Z", "2026-11-10T15:00:00.000Z"),
+        ]);
+        const other = await repository.confirmTimeEntries([
+          draft("2026-11-10T16:00:00.000Z", "2026-11-10T16:30:00.000Z"),
+        ]);
+        await repository.deleteTimeEntry(batch[0].id);
+        await expect(repository.listTimeEntries(range)).resolves.toHaveLength(2);
+        await expect(repository.deleteTimeEntryBatch(batch[0].batchId)).resolves.toBe(1);
+        await expect(repository.listTimeEntries(range)).resolves.toEqual(other);
+      });
+
+      it("purges evidence strictly before the cutoff date and keeps the entries", async () => {
+        const repository = await factory();
+        await repository.confirmTimeEntries([
+          draft("2026-11-01T14:00:00.000Z", "2026-11-01T14:30:00.000Z"),
+          draft("2026-11-10T14:00:00.000Z", "2026-11-10T14:30:00.000Z"),
+        ]);
+        await expect(repository.purgeTimeEntryEvidence("2026-11-10")).resolves.toBe(1);
+        await expect(repository.purgeTimeEntryEvidence("2026-11-10")).resolves.toBe(0);
+        const [old, recent] = await repository.listTimeEntries(range);
+        expect(old.evidence).toBeNull();
+        expect(old.signals).toEqual({ "domain:linear.app": 600 });
+        expect(recent.evidence).not.toBeNull();
+      });
+
+      it("saves, replaces, disables and deletes rules", async () => {
+        const repository = await factory();
+        const rule = await repository.saveTimeAllocationRule({
+          field: "domain",
+          pattern: " linear.app ",
+          action: "assign",
+          projectId: "p-atlas",
+        });
+        expect(rule).toMatchObject({ pattern: "linear.app", enabled: true, taskId: null });
+        const replaced = await repository.saveTimeAllocationRule({
+          field: "domain",
+          pattern: "Linear.app",
+          action: "ignore",
+          projectId: "p-atlas",
+        });
+        expect(replaced.id).toBe(rule.id);
+        expect(replaced.projectId).toBeNull();
+        await repository.saveTimeAllocationRule({ ...replaced, enabled: false });
+        await expect(repository.listTimeAllocationRules()).resolves.toMatchObject([
+          { id: rule.id, enabled: false, action: "ignore" },
+        ]);
+        await expect(
+          repository.saveTimeAllocationRule({ field: "app", pattern: " ", action: "ignore" }),
+        ).rejects.toThrow("rule_pattern_required");
+        await expect(
+          repository.saveTimeAllocationRule({ field: "app", pattern: "x", action: "assign" }),
+        ).rejects.toThrow("rule_target_required");
+        await repository.deleteTimeAllocationRule(rule.id);
+        await expect(repository.listTimeAllocationRules()).resolves.toEqual([]);
+      });
+    });
+
     describe("health sources", () => {
       const row = (
         source: HealthSource,

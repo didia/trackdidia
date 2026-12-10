@@ -854,6 +854,31 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     references: noRefs,
     notes: "Per-source connection state of this machine (no tokens).",
   },
+  {
+    table: "time_entries",
+    domain: "device",
+    mergeClass: "device-local",
+    primaryKey: ["id"],
+    naturalKeys: noKeys,
+    references: [
+      { column: "project_id", table: "gtd_projects", kind: "soft" },
+      { column: "task_id", table: "gtd_tasks", kind: "soft" },
+    ],
+    notes:
+      "Time entries confirmed from this machine's RescueTime data. Evidence holds window titles (personal data); never published.",
+  },
+  {
+    table: "time_allocation_rules",
+    domain: "device",
+    mergeClass: "device-local",
+    primaryKey: ["id"],
+    naturalKeys: noKeys,
+    references: [
+      { column: "project_id", table: "gtd_projects", kind: "soft" },
+      { column: "task_id", table: "gtd_tasks", kind: "soft" },
+    ],
+    notes: "Rule patterns can name sites, chat channels and window titles; never published.",
+  },
   ...[
     { table: "email_triage_accounts", primaryKey: ["id"] },
     { table: "email_triage_aliases", primaryKey: ["id"] },
@@ -1137,6 +1162,14 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   syncDeviceName: device,
   // Health data is device-local (each laptop fetches from the providers itself), so is its precedence.
   healthMergePreferences: device,
+  // Time allocation: entries and rules are device-local, so are the settings that drive them.
+  timeAllocationTimeZone: device,
+  timeAllocationRecentDays: device,
+  timeAllocationEvidenceRetentionDays: device,
+  // Local paths.
+  timeAllocationGitRepos: device,
+  // Consent to send redacted window titles to the AI provider: never decided by a peer.
+  timeAllocationAiEnabled: device,
 
   // Personal: AI preferences, pulse/pastor settings, relationship draws, one-time markers.
   aiEnabled: lww("personal"),

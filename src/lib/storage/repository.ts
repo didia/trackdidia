@@ -31,6 +31,12 @@ import type {
   HealthSource,
 } from "../../domain/health";
 import type {
+  TimeAllocationRule,
+  TimeAllocationRuleInput,
+  TimeEntry,
+  TimeEntryDraft,
+} from "../../domain/time-allocation/types";
+import type {
   AiMemory,
   AiMemoryFilters,
   AiMessage,
@@ -626,6 +632,29 @@ export interface AppRepository {
   /** Always complete and normalized (`normalizeHealthMergePreferences`). Stored in settings. */
   getHealthMergePreferences(): Promise<HealthMergePreferences>;
   saveHealthMergePreferences(preferences: HealthMergePreferences): Promise<HealthMergePreferences>;
+
+  // --- Time allocation ("Remplir ma journée"): device-local, never synced -------------------
+
+  /** Confirmed entries with `from <= date <= to` (inclusive `YYYY-MM-DD`), ordered by start. */
+  listTimeEntries(range: { from: string; to: string }): Promise<TimeEntry[]>;
+  /**
+   * Stores confirmed entries as ONE batch (one `batchId`), all or nothing. Rejects with
+   * `time_entry_overlap` when an entry overlaps a stored one or another of the batch; stored
+   * entries are never changed. Rejects an invalid date, range or a work entry without target.
+   */
+  confirmTimeEntries(drafts: readonly TimeEntryDraft[]): Promise<TimeEntry[]>;
+  deleteTimeEntry(id: string): Promise<void>;
+  /** Undo of one confirmation. Resolves with the number of entries removed. */
+  deleteTimeEntryBatch(batchId: string): Promise<number>;
+  /** Nulls the evidence (window titles) of entries dated strictly before `beforeDate`. */
+  purgeTimeEntryEvidence(beforeDate: string): Promise<number>;
+  listTimeAllocationRules(): Promise<TimeAllocationRule[]>;
+  /**
+   * Inserts or updates a rule. Without an `id`, a rule with the same field and pattern
+   * (case-insensitive) is replaced. Rejects an empty pattern or an assignment without target.
+   */
+  saveTimeAllocationRule(input: TimeAllocationRuleInput): Promise<TimeAllocationRule>;
+  deleteTimeAllocationRule(id: string): Promise<void>;
 
   // --- Multi-device sync (foundation: identity and status only) -------------------------
 

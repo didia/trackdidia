@@ -92,4 +92,14 @@ export interface AppSettings {
    * `normalizeAppSettings`. Device-local like all health data; see docs/health-sources.md.
    */
   healthMergePreferences: HealthMergePreferences;
+  /** IANA zone of the RescueTime account: its timestamps are local wall time. */
+  timeAllocationTimeZone: string;
+  /** Days up to this age are "recent": uncertain time is left to the user to check. */
+  timeAllocationRecentDays: number;
+  /** How long window titles are kept with a confirmed entry. 0: never stored. */
+  timeAllocationEvidenceRetentionDays: number;
+  /** Absolute paths of local git repositories whose commits help attribute time. */
+  timeAllocationGitRepos: string[];
+  /** Opt-in: allows sending redacted window titles of unattributed time to the AI provider. */
+  timeAllocationAiEnabled: boolean;
 }
