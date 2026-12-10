@@ -100,7 +100,8 @@ confidence included. A *recent* day assigns only high and medium; the rest goes 
 
 **Blocks.** Adjacent slots of one project merge; the task is kept when the slots naming one
 agree, and one disagreement anywhere in the block leaves the project only. A task you picked by
-hand is never merged away: time naming another task stays in its own block. Holes of at most 10 minutes between blocks of the same project are filled, never over
+hand is never merged away: time naming another task stays in its own block. The suggestion of a
+run to check follows the same rule. Holes of at most 10 minutes between blocks of the same project are filled, never over
 ignored, confirmed or other-project time. A block under 10 minutes without high-confidence
 evidence returns to **À vérifier**. Blocks are aligned on 5 minutes, never overlap each other
 or a confirmed entry. A block shows every reason with its minutes; its confidence is that of

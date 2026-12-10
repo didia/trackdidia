@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-10 | Fourth review fix: an "À vérifier" suggestion for a merged run names a task only when its slots agree. | [time-allocation.md](../time-allocation.md) | `engine.test.ts` |
 | 2026-12-10 | Third review fix: commit-subject words naming two tasks leave the project only (two projects suggest nothing), and a task named inside a filled hole counts toward the block's agreement. | [time-allocation.md](../time-allocation.md) | `engine.test.ts` |
 | 2026-12-10 | Second review fixes: keywords naming two tasks leave the project only; a task picked by hand is never merged away; a late retry no longer replaces a newer run. | [time-allocation.md](../time-allocation.md) | `engine.test.ts`, `TimeAllocationPage.test.tsx` |
 | 2026-12-10 | Review fixes: the AI pass sends nothing read in a private title; two disagreeing tasks leave the block on its project; the page never shows another day's entries under the selected date and freezes corrections while a confirmation is saving. | [time-allocation.md](../time-allocation.md) | `ai-residue.test.ts`, `engine.test.ts`, `TimeAllocationPage.test.tsx` |

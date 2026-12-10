@@ -82,6 +82,29 @@ describe("allocation engine", () => {
     expect(proposal.blocks[0]).toMatchObject({ minutes: 25, taskId: null });
   });
 
+  it("suggests only the project when the slots to check name different tasks", () => {
+    // Recent day, one keyword each: both slots are too weak to assign and merge for review.
+    const tasks = atlasTasks("Calibrate telemetry", "Prepare warehouse");
+    const suggestionFor = (second: string) =>
+      buildDayProposal(
+        dayInput({
+          today: "2026-11-12",
+          tasks,
+          dayTaskIds: ["t1", "t2"],
+          rows: [
+            ...rows("09:00", 1, "docs.google.com", "telemetry"),
+            ...rows("09:05", 1, "docs.google.com", second),
+          ],
+        }),
+      ).review.map((item) => [item.minutes, item.suggestion?.target]);
+
+    // The second run of words conflicts on its own, then merges with a slot naming t1.
+    for (const second of ["warehouse", "telemetry warehouse"]) {
+      expect(suggestionFor(second)).toEqual([[10, { projectId: "p-atlas", taskId: null }]]);
+    }
+    expect(suggestionFor("telemetry")).toEqual([[10, { projectId: "p-atlas", taskId: "t1" }]]);
+  });
+
   it("never merges away a task the user picked", () => {
     const input = dayInput({
       tasks: atlasTasks("First", "Second"),

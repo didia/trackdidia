@@ -208,25 +208,33 @@ const mostCommonConfidence = (values: readonly AllocationConfidence[]): Allocati
   return order.slice().sort((a, b) => count(b) - count(a))[0];
 };
 
-/**
- * The user's pick, else the one task named for this project anywhere in the block, filled holes
- * included.
- */
+/** The one task the candidates of a project agree on; naming none is not a disagreement. */
+const agreedTask = (
+  candidates: readonly NonNullable<SlotDecision["candidate"]>[],
+): string | null => {
+  const taskIds = new Set(
+    candidates.flatMap(({ target }) => (target?.taskId ? [target.taskId] : [])),
+  );
+  return taskIds.size === 1 && !candidates.some((candidate) => candidate.taskConflict)
+    ? [...taskIds][0]
+    : null;
+};
+
+/** The user's pick, else the task agreed on anywhere in the block, filled holes included. */
 const blockTask = (
   group: string,
   all: readonly SlotDecision[],
   direct: readonly SlotDecision[],
 ): string | null => {
   const chosen = direct.map(chosenTask).find((id) => id !== null);
-  if (chosen) return chosen;
-  const evidence = all.flatMap(({ candidate }) =>
-    candidate?.target && groupKey(candidate.target) === group ? [candidate] : [],
+  return (
+    chosen ??
+    agreedTask(
+      all.flatMap(({ candidate }) =>
+        candidate?.target && groupKey(candidate.target) === group ? [candidate] : [],
+      ),
+    )
   );
-  const taskIds = new Set(
-    evidence.flatMap(({ target }) => (target?.taskId ? [target.taskId] : [])),
-  );
-  const agreed = taskIds.size === 1 && !evidence.some((candidate) => candidate.taskConflict);
-  return agreed ? [...taskIds][0] : null;
 };
 
 const toBlock = (run: Run, decisions: readonly SlotDecision[]): ProposedBlock => {
@@ -332,17 +340,21 @@ export const assembleProposal = (
         : "none"
       : null,
   ).map((slots) => {
+    const candidates = slots
+      .map((decision) => decision.candidate)
+      .filter((item): item is NonNullable<typeof item> => item !== null);
     const candidate =
-      slots
-        .map((decision) => decision.candidate)
-        .filter((item): item is NonNullable<typeof item> => item !== null)
-        .sort((a, b) => REASON_RANK[a.reason] - REASON_RANK[b.reason])[0] ?? null;
+      candidates.slice().sort((a, b) => REASON_RANK[a.reason] - REASON_RANK[b.reason])[0] ?? null;
+    // One click accepts the suggestion for the whole run: it may only name an agreed task.
+    const target = candidate?.target?.projectId
+      ? { projectId: candidate.target.projectId, taskId: agreedTask(candidates) }
+      : (candidate?.target ?? null);
     return {
       ...span(slots, slots),
       suggestion: candidate
         ? {
-            target: candidate.target,
-            ignore: candidate.target === null,
+            target,
+            ignore: target === null,
             reason: candidate.reason,
             detail: candidate.detail,
             confidence: candidate.confidence,
