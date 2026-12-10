@@ -52,6 +52,7 @@ Default highlights:
 | Pasteur IA (`aiPastorEnabled`) | No |
 | Pasteur IA custom verses (`aiPastorCustomVerses`) | `[]` |
 | RescueTime API key | Empty |
+| Time allocation (`timeAllocation*`) | `America/Toronto`, 7 recent days, 30 days of titles, no repository, AI off (see [time-allocation.md](time-allocation.md#settings)) |
 | Automatic backup | Enabled, 24 hours, destination folder empty until chosen |
 | Relationship draws | Enabled |
 
@@ -973,6 +974,11 @@ local CLI scripts such as `scripts/rescuetime-goals-score.ts`, run with
 `RescueTimeGoalsService` (the same code the Weekly Review page calls) against a
 throwaway in-memory repository, so its output matches the app's scoring; the key
 is never logged.
+
+The [time allocation screen](time-allocation.md#data-from-rescuetime) additionally reads
+`perspective=interval` data (window titles) with the same key and transport. Its optional
+AI pass, off by default, sends redacted titles of unattributed time; see
+[time-allocation.md](time-allocation.md#ai-residue-opt-in).
 
 ## Privacy implications
 

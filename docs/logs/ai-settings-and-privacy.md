@@ -1,3 +1,4 @@
+- 2026-12-10: Time allocation adds device-local `timeAllocation*` settings, a RescueTime interval read (window titles) with the existing key, and an opt-in, redacted AI pass over unattributed time. See [time-allocation.md](../time-allocation.md).
 - 2026-12-09: Corrected the health sources privacy contract: health-derived steps, total calories and sleep score can reach the AI provider when AI is enabled (Settings copy updated to say so).
 - 2026-12-09: Added the health sources connection privacy contract (what reaches Oura / Google, where client secrets and tokens live, what Settings reads back, and that disconnect deletes that source's records).
 - 2026-11-03: Documented device-local AI endpoint and work-task coach scope, and removed the obsolete sync debug gate.

@@ -1,3 +1,5 @@
+- 2026-12-10: Migration 51 `create_time_allocation` adds the device-local `time_entries` and `time_allocation_rules` tables and five `timeAllocation*` settings keys. See [time-allocation.md](../time-allocation.md).
+
 - 2026-12-09: Migration 50 `create_health_sources` adds the device-local `health_daily_records` and `health_connections` tables and the `healthMergePreferences` settings key; the migration catalog gains rows 49 and 50. See [health-sources.md](../health-sources.md).
 
 - 2026-11-03: Conflict records and HLC-ordered resolutions travel in their owning domain (format 3, migration 49); capture can be uninstalled without deleting user data or sync history, and re-enabling verifies edits made while it was off.

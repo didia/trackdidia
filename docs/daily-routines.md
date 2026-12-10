@@ -237,6 +237,9 @@ See [GTD](gtd.md) for how the four source counts are computed.
 
 ## History (`/historique`)
 
+Both Today and History offer **Remplir ma journée** for the day shown, which opens
+[time allocation](time-allocation.md) for that date.
+
 History lists up to 120 saved entries. The user can:
 
 - select an existing day;
