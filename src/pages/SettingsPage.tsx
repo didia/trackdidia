@@ -14,6 +14,7 @@ import { DesktopShellSection } from "../components/settings/DesktopShellSection"
 import { HealthSourcesSection } from "../components/settings/HealthSourcesSection";
 import { LlmBridgeSection } from "../components/settings/LlmBridgeSection";
 import { SyncJoinSection } from "../components/settings/SyncJoinSection";
+import { TimeAllocationSection } from "../components/settings/TimeAllocationSection";
 import { MultiDeviceSyncSection } from "../components/settings/MultiDeviceSyncSection";
 import { StorageOverviewSection } from "../components/settings/StorageOverviewSection";
 import { useSectionSave } from "../components/settings/useSectionSave";
@@ -1196,6 +1197,8 @@ export const SettingsPage = () => {
       </SectionCard>
 
       <HealthSourcesSection />
+
+      <TimeAllocationSection />
 
       <SectionCard
         title={t("backup.title")}

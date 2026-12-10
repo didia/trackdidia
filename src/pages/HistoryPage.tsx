@@ -22,6 +22,7 @@ import { MetricGrid } from "../components/MetricGrid";
 import { PrincipleChecklist } from "../components/PrincipleChecklist";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
+import { FillDayLink } from "../components/time-allocation/FillDayLink";
 import { formatDateLong, formatDateShort, getTodayDate } from "../lib/date";
 import { withHealthSuggestions } from "../lib/storage/health-days";
 
@@ -152,7 +153,11 @@ export const HistoryPage = () => {
         </div>
       </SectionCard>
 
-      <SectionCard title={formatDateLong(selectedEntry.date)} subtitle={t("editor.subtitle")}>
+      <SectionCard
+        title={formatDateLong(selectedEntry.date)}
+        subtitle={t("editor.subtitle")}
+        aside={<FillDayLink date={selectedEntry.date} />}
+      >
         <EntrySummaryStrip entry={selectedEntry} />
 
         <div className="journal-grid">

@@ -70,3 +70,15 @@ describe("HistoryPage", () => {
     expect(screen.getByLabelText(/date à ouvrir/i)).toHaveValue("2026-03-29");
   });
 });
+
+describe("HistoryPage time allocation", () => {
+  it("offers to fill the selected day", async () => {
+    const repository = new MemoryRepository();
+    await renderWithApp(<HistoryPage />, { repository, route: "/historique?date=2026-03-29" });
+
+    expect(await screen.findByRole("link", { name: "Remplir ma journée" })).toHaveAttribute(
+      "href",
+      "/temps?date=2026-03-29&run=1",
+    );
+  });
+});

@@ -2129,3 +2129,164 @@ button.tag-chip:active:not(:disabled) {
 .sync-stale {
   margin-top: 8px;
 }
+
+/* Time allocation ("Remplir ma journée") */
+.allocation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.allocation-day {
+  display: grid;
+  gap: 22px;
+}
+
+.allocation-day h3 {
+  margin: 0 0 8px;
+}
+
+.allocation-day__actions {
+  margin: 18px 0 8px;
+}
+
+.allocation-review {
+  padding: 16px;
+  border-radius: 20px;
+  border: 2px solid rgba(164, 79, 45, 0.35);
+  background: rgba(234, 211, 191, 0.28);
+}
+
+.allocation-review > p {
+  margin-top: 0;
+}
+
+.allocation-lines,
+.allocation-totals,
+.allocation-screen ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.allocation-line {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.66);
+}
+
+.allocation-line--high {
+  border-left: 4px solid var(--success);
+}
+
+.allocation-line--medium {
+  border-left: 4px solid var(--accent);
+}
+
+.allocation-line--low {
+  border-left: 4px dashed var(--muted);
+}
+
+.allocation-line__head,
+.allocation-entry,
+.allocation-totals li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.allocation-line__target {
+  font-weight: 700;
+}
+
+.allocation-line__why {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.allocation-confidence {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.allocation-confidence--high {
+  color: var(--success);
+}
+
+.allocation-screen,
+.allocation-evidence {
+  min-width: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.allocation-screen__label {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.allocation-screen ul {
+  gap: 4px;
+}
+
+.allocation-screen__time {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.allocation-evidence dt {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.allocation-evidence dd {
+  margin: 0 0 8px;
+}
+
+.allocation-evidence ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.allocation-correct {
+  display: grid;
+  gap: 8px;
+}
+
+.allocation-correct__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+
+.allocation-correct__row select,
+.allocation-correct__row input:not([type="checkbox"]) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.allocation-correct__field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.allocation-batch {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
