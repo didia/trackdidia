@@ -51,6 +51,20 @@ describe("signals", () => {
     }
   });
 
+  it("treats anything not marked as a channel as possibly naming people", () => {
+    const isPrivate = (activity: string, title: string) =>
+      signals(activity, title).isPrivateConversation;
+    expect(isPrivate("Slack", "atlas-dev (Channel) - Example Co - Slack")).toBe(false);
+    expect(isPrivate("Slack", "Slack | #atlas-dev | Example Co")).toBe(false);
+    expect(isPrivate("Slack", "Slack | Sam | Example Co")).toBe(true);
+    expect(isPrivate("Microsoft Teams", "Teams and Channels | General | Microsoft Teams")).toBe(
+      false,
+    );
+    expect(isPrivate("Microsoft Teams", "Atlas rollout | Microsoft Teams")).toBe(true);
+    expect(isPrivate("WhatsApp", "Sam")).toBe(true);
+    expect(isPrivate("linear.app", "ATL-1")).toBe(false);
+  });
+
   it("keeps generic apps out of what history learns from", () => {
     expect(historyKeys(signals("Claude"))).toEqual([]);
     expect(historyKeys(signals("Slack", "atlas-dev (Channel) - Example Co - Slack"))).toEqual([
@@ -65,6 +79,9 @@ describe("signals", () => {
       return leisureLabel(value, extractSignals(value));
     };
     expect(label("youtube.com", "Video")).toBe("youtube.com");
+    expect(label("amazon.com", "General Shopping")).toBe("amazon.com");
+    expect(label("console.aws.amazon.com", "General Software Development")).toBeNull();
+    expect(label("developers.facebook.com", "General Software Development")).toBeNull();
     expect(label("desjardins.com", "Uncategorized")).toBe("desjardins.com");
     expect(label("some-site.example", "General News & Opinion")).toBe("General News & Opinion");
     expect(label("zoom.us", "Video Conferencing")).toBeNull();

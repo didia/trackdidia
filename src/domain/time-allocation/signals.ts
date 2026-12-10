@@ -11,6 +11,11 @@ export interface RowSignals {
   /** Slack channel or Teams conversation. */
   channel: string | null;
   isDirectMessage: boolean;
+  /**
+   * The title may name people: a direct message, a conversation not marked as a channel, or a
+   * personal messaging app. Such titles never leave the machine.
+   */
+  isPrivateConversation: boolean;
   repo: string | null;
   repoSlug: string | null;
   file: string | null;
@@ -31,6 +36,23 @@ const CODE_FILE =
   /^[\w.@+-]+\.(?:ts|tsx|js|jsx|mjs|cjs|rs|py|go|rb|java|kt|swift|c|h|cpp|cs|php|sql|css|scss|html|vue|svelte|json|toml|yaml|yml|md|sh|tf|proto)$/i;
 const TITLE_SEPARATOR = /\s+(?:—|–|-|\||·)\s+/;
 const NO_DETAILS = /^(?:no details|n\/a|-)?$/i;
+
+const MESSAGING_APPS = new Set([
+  "messages",
+  "whatsapp",
+  "signal",
+  "telegram",
+  "discord",
+  "messenger",
+]);
+const MESSAGING_DOMAINS = new Set([
+  "web.whatsapp.com",
+  "messenger.com",
+  "web.telegram.org",
+  "discord.com",
+  "messages.google.com",
+]);
+const MARKED_CHANNEL = /\((?:channel|canal)\)|(?:^|\|\s*)#|^teams and channels\b/i;
 
 const clean = (value: string): string =>
   value
@@ -146,12 +168,19 @@ export const extractSignals = (row: ActivityRow): RowSignals => {
     (app !== null && (GENERIC_TOOLS.test(app) || (isEditor && !repo))) ||
     (domain !== null && GENERIC_TOOL_DOMAINS.has(domain));
 
+  const isPrivateConversation =
+    conversation.isDirectMessage ||
+    ((isSlack || isTeams) && title !== null && !MARKED_CHANNEL.test(title)) ||
+    (app !== null && MESSAGING_APPS.has(app)) ||
+    (domain !== null && MESSAGING_DOMAINS.has(domain));
+
   return {
     app,
     domain,
     title,
     channel: conversation.channel,
     isDirectMessage: conversation.isDirectMessage,
+    isPrivateConversation,
     repo,
     repoSlug: github?.slug ?? null,
     file: editor.file,

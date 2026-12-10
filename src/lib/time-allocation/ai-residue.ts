@@ -46,13 +46,13 @@ export const buildResiduePayload = (
     screen: item.onScreen.map((screen) => ({
       app: screen.app,
       domain: screen.domain,
-      // A direct message names a person in its title and its conversation: neither is sent.
-      title: screen.isDirectMessage
-        ? "[message direct]"
+      // A private conversation names people in its title and its name: neither is sent.
+      title: screen.isPrivateConversation
+        ? "[conversation privée]"
         : screen.title
           ? redactText(screen.title)
           : null,
-      channel: screen.isDirectMessage || !screen.channel ? null : redactText(screen.channel),
+      channel: screen.isPrivateConversation || !screen.channel ? null : redactText(screen.channel),
       repo: screen.repo,
       file: screen.file,
       seconds: screen.seconds,

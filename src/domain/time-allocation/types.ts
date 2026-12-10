@@ -181,6 +181,8 @@ export interface ScreenItem {
   title: string | null;
   channel: string | null;
   isDirectMessage: boolean;
+  /** The title may name people; it is never sent to the AI provider. */
+  isPrivateConversation: boolean;
   repo: string | null;
   file: string | null;
   seconds: number;

@@ -120,6 +120,7 @@ const describeSlots = (decisions: readonly SlotDecision[]) => {
         title: found.title,
         channel: found.channel,
         isDirectMessage: found.isDirectMessage,
+        isPrivateConversation: found.isPrivateConversation,
         repo: found.repoSlug ?? found.repo,
         file: found.file,
         seconds: 0,

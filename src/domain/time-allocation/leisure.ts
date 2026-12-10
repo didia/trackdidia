@@ -49,6 +49,9 @@ const LEISURE_DOMAINS = [
   "paypal.com",
 ];
 
+/** Work consoles that live under a leisure domain (AWS, developer and business portals). */
+const WORK_SUBDOMAIN = /(?:^|\.)aws\.amazon\.com$|^(?:developers?|business|partners)\./;
+
 const LEISURE_APPS = new Set(["netflix", "spotify", "music", "tv", "steam", "apple tv"]);
 
 export const matchesDomain = (domain: string, pattern: string): boolean =>
@@ -57,7 +60,7 @@ export const matchesDomain = (domain: string, pattern: string): boolean =>
 /** Null for work; otherwise a short label saying what made it leisure. */
 export const leisureLabel = (row: ActivityRow, signals: RowSignals): string | null => {
   if (signals.meeting) return null;
-  if (signals.domain) {
+  if (signals.domain && !WORK_SUBDOMAIN.test(signals.domain)) {
     const match = LEISURE_DOMAINS.find((domain) => matchesDomain(signals.domain as string, domain));
     if (match) return match;
   }

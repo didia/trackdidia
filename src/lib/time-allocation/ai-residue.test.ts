@@ -17,10 +17,13 @@ const proposal = buildDayProposal(
   dayInput({
     today: "2026-11-12",
     rows: [
-      ...rows("09:00", 2, "Slack", "Sam Example (DM) - Example Co - Slack"),
+      ...rows("09:00", 1, "Slack", "Sam Example (DM) - Example Co - Slack"),
+      // Unmarked conversations and messaging apps may name people too.
+      ...rows("09:05", 1, "Slack", "Slack | Robin Sample | Example Co"),
+      ...rows("10:00", 1, "WhatsApp", "Jordan Placeholder"),
       ...rows(
-        "10:00",
-        2,
+        "10:05",
+        1,
         "docs.google.com",
         "Invoice 12345678 for sam@example.test https://docs.google.com/d/1AbCdEf123456789xyz/edit?usp=sharing",
       ),
@@ -76,8 +79,10 @@ describe("AI residue", () => {
     const result = await askAiResidue(allowed, proposal, PROJECTS, chat);
 
     const payload = chat.mock.calls[0][0].messages[1].content as string;
-    expect(payload).toContain("[message direct]");
-    expect(payload).not.toMatch(/Sam Example|sam@example|12345678|usp=sharing|1AbCdEf/i);
+    expect(payload).toContain("[conversation privée]");
+    expect(payload).not.toMatch(
+      /Sam Example|Robin|Jordan|sam@example|12345678|usp=sharing|1AbCdEf/i,
+    );
     expect(payload).toContain("[email]");
 
     expect(Object.keys(result)).toEqual(proposal.review[0].slotStarts);

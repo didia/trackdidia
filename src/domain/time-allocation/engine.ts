@@ -234,6 +234,7 @@ const resolveCommit = (context: Context, commit: GitCommit): Candidate | null =>
     title: null,
     channel: null,
     isDirectMessage: false,
+    isPrivateConversation: false,
     repo: commit.repo.toLowerCase(),
     repoSlug: commit.slug?.toLowerCase() ?? null,
     file: null,
