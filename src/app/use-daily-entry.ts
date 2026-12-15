@@ -8,12 +8,15 @@ import {
   prefillMorningIntentionFromYesterday,
 } from "../domain/daily-entry";
 import type { AiProposal, DailyEntry, DailyPomodoroStats, DailyTaskStats } from "../domain/types";
+import { copyHealthSuggestions } from "../domain/health-suggestions";
 import { getTodayDate } from "../lib/date";
 import { addDays } from "../lib/date";
+import { withHealthSuggestions } from "../lib/storage/health-days";
 import { useAppContext } from "./app-context";
 import { subscribeGtdExternalChange } from "./gtd-external-change";
 import { useLatestValueSaver } from "./use-latest-value-saver";
 import { useLatestRequest } from "./use-latest-request";
+import { useOnHealthRevision } from "./use-on-health-revision";
 
 export type DailyEntrySaveInput = DailyEntry | ((current: DailyEntry) => DailyEntry);
 
@@ -88,13 +91,18 @@ export const useDailyEntry = (date: string) => {
           setPomodoroStats(nextPomodoroStats);
 
           // `getDailyEntry` already returns suggested metrics; only a day with no row needs the
-          // stats applied to its synthesized empty entry.
-          const decorated =
-            existing ??
-            applyDailyPomodoroStats(
-              applyDailyTaskStats(createEmptyDailyEntry(date), stats),
-              nextPomodoroStats,
-            );
+          // stats and health suggestions applied to its synthesized empty entry.
+          let decorated = existing;
+          if (!decorated) {
+            const [synthesized] = await withHealthSuggestions(repository, [
+              applyDailyPomodoroStats(
+                applyDailyTaskStats(createEmptyDailyEntry(date), stats),
+                nextPomodoroStats,
+              ),
+            ]);
+            if (!signal.isLatest()) return;
+            decorated = synthesized as DailyEntry;
+          }
           // Carry-forward is today-only so historical catch-up (e.g. Finaliser hier) cannot
           // silently persist a synthesized intention the user never saw.
           const nextEntry = isToday
@@ -102,7 +110,9 @@ export const useDailyEntry = (date: string) => {
             : decorated;
           const keepLocal = saver.version(date) !== loadVersion || saver.isDirty(date);
           if (!keepLocal) saver.hydrate(date, nextEntry);
-          publishEntry(keepLocal ? (saver.get(date) ?? nextEntry) : nextEntry);
+          const local = keepLocal ? saver.get(date) : undefined;
+          // An unsaved edit stays as typed but still takes the freshly read health suggestions.
+          publishEntry(local ? copyHealthSuggestions(local, nextEntry) : nextEntry);
         } finally {
           if (signal.isLatest()) setLoading(false);
         }
@@ -122,6 +132,9 @@ export const useDailyEntry = (date: string) => {
     () => subscribeGtdExternalChange(() => void load({ preserveVisibleState: true })),
     [load],
   );
+
+  // A health sync stored new data: re-read the suggestions in place.
+  useOnHealthRevision(() => void load({ preserveVisibleState: true }));
 
   const save = useCallback(
     async (input: DailyEntrySaveInput) => {

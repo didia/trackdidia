@@ -13,6 +13,12 @@ import { createSerialQueue } from "../serial-queue";
  */
 const WATCHDOG_TIMEOUT_MS = 15_000;
 
+/**
+ * Ceiling for a read that only queues to stay out of open transactions: it may legitimately sit
+ * behind a long import or backup, but a reentrant call must still surface eventually.
+ */
+const READ_WATCHDOG_TIMEOUT_MS = 5 * 60_000;
+
 export class DbSerialQueue {
   private readonly queue = createSerialQueue({
     watchdogTimeoutMs: WATCHDOG_TIMEOUT_MS,
@@ -26,6 +32,16 @@ export class DbSerialQueue {
 
   run<T>(operation: () => Promise<T>): Promise<T> {
     return this.queue.run(operation);
+  }
+
+  /** Same FIFO slot as `run`, with the longer deadline above. For reads. */
+  runBehindWriters<T>(operation: () => Promise<T>): Promise<T> {
+    return this.queue.run(operation, {
+      watchdogTimeoutMs: READ_WATCHDOG_TIMEOUT_MS,
+      watchdogMessage:
+        `DbSerialQueue: read did not start within ${READ_WATCHDOG_TIMEOUT_MS / 60_000} min — ` +
+        "a write is stuck, or the queue is deadlocked by a reentrant call.",
+    });
   }
 
   idle(): Promise<void> {

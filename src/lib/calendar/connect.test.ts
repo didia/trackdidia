@@ -58,7 +58,7 @@ const prepareOAuth = () => {
   invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
     if (command === "oauth_loopback_start") {
       state = String(args?.expectedState);
-      return { port: 5555, redirectUri: "http://127.0.0.1:5555/oauth/callback" };
+      return { sessionId: 1, port: 5555, redirectUri: "http://127.0.0.1:5555/oauth/callback" };
     }
     return { code: "code", state };
   });
@@ -125,7 +125,7 @@ describe("connectCalendarSyncAccount", () => {
     invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
       if (command === "oauth_loopback_start") {
         capturedState = String(args?.expectedState ?? "");
-        return { port: 5555, redirectUri: "http://127.0.0.1:5555/oauth/callback" };
+        return { sessionId: 1, port: 5555, redirectUri: "http://127.0.0.1:5555/oauth/callback" };
       }
       if (command === "oauth_loopback_wait") {
         return { code: "auth-code", state: capturedState };
@@ -173,7 +173,7 @@ describe("connectCalendarSyncAccount", () => {
     invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
       if (command === "oauth_loopback_start") {
         capturedState = String(args?.expectedState ?? "");
-        return { port: 5555, redirectUri: "http://127.0.0.1:5555/oauth/callback" };
+        return { sessionId: 1, port: 5555, redirectUri: "http://127.0.0.1:5555/oauth/callback" };
       }
       if (command === "oauth_loopback_wait") {
         return { code: "auth-code", state: capturedState };
@@ -349,9 +349,18 @@ describe("connectCalendarSyncAccount", () => {
     "maps callback error %s without leaking provider codes",
     async (error) => {
       prepareOAuth();
-      invokeMock
-        .mockResolvedValueOnce({ port: 5555, redirectUri: "http://127.0.0.1:5555/oauth/callback" })
-        .mockResolvedValueOnce({ error });
+      let capturedState = "";
+      invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+        if (command === "oauth_loopback_start") {
+          capturedState = String(args?.expectedState ?? "");
+          return {
+            sessionId: 1,
+            port: 5555,
+            redirectUri: "http://127.0.0.1:5555/oauth/callback",
+          };
+        }
+        return { error, state: capturedState };
+      });
       expect(
         await connectCalendarSyncAccount(asRepository(new FakeCalendarRepository()), {
           clientId: "client",

@@ -25,6 +25,18 @@ import type {
   CalendarSyncSettings,
 } from "../../domain/calendar-sync";
 import type {
+  HealthConnection,
+  HealthDailyRecord,
+  HealthMergePreferences,
+  HealthSource,
+} from "../../domain/health";
+import type {
+  TimeAllocationRule,
+  TimeAllocationRuleInput,
+  TimeEntry,
+  TimeEntryDraft,
+} from "../../domain/time-allocation/types";
+import type {
   AiMemory,
   AiMemoryFilters,
   AiMessage,
@@ -161,8 +173,9 @@ export interface AppRepository {
   initialize(): Promise<void>;
   /**
    * Daily entry reads (`getDailyEntry`, `listDailyEntries*`) all return entries decorated once with
-   * suggested GTD/Pomodoro metrics derived from persisted data. They never write or reconcile, so
-   * callers must not re-apply `applyDailyTaskStats`/`applyDailyPomodoroStats` to them.
+   * suggested GTD/Pomodoro/health metrics derived from persisted data. They never write or
+   * reconcile, so callers must not re-apply `applyDailyTaskStats`/`applyDailyPomodoroStats` to
+   * them.
    */
   getDailyEntry(date: string): Promise<DailyEntry | null>;
   saveDailyEntry(entry: DailyEntry): Promise<void>;
@@ -594,6 +607,54 @@ export interface AppRepository {
     reason: CalendarSyncDetachReason,
   ): Promise<void>;
   clearCalendarSyncLinks(): Promise<void>;
+
+  // --- Health sources (Oura, Google Health): device-local, never synced ---------------------
+
+  /** Rows with `from <= date <= to` (inclusive `YYYY-MM-DD`), ordered by date then source. */
+  listHealthDailyRecords(range: {
+    from: string;
+    to: string;
+    source?: HealthSource;
+  }): Promise<HealthDailyRecord[]>;
+  /**
+   * Idempotent upsert keyed by `(source, date)`. A stored row with a newer `fetchedAt` is kept;
+   * otherwise it is replaced. All records are validated first: an unknown source, invalid date or
+   * invalid `fetchedAt` rejects the whole batch (nothing is written).
+   */
+  upsertHealthDailyRecords(records: readonly HealthDailyRecord[]): Promise<void>;
+  /** Removes every record of a source (used on disconnect). Other sources are untouched. */
+  deleteHealthDailyRecords(source: HealthSource): Promise<void>;
+  /** The saved connection, or the default (never connected) one. */
+  getHealthConnection(source: HealthSource): Promise<HealthConnection>;
+  /** One entry per source in `HEALTH_SOURCES` order. */
+  listHealthConnections(): Promise<HealthConnection[]>;
+  saveHealthConnection(connection: HealthConnection): Promise<HealthConnection>;
+  /** Always complete and normalized (`normalizeHealthMergePreferences`). Stored in settings. */
+  getHealthMergePreferences(): Promise<HealthMergePreferences>;
+  saveHealthMergePreferences(preferences: HealthMergePreferences): Promise<HealthMergePreferences>;
+
+  // --- Time allocation ("Remplir ma journée"): device-local, never synced -------------------
+
+  /** Confirmed entries with `from <= date <= to` (inclusive `YYYY-MM-DD`), ordered by start. */
+  listTimeEntries(range: { from: string; to: string }): Promise<TimeEntry[]>;
+  /**
+   * Stores confirmed entries as ONE batch (one `batchId`), all or nothing. Rejects with
+   * `time_entry_overlap` when an entry overlaps a stored one or another of the batch; stored
+   * entries are never changed. Rejects an invalid date, range or a work entry without target.
+   */
+  confirmTimeEntries(drafts: readonly TimeEntryDraft[]): Promise<TimeEntry[]>;
+  deleteTimeEntry(id: string): Promise<void>;
+  /** Undo of one confirmation. Resolves with the number of entries removed. */
+  deleteTimeEntryBatch(batchId: string): Promise<number>;
+  /** Nulls the evidence (window titles) of entries dated strictly before `beforeDate`. */
+  purgeTimeEntryEvidence(beforeDate: string): Promise<number>;
+  listTimeAllocationRules(): Promise<TimeAllocationRule[]>;
+  /**
+   * Inserts or updates a rule. Without an `id`, a rule with the same field and pattern
+   * (case-insensitive) is replaced. Rejects an empty pattern or an assignment without target.
+   */
+  saveTimeAllocationRule(input: TimeAllocationRuleInput): Promise<TimeAllocationRule>;
+  deleteTimeAllocationRule(id: string): Promise<void>;
 
   // --- Multi-device sync (foundation: identity and status only) -------------------------
 

@@ -24,16 +24,20 @@ Chronological documentation activity is recorded in domain logs under
 | [gtd.md](gtd.md) | Buckets, contexts, projects, task lifecycle events, Google Tasks import, daily counts |
 | [recurrences-and-pomodoro.md](recurrences-and-pomodoro.md) | Recurrence templates/generation/previews and Pomodoro sessions/segments/notifications |
 | [ai-settings-and-privacy.md](ai-settings-and-privacy.md) | Local/AI coaching, OpenRouter request data, relationship draws, debug and settings |
+| [time-allocation.md](time-allocation.md) | "Remplir ma journée": RescueTime interval import, the allocation engine, preview and corrections, rules, confirmation and undo, evaluation, git commit reader, opt-in AI pass, privacy |
 | [calendar-sync.md](calendar-sync.md) | Disabled-by-default one-way TrackDidia → Google Calendar sync (promotion capture, reconciler, Settings card) |
 | [llm-bridge.md](llm-bridge.md) | Disabled-by-default local MCP endpoint (`127.0.0.1`, bearer token) that lets an LLM client list projects/contexts and add tasks to the Inbox or a project; Rust transport, TypeScript tools, Settings card, stdio adapter |
 | [finance.md](finance.md) | Household finance domain: schema, import/dedupe/transfer detection, the classification pipeline (rules/memory/seeds/AI), the zero-based envelope budget model, net worth/cash flow/reports/recurring-bill detection/daily balance snapshots, proactive runout/cash-flow forecasting and alerts with a rate-limited desktop notification, optional AI merchant categorization (`finance_categorization`), repository contract, and the accounts/import/transactions/budget/reports/review/rules screens behind `financeEnabled` (all 8 phases shipped) |
+| [health-sources.md](health-sources.md) | Oura Ring and Google Health daily records, per-metric source precedence and merge engine (defaults, disagreement thresholds), connection state, sync, the Settings connection/precedence/preview UI, daily-metric suggestions, device-local storage and privacy |
 | [multi-device-sync.md](multi-device-sync.md) | Opt-in desktop folder sync: profiles, setup, automatic and manual synchronization, conflict handling, safety and limits; links to the engine, bundle format and folder transport |
 
 ## Source map
 
 | Concern | Primary source |
 |---|---|
+| Health sources (types, merge engine, suggestions, stores) | `src/domain/health.ts`, `src/domain/health-suggestions.ts`, `src/lib/storage/health-days.ts`, `src/lib/storage/health-sqlite-store.ts`, `src/lib/storage/health-memory-store.ts` |
 | Routes | `src/App.tsx` |
+| Time allocation (engine, services, screen, git reader) | `src/domain/time-allocation/`, `src/lib/time-allocation/`, `src/pages/TimeAllocationPage.tsx`, `src-tauri/src/git_log.rs` |
 | Global startup and settings | `src/app/app-context.tsx` |
 | Domain models | `src/domain/types.ts` |
 | Daily formulas | `src/domain/daily-entry.ts` |

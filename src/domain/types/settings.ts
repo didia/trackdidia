@@ -1,3 +1,4 @@
+import type { HealthMergePreferences } from "../health";
 import type { AiPayloadScope, AiSurface, CatalogVerse } from "./ai";
 
 export interface AppSettings {
@@ -86,4 +87,19 @@ export interface AppSettings {
   syncGtdFolderDir: string;
   /** How this laptop is named to its peers. */
   syncDeviceName: string;
+  /**
+   * Per-metric source precedence for Oura / Google Health data. Always complete after
+   * `normalizeAppSettings`. Device-local like all health data; see docs/health-sources.md.
+   */
+  healthMergePreferences: HealthMergePreferences;
+  /** IANA zone of the RescueTime account: its timestamps are local wall time. */
+  timeAllocationTimeZone: string;
+  /** Days up to this age are "recent": uncertain time is left to the user to check. */
+  timeAllocationRecentDays: number;
+  /** How long window titles are kept with a confirmed entry. 0: never stored. */
+  timeAllocationEvidenceRetentionDays: number;
+  /** Absolute paths of local git repositories whose commits help attribute time. */
+  timeAllocationGitRepos: string[];
+  /** Opt-in: allows sending redacted window titles of unattributed time to the AI provider. */
+  timeAllocationAiEnabled: boolean;
 }

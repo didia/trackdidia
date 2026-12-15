@@ -3,18 +3,14 @@
  * listener, refresh token in the OS vault, access token in memory. See "Loopback collision" and the
  * Settings card section in `specs/done/calendar-sync.md`.
  */
-import { invoke } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import type { AppRepository } from "../storage/repository";
 import { isTauriRuntime } from "../storage/factory";
 import { nowIso } from "../gtd/shared";
 import { createTauriHttpClient } from "../provider-http";
 import {
-  createPkceChallenge,
-  generateOAuthState,
-  generatePkceVerifier,
-  validateOAuthState,
-} from "../oauth/pkce";
+  LoopbackAuthorizationError,
+  runLoopbackAuthorization,
+} from "../oauth/loopback-authorization";
 import { acquireOAuthLoopbackLease } from "../oauth-loopback-guard";
 import { GoogleCalendarApiClient } from "./google-calendar-api";
 import {
@@ -70,43 +66,31 @@ export const connectCalendarSyncAccount = async (
 
       let tokens: CalendarSyncOAuthTokens;
       try {
-        const oauthState = generateOAuthState();
-        const verifier = generatePkceVerifier();
-        const challenge = await createPkceChallenge(verifier);
-        const loopback = await invoke<{ port: number; redirectUri: string }>(
-          "oauth_loopback_start",
-          {
-            expectedState: oauthState,
-          },
-        );
-        const authUrl = buildCalendarSyncAuthorizationUrl({
-          clientId,
-          redirectUri: loopback.redirectUri,
-          state: oauthState,
-          codeChallenge: challenge,
+        // The calendar flow already holds the loopback lease through the whole commit, so it is
+        // handed to the helper instead of being acquired again.
+        const authorization = await runLoopbackAuthorization({
+          owner: "calendar_sync",
+          lease: loopbackLease.lease,
+          buildAuthorizeUrl: ({ redirectUri, state, codeChallenge }) =>
+            buildCalendarSyncAuthorizationUrl({
+              clientId,
+              redirectUri,
+              state,
+              codeChallenge: codeChallenge ?? "",
+            }),
         });
-        await openUrl(authUrl);
-        const callback = await invoke<{ code?: string; state?: string; error?: string }>(
-          "oauth_loopback_wait",
-          { timeoutMs: 180_000 },
-        );
-        if (callback.error) {
-          return {
-            ok: false,
-            error: callback.error === "access_denied" ? "access_denied" : "connect_failed",
-          };
-        }
-        if (!validateOAuthState(oauthState, callback.state) || !callback.code) {
-          return { ok: false, error: "oauth_state_mismatch" };
-        }
-
         tokens = await exchangeCalendarSyncAuthorizationCode(createTauriHttpClient(), {
           clientId,
-          code: callback.code,
-          redirectUri: loopback.redirectUri,
-          codeVerifier: verifier,
+          code: authorization.code,
+          redirectUri: authorization.redirectUri,
+          codeVerifier: authorization.codeVerifier ?? "",
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof LoopbackAuthorizationError) {
+          if (error.code === "access_denied" || error.code === "oauth_state_mismatch") {
+            return { ok: false, error: error.code };
+          }
+        }
         return { ok: false, error: "connect_failed" };
       }
       if (!tokens.refreshToken) {

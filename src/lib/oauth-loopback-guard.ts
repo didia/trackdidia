@@ -5,10 +5,11 @@
  * connect started while one is pending would otherwise cancel it. This in-memory flag is the
  * TypeScript-side mutex: the first flow holds the lease until it releases it (success,
  * failure or timeout), and a second is rejected up front with a clear reason rather than
- * silently losing its callback. See "Loopback collision" in `specs/done/calendar-sync.md`.
+ * silently losing its callback. Health-source authorizations (`src/lib/oauth/loopback-authorization.ts`)
+ * share the same lease. See "Loopback collision" in `specs/done/calendar-sync.md`.
  */
 
-export type OAuthLoopbackOwner = "calendar_sync";
+export type OAuthLoopbackOwner = "calendar_sync" | "oura" | "google_health";
 
 export interface OAuthLoopbackLease {
   release: () => void;

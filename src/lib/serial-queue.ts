@@ -7,7 +7,8 @@ export interface SerialQueueOptions {
 export const createSerialQueue = (options: SerialQueueOptions = {}) => {
   let tail: Promise<void> = Promise.resolve();
 
-  const run = <T>(work: () => Promise<T>): Promise<T> => {
+  /** `watchdog` overrides the queue's own deadline and message for this call only. */
+  const run = <T>(work: () => Promise<T>, watchdog: SerialQueueOptions = options): Promise<T> => {
     let started = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const execute = () => {
@@ -20,19 +21,19 @@ export const createSerialQueue = (options: SerialQueueOptions = {}) => {
       () => undefined,
       () => undefined,
     );
-    if (options.watchdogTimeoutMs === undefined) return result;
-    const watchdog = new Promise<never>((_resolve, reject) => {
+    if (watchdog.watchdogTimeoutMs === undefined) return result;
+    const deadline = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
         if (!started)
           reject(
             new Error(
-              options.watchdogMessage ??
+              watchdog.watchdogMessage ??
                 "SerialQueue: operation did not start before the watchdog deadline",
             ),
           );
-      }, options.watchdogTimeoutMs);
+      }, watchdog.watchdogTimeoutMs);
     });
-    return Promise.race([result, watchdog]);
+    return Promise.race([result, deadline]);
   };
 
   const idle = async (): Promise<void> => {

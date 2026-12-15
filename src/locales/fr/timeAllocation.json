@@ -1,0 +1,175 @@
+{
+  "fillDay": "Remplir ma journée",
+  "fillPeriod": "Remplir la période",
+  "hero": {
+    "eyebrow": "Mon temps",
+    "title": "Remplir ma journée",
+    "copy": "Propose à quoi ton temps RescueTime a servi. Rien n'est enregistré avant « Confirmer »."
+  },
+  "controls": {
+    "title": "Choisir quoi remplir",
+    "subtitle": "Une journée, ou une période de 31 jours au plus.",
+    "date": "Journée",
+    "from": "Du",
+    "to": "Au",
+    "invalidPeriod": "La date de fin doit suivre la date de début.",
+    "periodCapped": "Seuls les {{count}} premiers jours de la période seront traités.",
+    "timeZone": "Les heures sont affichées dans le fuseau du compte RescueTime : {{zone}}.",
+    "missingKey": "Aucune clé API RescueTime n'est configurée.",
+    "openSettings": "Ouvrir les paramètres",
+    "browserPreview": "Aperçu navigateur : rien n'est conservé après fermeture, les commits git ne sont pas lus et RescueTime peut refuser la requête."
+  },
+  "errors": {
+    "missingKey": "Aucune clé API RescueTime n'est configurée.",
+    "auth": "RescueTime a refusé la clé API. Vérifie-la dans les paramètres.",
+    "http": "RescueTime a répondu par une erreur ({{status}}). Réessaie plus tard.",
+    "timeout": "RescueTime n'a pas répondu à temps.",
+    "invalid_response": "La réponse de RescueTime est illisible.",
+    "network": "Impossible de joindre RescueTime. Vérifie ta connexion.",
+    "unknown": "La journée n'a pas pu être préparée.",
+    "overlap": "Une entrée confirmée occupe déjà une partie de ces plages. L'aperçu a été actualisé.",
+    "confirm": "La confirmation a échoué. Rien n'a été enregistré.",
+    "save": "L'enregistrement a échoué.",
+    "ai": "La suggestion IA a échoué."
+  },
+  "day": {
+    "loading": "Lecture de RescueTime…",
+    "waiting": "En attente…",
+    "retry": "Réessayer",
+    "modeRecent": "Journée récente : en cas de doute, la plage reste à vérifier.",
+    "modePast": "Journée ancienne : attribution au mieux, vérifie les confiances faibles.",
+    "empty": "RescueTime n'a aucune activité pour cette journée.",
+    "failedRepos": "Dépôts git illisibles, proposition faite sans leurs commits : {{repos}}.",
+    "imported": "Importé",
+    "assigned": "Proposé",
+    "toCheck": "À vérifier",
+    "ignored": "Ignoré",
+    "confirmed": "Déjà confirmé",
+    "idle": "Quasi inactif",
+    "confirm": "Confirmer ({{count}} bloc(s), {{duration}})",
+    "confirmIgnores": "Confirmer les plages ignorées",
+    "confirming": "Enregistrement…",
+    "confirmAll": "Confirmer toute la période",
+    "saved": "{{count}} entrée(s) créée(s).",
+    "nothingToConfirm": "Rien de nouveau à confirmer.",
+    "resetCorrections": "Annuler mes corrections",
+    "askAi": "Demander à l'IA pour le reste",
+    "askingAi": "Consultation de l'IA…",
+    "aiNothing": "L'IA n'a rien proposé de plus.",
+    "aiDone": "Suggestions de l'IA ajoutées : vérifie-les avant de confirmer.",
+    "aiNotice": "Envoie au fournisseur IA les plages à vérifier : titres de fenêtres expurgés, sites, dépôts et noms de projets."
+  },
+  "totals": {
+    "title": "Total par projet",
+    "empty": "Aucun temps attribué.",
+    "tracked": "{{duration}} mesurées"
+  },
+  "review": {
+    "title": "À vérifier",
+    "subtitle": "Temps non attribué. Choisis un projet, ignore, ou laisse tel quel : rien ne sera écrit.",
+    "empty": "Rien à vérifier.",
+    "onScreen": "À l'écran",
+    "suggestion": "Suggestion : {{target}}",
+    "suggestIgnore": "Suggestion : ignorer",
+    "noSuggestion": "Aucune suggestion.",
+    "accept": "Accepter la suggestion"
+  },
+  "blocks": {
+    "title": "Blocs proposés",
+    "empty": "Aucun bloc proposé.",
+    "evidence": "Preuves",
+    "apps": "Applications",
+    "domains": "Sites",
+    "titles": "Titres de fenêtres",
+    "channels": "Conversations",
+    "repos": "Dépôts",
+    "files": "Fichiers",
+    "commits": "Commits",
+    "directMessage": "message direct",
+    "noTitle": "sans titre"
+  },
+  "reason": {
+    "manual": "Ta correction",
+    "rule": "Règle",
+    "history": "Historique",
+    "pomodoro": "Pomodoro",
+    "commit": "Commit git",
+    "heuristic": "Indice",
+    "neighbour": "Plages voisines",
+    "ai": "IA"
+  },
+  "confidence": {
+    "high": "confiance élevée",
+    "medium": "confiance moyenne",
+    "low": "confiance faible"
+  },
+  "ignored": {
+    "title": "Plages ignorées ({{duration}})",
+    "leisure": "Loisir ou personnel (non enregistré)",
+    "history": "Habituellement ignoré (non enregistré)",
+    "rule": "Règle : ignorer (sera enregistré)",
+    "manual": "Ignoré par toi (sera enregistré)"
+  },
+  "correct": {
+    "target": "Projet ou tâche pour {{time}}",
+    "choose": "Attribuer à…",
+    "projects": "Projets",
+    "tasks": "Tâches",
+    "ignore": "Ignorer",
+    "ignoreAlways": "Toujours ignorer",
+    "always": "Toujours appliquer cette règle",
+    "matcher": "Quand",
+    "pattern": "Valeur à reconnaître",
+    "applyRule": "Appliquer la règle",
+    "field": {
+      "app": "application",
+      "domain": "site",
+      "title": "le titre contient",
+      "channel": "conversation",
+      "repo": "dépôt",
+      "file": "fichier"
+    }
+  },
+  "target": {
+    "unknownProject": "Projet supprimé",
+    "unknownTask": "Tâche supprimée",
+    "ignored": "Ignoré"
+  },
+  "entries": {
+    "title": "Entrées confirmées",
+    "titleFor": "Entrées confirmées — {{date}}",
+    "empty": "Aucune entrée confirmée.",
+    "loading": "Chargement des entrées…",
+    "delete": "Supprimer",
+    "deleteLabel": "Supprimer l'entrée de {{time}}",
+    "undo": "Annuler cette confirmation ({{count}})"
+  },
+  "rules": {
+    "title": "Règles",
+    "subtitle": "Créées depuis tes corrections. Elles passent avant tout le reste.",
+    "empty": "Aucune règle.",
+    "assign": "→ {{target}}",
+    "ignore": "→ ignorer",
+    "disable": "Désactiver",
+    "enable": "Activer",
+    "disabled": "désactivée",
+    "delete": "Supprimer"
+  },
+  "evaluation": {
+    "title": "Évaluer le moteur",
+    "subtitle": "Rejoue le moteur sur tes dernières journées confirmées, sans lui montrer leurs entrées. Objectif : {{target}} % d'accord.",
+    "run": "Évaluer le moteur",
+    "running": "Évaluation…",
+    "none": "Aucune journée confirmée à comparer.",
+    "result": "Accord : {{percent}} % sur {{count}} journée(s).",
+    "met": "Objectif atteint.",
+    "unmet": "Sous l'objectif : ajoute des règles pour les cas récurrents.",
+    "day": "{{date}} : {{agree}} plages sur {{total}}",
+    "failed": "Journées non évaluées : {{dates}}."
+  },
+  "duration": {
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h",
+    "hoursMinutes": "{{hours}} h {{minutes}}"
+  }
+}

@@ -1338,6 +1338,97 @@ export const migrations: Migration[] = [
       ],
     },
   },
+  {
+    id: 50,
+    name: "create_health_sources",
+    // Health sources (Oura, Google Health). Preserve-first: two new tables, no existing data
+    // touched. `health_daily_records` holds one normalized row per (source, local date) with
+    // nullable metrics and no raw provider payload; `health_connections` holds per-source
+    // connection state and never a token. Both are device-local (never synced).
+    sql: `
+      CREATE TABLE IF NOT EXISTS health_daily_records (
+        source TEXT NOT NULL CHECK (source IN ('oura', 'google_health')),
+        date TEXT NOT NULL,
+        sleep_minutes REAL,
+        sleep_start TEXT,
+        sleep_end TEXT,
+        sleep_deep_min REAL,
+        sleep_rem_min REAL,
+        sleep_light_min REAL,
+        sleep_awake_min REAL,
+        sleep_efficiency REAL,
+        sleep_score REAL,
+        readiness_score REAL,
+        hrv_ms REAL,
+        resting_heart_rate REAL,
+        steps REAL,
+        active_calories REAL,
+        total_calories REAL,
+        source_updated_at TEXT,
+        fetched_at TEXT NOT NULL,
+        PRIMARY KEY (source, date)
+      );
+      CREATE INDEX IF NOT EXISTS idx_health_daily_records_date
+        ON health_daily_records (date);
+
+      CREATE TABLE IF NOT EXISTS health_connections (
+        source TEXT PRIMARY KEY CHECK (source IN ('oura', 'google_health')),
+        enabled INTEGER NOT NULL DEFAULT 0,
+        connected INTEGER NOT NULL DEFAULT 0,
+        account_label TEXT NOT NULL DEFAULT '',
+        connected_at TEXT,
+        last_sync_at TEXT,
+        last_sync_status TEXT NOT NULL DEFAULT 'never'
+          CHECK (last_sync_status IN ('never', 'ok', 'error')),
+        last_error TEXT,
+        needs_reconnect INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
+  {
+    id: 51,
+    name: "create_time_allocation",
+    // "Remplir ma journée". Preserve-first: two new tables, no existing data touched.
+    // `time_entries` holds only entries the user confirmed (proposals are never persisted);
+    // `time_allocation_rules` holds the "always apply" rules. Both are device-local (never synced).
+    // `evidence_json` carries window titles and is nulled after the retention period.
+    sql: `
+      CREATE TABLE IF NOT EXISTS time_entries (
+        id TEXT PRIMARY KEY,
+        date TEXT NOT NULL,
+        start_at TEXT NOT NULL,
+        end_at TEXT NOT NULL,
+        project_id TEXT,
+        task_id TEXT,
+        kind TEXT NOT NULL CHECK (kind IN ('work', 'ignored')),
+        reason TEXT NOT NULL,
+        reason_detail TEXT NOT NULL DEFAULT '',
+        confidence TEXT NOT NULL CHECK (confidence IN ('high', 'medium', 'low')),
+        signals_json TEXT NOT NULL DEFAULT '{}',
+        evidence_json TEXT,
+        batch_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (start_at < end_at)
+      );
+      CREATE INDEX IF NOT EXISTS idx_time_entries_date ON time_entries (date);
+      CREATE INDEX IF NOT EXISTS idx_time_entries_start ON time_entries (start_at);
+      CREATE INDEX IF NOT EXISTS idx_time_entries_batch ON time_entries (batch_id);
+
+      CREATE TABLE IF NOT EXISTS time_allocation_rules (
+        id TEXT PRIMARY KEY,
+        field TEXT NOT NULL CHECK (field IN ('app', 'domain', 'title', 'channel', 'repo', 'file')),
+        pattern TEXT NOT NULL,
+        action TEXT NOT NULL CHECK (action IN ('assign', 'ignore')),
+        project_id TEXT,
+        task_id TEXT,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Retains all repeatable SQL while skipping only guarded statements already applied. */

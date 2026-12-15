@@ -124,8 +124,10 @@ The Rust host registers:
 - the custom `resolve_storage_paths` command;
 - the custom `ensure_backup_dir` and `prune_backups` commands, and the `sync_*` folder commands
   (`sync_folder.rs`, not called by the app yet);
-- the custom `provider_http_request`, `oauth_loopback_start`, and `oauth_loopback_wait`
-  commands (Google Calendar OAuth and provider HTTP, including OpenRouter and RescueTime, from the Rust host);
+- the custom `provider_http_request`, `oauth_loopback_start`, `oauth_loopback_wait`, and
+  `oauth_loopback_cancel` commands (the latter two take the session id returned by start) (Google Calendar OAuth and provider HTTP, including OpenRouter and RescueTime, from the Rust host).
+  `oauth_loopback_start` optionally takes a fixed port and a `localhost` redirect host for providers
+  that need an exact registered redirect URI; see [calendar-sync.md](calendar-sync.md#oauth-vault-and-scopes);
 - the custom `db_connect`, `db_execute`, and `db_select` commands (`src-tauri/src/db.rs`),
   a hand-rolled single-connection sqlx pool that replaces `tauri-plugin-sql`.
 

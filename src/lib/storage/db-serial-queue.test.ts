@@ -88,6 +88,27 @@ describe("DbSerialQueue", () => {
     }
   });
 
+  it("lets a read wait out a healthy slow write, with a longer deadlock ceiling", async () => {
+    vi.useFakeTimers();
+    try {
+      const queue = new DbSerialQueue();
+      const write = queue.run(() => new Promise<void>((resolve) => setTimeout(resolve, 60_000)));
+      const read = queue.runBehindWriters(async () => "rows");
+      await vi.advanceTimersByTimeAsync(60_000);
+      await write;
+      await expect(read).resolves.toBe("rows");
+
+      void queue.run(() => new Promise<void>(() => {}));
+      const stuck = expect(queue.runBehindWriters(async () => "never")).rejects.toThrow(
+        /read did not start within 5 min/,
+      );
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      await stuck;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("queues an independently-enqueued operation behind one already in flight, without throwing", async () => {
     // This is ordinary concurrency, not reentrancy: two unrelated callers enqueue work,
     // and the second happens to land while the first is still running. Both must queue

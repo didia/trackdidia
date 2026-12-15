@@ -135,3 +135,44 @@ it("keeps multi-device sync off, personal and unnamed by default and repairs sto
     SYNC_DEVICE_NAME_MAX_LENGTH,
   );
 });
+
+describe("time allocation settings", () => {
+  it("defaults to Toronto, 7 recent days, 30 days of titles, no repository and no AI", () => {
+    expect(defaultAppSettings()).toMatchObject({
+      timeAllocationTimeZone: "America/Toronto",
+      timeAllocationRecentDays: 7,
+      timeAllocationEvidenceRetentionDays: 30,
+      timeAllocationGitRepos: [],
+      timeAllocationAiEnabled: false,
+    });
+  });
+
+  it("keeps valid values and replaces invalid ones", () => {
+    expect(
+      normalizeAppSettings({
+        timeAllocationTimeZone: "Europe/Paris",
+        timeAllocationRecentDays: 0,
+        timeAllocationEvidenceRetentionDays: 0,
+        timeAllocationGitRepos: [" /work/repo ", "/work/repo", ""],
+      }),
+    ).toMatchObject({
+      timeAllocationTimeZone: "Europe/Paris",
+      timeAllocationRecentDays: 0,
+      timeAllocationEvidenceRetentionDays: 0,
+      timeAllocationGitRepos: ["/work/repo"],
+    });
+    expect(
+      normalizeAppSettings({
+        timeAllocationTimeZone: "Nowhere/City",
+        timeAllocationRecentDays: -1,
+        timeAllocationEvidenceRetentionDays: 1.5,
+        timeAllocationAiEnabled: "yes" as unknown as boolean,
+      }),
+    ).toMatchObject({
+      timeAllocationTimeZone: "America/Toronto",
+      timeAllocationRecentDays: 7,
+      timeAllocationEvidenceRetentionDays: 30,
+      timeAllocationAiEnabled: false,
+    });
+  });
+});

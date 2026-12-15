@@ -26,6 +26,7 @@ import { ScheduledPage } from "./pages/ScheduledPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SomedayMaybePage } from "./pages/SomedayMaybePage";
 import { SyncPage } from "./pages/SyncPage";
+import { TimeAllocationPage } from "./pages/TimeAllocationPage";
 import { MidWeekReviewPage } from "./pages/MidWeekReviewPage";
 import { TodayPage } from "./pages/TodayPage";
 import { WaitingForPage } from "./pages/WaitingForPage";
@@ -77,6 +78,7 @@ export const AppRoutes = () => {
         <Route path="next-actions" element={<NextActionsPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="pomodoro" element={<PomodoroPage />} />
+        <Route path="temps" element={<TimeAllocationPage />} />
         <Route path="recurrences" element={<RecurrencesPage />} />
         <Route path="references" element={<ReferencesPage />} />
         <Route path="scheduled" element={<ScheduledPage />} />

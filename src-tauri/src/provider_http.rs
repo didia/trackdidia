@@ -16,6 +16,8 @@ const ALLOWED_HOSTS: &[&str] = &[
     "openrouter.ai",
     "api.openrouter.ai",
     "www.rescuetime.com",
+    "api.ouraring.com",
+    "health.googleapis.com",
 ];
 
 #[derive(Deserialize)]
@@ -33,6 +35,8 @@ pub struct ProviderHttpRequest {
 pub struct ProviderHttpResponse {
     pub status: u16,
     pub body: String,
+    /// Integer seconds from a `Retry-After` response header, when present and numeric.
+    pub retry_after_seconds: Option<u64>,
 }
 
 fn sanitize_error_message(message: String) -> String {
@@ -116,6 +120,11 @@ pub async fn provider_http_request(request: ProviderHttpRequest) -> Result<Provi
         .map_err(|error| sanitize_error_message(format!("HTTP request failed: {error}")))?;
 
     let status = response.status().as_u16();
+    let retry_after_seconds = response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().parse::<u64>().ok());
     let mut stream = response.bytes_stream();
     let mut body = Vec::new();
     while let Some(chunk) = stream.next().await {
@@ -129,12 +138,16 @@ pub async fn provider_http_request(request: ProviderHttpRequest) -> Result<Provi
 
     let body = String::from_utf8(body).map_err(|_| "HTTP response is not valid UTF-8".to_string())?;
 
-    Ok(ProviderHttpResponse { status, body })
+    Ok(ProviderHttpResponse {
+        status,
+        body,
+        retry_after_seconds,
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::validate_request_url;
+    use super::{validate_request_url, ALLOWED_HOSTS};
 
     #[test]
     fn rescuetime_is_allowlisted_only_on_https() {
@@ -142,5 +155,47 @@ mod tests {
         assert!(validate_request_url("http://www.rescuetime.com/anapi/data").is_err());
         assert!(validate_request_url("https://rescuetime.com/anapi/data").is_err());
         assert!(validate_request_url("https://www.rescuetime.com.evil.example/anapi/data").is_err());
+    }
+
+    #[test]
+    fn oura_api_is_allowlisted_only_on_https() {
+        assert!(validate_request_url("https://api.ouraring.com/v2/usercollection/sleep").is_ok());
+        assert!(validate_request_url("https://api.ouraring.com/oauth/token").is_ok());
+        assert!(validate_request_url("http://api.ouraring.com/oauth/token").is_err());
+        assert!(validate_request_url("https://api.ouraring.com.evil.example/oauth/token").is_err());
+    }
+
+    #[test]
+    fn google_health_hosts_are_allowlisted_only_on_https() {
+        assert!(validate_request_url("https://health.googleapis.com/v4/users/me/identity").is_ok());
+        assert!(validate_request_url(
+            "https://health.googleapis.com/v4/users/me/dataTypes/sleep/dataPoints:reconcile?pageSize=25"
+        )
+        .is_ok());
+        assert!(validate_request_url("https://oauth2.googleapis.com/token").is_ok());
+        assert!(validate_request_url("https://oauth2.googleapis.com/revoke").is_ok());
+        assert!(validate_request_url("https://accounts.google.com/o/oauth2/v2/auth").is_ok());
+        assert!(validate_request_url("http://health.googleapis.com/v4/users/me/identity").is_err());
+        assert!(validate_request_url("https://googleapis.com/v4/users/me/identity").is_err());
+        assert!(validate_request_url("https://fitness.googleapis.com/v4/users/me/identity").is_err());
+        assert!(
+            validate_request_url("https://health.googleapis.com.evil.example/v4/users/me/identity")
+                .is_err()
+        );
+        assert!(
+            validate_request_url("https://evil.example/health.googleapis.com/v4/users/me/identity")
+                .is_err()
+        );
+        assert!(validate_request_url("https://health.googleapis.com@evil.example/v4").is_err());
+    }
+
+    #[test]
+    fn allowlist_holds_exact_hostnames_only() {
+        assert!(ALLOWED_HOSTS.contains(&"health.googleapis.com"));
+        for host in ALLOWED_HOSTS {
+            assert!(!host.is_empty());
+            assert!(!host.contains('*') && !host.contains('/') && !host.contains(':'));
+            assert_eq!(*host, host.to_ascii_lowercase());
+        }
     }
 }
