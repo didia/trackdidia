@@ -109,7 +109,7 @@ export class MidWeekSteeringService {
         if (cached) {
           const result = await cachedResult(repository, cached);
           if (result) {
-            return { ...result, source: "cache" };
+            return result;
           }
         }
       } else {
@@ -121,7 +121,7 @@ export class MidWeekSteeringService {
         if (skipped?.status === "skipped") {
           const result = await cachedResult(repository, skipped);
           if (result) {
-            return { ...result, source: "cache" };
+            return result;
           }
         }
       }

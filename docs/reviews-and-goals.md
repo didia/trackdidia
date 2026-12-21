@@ -446,6 +446,12 @@ previous month via `?month=`. The Monthly screen initially selects that previous
 month on the first Saturday; otherwise it selects the current month. A
 `?month=YYYY-MM` query opens that month on load.
 
+The month field (here and in the annual-goals evaluation month) is `MonthInput`
+(`src/components/MonthInput.tsx`): the macOS web view that hosts the desktop app does not
+support `<input type="month">` and shows a plain text box, so a half-typed value is never
+reported (only a complete `YYYY-MM` with month 01-12 is), it falls back to the last good month
+on blur, and previous/next buttons step one month.
+
 Reading those notes together with daily and weekly journals lives on
 [`/journal`](daily-routines.md#journal). `/mois` remains the editor.
 

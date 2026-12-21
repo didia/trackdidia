@@ -921,6 +921,18 @@ textarea {
   }
 }
 
+.month-input__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.month-input__step {
+  min-width: 44px;
+  padding-inline: 12px;
+}
+
 .quick-add {
   display: grid;
   gap: 8px;

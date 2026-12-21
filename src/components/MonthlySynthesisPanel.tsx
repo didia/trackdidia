@@ -12,6 +12,8 @@ interface MonthlySynthesisPanelProps {
   onRequestCoach: () => void;
   onRegenerate: () => void;
   decisions: ProposalDecisions;
+  /** Annual goal titles by id, so goal evaluations are readable. */
+  goalTitles?: Readonly<Record<string, string>>;
 }
 
 export const MonthlySynthesisPanel = ({
@@ -22,6 +24,7 @@ export const MonthlySynthesisPanel = ({
   onRequestCoach,
   onRegenerate,
   decisions,
+  goalTitles,
 }: MonthlySynthesisPanelProps) => {
   const { t } = useTranslation("coach");
   const { t: tCommon } = useTranslation("common");
@@ -66,7 +69,12 @@ export const MonthlySynthesisPanel = ({
 
       {notice ? <small className="coach-card__warning">{notice}</small> : null}
 
-      <ProposalList surface="monthly" proposals={result?.proposals ?? []} decisions={decisions} />
+      <ProposalList
+        surface="monthly"
+        proposals={result?.proposals ?? []}
+        decisions={decisions}
+        previewContext={{ goalTitles }}
+      />
 
       <div className="section-actions coach-pulse__actions">
         <button

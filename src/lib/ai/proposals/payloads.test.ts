@@ -94,7 +94,7 @@ it("preserves canonical GTD task titles in weekly previews", () => {
       }),
       "weekly",
     ),
-  ).toBe("Read — schedule — Today");
+  ).toBe("Read — Planifier — Today");
 });
 
 it("normalizes optional legacy memory metadata before exposing typed fields", () => {

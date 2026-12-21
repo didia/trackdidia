@@ -26,6 +26,7 @@ import type {
   MonthlyReviewSummary,
   MonthlySynthesisResult,
 } from "../domain/types";
+import { MonthInput } from "../components/MonthInput";
 import { MonthlySynthesisPanel } from "../components/MonthlySynthesisPanel";
 import type { PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
@@ -143,6 +144,12 @@ export const MonthlyReviewPage = () => {
   } = useReviewSynthesis<MonthlySynthesisResult, MonthlySynthesisRunOptions>(
     summary?.monthKey ?? null,
     runSynthesisRequest,
+  );
+
+  const goalTitles = useMemo(
+    () =>
+      Object.fromEntries(goalSnapshots.map((snapshot) => [snapshot.goal.id, snapshot.goal.title])),
+    [goalSnapshots],
   );
 
   const loadMonth = useCallback(
@@ -295,15 +302,15 @@ export const MonthlyReviewPage = () => {
 
       <SectionCard title={t("monthly.picker.title")} subtitle={t("monthly.picker.subtitle")}>
         <div className="history-toolbar">
-          <label className="stacked-field">
-            <span>{t("monthly.picker.monthLabel")}</span>
-            <input
-              aria-label={t("monthly.picker.monthLabel")}
-              type="month"
-              value={selectedMonthKey}
-              onChange={(event) => setSelectedMonthKey(event.target.value)}
-            />
-          </label>
+          <MonthInput
+            label={t("monthly.picker.monthLabel")}
+            value={selectedMonthKey}
+            onChange={setSelectedMonthKey}
+            onStep={(monthKey) => {
+              setSelectedMonthKey(monthKey);
+              void loadMonth(monthKey);
+            }}
+          />
           <div className="form-actions">
             <button
               className="button"
@@ -378,6 +385,7 @@ export const MonthlyReviewPage = () => {
 
       <SectionCard title={t("monthly.coach.title")} subtitle={t("monthly.coach.subtitle")}>
         <MonthlySynthesisPanel
+          goalTitles={goalTitles}
           result={synthesisResult}
           loading={synthesisLoading}
           notice={synthesisNotice}

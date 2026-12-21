@@ -32,7 +32,13 @@
     "taskFallback": "Tâche",
     "goalFallback": "objectif",
     "defaultObjectiveTitle": "Objectif",
-    "weeklyObjectivePreview": "Objectif hebdomadaire"
+    "weeklyObjectivePreview": "Objectif hebdomadaire",
+    "actions": {
+      "schedule": "Planifier",
+      "defer": "Reporter",
+      "delegate": "Déléguer",
+      "drop": "Abandonner"
+    }
   },
   "pulse": {
     "preparing": "Préparation du coach...",

@@ -298,6 +298,12 @@ effects, so they cannot replace a manual note or mark an unwritten snapshot save
 Today, Evening, Weekly, and Monthly screens share `useProposalDecisions`
 (`src/app/use-proposal-decisions.ts`) and render suggestions through `ProposalList`
 (`src/components/ProposalList.tsx`, per-surface label map plus `proposalPreviewText`).
+Previews are written for reading: a section draft shows the ritual section's title, a goal
+evaluation shows the goal's title (`previewContext.goalTitles`, with "objectif" when it is
+unknown) and a GTD action shows its French verb (Planifier, Reporter, Déléguer, Abandonner);
+internal ids and enum values are never shown. A saved coach message keeps its real source
+(`sourceFromStatus`): only a stored model answer is labelled "IA en cache", a stored local
+or fallback message stays "Guide local" / "Fallback local".
 The hook exposes `accept`, `dismiss`, and `isApplying(id)`: a ref-backed in-flight set
 rejects repeat clicks synchronously (before the next render) and keeps both buttons
 disabled for the whole accept or dismiss; it also ignores proposals not in the current

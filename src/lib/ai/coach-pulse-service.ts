@@ -1,4 +1,4 @@
-import { runStructuredSurface } from "./structured-generation";
+import { runStructuredSurface, sourceFromStatus } from "./structured-generation";
 import type { Finding } from "../../domain/insights/types";
 import type {
   AiDeltaClass,
@@ -193,7 +193,8 @@ const cachedResult = async (
       message,
       pulse,
       proposals,
-      source: "cache",
+      // A saved local or fallback message is still local: only a saved model answer is "en cache".
+      source: sourceFromStatus(message.status, { cached: true }),
     };
   } catch {
     return null;

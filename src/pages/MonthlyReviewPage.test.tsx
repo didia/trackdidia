@@ -174,6 +174,23 @@ describe("MonthlyReviewPage", () => {
     expect(await screen.findByDisplayValue("Note mensuelle via lien")).toBeInTheDocument();
   });
 
+  it("loads the neighbouring month at once from the previous and next buttons", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    let review = createEmptyMonthlyReview("2026-04");
+    review = updateMonthlyReviewNote(review, "bilan", "Note d'avril");
+    await repository.saveMonthlyReview(review);
+
+    const user = userEvent.setup();
+    await renderWithApp(<MonthlyReviewPage />, { repository, route: "/mois?month=2026-03" });
+    expect(await screen.findByLabelText(/mois à relire/i)).toHaveValue("2026-03");
+
+    await user.click(screen.getByRole("button", { name: "Mois suivant" }));
+
+    expect(await screen.findByDisplayValue("Note d'avril")).toBeInTheDocument();
+    expect(screen.getByLabelText(/mois à relire/i)).toHaveValue("2026-04");
+  });
+
   it("accepts a goal evaluation proposal from the monthly coach", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
@@ -206,10 +223,10 @@ describe("MonthlyReviewPage", () => {
     await user.click(screen.getByRole("button", { name: /charger le mois/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/\[goal-monthly\]/i)).toBeInTheDocument();
+      expect(screen.getByText(/discipline : \d+\/100/i)).toBeInTheDocument();
     });
 
-    const proposalText = screen.getByText(/\[goal-monthly\]/i);
+    const proposalText = screen.getByText(/discipline : \d+\/100/i);
     const proposal = proposalText.closest("article");
     expect(proposal).not.toBeNull();
     await user.click(within(proposal!).getByRole("button", { name: /accepter/i }));
@@ -253,12 +270,12 @@ describe("MonthlyReviewPage", () => {
     await user.click(screen.getByRole("button", { name: /charger le mois/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/\[goal-monthly\]/i)).toBeInTheDocument();
+      expect(screen.getByText(/discipline : \d+\/100/i)).toBeInTheDocument();
     });
 
     await repository.deleteAnnualGoal("goal-monthly");
 
-    const proposalText = screen.getByText(/\[goal-monthly\]/i);
+    const proposalText = screen.getByText(/discipline : \d+\/100/i);
     const proposal = proposalText.closest("article");
     expect(proposal).not.toBeNull();
     await user.click(within(proposal!).getByRole("button", { name: /accepter/i }));

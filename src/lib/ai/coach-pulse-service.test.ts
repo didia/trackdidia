@@ -42,6 +42,26 @@ describe("CoachPulseService", () => {
     expect(provider.generateStructured).not.toHaveBeenCalled();
   });
 
+  it("keeps a saved local message local instead of calling it cached", async () => {
+    const provider: AiProvider = { generateStructured: vi.fn() };
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const service = new CoachPulseService(provider);
+    const request = {
+      stance: "open" as const,
+      entry: createEmptyDailyEntry("2026-08-29"),
+      settings: defaultAppSettings(),
+      snapshotInputs: buildSnapshotInputs(),
+      trigger: "explicit" as const,
+    };
+
+    const first = await service.buildPulse(repository, request);
+    const stored = await service.resultFromMessage(repository, first.message);
+
+    expect(first.source).toBe("local");
+    expect(stored?.source).toBe("local");
+  });
+
   it("uses cache on identical input hash", async () => {
     const provider: AiProvider = {
       generateStructured: vi.fn(async () => ({

@@ -9,7 +9,7 @@ import type {
   WeeklyReview,
   WeeklyRitualSectionKey,
 } from "../../../domain/types";
-import { t } from "../../../i18n";
+import i18n, { t } from "../../../i18n";
 import { getTodayDate } from "../../date";
 import type { AppRepository } from "../../storage/repository";
 import { buildMemoryFromProposal } from "../memory/apply-proposal";
@@ -193,9 +193,26 @@ const acceptEffect = async (
   return { ...result, proposal: accepted.proposal, accepted: true, proposalDecided: true };
 };
 
+export interface ProposalPreviewContext {
+  /** Annual goal titles by id, so an evaluation names its goal instead of showing an internal id. */
+  goalTitles?: Readonly<Record<string, string>>;
+}
+
+const reviewSectionTitle = (sectionKey: string, surface?: "monthly" | "weekly"): string => {
+  const order = surface === "monthly" ? ["monthly", "weekly"] : ["weekly", "monthly"];
+  for (const kind of order) {
+    const key = `${kind}.ritual.${sectionKey}.title`;
+    if (i18n.exists(key, { ns: "reviews" })) {
+      return t(key, { ns: "reviews" });
+    }
+  }
+  return t("proposal.sectionFallback", { ns: "coach" });
+};
+
 export const proposalPreviewText = (
   proposal: AiProposal,
   surface?: "monthly" | "weekly",
+  context: ProposalPreviewContext = {},
 ): string => {
   const decoded = decodeProposal(proposal);
   switch (decoded.type) {
@@ -205,23 +222,27 @@ export const proposalPreviewText = (
     case "tomorrow_focus_draft":
       return decoded.payload.text;
     case "review_section_draft":
-      return `[${decoded.payload.sectionKey}] ${decoded.payload.text}`;
+      return `${reviewSectionTitle(decoded.payload.sectionKey, surface)} : ${decoded.payload.text}`;
     case "weekly_objective":
       return decoded.payload.title;
-    case "gtd_action":
+    case "gtd_action": {
+      const action = t(`proposal.actions.${decoded.payload.action}`, { ns: "coach" });
       return surface === "weekly"
-        ? `${decoded.payload.taskTitle ?? t("proposal.taskFallback", { ns: "coach" })} — ${decoded.payload.action} — ${decoded.payload.reason}`
-        : `${decoded.payload.action} — ${decoded.payload.reason}`;
+        ? `${decoded.payload.taskTitle ?? t("proposal.taskFallback", { ns: "coach" })} — ${action} — ${decoded.payload.reason}`
+        : `${action} — ${decoded.payload.reason}`;
+    }
     case "goal_evaluation": {
       const payload = decoded.payload;
       const score = payload.score ?? t("emDash", { ns: "common" });
+      const goal =
+        context.goalTitles?.[payload.goalId] ?? t("proposal.goalFallback", { ns: "coach" });
       return surface === "monthly"
-        ? `[${payload.goalId}] ${score}/100 — ${payload.notes}`
-        : `[${payload.goalId}] score ${score} — ${payload.notes}`;
+        ? `${goal} : ${score}/100 — ${payload.notes}`
+        : `${goal} : score ${score} — ${payload.notes}`;
     }
     case "commitment":
       return decoded.payload.statement;
     case "memory":
-      return `[${decoded.payload.kind}] ${decoded.payload.statement}`;
+      return decoded.payload.statement;
   }
 };

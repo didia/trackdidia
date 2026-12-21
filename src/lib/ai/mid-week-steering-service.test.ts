@@ -52,7 +52,8 @@ describe("MidWeekSteeringService", () => {
 
     expect(first.source).toBe("local");
     expect(first.message.status).toBe("skipped");
-    expect(second.source).toBe("cache");
+    // A saved local answer stays local: it is not a cached model answer.
+    expect(second.source).toBe("local");
     expect(second.message.id).toBe(first.message.id);
     expect(generateStructured).not.toHaveBeenCalled();
   });
