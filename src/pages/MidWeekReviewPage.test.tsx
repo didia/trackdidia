@@ -189,6 +189,17 @@ describe("MidWeekReviewPage", () => {
       expect(await within(region("À rattraper")).findByText("Pomodoris")).toBeInTheDocument();
     });
 
+    it("folds the signals without data into one line instead of a card each", async () => {
+      const repository = new MemoryRepository();
+      await repository.initialize();
+      await renderPage(repository, WEDNESDAY);
+
+      const unknown = await waitFor(() => region("Signaux sans données"));
+      const summary = await within(unknown).findByText(/sans assez de données$/);
+      expect(summary.closest("details")).not.toHaveAttribute("open");
+      expect(unknown.querySelectorAll(".midweek-signal")).toHaveLength(0);
+    });
+
     it("shows RescueTime failures without hiding other signals", async () => {
       const repository = new MemoryRepository();
       await repository.initialize();

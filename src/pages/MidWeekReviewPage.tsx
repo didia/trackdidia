@@ -666,7 +666,12 @@ export const MidWeekReviewPage = () => {
             {unknownSignals.length === 0 ? (
               <p className="empty-copy">{t("midWeek.unknown.empty")}</p>
             ) : (
-              <ul className="midweek-list">{unknownSignals.map(renderSignal)}</ul>
+              <details className="midweek-unknown">
+                <summary>{t("midWeek.unknown.summary", { count: unknownSignals.length })}</summary>
+                <p className="empty-copy">
+                  {unknownSignals.map((signal) => signal.label).join(" • ")}
+                </p>
+              </details>
             )}
           </SectionCard>
 
