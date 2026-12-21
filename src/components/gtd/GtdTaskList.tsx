@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useHiddenIds } from "../../app/use-hidden-ids";
 import { useToast } from "../../app/toast";
@@ -64,9 +65,20 @@ export const GtdTaskList = ({
   const toast = useToast();
   // Completed or removed tasks leave the list at once and are written after the undo window.
   const leaving = useHiddenIds();
+  const listRef = useRef<HTMLDivElement>(null);
+  // The row that had focus is gone: keep the keyboard where the person was working.
+  const focusNeighbour = (index: number) =>
+    requestAnimationFrame(() => {
+      const rows = listRef.current?.querySelectorAll<HTMLElement>(".task-card__toggle");
+      rows?.[Math.min(index, rows.length - 1)]?.focus();
+    });
   const leave = (taskId: string, kind: "completed" | "removed") => {
     const title = tasks.find((task) => task.id === taskId)?.title ?? "";
+    const index = tasks
+      .filter((task) => !leaving.isHidden(task.id))
+      .findIndex((task) => task.id === taskId);
     leaving.hide(taskId);
+    focusNeighbour(index);
     toast.undoable({
       message: kind === "completed" ? t("undo.completed", { title }) : t("undo.removed", { title }),
       commit: async () => {
@@ -81,7 +93,7 @@ export const GtdTaskList = ({
   const shown = tasks.filter((task) => !leaving.isHidden(task.id));
 
   return (
-    <div className="task-list">
+    <div className="task-list" ref={listRef}>
       {shown.map((task, index) => (
         <GtdTaskCard
           key={task.id}

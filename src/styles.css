@@ -197,6 +197,54 @@ a {
   text-align: center;
 }
 
+.nav__capture {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 12px;
+  border: 1px solid rgba(55, 42, 28, 0.55);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--muted);
+}
+
+.nav__capture kbd {
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.capture-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: start center;
+  padding: 16vh 16px 16px;
+  background: rgba(31, 26, 20, 0.35);
+}
+
+.capture-dialog {
+  display: grid;
+  gap: 12px;
+  width: min(560px, 100%);
+  padding: 22px;
+  border-radius: 20px;
+  background: #fffaf2;
+  box-shadow: var(--shadow);
+}
+
+.capture-dialog h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.capture-dialog > .button {
+  justify-self: end;
+}
+
 .nav__footer {
   position: sticky;
   bottom: -16px;

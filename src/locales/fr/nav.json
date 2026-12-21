@@ -28,5 +28,14 @@
     "life": "Vie"
   },
   "navLabel": "Navigation principale",
-  "countLabel": "{{label}}, {{count}} en attente"
+  "countLabel": "{{label}}, {{count}} en attente",
+  "capture": {
+    "button": "Capturer",
+    "title": "Capturer une idée",
+    "placeholder": "Quelle idée garder ?",
+    "add": "Ajouter à l'Inbox",
+    "added": "Ajouté à l'Inbox : {{title}}",
+    "hint": "Entrée ajoute, Échap ferme.",
+    "close": "Fermer"
+  }
 }

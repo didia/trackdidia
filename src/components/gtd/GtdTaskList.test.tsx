@@ -174,6 +174,18 @@ describe("GtdTaskList", () => {
       expect(screen.getAllByRole("button", { name: "Annuler" })).toHaveLength(5);
     });
 
+    it("moves keyboard focus to the next task when one leaves", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderHosted(buildWorkspace());
+
+      await user.click(screen.getAllByRole("button", { name: "Terminée" })[0]);
+      await act(async () => {
+        vi.advanceTimersByTime(50);
+      });
+
+      expect(document.activeElement).toBe(screen.getByText("Task b").closest("button"));
+    });
+
     it("writes pending changes when the app is hidden or closed", async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const workspace = buildWorkspace();
