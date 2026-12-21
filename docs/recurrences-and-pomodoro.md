@@ -99,6 +99,9 @@ Repositories persist `nextTask`, the lifecycle events from `buildLifecycleEvents
 nextTask)`, and the template patch (inside their existing writer queue). Pause, resume, and
 cancel share one private `setTemplateStatus` per repository.
 
+On the Récurrences screen, "Annuler" stops the whole series. It hides the card at once and
+offers "Annuler" for 6 seconds before the series is cancelled in the database.
+
 Drifted-field sync has one canonical behavior in both implementations:
 
 | Path | `title` / `notes` | `contextIds` / `projectId` | Destination / `scheduledFor` |

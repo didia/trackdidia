@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Completing or removing a task shows an Undo toast for 6 s; the write happens after the window | `docs/gtd.md`, `docs/conventions.md` | `src/app/toast.tsx`, `GtdTaskList.tsx`, `GtdTaskList.test.tsx` |
 | 2026-12-21 | Inbox, Waiting For, Someday, Next Actions and new-project capture fields add on Enter and keep the cursor in the field | `docs/conventions.md` | `QuickAddForm.tsx`, `BucketTaskListPage.tsx`, `NextActionsPage.tsx`, `ProjectsPage.tsx` |
 | 2026-12-21 | An open task card keeps its unsaved draft when the workspace reloads after another task changes; it resets only when its own content changed | `docs/gtd.md` | `GtdTaskCard.tsx`, `GtdTaskCard.test.tsx` |
 | 2026-10-23 | Relationship draws are deterministic: the activity is a seeded pick over the list (seed `<category>:<date>`, FNV-1a then mulberry32) and the task id is `task:relationship-draw:<category>:<date>`, so two personal laptops that draw the same day create the identical row; a day that already has a row for that category/date (any status) is marked processed without creating another. Earlier draws keep their random ids and merge through canonical identity. | [gtd.md](../gtd.md), [storage-and-backups.md](../storage-and-backups.md) | `src/lib/relationship-draws.ts`, `relationship-draws.test.ts`, `relationship-draw-generation.test.ts`, `relationship-draws.sync.test.ts` |

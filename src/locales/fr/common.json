@@ -75,6 +75,15 @@
     "detail": "Détail :"
   },
   "aiGenerationFailed": "L'IA n'a pas pu repondre.",
+  "undo": {
+    "action": "Annuler",
+    "completed": "Fait : {{title}}",
+    "removed": "Retiré : {{title}}",
+    "goalDeleted": "Objectif supprimé : {{title}}",
+    "objectiveDeleted": "Objectif permanent supprimé : {{title}}",
+    "seriesStopped": "Série arrêtée : {{title}}",
+    "failed": "Non enregistré : {{message}}"
+  },
   "errors": {
     "addFailed": "L'ajout a échoué. Réessaie."
   },

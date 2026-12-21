@@ -572,7 +572,10 @@ holds across cards: saving or deleting one goal reloads the list, but a card res
 draft only when its own goal actually changed (compared by content), so an unsaved edit on
 another card survives.
 
-Deleting a goal is a hard delete in the current local database. The goals list on
+Deleting a goal, like deleting a standing weekly objective, hides it at once and offers
+"Annuler" for 6 seconds; the hard delete in the local database happens when that window
+ends (or the app is hidden or closed), so an undone goal keeps its history.
+Deleting a goal is a hard delete in the current local database once written. The goals list on
 `/objectifs-annuels` defaults to showing only `active` goals, with a toggle to show
 every status.
 
