@@ -1378,6 +1378,8 @@ textarea {
   flex-wrap: nowrap;
   gap: 6px;
   opacity: 0;
+  /* Not clickable while invisible: a fast click must not land on a button that has not faded in. */
+  pointer-events: none;
   transition: opacity 120ms ease;
 }
 
@@ -1386,6 +1388,7 @@ textarea {
 .task-card__quick-actions:has([aria-expanded="true"]),
 .task-card:has(.task-card__toggle[aria-expanded="true"]) .task-card__quick-actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .task-card__quick-actions .button {
@@ -2063,6 +2066,7 @@ button.tag-chip:active:not(:disabled) {
 
   .task-card__summary > .task-card__quick-actions {
     opacity: 1;
+    pointer-events: auto;
     flex-basis: 100%;
     flex-wrap: wrap;
   }
