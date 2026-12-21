@@ -54,6 +54,13 @@ Page chrome uses shared primitives in `src/components/`: `PageHeader` (the
 row). They reuse the existing `hero` / `tag-row` / `tag-chip` classes, so
 `styles.css` is unchanged.
 
+Accessibility basics: each page has one `h1`, the page title rendered by `PageHeader`
+(the sidebar quote is a paragraph, not a heading); any button that is selected or not
+(`SegmentedToggle`, Oui/Non principle answers, context and weekday chips, Scheduled filters)
+carries `aria-pressed`, so the state is not colour only; every field has an accessible name
+(a wrapping `<label>` or `aria-label`, including row checkboxes and select-in-a-row);
+field borders and placeholders keep at least 3:1 and 4.5:1 contrast on the cream panels.
+
 Removals that cannot be reversed afterwards (completing or removing a task, stopping a
 recurrence series, deleting a goal or a standing objective) use `useToast().undoable`
 (`src/app/toast.tsx`, hosted by `AppShell`): the interface changes at once, a toast offers

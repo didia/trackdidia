@@ -11,7 +11,7 @@ export const PageHeader = ({ eyebrow, title, copy, actions }: PageHeaderProps) =
   <header className="hero">
     <div>
       <p className="eyebrow">{eyebrow}</p>
-      <h2>{title}</h2>
+      <h1>{title}</h1>
       {copy ? <p className="hero__copy">{copy}</p> : null}
     </div>
     {actions ? <div className="hero__actions">{actions}</div> : null}

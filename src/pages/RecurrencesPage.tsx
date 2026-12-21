@@ -270,6 +270,7 @@ const RecurringTemplateCard = ({
                   <button
                     key={value}
                     type="button"
+                    aria-pressed={draft.weeklyDays.includes(value)}
                     className={`tag-chip${draft.weeklyDays.includes(value) ? " tag-chip--active" : ""}`}
                     onClick={() =>
                       setDraft((current) => ({
@@ -364,6 +365,7 @@ const RecurringTemplateCard = ({
                 <button
                   key={context.id}
                   type="button"
+                  aria-pressed={draft.contextIds.includes(context.id)}
                   className={`tag-chip${draft.contextIds.includes(context.id) ? " tag-chip--active" : ""}`}
                   onClick={() =>
                     setDraft((current) => ({

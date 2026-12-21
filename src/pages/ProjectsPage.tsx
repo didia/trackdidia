@@ -201,14 +201,14 @@ export const ProjectsPage = () => {
       </SectionCard>
 
       <SectionCard title={t("projects.filters.title")} subtitle={t("projects.filters.subtitle")}>
-        <div className="stacked-field">
+        <label className="stacked-field">
           <span>{t("projects.filters.searchLabel")}</span>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("projects.filters.searchPlaceholder")}
           />
-        </div>
+        </label>
 
         <div className="stacked-field">
           <span>{t("projects.filters.statusLabel")}</span>
@@ -421,6 +421,7 @@ const GtdProjectCard = ({
               <button
                 key={context.id}
                 type="button"
+                aria-pressed={draft.contextIds.includes(context.id)}
                 className={`tag-chip${draft.contextIds.includes(context.id) ? " tag-chip--active" : ""}`}
                 onClick={() =>
                   setDraft((current) => ({

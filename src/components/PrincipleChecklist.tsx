@@ -33,6 +33,7 @@ export const PrincipleChecklist = ({ entry, keys, onChange }: PrincipleChecklist
             <div className="toggle-group" role="group" aria-label={label}>
               <button
                 type="button"
+                aria-pressed={value === true}
                 className={value === true ? "toggle toggle--active" : "toggle"}
                 onClick={() => onChange(definition.key, true)}
               >
@@ -40,6 +41,7 @@ export const PrincipleChecklist = ({ entry, keys, onChange }: PrincipleChecklist
               </button>
               <button
                 type="button"
+                aria-pressed={value === false}
                 className={
                   value === false ? "toggle toggle--active toggle--muted" : "toggle toggle--muted"
                 }

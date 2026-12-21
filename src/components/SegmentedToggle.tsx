@@ -19,6 +19,7 @@ export const SegmentedToggle = <T extends string>({
       <button
         key={option.value}
         type="button"
+        aria-pressed={value === option.value}
         className={`tag-chip${value === option.value ? " tag-chip--active" : ""}`}
         onClick={() => onChange(option.value)}
       >

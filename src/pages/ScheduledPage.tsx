@@ -128,6 +128,7 @@ export const ScheduledPage = () => {
             <div className="tag-row">
               <button
                 type="button"
+                aria-pressed={showPlanned}
                 className={`tag-chip${showPlanned ? " tag-chip--active" : ""}`}
                 onClick={() => setShowPlanned((current) => !current)}
               >
@@ -135,6 +136,7 @@ export const ScheduledPage = () => {
               </button>
               <button
                 type="button"
+                aria-pressed={showDeadlines}
                 className={`tag-chip${showDeadlines ? " tag-chip--active" : ""}`}
                 onClick={() => setShowDeadlines((current) => !current)}
               >
