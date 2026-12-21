@@ -42,6 +42,16 @@ dropdown until the assignment changes, labeled with its status (`En pause`,
 `Termine`, or `Retire`) so it is not mistaken for an active choice. The Recurrences
 project filter still lists every project.
 
+A task row is compact (about 57 px): a round check completes the task (accessible name
+"Terminée"), the title and its project, contexts, date, deadline and age pills share one line,
+and the secondary actions (Ouvrir, Source, Pomodoro, promote and move, Retirer) appear when
+the row is hovered, focused or open. The row names its bucket only on mixed lists
+(Scheduled, project views); the Inbox, Next Actions, Waiting For and Someday pages omit it
+(`showBucket`). The selection checkbox fades in on hover and when checked, and the bulk bar
+shows only a quiet "Tout sélectionner" until something is selected. Inbox, Waiting For,
+Someday and Next Actions put capture, context chips and the Next Actions deadline filter and
+sort in one toolbar above the list instead of one card each.
+
 Completing ("Terminée") or removing ("Retirer") a single task is undoable: the row leaves
 the list at once, a toast offers "Annuler" for 6 seconds, and the write happens when the
 window ends (or earlier when the app is hidden or closed). Nothing is written on Undo, so

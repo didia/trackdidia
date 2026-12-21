@@ -101,7 +101,7 @@ export const NextActionsPage = () => {
         copy={t("nextActions.hero.copy")}
       />
 
-      <SectionCard title={t("nextActions.add.title")} subtitle={t("nextActions.add.subtitle")}>
+      <div className="list-toolbar">
         <QuickAddForm
           value={title}
           onChange={setTitle}
@@ -112,52 +112,43 @@ export const NextActionsPage = () => {
             setTitle("");
           }}
         />
-      </SectionCard>
 
-      <SectionCard
-        title={t("nextActions.contextFilter.title")}
-        subtitle={t("nextActions.contextFilter.subtitle")}
-      >
-        <ContextFilterChips
-          contexts={contexts}
-          value={selectedContextId}
-          onChange={setSelectedContextId}
-          allLabel={t("nextActions.contextFilter.all")}
-        />
-      </SectionCard>
-
-      <SectionCard
-        title={t("nextActions.deadlines.title")}
-        subtitle={t("nextActions.deadlines.subtitle")}
-      >
-        <div className="task-card__grid">
-          <label className="stacked-field">
-            <span>{t("nextActions.deadlines.filterLabel")}</span>
-            <select
-              value={deadlineFilter}
-              onChange={(event) => setDeadlineFilter(event.target.value as typeof deadlineFilter)}
-            >
-              <option value="all">{t("nextActions.deadlines.filter.all")}</option>
-              <option value="with">{t("nextActions.deadlines.filter.with")}</option>
-              <option value="without">{t("nextActions.deadlines.filter.without")}</option>
-              <option value="today">{t("nextActions.deadlines.filter.today")}</option>
-              <option value="overdue">{t("nextActions.deadlines.filter.overdue")}</option>
-            </select>
-          </label>
-          <label className="stacked-field">
-            <span>{t("nextActions.deadlines.sortLabel")}</span>
-            <select
-              value={sortMode}
-              onChange={(event) => setSortMode(event.target.value as typeof sortMode)}
-            >
-              <option value="created">{t("nextActions.deadlines.sort.created")}</option>
-              <option value="deadline_asc">{t("nextActions.deadlines.sort.asc")}</option>
-              <option value="deadline_desc">{t("nextActions.deadlines.sort.desc")}</option>
-              <option value="updated">{t("nextActions.deadlines.sort.updated")}</option>
-            </select>
-          </label>
+        <div className="list-toolbar__filters">
+          <ContextFilterChips
+            contexts={contexts}
+            value={selectedContextId}
+            onChange={setSelectedContextId}
+            allLabel={t("nextActions.contextFilter.all")}
+          />
+          <div className="list-toolbar__selects">
+            <label className="stacked-field">
+              <span>{t("nextActions.deadlines.filterLabel")}</span>
+              <select
+                value={deadlineFilter}
+                onChange={(event) => setDeadlineFilter(event.target.value as typeof deadlineFilter)}
+              >
+                <option value="all">{t("nextActions.deadlines.filter.all")}</option>
+                <option value="with">{t("nextActions.deadlines.filter.with")}</option>
+                <option value="without">{t("nextActions.deadlines.filter.without")}</option>
+                <option value="today">{t("nextActions.deadlines.filter.today")}</option>
+                <option value="overdue">{t("nextActions.deadlines.filter.overdue")}</option>
+              </select>
+            </label>
+            <label className="stacked-field">
+              <span>{t("nextActions.deadlines.sortLabel")}</span>
+              <select
+                value={sortMode}
+                onChange={(event) => setSortMode(event.target.value as typeof sortMode)}
+              >
+                <option value="created">{t("nextActions.deadlines.sort.created")}</option>
+                <option value="deadline_asc">{t("nextActions.deadlines.sort.asc")}</option>
+                <option value="deadline_desc">{t("nextActions.deadlines.sort.desc")}</option>
+                <option value="updated">{t("nextActions.deadlines.sort.updated")}</option>
+              </select>
+            </label>
+          </div>
         </div>
-      </SectionCard>
+      </div>
 
       <SectionCard
         title={t("nextActions.list.title")}
@@ -193,6 +184,7 @@ export const NextActionsPage = () => {
             tasks={nextActionTasks}
             workspace={workspace}
             selection={selection}
+            showBucket={false}
             nextActionAgeDays={ageByTaskId}
             onFocusPomodoro={async (taskId) => {
               await pomodoro.focusOnTask(taskId);

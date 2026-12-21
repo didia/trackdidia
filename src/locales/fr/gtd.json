@@ -16,8 +16,6 @@
       "copy": "Le matin, vide ce bucket et transforme chaque entrée en next action, attente, someday ou tâche planifiée."
     },
     "capture": {
-      "title": "Capture rapide",
-      "subtitle": "Une ligne suffit pour ne rien perdre quand une idée arrive.",
       "placeholder": "Ajouter une nouvelle entrée à l'inbox",
       "add": "Ajouter"
     },
@@ -37,19 +35,13 @@
       "copy": "Ici, tu gardes uniquement les prochaines actions réelles, filtrables par contexte."
     },
     "add": {
-      "title": "Ajouter une next action",
-      "subtitle": "Crée directement une action exécutable sans repasser par l'inbox si c'est clair.",
       "placeholder": "Nouvelle next action",
       "button": "Ajouter"
     },
     "contextFilter": {
-      "title": "Filtrer par contexte",
-      "subtitle": "Les anciennes listes Google sont devenues des contexts plats.",
       "all": "Tous"
     },
     "deadlines": {
-      "title": "Deadlines",
-      "subtitle": "Filtre par deadline et tri de la liste.",
       "filterLabel": "Filtre deadline",
       "filter": {
         "all": "Toutes",
@@ -209,14 +201,10 @@
       "copy": "Cette vue garde visibles les engagements en attente sans les mélanger aux next actions."
     },
     "add": {
-      "title": "Ajouter une attente",
-      "subtitle": "Capture directement une attente en cours sans passer par l'inbox.",
       "placeholder": "Nouvelle tâche en attente",
       "button": "Ajouter"
     },
     "filters": {
-      "title": "Filtrer par contexte",
-      "subtitle": "Affiche seulement les attentes reliées au contexte qui t'intéresse.",
       "all": "Tous"
     },
     "list": {
@@ -234,14 +222,10 @@
       "copy": "Cette vue garde les idées, envies et paris non engagés sans encombrer l'exécution du moment."
     },
     "add": {
-      "title": "Ajouter à someday / maybe",
-      "subtitle": "Range directement ici ce qui reste intéressant mais non engagé maintenant.",
       "placeholder": "Nouvelle piste someday / maybe",
       "button": "Ajouter"
     },
     "filters": {
-      "title": "Filtrer par contexte",
-      "subtitle": "Affiche les idées selon le domaine ou le contexte qui t'intéresse.",
       "all": "Tous"
     },
     "list": {

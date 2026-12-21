@@ -29,8 +29,8 @@ type GtdKey = ParseKeys<"gtd">;
 
 type BucketLabels = {
   hero: { eyebrow: GtdKey; title: GtdKey; copy: GtdKey };
-  add?: { title: GtdKey; subtitle: GtdKey; placeholder: GtdKey; button: GtdKey };
-  filters?: { title: GtdKey; subtitle: GtdKey; all: GtdKey };
+  add?: { placeholder: GtdKey; button: GtdKey };
+  filters?: { all: GtdKey };
   list: { title: GtdKey; subtitle: GtdKey };
   loading: GtdKey;
   empty: GtdKey;
@@ -46,14 +46,10 @@ const LABELS: Record<BucketI18nPrefix, BucketLabels> = {
       copy: "waiting.hero.copy",
     },
     add: {
-      title: "waiting.add.title",
-      subtitle: "waiting.add.subtitle",
       placeholder: "waiting.add.placeholder",
       button: "waiting.add.button",
     },
     filters: {
-      title: "waiting.filters.title",
-      subtitle: "waiting.filters.subtitle",
       all: "waiting.filters.all",
     },
     list: { title: "waiting.list.title", subtitle: "waiting.list.subtitle" },
@@ -67,14 +63,10 @@ const LABELS: Record<BucketI18nPrefix, BucketLabels> = {
       copy: "someday.hero.copy",
     },
     add: {
-      title: "someday.add.title",
-      subtitle: "someday.add.subtitle",
       placeholder: "someday.add.placeholder",
       button: "someday.add.button",
     },
     filters: {
-      title: "someday.filters.title",
-      subtitle: "someday.filters.subtitle",
       all: "someday.filters.all",
     },
     list: { title: "someday.list.title", subtitle: "someday.list.subtitle" },
@@ -94,8 +86,6 @@ const LABELS: Record<BucketI18nPrefix, BucketLabels> = {
   inbox: {
     hero: { eyebrow: "inbox.hero.eyebrow", title: "inbox.hero.title", copy: "inbox.hero.copy" },
     add: {
-      title: "inbox.capture.title",
-      subtitle: "inbox.capture.subtitle",
       placeholder: "inbox.capture.placeholder",
       button: "inbox.capture.add",
     },
@@ -152,30 +142,30 @@ export const BucketTaskListPage = ({
         copy={t(labels.hero.copy)}
       />
 
-      {quickAdd && labels.add ? (
-        <SectionCard title={t(labels.add.title)} subtitle={t(labels.add.subtitle)}>
-          <QuickAddForm
-            value={title}
-            onChange={setTitle}
-            placeholder={t(labels.add.placeholder)}
-            buttonLabel={t(labels.add.button)}
-            onSubmit={async () => {
-              await createTask({ title, bucket });
-              setTitle("");
-            }}
-          />
-        </SectionCard>
-      ) : null}
+      {(quickAdd && labels.add) || (contextFilter && labels.filters) ? (
+        <div className="list-toolbar">
+          {quickAdd && labels.add ? (
+            <QuickAddForm
+              value={title}
+              onChange={setTitle}
+              placeholder={t(labels.add.placeholder)}
+              buttonLabel={t(labels.add.button)}
+              onSubmit={async () => {
+                await createTask({ title, bucket });
+                setTitle("");
+              }}
+            />
+          ) : null}
 
-      {contextFilter && labels.filters ? (
-        <SectionCard title={t(labels.filters.title)} subtitle={t(labels.filters.subtitle)}>
-          <ContextFilterChips
-            contexts={contexts}
-            value={selectedContextId}
-            onChange={setSelectedContextId}
-            allLabel={t(labels.filters.all)}
-          />
-        </SectionCard>
+          {contextFilter && labels.filters ? (
+            <ContextFilterChips
+              contexts={contexts}
+              value={selectedContextId}
+              onChange={setSelectedContextId}
+              allLabel={t(labels.filters.all)}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       <SectionCard
@@ -208,7 +198,12 @@ export const BucketTaskListPage = ({
         ) : bucketTasks.length === 0 ? (
           <p className="empty-copy">{t(labels.empty)}</p>
         ) : (
-          <GtdTaskList tasks={visibleTasks} workspace={workspace} selection={selection} />
+          <GtdTaskList
+            tasks={visibleTasks}
+            workspace={workspace}
+            selection={selection}
+            showBucket={false}
+          />
         )}
 
         {pageSize && labels.loadMore && bucketTasks.length > visibleCount ? (
