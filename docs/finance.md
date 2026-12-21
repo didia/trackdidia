@@ -1329,7 +1329,9 @@ semantics):
   crosses the envelope, found by a day-by-day walk (so a lump-sum bill lands
   exactly on its posting day, not smoothed across the month).
 - Status ladder, integer comparisons only (no float threshold): `exhausted`
-  (`availableMinor <= 0`) → `will_run_out` (`projectedTotalMinor >=
+  (`availableMinor < 0`, or `availableMinor == 0` while spending is still expected this month;
+  an envelope spent to the dollar with nothing more expected, such as a mortgage already
+  paid, is `on_track`, not an alert) → `will_run_out` (`projectedTotalMinor >=
   envelopeMinor`) → `watch` (`10 * projectedTotalMinor >= 9 * envelopeMinor`,
   i.e. `>= 90%`, strictly below the envelope) → `on_track`.
 

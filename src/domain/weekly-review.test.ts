@@ -11,6 +11,7 @@ import {
   createEmptyWeeklyReview,
   dimancheNotesWeekStart,
   getDefaultWeeklyReviewWeekStart,
+  hasScreenTimeData,
   localWeeklyScoreAxes,
   relocateDimancheNotesToNextWeek,
   updateWeeklyReviewChecklist,
@@ -160,6 +161,69 @@ describe("weekly review domain", () => {
     expect(summary.days.every((day) => day.calorieExpenditure > 0)).toBe(true);
   });
 
+  describe("screen time without data", () => {
+    const week = [
+      "2026-03-29",
+      "2026-03-30",
+      "2026-03-31",
+      "2026-04-01",
+      "2026-04-02",
+      "2026-04-03",
+      "2026-04-04",
+    ];
+
+    it("is not a perfect week: the axis is left out of the score", () => {
+      const summary = buildWeeklyReviewSummary(
+        "2026-03-29",
+        week.map((date) => createEmptyDailyEntry(date)),
+      );
+
+      expect(summary.screenTimeDaysRecorded).toBe(0);
+      expect(hasScreenTimeData(summary)).toBe(false);
+      expect(summary.phoneScreenTime).toBe(0);
+      expect(summary.weeklyScore).toBe(0);
+    });
+
+    it("keeps the axis once any day has a value, even a real zero", () => {
+      const entries = week.map((date) => createEmptyDailyEntry(date));
+      entries[0] = updateMetric(entries[0], "tempsEcranTelephone", 0);
+
+      const summary = buildWeeklyReviewSummary("2026-03-29", entries);
+
+      expect(summary.screenTimeDaysRecorded).toBe(1);
+      expect(hasScreenTimeData(summary)).toBe(true);
+      expect(summary.phoneScreenTime).toBe(200);
+    });
+
+    it("judges the recorded days at their own pace, not as a partial week", () => {
+      // 100 min on 2 of 7 days: a full week at that pace is 350 min, well under the 840 allowance.
+      const entries = week.map((date) => createEmptyDailyEntry(date));
+      entries[0] = updateMetric(entries[0], "tempsEcranTelephone", 100);
+      entries[1] = updateMetric(entries[1], "tempsEcranTelephone", 100);
+      const partial = buildWeeklyReviewSummary("2026-03-29", entries);
+
+      // Same pace on all 7 days gives the same axis value.
+      const full = buildWeeklyReviewSummary(
+        "2026-03-29",
+        week.map((date) => updateMetric(createEmptyDailyEntry(date), "tempsEcranTelephone", 100)),
+      );
+
+      expect(partial.screenTimeTotalMinutes).toBe(200);
+      expect(partial.phoneScreenTime).toBeCloseTo(full.phoneScreenTime);
+    });
+
+    it("treats an older summary without the field as having data", () => {
+      const summary = buildWeeklyReviewSummary(
+        "2026-03-29",
+        week.map((date) => createEmptyDailyEntry(date)),
+      );
+      const legacy = { ...summary, screenTimeDaysRecorded: undefined };
+
+      expect(hasScreenTimeData(legacy)).toBe(true);
+      expect(localWeeklyScoreAxes(legacy)).toHaveLength(7);
+    });
+  });
+
   it("recomputes weekly score with RescueTime axes when provided", () => {
     const summary = buildWeeklyReviewSummary("2026-03-29", [
       createEmptyDailyEntry("2026-03-29"),
@@ -189,18 +253,19 @@ describe("weekly review domain", () => {
       productivityPulse: null,
     });
 
-    expect(localAxes).toHaveLength(7);
+    // An empty week has no screen-time data, so that axis is left out instead of scoring perfectly.
+    expect(localAxes).toHaveLength(6);
     expect(withBoth.weeklyScore).toBeCloseTo(
-      (localAxes.reduce((sum, value) => sum + value, 0) + 0.5 + 0.8) / 9,
+      (localAxes.reduce((sum, value) => sum + value, 0) + 0.5 + 0.8) / (localAxes.length + 2),
     );
     expect(withGoalsOnly.weeklyScore).toBeCloseTo(
-      (localAxes.reduce((sum, value) => sum + value, 0) + 0.5) / 8,
+      (localAxes.reduce((sum, value) => sum + value, 0) + 0.5) / (localAxes.length + 1),
     );
     expect(withPulseOnly.weeklyScore).toBeCloseTo(
-      (localAxes.reduce((sum, value) => sum + value, 0) + 0.8) / 8,
+      (localAxes.reduce((sum, value) => sum + value, 0) + 0.8) / (localAxes.length + 1),
     );
     expect(withGoalsZero.weeklyScore).toBeCloseTo(
-      (localAxes.reduce((sum, value) => sum + value, 0) + 0) / 8,
+      (localAxes.reduce((sum, value) => sum + value, 0) + 0) / (localAxes.length + 1),
     );
     expect(withBoth.rescueTimeGoalsScore).toBe(0.5);
     expect(withBoth.productivityPulse).toBe(80);

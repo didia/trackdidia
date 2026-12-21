@@ -8,10 +8,18 @@ import { GtdTaskList } from "../components/gtd/GtdTaskList";
 import { PageHeader } from "../components/PageHeader";
 import { SegmentedToggle } from "../components/SegmentedToggle";
 import { SectionCard } from "../components/SectionCard";
-import type { RecurringPreviewOccurrence } from "../domain/types";
+import type { RecurringPreviewOccurrence, Task } from "../domain/types";
 import { formatDateLong, formatDateTimeShort, getTodayDate } from "../lib/date";
 import { isTaskScheduledForDate } from "../lib/gtd/shared";
 import { addDays, getWeekStartSunday } from "../lib/date";
+
+const UPCOMING_DAYS = 30;
+
+interface DayGroup {
+  date: string;
+  plannedTasks: Task[];
+  deadlineTasks: Task[];
+}
 
 export const ScheduledPage = () => {
   const { t } = useTranslation("gtd");
@@ -19,7 +27,9 @@ export const ScheduledPage = () => {
   const workspace = useGtdWorkspace();
   const { tasks, loading, completeTasks, cancelTasks, moveTasksToBucket } = workspace;
   const [selectedDate, setSelectedDate] = useState(getTodayDate());
-  const [viewMode, setViewMode] = useState<"day" | "week">("day");
+  // Anything due today or earlier has already moved to Next Actions, so today is empty by design:
+  // open on what is coming instead.
+  const [viewMode, setViewMode] = useState<"upcoming" | "day" | "week">("upcoming");
   const [showPlanned, setShowPlanned] = useState(true);
   const [showDeadlines, setShowDeadlines] = useState(true);
   const [previewOccurrences, setPreviewOccurrences] = useState<RecurringPreviewOccurrence[]>([]);
@@ -53,7 +63,30 @@ export const ScheduledPage = () => {
     [tasks, weekDates],
   );
 
+  const today = getTodayDate();
+  const upcomingGroups = useMemo(
+    () =>
+      Array.from({ length: UPCOMING_DAYS }, (_, index) => addDays(today, index + 1)).map(
+        (date) => ({
+          date,
+          plannedTasks: tasks.filter((task) => isTaskScheduledForDate(task, date)),
+          deadlineTasks: tasks.filter(
+            (task) => task.bucket === "scheduled" && task.deadline === date,
+          ),
+        }),
+      ),
+    [tasks, today],
+  );
+
   const displayedTasks = useMemo(() => {
+    if (viewMode === "upcoming") {
+      const grouped = upcomingGroups.flatMap((group) => [
+        ...(showPlanned ? group.plannedTasks : []),
+        ...(showDeadlines ? group.deadlineTasks : []),
+      ]);
+      return [...new Map(grouped.map((task) => [task.id, task])).values()];
+    }
+
     if (viewMode === "day") {
       const grouped = [
         ...(showPlanned ? plannedTasks : []),
@@ -67,7 +100,15 @@ export const ScheduledPage = () => {
       ...(showDeadlines ? group.deadlineTasks : []),
     ]);
     return [...new Map(grouped.map((task) => [task.id, task])).values()];
-  }, [deadlineTasks, plannedTasks, showDeadlines, showPlanned, viewMode, weekTasksByDate]);
+  }, [
+    deadlineTasks,
+    plannedTasks,
+    showDeadlines,
+    showPlanned,
+    upcomingGroups,
+    viewMode,
+    weekTasksByDate,
+  ]);
   const selection = useTaskSelection(displayedTasks.map((task) => task.id));
 
   useEffect(() => {
@@ -75,8 +116,8 @@ export const ScheduledPage = () => {
 
     const loadPreviews = async () => {
       const nextPreviews = await repository.listRecurringPreviewOccurrences(
-        selectedDate,
-        addDays(selectedDate, 30),
+        viewMode === "upcoming" ? today : selectedDate,
+        addDays(viewMode === "upcoming" ? today : selectedDate, UPCOMING_DAYS),
       );
       if (!cancelled) {
         setPreviewOccurrences(nextPreviews);
@@ -88,11 +129,89 @@ export const ScheduledPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [repository, selectedDate]);
+  }, [repository, selectedDate, today, viewMode]);
 
   const previewForDate = (date: string) =>
     previewOccurrences.filter((preview) => preview.dueDate === date);
   const scheduledPreviews = previewForDate(selectedDate);
+
+  const renderDayGroup = (group: DayGroup) => (
+    <section key={group.date} className="schedule-day-group">
+      <header className="schedule-day-group__header">
+        <h3>{formatDateLong(group.date)}</h3>
+        <span>
+          {t("scheduled.weekDay.count", {
+            count:
+              (showPlanned ? group.plannedTasks.length : 0) +
+              (showDeadlines ? group.deadlineTasks.length : 0),
+          })}
+        </span>
+      </header>
+
+      {(showPlanned ? group.plannedTasks.length : 0) === 0 &&
+      (showDeadlines ? group.deadlineTasks.length : 0) === 0 &&
+      previewForDate(group.date).length === 0 ? (
+        <p className="empty-copy">{t("scheduled.weekDay.empty")}</p>
+      ) : (
+        <div className="schedule-day-split">
+          {showPlanned ? (
+            <section className="schedule-section">
+              <h4 className="schedule-section__title">{t("scheduled.section.planned")}</h4>
+              {group.plannedTasks.length === 0 ? (
+                <p className="empty-copy">{t("scheduled.weekDay.sectionEmpty")}</p>
+              ) : (
+                <GtdTaskList
+                  tasks={group.plannedTasks}
+                  workspace={workspace}
+                  selection={selection}
+                />
+              )}
+            </section>
+          ) : null}
+
+          {showDeadlines ? (
+            <section className="schedule-section">
+              <h4 className="schedule-section__title">{t("scheduled.section.deadlines")}</h4>
+              {group.deadlineTasks.length === 0 ? (
+                <p className="empty-copy">{t("scheduled.weekDay.sectionEmpty")}</p>
+              ) : (
+                <GtdTaskList
+                  tasks={group.deadlineTasks}
+                  workspace={workspace}
+                  selection={selection}
+                />
+              )}
+            </section>
+          ) : null}
+
+          {previewForDate(group.date).map((preview) => (
+            <article key={preview.id} className="task-card task-card--preview">
+              <div className="task-card__summary">
+                <div className="task-card__toggle">
+                  <span className="task-card__title">{preview.title}</span>
+                  <span className="task-card__meta-row">
+                    <span className="task-card__bucket">{t("scheduled.preview.badge")}</span>
+                    <span className="task-card__context-copy">
+                      {preview.targetBucket === "next_action"
+                        ? t("scheduled.preview.toNextActions")
+                        : t("scheduled.preview.toScheduled")}
+                    </span>
+                    {preview.scheduledFor ? (
+                      <span
+                        className={`task-card__date-pill${preview.status === "overdue_preview" ? " task-card__date-pill--overdue" : ""}`}
+                      >
+                        {formatDateTimeShort(preview.scheduledFor)}
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <div className="page">
@@ -104,18 +223,21 @@ export const ScheduledPage = () => {
 
       <SectionCard title={t("scheduled.range.title")} subtitle={t("scheduled.range.subtitle")}>
         <div className="history-toolbar">
-          <label className="stacked-field">
-            <span>{t("scheduled.range.dateLabel")}</span>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(event) => setSelectedDate(event.target.value)}
-            />
-          </label>
+          {viewMode === "upcoming" ? null : (
+            <label className="stacked-field">
+              <span>{t("scheduled.range.dateLabel")}</span>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(event) => setSelectedDate(event.target.value)}
+              />
+            </label>
+          )}
           <div className="stacked-field">
             <span>{t("scheduled.range.viewLabel")}</span>
             <SegmentedToggle
               options={[
+                { value: "upcoming", label: t("scheduled.range.view.upcoming") },
                 { value: "day", label: t("scheduled.range.view.day") },
                 { value: "week", label: t("scheduled.range.view.week") },
               ]}
@@ -148,22 +270,40 @@ export const ScheduledPage = () => {
       </SectionCard>
 
       <SectionCard
-        title={viewMode === "day" ? t("scheduled.list.title.day") : t("scheduled.list.title.week")}
+        title={
+          viewMode === "upcoming"
+            ? t("scheduled.list.title.upcoming")
+            : viewMode === "day"
+              ? t("scheduled.list.title.day")
+              : t("scheduled.list.title.week")
+        }
         subtitle={
-          viewMode === "day"
-            ? t("scheduled.list.subtitleDay", {
+          viewMode === "upcoming"
+            ? t("scheduled.list.subtitleUpcoming", {
                 count: displayedTasks.length,
-                planned: plannedTasks.length,
-                deadlines: deadlineTasks.length,
-                previews: scheduledPreviews.length,
-                date: selectedDate,
+                previews: upcomingGroups.reduce(
+                  (total, group) => total + previewForDate(group.date).length,
+                  0,
+                ),
+                days: UPCOMING_DAYS,
               })
-            : t("scheduled.list.subtitleWeek", {
-                count: displayedTasks.length,
-                previews: weekDates.reduce((total, date) => total + previewForDate(date).length, 0),
-                start: weekStartDate,
-                end: weekDates[6],
-              })
+            : viewMode === "day"
+              ? t("scheduled.list.subtitleDay", {
+                  count: displayedTasks.length,
+                  planned: plannedTasks.length,
+                  deadlines: deadlineTasks.length,
+                  previews: scheduledPreviews.length,
+                  date: selectedDate,
+                })
+              : t("scheduled.list.subtitleWeek", {
+                  count: displayedTasks.length,
+                  previews: weekDates.reduce(
+                    (total, date) => total + previewForDate(date).length,
+                    0,
+                  ),
+                  start: weekStartDate,
+                  end: weekDates[6],
+                })
         }
       >
         <BulkTaskToolbar
@@ -190,11 +330,17 @@ export const ScheduledPage = () => {
         {loading ? (
           <p>{t("scheduled.loading")}</p>
         ) : displayedTasks.length === 0 &&
-          (viewMode === "week"
-            ? weekDates.every((date) => previewForDate(date).length === 0)
-            : scheduledPreviews.length === 0) ? (
+          (viewMode === "upcoming"
+            ? upcomingGroups.every((group) => previewForDate(group.date).length === 0)
+            : viewMode === "week"
+              ? weekDates.every((date) => previewForDate(date).length === 0)
+              : scheduledPreviews.length === 0) ? (
           <p className="empty-copy">
-            {viewMode === "day" ? t("scheduled.empty.day") : t("scheduled.empty.week")}
+            {viewMode === "upcoming"
+              ? t("scheduled.empty.upcoming", { days: UPCOMING_DAYS })
+              : viewMode === "day"
+                ? t("scheduled.empty.day")
+                : t("scheduled.empty.week")}
           </p>
         ) : viewMode === "day" ? (
           <div className="schedule-day-split">
@@ -247,89 +393,16 @@ export const ScheduledPage = () => {
           </div>
         ) : (
           <div className="schedule-week">
-            {weekTasksByDate.map((group) => (
-              <section key={group.date} className="schedule-day-group">
-                <header className="schedule-day-group__header">
-                  <h3>{formatDateLong(group.date)}</h3>
-                  <span>
-                    {t("scheduled.weekDay.count", {
-                      count:
-                        (showPlanned ? group.plannedTasks.length : 0) +
-                        (showDeadlines ? group.deadlineTasks.length : 0),
-                    })}
-                  </span>
-                </header>
-
-                {(showPlanned ? group.plannedTasks.length : 0) === 0 &&
-                (showDeadlines ? group.deadlineTasks.length : 0) === 0 &&
-                previewForDate(group.date).length === 0 ? (
-                  <p className="empty-copy">{t("scheduled.weekDay.empty")}</p>
-                ) : (
-                  <div className="schedule-day-split">
-                    {showPlanned ? (
-                      <section className="schedule-section">
-                        <h4 className="schedule-section__title">
-                          {t("scheduled.section.planned")}
-                        </h4>
-                        {group.plannedTasks.length === 0 ? (
-                          <p className="empty-copy">{t("scheduled.weekDay.sectionEmpty")}</p>
-                        ) : (
-                          <GtdTaskList
-                            tasks={group.plannedTasks}
-                            workspace={workspace}
-                            selection={selection}
-                          />
-                        )}
-                      </section>
-                    ) : null}
-
-                    {showDeadlines ? (
-                      <section className="schedule-section">
-                        <h4 className="schedule-section__title">
-                          {t("scheduled.section.deadlines")}
-                        </h4>
-                        {group.deadlineTasks.length === 0 ? (
-                          <p className="empty-copy">{t("scheduled.weekDay.sectionEmpty")}</p>
-                        ) : (
-                          <GtdTaskList
-                            tasks={group.deadlineTasks}
-                            workspace={workspace}
-                            selection={selection}
-                          />
-                        )}
-                      </section>
-                    ) : null}
-
-                    {previewForDate(group.date).map((preview) => (
-                      <article key={preview.id} className="task-card task-card--preview">
-                        <div className="task-card__summary">
-                          <div className="task-card__toggle">
-                            <span className="task-card__title">{preview.title}</span>
-                            <span className="task-card__meta-row">
-                              <span className="task-card__bucket">
-                                {t("scheduled.preview.badge")}
-                              </span>
-                              <span className="task-card__context-copy">
-                                {preview.targetBucket === "next_action"
-                                  ? t("scheduled.preview.toNextActions")
-                                  : t("scheduled.preview.toScheduled")}
-                              </span>
-                              {preview.scheduledFor ? (
-                                <span
-                                  className={`task-card__date-pill${preview.status === "overdue_preview" ? " task-card__date-pill--overdue" : ""}`}
-                                >
-                                  {formatDateTimeShort(preview.scheduledFor)}
-                                </span>
-                              ) : null}
-                            </span>
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-            ))}
+            {viewMode === "upcoming"
+              ? upcomingGroups
+                  .filter(
+                    (group) =>
+                      (showPlanned && group.plannedTasks.length > 0) ||
+                      (showDeadlines && group.deadlineTasks.length > 0) ||
+                      previewForDate(group.date).length > 0,
+                  )
+                  .map(renderDayGroup)
+              : weekTasksByDate.map(renderDayGroup)}
           </div>
         )}
       </SectionCard>

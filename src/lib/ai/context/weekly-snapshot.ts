@@ -24,6 +24,7 @@ import {
   applyWeeklyScoreExternalAxes,
   buildWeekDates,
   calorieTargetDaily,
+  hasScreenTimeData,
   listWeekDates,
   localWeeklyScoreAxes,
   phoneScreenTargetMinutes,
@@ -165,7 +166,9 @@ const axisDefinitions = (
 ): Array<{ key: string; label: string; score: number }> => [
   { key: "sleepQuality", label: "Sommeil", score: summary.sleepQuality },
   { key: "respectTrc", label: "Respect TRC", score: summary.respectTrc },
-  { key: "phoneScreenTime", label: "Temps d'ecran", score: summary.phoneScreenTime },
+  ...(hasScreenTimeData(summary)
+    ? [{ key: "phoneScreenTime", label: "Temps d'ecran", score: summary.phoneScreenTime }]
+    : []),
   { key: "pomodoris", label: "Pomodoris", score: summary.pomodoris },
   { key: "discipline", label: "Discipline", score: summary.discipline },
   { key: "tasksCompletionRate", label: "Completion taches", score: summary.tasksCompletionRate },

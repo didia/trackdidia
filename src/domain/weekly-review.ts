@@ -210,6 +210,7 @@ const buildDaySummary = (entry: DailyEntry): WeeklyReviewDaySummary => ({
   sleepQuality: resolveMetricValue(entry, "qualiteSommeil"),
   trcRespected: entry.principleChecks.respectTrc === true,
   screenTimeMinutes: resolveMetricValue(entry, "tempsEcranTelephone") ?? 0,
+  screenTimeRecorded: resolveMetricValue(entry, "tempsEcranTelephone") !== null,
   pomodoris: resolveMetricValue(entry, "pomodoris") ?? 0,
   calorieExpenditure: resolveMetricValue(entry, "depenseCalorique") ?? 0,
   disciplineScore: computeDisciplineScore(entry),
@@ -217,10 +218,14 @@ const buildDaySummary = (entry: DailyEntry): WeeklyReviewDaySummary => ({
   tasksCompleted: resolveMetricValue(entry, "tachesRealises") ?? 0,
 });
 
+/** A week with no screen time entered at all has nothing to score: it is not a perfect week. */
+export const hasScreenTimeData = (summary: WeeklyReviewSummary): boolean =>
+  (summary.screenTimeDaysRecorded ?? 7) > 0;
+
 export const localWeeklyScoreAxes = (summary: WeeklyReviewSummary): number[] => [
   scoreAgainstTarget(summary.sleepQuality, 100),
   scoreAgainstTarget(summary.respectTrc, 100),
-  scoreAgainstTarget(summary.phoneScreenTime, 100),
+  ...(hasScreenTimeData(summary) ? [scoreAgainstTarget(summary.phoneScreenTime, 100)] : []),
   scoreAgainstTarget(summary.pomodoris, 100),
   scoreAgainstTarget(summary.discipline, 100),
   scoreAgainstTarget(summary.tasksCompletionRate, 100),
@@ -272,7 +277,13 @@ export const buildWeeklyReviewSummary = (
   const tasksCompletedTotal = daySummaries.reduce((sum, day) => sum + day.tasksCompleted, 0);
   const sleepQuality = sleepAverage;
   const respectTrc = (trcDaysRespected / 7) * 100;
-  const phoneScreenTime = toPhoneScreenAxisValue(screenTimeTotalMinutes);
+  const screenTimeDaysRecorded = daySummaries.filter((day) => day.screenTimeRecorded).length;
+  // Judge the days that were entered, as a full week at the same pace: a week still in progress
+  // must not look better only because later days are empty.
+  const phoneScreenTime =
+    screenTimeDaysRecorded === 0
+      ? 0
+      : toPhoneScreenAxisValue((screenTimeTotalMinutes / screenTimeDaysRecorded) * 7);
   const pomodoris = toPomodoroAxisValue(pomodorisTotal);
   const physicalActivity = toPhysicalActivityAxisValue(calorieAverage);
   const discipline = disciplineAverage * 100;
@@ -287,6 +298,7 @@ export const buildWeeklyReviewSummary = (
     trcDaysRespected,
     respectTrc,
     screenTimeTotalMinutes,
+    screenTimeDaysRecorded,
     phoneScreenTime,
     pomodorisTotal,
     pomodoris,

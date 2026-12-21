@@ -77,6 +77,10 @@ the project has none, without asking the user to maintain two lists.
   planned date/time. It does not change the bucket, does not affect Today, does not
   create a recurrence, and does not affect ordering or promotion eligibility. It never
   appears on the Scheduled screen.
+- The Scheduled screen opens on **À venir**: the next 30 days, showing only days that have
+  scheduled work, a deadline or a recurrence preview, in date order (today's work has already
+  moved to Next Actions, so today itself would always be empty). The Jour and Semaine views and
+  their date picker are one click away.
 - `plannedOrder` is meaningful only for an active, Planned, project-attached task.
   Creating a Planned task appends it after the largest active planned order in its
   project. After any mutation, a project's active planned tasks are renumbered to a

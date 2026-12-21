@@ -120,7 +120,7 @@ still Scheduled; Sunday Next Action carryover still counts as added.
 |---|---|
 | Sleep average | Average of non-null sleep values |
 | TRC | `true` days / 7 |
-| Screen time | Sum of daily minutes |
+| Screen time | Sum of daily minutes (raw); the axis judges the days that have a value at their own pace as a full week (`total / recorded days × 7`) |
 | Pomodoris | Sum of daily sessions |
 | Discipline | Average of seven daily discipline fractions |
 | Tasks added/completed | Sum of daily values |
@@ -143,6 +143,12 @@ Each axis is passed through `scoreAgainstTarget(value, 100)`. Values through the
 target scale linearly from zero to one; above-target performance continues at half
 the rate. Repository `weeklyScore` is the mean of those seven normalized axis values
 and can therefore exceed `1` (100%).
+
+A week with **no screen-time value on any day** has nothing to score on that axis, so the
+screen-time axis is left out of the mean (six axes) and shown as "—" rather than counted as
+a perfect week; the AI snapshot omits it too (`hasScreenTimeData`). One real `0` counts as
+data. Summaries saved before this field existed (`screenTimeDaysRecorded` absent) are treated
+as having data.
 
 On `/semaine`, two optional **RescueTime axes** overlay the score when data is
 available (non-null):

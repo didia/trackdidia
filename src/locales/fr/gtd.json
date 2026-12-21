@@ -155,6 +155,7 @@
       "dateLabel": "Date",
       "viewLabel": "Vue",
       "view": {
+        "upcoming": "À venir",
         "day": "Jour",
         "week": "Semaine"
       },
@@ -166,18 +167,22 @@
     },
     "list": {
       "title": {
+        "upcoming": "À venir",
         "day": "Tâches planifiées",
         "week": "Semaine planifiée"
       },
       "subtitleDay_one": "{{count}} tâche visible ({{planned}} planifiée(s), {{deadlines}} deadline(s)) et {{previews}} preview(s) sur {{date}}.",
       "subtitleDay_other": "{{count}} tâches visibles ({{planned}} planifiée(s), {{deadlines}} deadline(s)) et {{previews}} preview(s) sur {{date}}.",
       "subtitleWeek_one": "{{count}} tâche et {{previews}} preview(s) entre {{start}} et {{end}}.",
-      "subtitleWeek_other": "{{count}} tâches et {{previews}} preview(s) entre {{start}} et {{end}}."
+      "subtitleWeek_other": "{{count}} tâches et {{previews}} preview(s) entre {{start}} et {{end}}.",
+      "subtitleUpcoming_one": "{{count}} tâche et {{previews}} récurrence(s) à venir dans les {{days}} prochains jours.",
+      "subtitleUpcoming_other": "{{count}} tâches et {{previews}} récurrence(s) à venir dans les {{days}} prochains jours."
     },
     "loading": "Chargement des tâches planifiées...",
     "empty": {
       "day": "Aucune tâche pour cette date avec les filtres sélectionnés.",
-      "week": "Aucune tâche pour cette semaine avec les filtres sélectionnés."
+      "week": "Aucune tâche pour cette semaine avec les filtres sélectionnés.",
+      "upcoming": "Rien de prévu dans les {{days}} prochains jours. Ce qui est daté d'aujourd'hui est déjà dans Next Actions."
     },
     "section": {
       "planned": "Planifiées",

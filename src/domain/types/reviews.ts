@@ -31,6 +31,8 @@ export interface WeeklyReviewDaySummary {
   sleepQuality: number | null;
   trcRespected: boolean;
   screenTimeMinutes: number;
+  /** False when no screen time was entered that day (the 0 above is then "unknown"). */
+  screenTimeRecorded?: boolean;
   pomodoris: number;
   calorieExpenditure: number;
   disciplineScore: number;
@@ -46,6 +48,9 @@ export interface WeeklyReviewSummary {
   trcDaysRespected: number;
   respectTrc: number;
   screenTimeTotalMinutes: number;
+  /** Days of the week with a screen-time value. Absent on older summaries: treated as 7. */
+  screenTimeDaysRecorded?: number;
+  /** 0 when no day was recorded; the axis is then left out of the weekly score. */
   phoneScreenTime: number;
   pomodorisTotal: number;
   pomodoris: number;

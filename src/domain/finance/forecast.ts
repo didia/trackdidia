@@ -520,8 +520,14 @@ export const computeFinanceForecast = (snapshot: FinanceSnapshot): FinanceForeca
 
       const lowConfidence = !hasEnoughHistory;
       let status: FinanceEnvelopeForecastStatus;
-      if (category.availableMinor <= 0) {
+      // An envelope spent to the dollar with nothing more expected (a mortgage or a bill already
+      // paid) is settled, not an emergency. It is exhausted only when it is overspent or money is
+      // still expected to leave it this month.
+      const nothingMoreExpected = projectedTotalMinor <= spentMinor;
+      if (category.availableMinor < 0 || (category.availableMinor === 0 && !nothingMoreExpected)) {
         status = "exhausted";
+      } else if (category.availableMinor === 0) {
+        status = "on_track";
       } else if (projectedTotalMinor >= envelopeMinor) {
         status = "will_run_out";
       } else if (10 * projectedTotalMinor >= 9 * envelopeMinor) {

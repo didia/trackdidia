@@ -648,7 +648,8 @@ describe("WeeklyReviewPage", () => {
       productivityPulse: 100,
     });
     const localAxesSum = localWeeklyScoreAxes(localSummary).reduce((sum, value) => sum + value, 0);
-    expect(expected.weeklyScore).toBeCloseTo((localAxesSum + 1 + 1) / 9);
+    const localAxisCount = localWeeklyScoreAxes(localSummary).length;
+    expect(expected.weeklyScore).toBeCloseTo((localAxesSum + 1 + 1) / (localAxisCount + 2));
 
     await waitFor(() => {
       const scoreCard = screen.getAllByText("Score hebdo")[0].closest("article");
