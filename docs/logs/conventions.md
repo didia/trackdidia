@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Accessibility basics: the page title is the one `h1`, toggle buttons expose `aria-pressed`, unnamed fields (finance rows, goal milestone, project search, file input) get names, field borders and placeholders are darker | `docs/conventions.md` | `PageHeader.tsx`, `AppShell.tsx`, `SegmentedToggle.tsx`, `PrincipleChecklist.tsx`, `styles.css` |
 | 2026-12-21 | Undoable removals use `useToast().undoable` with a 6 s window | `docs/conventions.md` | `src/app/toast.tsx`, `use-hidden-ids.ts` |
 | 2026-12-21 | Quick-add fields submit on Enter, keep focus and show failures (`QuickAddForm`); the recurrence form submits on Enter | `docs/conventions.md` | `QuickAddForm.tsx`, `QuickAddForm.test.tsx`, `NextActionsPage.test.tsx` |
 | 2026-10-06 | Added `RichTextarea` (auto-growing note field preserving whitespace, list continuation, Tab indentation) behind `PersistedTextarea` and every plain textarea; fixed Settings relationship lists swallowing Enter by keeping raw text in state; added grouped form layouts (`form-section`, `note-stack`, `settings-form` switch rows) | `docs/conventions.md` | `RichTextarea.tsx`, `text-editing.ts`, `RichTextarea.test.tsx` |
