@@ -1,5 +1,7 @@
 # Roadmap
 
+- [Audit UX pour la refonte 2027](specs/todo/ux-audit-2027.md) — constats, priorités et direction
+  proposée. À valider; rien n’est encore livré.
 - [Project Planned Tasks](specs/done/project-planned-tasks.md) — file d’actions planifiées
   par projet, avec promotion contrôlée vers la prochaine action. Implémenté.
 - [Triage d’emails multi-comptes](specs/done/email-triage.md) — collecte locale, tri IA et
