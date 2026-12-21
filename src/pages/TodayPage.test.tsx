@@ -1353,4 +1353,12 @@ describe("TodayPage time allocation", () => {
       `/temps?date=${getTodayDate()}&run=1`,
     );
   });
+
+  it("shows the quote of the day as one quiet line under the date", async () => {
+    await renderWithApp(<TodayPage />);
+
+    const line = await screen.findByText(/«.+»/, { selector: ".quote-line" });
+    expect(line).toBeInTheDocument();
+    expect(line.closest(".page")).not.toBeNull();
+  });
 });

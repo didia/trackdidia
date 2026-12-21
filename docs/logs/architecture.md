@@ -1,3 +1,7 @@
+# 2026-12-21 — Grouped sidebar
+
+Documented the four navigation groups, the Inbox count, the pinned Paramètres footer and the quote moving to Today.
+
 # 2026-12-21 — Page crash recovery and scroll position
 
 Documented `RouteErrorBoundary` and `useScrollRestoration` in `AppShell`.

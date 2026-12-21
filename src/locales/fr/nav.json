@@ -21,5 +21,12 @@
   "finances": "Finances",
   "sync": "Synchronisation",
   "settings": "Paramètres",
-  "authorPrefix": "Auteur : {{author}}"
+  "group": {
+    "today": "Aujourd'hui",
+    "tasks": "Tâches",
+    "reviews": "Revues",
+    "life": "Vie"
+  },
+  "navLabel": "Navigation principale",
+  "countLabel": "{{label}}, {{count}} en attente"
 }

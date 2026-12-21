@@ -22,6 +22,7 @@ import { getDefaultWeeklyReviewWeekStart } from "../domain/weekly-review";
 
 import { formatDateLong, formatDateTimeShort, getTodayDate } from "../lib/date";
 import { formatTimestamp } from "../lib/format";
+import { getQuoteOfTheDay } from "../lib/quote-of-the-day";
 import { bucketLabelKeys } from "../lib/gtd/labels";
 import { isSunday, isWednesday } from "../lib/date";
 import type { DailyTaskBreakdown } from "../lib/storage/repository";
@@ -29,6 +30,7 @@ import type { DailyTaskBreakdown } from "../lib/storage/repository";
 export const TodayPage = () => {
   const { t } = useTranslation("today");
   const today = getTodayDate();
+  const quoteOfTheDay = getQuoteOfTheDay();
   const { entry, loading, save, applyProposal } = useDailyEntry(today);
   const { repository, settings, updateSettings, browserPreview, pomodoro, pulseRevision } =
     useAppContext();
@@ -122,6 +124,10 @@ export const TodayPage = () => {
           </>
         }
       />
+
+      <p className="quote-line">
+        « {quoteOfTheDay.quote} » <small>{quoteOfTheDay.author}</small>
+      </p>
 
       {browserPreview ? <div className="banner">{t("banner.browserPreview")}</div> : null}
 
