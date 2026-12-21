@@ -17,6 +17,9 @@ current-product behavior remains documented in [`docs/`](../docs/).
   laptops sync everything, a work laptop syncs only GTD + Pomodoro, through per-device state bundles
   in two Drive folders, with pull-before-generators at startup. Shares its merge engine with
   `mobile-and-sync.md`.
+- [`todo/ux-audit-2027.md`](todo/ux-audit-2027.md) — draft, awaiting review: UX audit of every
+  main screen with prioritized opportunities, a proposed navigation and a suggested order for the
+  2027 revamp.
 - [`todo/project-scheduling.md`](todo/project-scheduling.md) — draft, awaiting review: schedule a
   project for a later day. A `scheduled` project is inactive (its tasks stay Planned, nothing
   auto-promotes), shows on the Scheduled screen and in Google Calendar, and becomes a normal
