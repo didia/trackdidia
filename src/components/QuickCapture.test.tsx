@@ -38,6 +38,7 @@ describe("QuickCapture", () => {
     const opener = screen.getByRole("button", { name: /capturer/i });
 
     await user.click(opener);
+    await user.keyboard("{Meta>}k{/Meta}");
     await user.click(screen.getByRole("button", { name: "Fermer" }));
 
     expect(opener).toHaveFocus();

@@ -18,6 +18,10 @@ export const QuickCapture = () => {
   const openerRef = useRef<HTMLElement | null>(null);
 
   const show = () => {
+    // A second ⌘K must not replace the element focus goes back to with one inside the dialog.
+    if (open) {
+      return;
+    }
     openerRef.current = document.activeElement as HTMLElement | null;
     setAdded("");
     setOpen(true);
