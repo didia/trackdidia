@@ -107,13 +107,19 @@ export const BulkTaskToolbar = ({
 
   return (
     <div className="bulk-toolbar-wrapper">
-      <div className="bulk-toolbar">
-        <div className="bulk-toolbar__copy">
-          {t("bulk.selectedCount", { count: selectedCount, total: totalCount })}
-        </div>
+      <div className={`bulk-toolbar${selectedCount === 0 ? " bulk-toolbar--idle" : ""}`}>
+        {selectedCount > 0 ? (
+          <div className="bulk-toolbar__copy">
+            {t("bulk.selectedCount", { count: selectedCount, total: totalCount })}
+          </div>
+        ) : null}
 
         <div className="bulk-toolbar__actions">
-          <button className="button" type="button" onClick={onToggleAll}>
+          <button
+            className={`button${selectedCount === 0 ? " button--ghost" : ""}`}
+            type="button"
+            onClick={onToggleAll}
+          >
             {allSelected ? t("bulk.deselectAll") : t("bulk.selectAll")}
           </button>
 

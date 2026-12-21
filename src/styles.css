@@ -1020,6 +1020,42 @@ textarea {
   margin-bottom: 16px;
 }
 
+.list-toolbar {
+  display: grid;
+  gap: 14px;
+}
+
+.list-toolbar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.list-toolbar__filters > :first-child {
+  flex: 1 1 320px;
+}
+
+.list-toolbar__selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.list-toolbar__selects select {
+  padding: 8px 12px;
+  border-radius: 12px;
+}
+
+.bulk-toolbar--idle {
+  justify-content: flex-end;
+  padding: 0;
+  border: none;
+  background: transparent;
+  margin-bottom: 4px;
+}
+
 .bulk-toolbar-wrapper {
   display: grid;
   gap: 12px;
@@ -1067,7 +1103,7 @@ textarea {
 .task-list,
 .project-list {
   display: grid;
-  gap: 16px;
+  gap: 8px;
 }
 
 .schedule-week {
@@ -1276,17 +1312,99 @@ textarea {
 .task-card {
   display: grid;
   gap: 14px;
-  padding: 18px;
-  border-radius: 22px;
+  padding: 10px 14px;
+  border-radius: 14px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.68);
 }
 
 .task-card__summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 14px;
+  display: flex;
+  gap: 12px;
   align-items: center;
+}
+
+.task-card__summary > .task-card__toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The round check completes the task. Secondary actions stay out of the way until the row is
+   hovered, focused or open, so a list reads as titles instead of five buttons per row. */
+.task-check {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid rgba(55, 42, 28, 0.55);
+  border-radius: 50%;
+  background: transparent;
+  color: transparent;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+/* A 44px hit area around the 24px circle. */
+.task-check::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.task-check svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.task-check:hover,
+.task-check:focus-visible {
+  border-color: var(--success);
+  background: rgba(45, 106, 79, 0.12);
+  color: var(--success);
+}
+
+.task-card__summary > .task-card__quick-actions {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 6px;
+  opacity: 0;
+  /* Not clickable while invisible: a fast click must not land on a button that has not faded in. */
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.task-card:hover .task-card__quick-actions,
+.task-card:focus-within .task-card__quick-actions,
+.task-card__quick-actions:has([aria-expanded="true"]),
+.task-card:has(.task-card__toggle[aria-expanded="true"]) .task-card__quick-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.task-card__quick-actions .button {
+  padding: 6px 12px;
+  font-size: 0.88rem;
+}
+
+.task-card__select input {
+  opacity: 0.35;
+  transition: opacity 120ms ease;
+}
+
+.task-card:hover .task-card__select input,
+.task-card:focus-within .task-card__select input,
+.task-card__select input:checked {
+  opacity: 1;
 }
 
 .task-card__select {
@@ -1301,8 +1419,10 @@ textarea {
 }
 
 .task-card__toggle {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
   text-align: left;
   border: none;
   background: transparent;
@@ -1936,9 +2056,19 @@ button.tag-chip:active:not(:disabled) {
   }
 
   .inline-form,
-  .task-card__grid,
-  .task-card__summary {
+  .task-card__grid {
     grid-template-columns: 1fr;
+  }
+
+  .task-card__summary {
+    flex-wrap: wrap;
+  }
+
+  .task-card__summary > .task-card__quick-actions {
+    opacity: 1;
+    pointer-events: auto;
+    flex-basis: 100%;
+    flex-wrap: wrap;
   }
 
   .bulk-toolbar,

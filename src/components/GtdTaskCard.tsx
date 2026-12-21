@@ -33,6 +33,8 @@ interface GtdTaskCardProps {
   projects: Project[];
   selected?: boolean;
   hideProjectTitle?: boolean;
+  /** Names the bucket in the row. A page that lists a single bucket already says it in its title. */
+  showBucket?: boolean;
   onToggleSelected?: (taskId: string) => void;
   onSave: (task: Task) => Promise<void>;
   onSaveContext: (context: TaskContext) => Promise<TaskContext>;
@@ -59,6 +61,7 @@ export const GtdTaskCard = ({
   projects,
   selected = false,
   hideProjectTitle = false,
+  showBucket = true,
   onToggleSelected,
   onSave,
   onSaveContext,
@@ -159,6 +162,18 @@ export const GtdTaskCard = ({
         ) : null}
 
         <button
+          className="task-check"
+          type="button"
+          aria-label={t("task.complete")}
+          title={t("task.complete")}
+          onClick={() => void onComplete(task.id)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="m3.500 8.500 3 3 6-7" />
+          </svg>
+        </button>
+
+        <button
           className="task-card__toggle"
           type="button"
           onClick={() => setExpanded((current) => !current)}
@@ -166,7 +181,9 @@ export const GtdTaskCard = ({
         >
           <span className="task-card__title">{task.title}</span>
           <span className="task-card__meta-row">
-            <span className="task-card__bucket">{t(bucketLabelKeys[task.bucket])}</span>
+            {showBucket ? (
+              <span className="task-card__bucket">{t(bucketLabelKeys[task.bucket])}</span>
+            ) : null}
             <span className="task-card__context-copy">
               {formatAssociationCopy(projectTitle, contextNames, t("task.noContext"))}
             </span>
@@ -283,9 +300,6 @@ export const GtdTaskCard = ({
               {pomodoroActive ? t("task.pomodoroActive") : t("task.pomodoro")}
             </button>
           ) : null}
-          <button className="button" type="button" onClick={() => void onComplete(task.id)}>
-            {t("task.complete")}
-          </button>
           <button
             className="button button--ghost"
             type="button"
