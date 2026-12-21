@@ -206,10 +206,10 @@ describe("MonthlyReviewPage", () => {
     await user.click(screen.getByRole("button", { name: /charger le mois/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/\[goal-monthly\]/i)).toBeInTheDocument();
+      expect(screen.getByText(/discipline : \d+\/100/i)).toBeInTheDocument();
     });
 
-    const proposalText = screen.getByText(/\[goal-monthly\]/i);
+    const proposalText = screen.getByText(/discipline : \d+\/100/i);
     const proposal = proposalText.closest("article");
     expect(proposal).not.toBeNull();
     await user.click(within(proposal!).getByRole("button", { name: /accepter/i }));
@@ -253,12 +253,12 @@ describe("MonthlyReviewPage", () => {
     await user.click(screen.getByRole("button", { name: /charger le mois/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/\[goal-monthly\]/i)).toBeInTheDocument();
+      expect(screen.getByText(/discipline : \d+\/100/i)).toBeInTheDocument();
     });
 
     await repository.deleteAnnualGoal("goal-monthly");
 
-    const proposalText = screen.getByText(/\[goal-monthly\]/i);
+    const proposalText = screen.getByText(/discipline : \d+\/100/i);
     const proposal = proposalText.closest("article");
     expect(proposal).not.toBeNull();
     await user.click(within(proposal!).getByRole("button", { name: /accepter/i }));

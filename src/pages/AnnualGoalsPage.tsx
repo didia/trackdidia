@@ -5,6 +5,7 @@ import { useToast } from "../app/toast";
 import { useHiddenIds } from "../app/use-hidden-ids";
 import { useLatestRequest } from "../app/use-latest-request";
 import { GoalPacingPanel } from "../components/GoalPacingPanel";
+import { MonthInput } from "../components/MonthInput";
 import { PersistedTextarea } from "../components/PersistedTextarea";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
@@ -982,14 +983,11 @@ export const AnnualGoalsPage = () => {
               onChange={(event) => setSelectedYear(Number(event.target.value || currentYear))}
             />
           </label>
-          <label className="stacked-field">
-            <span>{t("pilot.month")}</span>
-            <input
-              type="month"
-              value={evaluationMonthKey}
-              onChange={(event) => setEvaluationMonthKey(event.target.value)}
-            />
-          </label>
+          <MonthInput
+            label={t("pilot.month")}
+            value={evaluationMonthKey}
+            onChange={setEvaluationMonthKey}
+          />
         </div>
       </SectionCard>
 

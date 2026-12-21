@@ -84,6 +84,10 @@
     "seriesStopped": "Série arrêtée : {{title}}",
     "failed": "Non enregistré : {{message}}"
   },
+  "month": {
+    "previous": "Mois précédent",
+    "next": "Mois suivant"
+  },
   "errors": {
     "addFailed": "L'ajout a échoué. Réessaie."
   },

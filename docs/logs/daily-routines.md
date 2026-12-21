@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | The summary strip's third figure is labelled "Rythme des tâches" (it measures weekly pace, not the share completed) | `docs/daily-routines.md` | `src/locales/fr/today.json` |
 | 2026-12-21 | History autosaves metric, principle and status edits (600 ms after the last change, and before switching day or leaving), so changing the date no longer drops them | `docs/daily-routines.md` | `HistoryPage.tsx`, `HistoryPage.test.tsx` |
 | 2026-12-10 | Today and History offer "Remplir ma journée" for the day shown, opening time allocation | `docs/daily-routines.md`, `docs/time-allocation.md` | `TodayPage.test.tsx`, `HistoryPage.test.tsx` |
 | 2026-12-09 | Steps, calorie expenditure and sleep quality can be suggested from Oura / Google Health, with the source (and any disagreement) written under the field; typed values still win | `docs/daily-routines.md`, `docs/health-sources.md` | `src/domain/health-suggestions.ts`, `MetricGrid.tsx`, `health-suggestions.page.test.tsx` |

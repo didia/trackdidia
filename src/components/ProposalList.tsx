@@ -1,7 +1,10 @@
 import { useTranslation } from "react-i18next";
 import type { ProposalDecisions } from "../app/use-proposal-decisions";
 import type { AiProposal } from "../domain/types";
-import { proposalPreviewText } from "../lib/ai/proposals/apply-proposal";
+import {
+  type ProposalPreviewContext,
+  proposalPreviewText,
+} from "../lib/ai/proposals/apply-proposal";
 
 export type ProposalSurface = "pulse" | "weekly" | "monthly";
 
@@ -34,9 +37,16 @@ interface ProposalListProps {
   surface: ProposalSurface;
   proposals: AiProposal[];
   decisions: ProposalDecisions;
+  /** Names the goals an evaluation refers to. */
+  previewContext?: ProposalPreviewContext;
 }
 
-export const ProposalList = ({ surface, proposals, decisions }: ProposalListProps) => {
+export const ProposalList = ({
+  surface,
+  proposals,
+  decisions,
+  previewContext,
+}: ProposalListProps) => {
   const { t } = useTranslation("coach");
   const { t: tCommon } = useTranslation("common");
   const pending = proposals.filter((proposal) => proposal.status === "pending");
@@ -52,7 +62,7 @@ export const ProposalList = ({ surface, proposals, decisions }: ProposalListProp
         return (
           <article key={proposal.id} className="coach-pulse__proposal">
             <span>{labelKey ? t(labelKey) : t("proposal.generic")}</span>
-            <p>{proposalPreviewText(proposal, previewSurface(surface))}</p>
+            <p>{proposalPreviewText(proposal, previewSurface(surface), previewContext)}</p>
             <div className="section-actions">
               <button
                 className="button button--primary"
