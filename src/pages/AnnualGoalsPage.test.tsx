@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyAnnualGoal } from "../domain/annual-goals";
 import { defaultAppSettings } from "../domain/daily-entry";
 import { GOAL_PACING_PROMPT_VERSION, GoalPacingService } from "../lib/ai/goal-pacing-service";
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
+import { ToastProvider, UNDO_WINDOW_MS } from "../app/toast";
 import { AnnualGoalsPage } from "./AnnualGoalsPage";
 
 /** The goal pacing panel also renders the goal title, so scope lookups to the `.goal-card`. */
@@ -430,6 +431,58 @@ describe("AnnualGoalsPage", () => {
     expect((await repository.listAnnualGoals()).find((goal) => goal.id === "goal-a")?.title).toBe(
       "Objectif A",
     );
+  });
+
+  describe("deleting a goal", () => {
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+
+    const setup = async () => {
+      const repository = new MemoryRepository();
+      await repository.initialize();
+      await repository.saveAnnualGoal(
+        createEmptyAnnualGoal({ id: "goal-del", title: "À supprimer", measurementType: "binary" }),
+      );
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await renderWithApp(
+        <ToastProvider>
+          <AnnualGoalsPage />
+        </ToastProvider>,
+        {
+          repository,
+          route: "/objectifs-annuels",
+          contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
+        },
+      );
+      const card = await findGoalCard("À supprimer");
+      await user.click(within(card).getByRole("button", { name: /^supprimer$/i }));
+      return { repository, user };
+    };
+
+    it("hides the goal, offers undo and deletes only after the window", async () => {
+      const { repository } = await setup();
+
+      expect(screen.queryByRole("article", { name: /à supprimer/i })).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Objectif supprimé : À supprimer");
+      expect(await repository.listAnnualGoals()).toHaveLength(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(UNDO_WINDOW_MS + 10);
+      });
+      await waitFor(async () => expect(await repository.listAnnualGoals()).toHaveLength(0));
+    });
+
+    it("keeps the goal, history included, when undone", async () => {
+      const { repository, user } = await setup();
+
+      await user.click(screen.getByRole("button", { name: "Annuler" }));
+      await act(async () => {
+        vi.advanceTimersByTime(UNDO_WINDOW_MS + 10);
+      });
+
+      expect(await findGoalCard("À supprimer")).toBeInTheDocument();
+      expect(await repository.listAnnualGoals()).toHaveLength(1);
+    });
   });
 
   it("creates a recurring goal, logs adherence with the +1 action, and shows the readout", async () => {

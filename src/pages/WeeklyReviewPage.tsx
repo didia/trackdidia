@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
+import { useToast } from "../app/toast";
+import { useHiddenIds } from "../app/use-hidden-ids";
 import {
   enqueueMidWeekDecisionSave,
   getFailedMidWeekDraft,
@@ -87,6 +89,8 @@ const formatWholePercent = (value: number): string => `${Math.round(value)}%`;
 export const WeeklyReviewPage = () => {
   const { t } = useTranslation("reviews");
   const { t: tCommon } = useTranslation("common");
+  const toast = useToast();
+  const deletedObjectives = useHiddenIds();
   const { repository, settings, calendarDay } = useAppContext();
   const objectivesService = useMemo(() => new WeeklyObjectivesService(repository), [repository]);
   const synthesisService = useMemo(() => new WeeklySynthesisService(new OpenRouterProvider()), []);
@@ -838,93 +842,104 @@ export const WeeklyReviewPage = () => {
         ) : null}
         {standingObjectivesLoading || !weekMatchedStandingObjectivesSnapshot ? (
           <p className="empty-copy">{t("weekly.standing.loading")}</p>
-        ) : weekMatchedStandingObjectivesSnapshot.items.length === 0 ? (
+        ) : weekMatchedStandingObjectivesSnapshot.items.filter(
+            (item) => !deletedObjectives.isHidden(item.objective.id),
+          ).length === 0 ? (
           <p className="empty-copy">{t("weekly.standing.empty")}</p>
         ) : (
           <div className="weekly-day-grid">
-            {weekMatchedStandingObjectivesSnapshot.items.map((item) => (
-              <article key={item.objective.id} className="schedule-day-group">
-                <div className="schedule-day-group__header">
-                  <h3>{item.objective.title}</h3>
-                  <span>{item.achievement.toFixed(2)}/1</span>
-                </div>
-                <div className="weekly-day-card__metrics">
-                  <span>
-                    {item.objective.kind === "manual"
-                      ? t("weekly.standing.kind.manual")
-                      : t("weekly.standing.kind.time")}
-                  </span>
-                  {item.objective.kind === "time" ? (
+            {weekMatchedStandingObjectivesSnapshot.items
+              .filter((item) => !deletedObjectives.isHidden(item.objective.id))
+              .map((item) => (
+                <article key={item.objective.id} className="schedule-day-group">
+                  <div className="schedule-day-group__header">
+                    <h3>{item.objective.title}</h3>
+                    <span>{item.achievement.toFixed(2)}/1</span>
+                  </div>
+                  <div className="weekly-day-card__metrics">
                     <span>
-                      {t("weekly.standing.timeLine", {
-                        actual: formatHours(item.actualHours),
-                        target: formatHours(item.objective.targetHours),
-                      })}
+                      {item.objective.kind === "manual"
+                        ? t("weekly.standing.kind.manual")
+                        : t("weekly.standing.kind.time")}
                     </span>
-                  ) : (
-                    <label className="switch-row">
-                      <input
-                        aria-label={t("weekly.standing.achievedAria", {
-                          title: item.objective.title,
+                    {item.objective.kind === "time" ? (
+                      <span>
+                        {t("weekly.standing.timeLine", {
+                          actual: formatHours(item.actualHours),
+                          target: formatHours(item.objective.targetHours),
                         })}
-                        type="checkbox"
-                        checked={item.achievement === 1}
-                        onChange={(event) => {
-                          void repository
-                            .saveWeeklyObjectiveResult({
-                              weekStartDate: weekMatchedStandingObjectivesSnapshot.weekStartDate,
-                              objectiveId: item.objective.id,
-                              achieved: event.target.checked,
-                              updatedAt: new Date().toISOString(),
-                            })
-                            .then(() =>
-                              loadStandingObjectives(
-                                weekMatchedStandingObjectivesSnapshot.weekStartDate,
-                              ),
-                            );
-                        }}
-                      />
-                      <span>{t("weekly.standing.achieved")}</span>
-                    </label>
-                  )}
-                  {item.error ? <span>{item.error}</span> : null}
-                </div>
-                {item.objective.kind === "time" ? (
-                  <ObjectiveRescueTimeEditor
-                    objective={item.objective}
-                    loadEntries={(kind) =>
-                      objectivesService.listTaxonomyForWeek(
-                        kind,
-                        weekMatchedStandingObjectivesSnapshot.weekStartDate,
-                      )
-                    }
-                    onSave={async (mapping) => {
-                      await repository.saveWeeklyObjective({ ...item.objective, ...mapping });
-                      await loadStandingObjectives(
-                        weekMatchedStandingObjectivesSnapshot.weekStartDate,
-                      );
-                    }}
-                  />
-                ) : null}
-                <div className="section-actions">
-                  <button
-                    className="button button--ghost"
-                    type="button"
-                    onClick={() => {
-                      void repository
-                        .deleteWeeklyObjective(item.objective.id)
-                        .then(() =>
-                          loadStandingObjectives(
-                            weekMatchedStandingObjectivesSnapshot.weekStartDate,
-                          ),
+                      </span>
+                    ) : (
+                      <label className="switch-row">
+                        <input
+                          aria-label={t("weekly.standing.achievedAria", {
+                            title: item.objective.title,
+                          })}
+                          type="checkbox"
+                          checked={item.achievement === 1}
+                          onChange={(event) => {
+                            void repository
+                              .saveWeeklyObjectiveResult({
+                                weekStartDate: weekMatchedStandingObjectivesSnapshot.weekStartDate,
+                                objectiveId: item.objective.id,
+                                achieved: event.target.checked,
+                                updatedAt: new Date().toISOString(),
+                              })
+                              .then(() =>
+                                loadStandingObjectives(
+                                  weekMatchedStandingObjectivesSnapshot.weekStartDate,
+                                ),
+                              );
+                          }}
+                        />
+                        <span>{t("weekly.standing.achieved")}</span>
+                      </label>
+                    )}
+                    {item.error ? <span>{item.error}</span> : null}
+                  </div>
+                  {item.objective.kind === "time" ? (
+                    <ObjectiveRescueTimeEditor
+                      objective={item.objective}
+                      loadEntries={(kind) =>
+                        objectivesService.listTaxonomyForWeek(
+                          kind,
+                          weekMatchedStandingObjectivesSnapshot.weekStartDate,
+                        )
+                      }
+                      onSave={async (mapping) => {
+                        await repository.saveWeeklyObjective({ ...item.objective, ...mapping });
+                        await loadStandingObjectives(
+                          weekMatchedStandingObjectivesSnapshot.weekStartDate,
                         );
-                    }}
-                  >
-                    {t("weekly.standing.delete")}
-                  </button>
-                </div>
-              </article>
-            ))}
+                      }}
+                    />
+                  ) : null}
+                  <div className="section-actions">
+                    <button
+                      className="button button--ghost"
+                      type="button"
+                      onClick={() => {
+                        const objectiveId = item.objective.id;
+                        const { weekStartDate } = weekMatchedStandingObjectivesSnapshot;
+                        deletedObjectives.hide(objectiveId);
+                        toast.undoable({
+                          message: tCommon("undo.objectiveDeleted", {
+                            title: item.objective.title,
+                          }),
+                          commit: async () => {
+                            await repository.deleteWeeklyObjective(objectiveId);
+                            await loadStandingObjectives(weekStartDate);
+                            deletedObjectives.show(objectiveId);
+                          },
+                          restore: () => deletedObjectives.show(objectiveId),
+                        });
+                      }}
+                    >
+                      {t("weekly.standing.delete")}
+                    </button>
+                  </div>
+                </article>
+              ))}
           </div>
         )}
         {!standingObjectivesLoading && weekMatchedStandingObjectivesSnapshot ? (

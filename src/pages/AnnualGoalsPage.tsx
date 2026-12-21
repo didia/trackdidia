@@ -1,6 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
+import { useToast } from "../app/toast";
+import { useHiddenIds } from "../app/use-hidden-ids";
 import { useLatestRequest } from "../app/use-latest-request";
 import { GoalPacingPanel } from "../components/GoalPacingPanel";
 import { PersistedTextarea } from "../components/PersistedTextarea";
@@ -793,6 +795,8 @@ const AnnualGoalCard = ({
 
 export const AnnualGoalsPage = () => {
   const { t } = useTranslation("goals");
+  const { t: tCommon } = useTranslation("common");
+  const toast = useToast();
   const { repository, settings } = useAppContext();
   const pacingService = useMemo(() => new GoalPacingService(new OpenRouterProvider()), []);
   const currentYear = Number(getTodayDate().slice(0, 4));
@@ -910,9 +914,13 @@ export const AnnualGoalsPage = () => {
     [goals],
   );
 
+  const deleting = useHiddenIds();
   const visibleGoals = useMemo(
-    () => (showAllStatuses ? goals : goals.filter((goal) => goal.status === "active")),
-    [goals, showAllStatuses],
+    () =>
+      (showAllStatuses ? goals : goals.filter((goal) => goal.status === "active")).filter(
+        (goal) => !deleting.isHidden(goal.id),
+      ),
+    [deleting, goals, showAllStatuses],
   );
 
   const saveGoal = useCallback(
@@ -925,10 +933,19 @@ export const AnnualGoalsPage = () => {
 
   const deleteGoal = useCallback(
     async (goalId: string) => {
-      await repository.deleteAnnualGoal(goalId);
-      await load();
+      const title = goals.find((goal) => goal.id === goalId)?.title ?? "";
+      deleting.hide(goalId);
+      toast.undoable({
+        message: tCommon("undo.goalDeleted", { title: title || t("card.untitled") }),
+        commit: async () => {
+          await repository.deleteAnnualGoal(goalId);
+          await load();
+          deleting.show(goalId);
+        },
+        restore: () => deleting.show(goalId),
+      });
     },
-    [load, repository],
+    [deleting, goals, load, repository, t, tCommon, toast],
   );
 
   const saveEvaluation = useCallback(

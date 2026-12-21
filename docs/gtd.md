@@ -42,7 +42,11 @@ dropdown until the assignment changes, labeled with its status (`En pause`,
 `Termine`, or `Retire`) so it is not mistaken for an active choice. The Recurrences
 project filter still lists every project.
 
-Bulk controls complete, cancel, or move selected tasks. A bulk move to Scheduled is
+Completing ("Terminée") or removing ("Retirer") a single task is undoable: the row leaves
+the list at once, a toast offers "Annuler" for 6 seconds, and the write happens when the
+window ends (or earlier when the app is hidden or closed). Nothing is written on Undo, so
+the event ledger and daily counts never see the change. Bulk controls (below) keep their
+confirmation instead. Bulk controls complete, cancel, or move selected tasks. A bulk move to Scheduled is
 skipped for tasks without `scheduledFor`. Bulk controls never offer Planned as a
 destination unless a single valid target project is known; none of today's bulk
 surfaces (Inbox, Next Actions, Scheduled, Waiting For, Someday/Maybe, References)

@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { Task } from "../../domain/types";
+import { ToastProvider, UNDO_WINDOW_MS } from "../../app/toast";
 import { GtdTaskList, type GtdTaskListWorkspace } from "./GtdTaskList";
 
 const now = "2026-03-01T10:00:00.000Z";
@@ -92,5 +93,99 @@ describe("GtdTaskList", () => {
     const up = screen.getAllByRole("button", { name: /Monter/ });
     expect(up[0]).toBeDisabled();
     expect(up[1]).toBeEnabled();
+  });
+
+  describe("with an undo window", () => {
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+
+    const renderHosted = (workspace: GtdTaskListWorkspace) =>
+      render(
+        <ToastProvider>
+          <GtdTaskList tasks={[buildTask("a"), buildTask("b")]} workspace={workspace} />
+        </ToastProvider>,
+      );
+
+    it("hides a completed task at once and writes it after the window", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const workspace = buildWorkspace();
+      renderHosted(workspace);
+
+      await user.click(screen.getAllByRole("button", { name: "Terminée" })[0]);
+
+      expect(screen.queryByText("Task a")).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Fait : Task a");
+      expect(workspace.completeTask).not.toHaveBeenCalled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(UNDO_WINDOW_MS + 10);
+      });
+      expect(workspace.completeTask).toHaveBeenCalledTimes(1);
+      expect(workspace.completeTask).toHaveBeenCalledWith("a");
+    });
+
+    it("puts a task back, and writes nothing, when the person undoes", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const workspace = buildWorkspace();
+      renderHosted(workspace);
+
+      await user.click(screen.getAllByRole("button", { name: "Retirer" })[1]);
+      expect(screen.queryByText("Task b")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Annuler" }));
+
+      expect(screen.getByText("Task b")).toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(UNDO_WINDOW_MS + 10);
+      });
+      expect(workspace.cancelTask).not.toHaveBeenCalled();
+    });
+
+    it("restores the task and says so when the write fails", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const workspace = buildWorkspace({
+        completeTask: vi.fn(async () => {
+          throw new Error("disque plein");
+        }),
+      });
+      renderHosted(workspace);
+
+      await user.click(screen.getAllByRole("button", { name: "Terminée" })[0]);
+      await act(async () => {
+        vi.advanceTimersByTime(UNDO_WINDOW_MS + 10);
+      });
+
+      expect(screen.getByText("Task a")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Non enregistré");
+    });
+
+    it("keeps every pending removal undoable, however many there are", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const tasks = ["a", "b", "c", "d", "e"].map((id) => buildTask(id));
+      render(
+        <ToastProvider>
+          <GtdTaskList tasks={tasks} workspace={buildWorkspace()} />
+        </ToastProvider>,
+      );
+
+      for (let index = 0; index < 5; index += 1) {
+        await user.click(screen.getAllByRole("button", { name: "Terminée" })[0]);
+      }
+
+      expect(screen.getAllByRole("button", { name: "Annuler" })).toHaveLength(5);
+    });
+
+    it("writes pending changes when the app is hidden or closed", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const workspace = buildWorkspace();
+      renderHosted(workspace);
+
+      await user.click(screen.getAllByRole("button", { name: "Terminée" })[0]);
+      await act(async () => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+
+      expect(workspace.completeTask).toHaveBeenCalledTimes(1);
+      expect(workspace.completeTask).toHaveBeenCalledWith("a");
+    });
   });
 });

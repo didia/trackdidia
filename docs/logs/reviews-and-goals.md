@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Deleting an annual goal or a standing weekly objective can be undone for 6 s before the delete is written | `docs/reviews-and-goals.md` | `AnnualGoalsPage.tsx`, `WeeklyReviewPage.tsx`, `AnnualGoalsPage.test.tsx` |
 | 2026-12-21 | Saving one annual goal no longer discards an unsaved edit on another goal card | `docs/reviews-and-goals.md` | `AnnualGoalsPage.tsx`, `AnnualGoalsPage.test.tsx` |
 | 2026-12-09 | Weekly, monthly and annual figures include health-suggested calorie expenditure and sleep quality when no explicit value was entered | `docs/reviews-and-goals.md`, `docs/health-sources.md` | `decorate-entries.ts`, `repository.contract.ts` |
 | 2026-10-19 | `/semaine` RescueTime Goals list is one compact line per goal (name, actual / weekly target with ≥ or ≤, achievement %) instead of card grid with schedule | `docs/reviews-and-goals.md` | `WeeklyReviewPage.tsx`, `reviews.json`, `styles.css` |

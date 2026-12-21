@@ -54,6 +54,14 @@ Page chrome uses shared primitives in `src/components/`: `PageHeader` (the
 row). They reuse the existing `hero` / `tag-row` / `tag-chip` classes, so
 `styles.css` is unchanged.
 
+Removals that cannot be reversed afterwards (completing or removing a task, stopping a
+recurrence series, deleting a goal or a standing objective) use `useToast().undoable`
+(`src/app/toast.tsx`, hosted by `AppShell`): the interface changes at once, a toast offers
+Undo for `UNDO_WINDOW_MS` (6 s), and `commit` writes when the window ends, on `pagehide`,
+or when the shell unmounts. A failed write restores the item and shows the failure. Screens
+outside the shell (and tests) have no host, so the write is immediate. Pending actions are
+lost only if the process is killed inside the window.
+
 One-line "add" fields use `QuickAddForm` (`src/components/QuickAddForm.tsx`): Enter or
 the button adds, the field keeps focus for the next item, a blank value is ignored and
 a failed add shows its message under the field instead of being swallowed. Inbox, the

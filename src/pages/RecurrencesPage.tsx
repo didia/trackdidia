@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Project, RecurringTaskTemplate, TaskContext } from "../domain/types";
 import { useAppContext } from "../app/app-context";
+import { useToast } from "../app/toast";
+import { useHiddenIds } from "../app/use-hidden-ids";
 import { requestCalendarSync } from "../app/use-calendar-sync";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
@@ -400,6 +402,8 @@ const RecurringTemplateCard = ({
 
 export const RecurrencesPage = () => {
   const { t } = useTranslation("recurrences");
+  const { t: tCommon } = useTranslation("common");
+  const toast = useToast();
   const { repository } = useAppContext();
   const [templates, setTemplates] = useState<RecurringTaskTemplate[]>([]);
   const [contexts, setContexts] = useState<TaskContext[]>([]);
@@ -452,9 +456,14 @@ export const RecurrencesPage = () => {
     void load();
   }, []);
 
+  const stopped = useHiddenIds();
   const visibleTemplates = useMemo(
     () =>
       templates.filter((template) => {
+        if (stopped.isHidden(template.id)) {
+          return false;
+        }
+
         if (statusFilter !== "all" && template.status !== statusFilter) {
           return false;
         }
@@ -483,7 +492,16 @@ export const RecurrencesPage = () => {
           .toLowerCase()
           .includes(search.trim().toLowerCase());
       }),
-    [bucketFilter, contextFilter, projectFilter, ruleFilter, search, statusFilter, templates],
+    [
+      bucketFilter,
+      contextFilter,
+      projectFilter,
+      ruleFilter,
+      search,
+      statusFilter,
+      stopped,
+      templates,
+    ],
   );
 
   const createTemplate = async () => {
@@ -664,9 +682,17 @@ export const RecurrencesPage = () => {
                   await load();
                 }}
                 onCancel={async (id) => {
-                  await repository.cancelRecurringTaskTemplate(id);
-                  requestCalendarSync();
-                  await load();
+                  stopped.hide(id);
+                  toast.undoable({
+                    message: tCommon("undo.seriesStopped", { title: template.title }),
+                    commit: async () => {
+                      await repository.cancelRecurringTaskTemplate(id);
+                      requestCalendarSync();
+                      await load();
+                      stopped.show(id);
+                    },
+                    restore: () => stopped.show(id),
+                  });
                 }}
               />
             ))}

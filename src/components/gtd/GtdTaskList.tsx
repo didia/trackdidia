@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { useHiddenIds } from "../../app/use-hidden-ids";
+import { useToast } from "../../app/toast";
 import type { Project, Task, TaskContext } from "../../domain/types";
 import { GtdTaskCard } from "../GtdTaskCard";
 
@@ -54,10 +57,29 @@ export const GtdTaskList = ({
 }: GtdTaskListProps) => {
   const promote = plannedActions?.onPromote ?? workspace.promotePlannedTask;
   const move = plannedActions?.onMove ?? workspace.movePlannedTask;
+  const { t } = useTranslation("common");
+  const toast = useToast();
+  // Completed or removed tasks leave the list at once and are written after the undo window.
+  const leaving = useHiddenIds();
+  const leave = (taskId: string, kind: "completed" | "removed") => {
+    const title = tasks.find((task) => task.id === taskId)?.title ?? "";
+    leaving.hide(taskId);
+    toast.undoable({
+      message: kind === "completed" ? t("undo.completed", { title }) : t("undo.removed", { title }),
+      commit: async () => {
+        await (kind === "completed"
+          ? workspace.completeTask(taskId)
+          : workspace.cancelTask(taskId));
+        leaving.show(taskId);
+      },
+      restore: () => leaving.show(taskId),
+    });
+  };
+  const shown = tasks.filter((task) => !leaving.isHidden(task.id));
 
   return (
     <div className="task-list">
-      {tasks.map((task, index) => (
+      {shown.map((task, index) => (
         <GtdTaskCard
           key={task.id}
           task={task}
@@ -74,12 +96,8 @@ export const GtdTaskList = ({
           }}
           onSaveContext={workspace.saveContext}
           onApplyRecurringEditScope={workspace.applyRecurringEditScope}
-          onComplete={async (taskId) => {
-            await workspace.completeTask(taskId);
-          }}
-          onCancel={async (taskId) => {
-            await workspace.cancelTask(taskId);
-          }}
+          onComplete={async (taskId) => leave(taskId, "completed")}
+          onCancel={async (taskId) => leave(taskId, "removed")}
           onClearPastRecurrences={async (taskId) => {
             await workspace.clearPastRecurrences(taskId);
           }}
@@ -99,7 +117,7 @@ export const GtdTaskList = ({
           }
           plannedPosition={
             showPlannedControls
-              ? { isFirst: index === 0, isLast: index === tasks.length - 1 }
+              ? { isFirst: index === 0, isLast: index === shown.length - 1 }
               : undefined
           }
         />
