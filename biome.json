@@ -12,6 +12,7 @@
       "!coverage",
       "!src-tauri/target",
       "!src-tauri/gen",
+      "!specs/assets",
       "!package-lock.json"
     ]
   },
