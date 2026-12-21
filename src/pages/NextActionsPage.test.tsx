@@ -270,4 +270,20 @@ describe("NextActionsPage default order", () => {
     await user.click(activeButton);
     expect(focusOnTask).not.toHaveBeenCalled();
   });
+
+  it("adds a next action with Enter and keeps the cursor in the field", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await renderWithApp(<NextActionsPage />, { repository });
+
+    const input = await screen.findByPlaceholderText(/nouvelle next action/i);
+    await user.type(input, "Écrire au notaire{Enter}");
+
+    await waitFor(async () => {
+      const tasks = await repository.listTasks();
+      expect(tasks.map((task) => task.title)).toContain("Écrire au notaire");
+    });
+    expect(input).toHaveValue("");
+    expect(input).toHaveFocus();
+  });
 });

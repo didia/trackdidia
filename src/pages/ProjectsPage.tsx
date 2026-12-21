@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useGtdWorkspace } from "../app/use-gtd";
 import { GtdTaskList, type GtdTaskListWorkspace } from "../components/gtd/GtdTaskList";
 import { PageHeader } from "../components/PageHeader";
+import { QuickAddForm } from "../components/QuickAddForm";
 import { ContextFilterChips } from "../components/ContextFilterChips";
 import { SegmentedToggle } from "../components/SegmentedToggle";
 import { SectionCard } from "../components/SectionCard";
@@ -175,36 +176,28 @@ export const ProjectsPage = () => {
       />
 
       <SectionCard title={t("projects.create.title")} subtitle={t("projects.create.subtitle")}>
-        <div className="inline-form">
-          <input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder={t("projects.create.placeholder")}
-          />
-          <button
-            className="button button--primary"
-            type="button"
-            disabled={!title.trim()}
-            onClick={async () => {
-              const timestamp = nowIso();
-              await saveProject({
-                id: createEntityId("project"),
-                title: title.trim(),
-                status: "active",
-                statusChangedAt: timestamp,
-                notes: "",
-                contextIds: [],
-                source: "manual",
-                sourceExternalId: null,
-                createdAt: timestamp,
-                updatedAt: timestamp,
-              });
-              setTitle("");
-            }}
-          >
-            {t("projects.create.button")}
-          </button>
-        </div>
+        <QuickAddForm
+          value={title}
+          onChange={setTitle}
+          placeholder={t("projects.create.placeholder")}
+          buttonLabel={t("projects.create.button")}
+          onSubmit={async () => {
+            const timestamp = nowIso();
+            await saveProject({
+              id: createEntityId("project"),
+              title: title.trim(),
+              status: "active",
+              statusChangedAt: timestamp,
+              notes: "",
+              contextIds: [],
+              source: "manual",
+              sourceExternalId: null,
+              createdAt: timestamp,
+              updatedAt: timestamp,
+            });
+            setTitle("");
+          }}
+        />
       </SectionCard>
 
       <SectionCard title={t("projects.filters.title")} subtitle={t("projects.filters.subtitle")}>
