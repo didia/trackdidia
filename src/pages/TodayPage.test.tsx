@@ -1387,4 +1387,24 @@ describe("TodayPage time allocation", () => {
     expect(screen.getByText("0 / 14 répondus")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ouvrir le matin" })).toHaveClass("button--primary");
   });
+
+  it("refreshes the day's counts when a task is completed from the Today card", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.createTask({
+      title: "À finir",
+      bucket: "next_action",
+      deadline: getTodayDate(),
+    });
+
+    await renderWithApp(<TodayPage />, { repository });
+
+    const done = () => screen.getByRole("button", { name: /^Réalisées/ });
+    await waitFor(() => expect(done()).toHaveTextContent("0"));
+    const card = screen.getByRole("region", { name: "À faire aujourd'hui" });
+    await user.click(await within(card).findByRole("button", { name: "Terminée" }));
+
+    await waitFor(() => expect(done()).toHaveTextContent("1"));
+  });
 });

@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
+import { notifyGtdExternalChange } from "../app/gtd-external-change";
 import { useGtdWorkspace } from "../app/use-gtd";
 import { selectTodayTasks } from "../domain/today-tasks";
 import { GtdTaskList } from "./gtd/GtdTaskList";
@@ -16,6 +17,20 @@ export const TodayTasksCard = ({ date }: { date: string }) => {
     () => selectTodayTasks(workspace.tasks, workspace.taskEvents, date),
     [date, workspace.taskEvents, workspace.tasks],
   );
+  // Completing or removing a task here changes the day's counts further down the page, which
+  // reload on the same signal as outside writes. Ids only, so that reload cannot re-trigger it.
+  const activeIds = workspace.tasks.map((task) => task.id).join("\n");
+  const previousIds = useRef<string | null>(null);
+  useEffect(() => {
+    if (workspace.loading) {
+      return;
+    }
+    if (previousIds.current !== null && previousIds.current !== activeIds) {
+      notifyGtdExternalChange();
+    }
+    previousIds.current = activeIds;
+  }, [activeIds, workspace.loading]);
+
   const activeTaskId =
     pomodoro.state.activeSession?.kind === "focus"
       ? (pomodoro.state.activeSession.activeTaskId ?? null)
