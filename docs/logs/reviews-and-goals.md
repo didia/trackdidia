@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | A week with no screen-time data is no longer scored as perfect: the axis is left out of the weekly score and AI snapshot; recorded days are judged at their own pace | `docs/reviews-and-goals.md` | `weekly-review.ts`, `weekly-review.test.ts` |
 | 2026-12-21 | Month fields on `/mois` and `/objectifs-annuels` use `MonthInput`: no invalid half-typed month (`NaN` dates in the macOS web view), plus previous/next buttons | `docs/reviews-and-goals.md` | `MonthInput.tsx`, `MonthInput.test.tsx` |
 | 2026-12-21 | Deleting an annual goal or a standing weekly objective can be undone for 6 s before the delete is written | `docs/reviews-and-goals.md` | `AnnualGoalsPage.tsx`, `WeeklyReviewPage.tsx`, `AnnualGoalsPage.test.tsx` |
 | 2026-12-21 | Saving one annual goal no longer discards an unsaved edit on another goal card | `docs/reviews-and-goals.md` | `AnnualGoalsPage.tsx`, `AnnualGoalsPage.test.tsx` |

@@ -43,6 +43,7 @@ import {
   createEmptyWeeklyReview,
   dimancheNotesWeekStart,
   getDefaultWeeklyReviewWeekStart,
+  hasScreenTimeData,
   updateWeeklyReviewChecklist,
   updateWeeklyReviewNote,
 } from "../domain/weekly-review";
@@ -963,7 +964,11 @@ export const WeeklyReviewPage = () => {
           </article>
           <article className="status-card">
             <span>{t("weekly.axes.screenTimeScore")}</span>
-            <strong>{formatWholePercent(summary.phoneScreenTime)}</strong>
+            <strong>
+              {hasScreenTimeData(summary)
+                ? formatWholePercent(summary.phoneScreenTime)
+                : t("weekly.format.none")}
+            </strong>
           </article>
           <article className="status-card">
             <span>{t("weekly.axes.focusTimeScore")}</span>

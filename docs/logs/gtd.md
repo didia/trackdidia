@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Scheduled opens on "À venir" (next 30 days, empty days skipped) instead of an empty today | `docs/gtd.md` | `ScheduledPage.tsx`, `ScheduledPage.test.tsx` |
 | 2026-12-21 | Completing or removing a task shows an Undo toast for 6 s; the write happens after the window | `docs/gtd.md`, `docs/conventions.md` | `src/app/toast.tsx`, `GtdTaskList.tsx`, `GtdTaskList.test.tsx` |
 | 2026-12-21 | Inbox, Waiting For, Someday, Next Actions and new-project capture fields add on Enter and keep the cursor in the field | `docs/conventions.md` | `QuickAddForm.tsx`, `BucketTaskListPage.tsx`, `NextActionsPage.tsx`, `ProjectsPage.tsx` |
 | 2026-12-21 | An open task card keeps its unsaved draft when the workspace reloads after another task changes; it resets only when its own content changed | `docs/gtd.md` | `GtdTaskCard.tsx`, `GtdTaskCard.test.tsx` |

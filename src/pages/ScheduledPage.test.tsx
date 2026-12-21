@@ -57,6 +57,7 @@ describe("ScheduledPage planned-bucket exclusion", () => {
 
     await renderWithApp(<ScheduledPage />, { repository });
 
+    fireEvent.click(screen.getByRole("button", { name: "Jour" }));
     fireEvent.change(screen.getByDisplayValue(today), { target: { value: tomorrow } });
 
     await waitFor(() => {
@@ -86,6 +87,7 @@ describe("ScheduledPage planned-bucket exclusion", () => {
 
     await renderWithApp(<ScheduledPage />, { repository });
 
+    fireEvent.click(screen.getByRole("button", { name: "Jour" }));
     fireEvent.change(screen.getByDisplayValue("2026-09-07"), { target: { value: localDate } });
 
     await waitFor(() => {
@@ -97,5 +99,50 @@ describe("ScheduledPage planned-bucket exclusion", () => {
     await waitFor(() => {
       expect(screen.queryByText("Soiree locale")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("ScheduledPage upcoming view", () => {
+  it("opens on what is coming, skipping empty days and past or promoted work", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const today = getTodayDate();
+    await repository.createTask({
+      title: "Dans trois jours",
+      bucket: "scheduled",
+      scheduledFor: `${addDays(today, 3)}T10:00:00`,
+    });
+    await repository.createTask({
+      title: "Echeance dans une semaine",
+      bucket: "scheduled",
+      scheduledFor: `${addDays(today, 40)}T10:00:00`,
+      deadline: addDays(today, 7),
+    });
+    await repository.createTask({
+      title: "Hors horizon",
+      bucket: "scheduled",
+      scheduledFor: `${addDays(today, 60)}T10:00:00`,
+    });
+
+    await renderWithApp(<ScheduledPage />, { repository });
+
+    expect(await screen.findByText("Dans trois jours")).toBeInTheDocument();
+    expect(screen.getByText("Echeance dans une semaine")).toBeInTheDocument();
+    expect(screen.queryByText("Hors horizon")).not.toBeInTheDocument();
+    // Only the two days that have something are shown, in date order.
+    expect(document.querySelectorAll(".schedule-day-group")).toHaveLength(2);
+    // The date picker belongs to the day and week views.
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
+  });
+
+  it("explains an empty horizon instead of showing an empty day", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+
+    await renderWithApp(<ScheduledPage />, { repository });
+
+    expect(
+      await screen.findByText(/rien de prévu dans les 30 prochains jours/i),
+    ).toBeInTheDocument();
   });
 });

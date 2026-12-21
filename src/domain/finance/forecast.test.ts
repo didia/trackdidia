@@ -389,6 +389,74 @@ describe("computeFinanceForecast", () => {
     });
   });
 
+  describe("an envelope with no money left", () => {
+    const paidInFull = (overrides: Partial<FinanceSnapshot> = {}) =>
+      buildSnapshot({
+        today: "2026-03-20",
+        monthKey: "2026-03",
+        budgetState: budgetState("2026-03", [
+          categoryState(CATEGORY_A, {
+            assignedMinor: 165_000,
+            activityMinor: -165_000,
+            availableMinor: 0,
+          }),
+        ]),
+        ...overrides,
+      });
+
+    it("is settled, not exhausted, when it was spent to the dollar and nothing more is expected", () => {
+      const envelope = computeFinanceForecast(paidInFull()).envelopes[0];
+
+      expect(envelope.status).toBe("on_track");
+    });
+
+    it("raises no alert for a bill already paid this month", () => {
+      const forecast = computeFinanceForecast(
+        paidInFull({
+          recurringSeries: [
+            recurring({
+              expectedAmountMinor: -165_000,
+              lastSeenDate: "2026-03-01",
+              nextExpectedDate: "2026-04-01",
+            }),
+          ],
+        }),
+      );
+
+      expect(buildFinanceAlerts(forecast, SETTINGS).map((alert) => alert.kind)).not.toContain(
+        "envelope_exhausted",
+      );
+    });
+
+    it("is still exhausted when money is expected to leave it again this month", () => {
+      const envelope = computeFinanceForecast(
+        paidInFull({
+          recurringSeries: [
+            recurring({ expectedAmountMinor: -5_000, nextExpectedDate: "2026-03-28" }),
+          ],
+        }),
+      ).envelopes[0];
+
+      expect(envelope.status).toBe("exhausted");
+    });
+
+    it("is exhausted when it is overspent", () => {
+      const envelope = computeFinanceForecast(
+        paidInFull({
+          budgetState: budgetState("2026-03", [
+            categoryState(CATEGORY_A, {
+              assignedMinor: 10_000,
+              activityMinor: -12_000,
+              availableMinor: -2_000,
+            }),
+          ]),
+        }),
+      ).envelopes[0];
+
+      expect(envelope.status).toBe("exhausted");
+    });
+  });
+
   describe("recurring projection", () => {
     it("projects every occurrence of a weekly bill inside the envelope, not only the next one", () => {
       const snapshot = buildSnapshot({
