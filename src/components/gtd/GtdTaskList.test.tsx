@@ -158,6 +158,22 @@ describe("GtdTaskList", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Non enregistré");
     });
 
+    it("keeps every pending removal undoable, however many there are", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const tasks = ["a", "b", "c", "d", "e"].map((id) => buildTask(id));
+      render(
+        <ToastProvider>
+          <GtdTaskList tasks={tasks} workspace={buildWorkspace()} />
+        </ToastProvider>,
+      );
+
+      for (let index = 0; index < 5; index += 1) {
+        await user.click(screen.getAllByRole("button", { name: "Terminée" })[0]);
+      }
+
+      expect(screen.getAllByRole("button", { name: "Annuler" })).toHaveLength(5);
+    });
+
     it("writes pending changes when the app is hidden or closed", async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const workspace = buildWorkspace();

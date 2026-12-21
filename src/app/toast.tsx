@@ -46,8 +46,6 @@ interface Pending extends UndoableAction {
   timer: number;
 }
 
-const MAX_VISIBLE = 3;
-
 export const ToastProvider = ({ children }: PropsWithChildren) => {
   const { t } = useTranslation("common");
   const [toasts, setToasts] = useState<{ id: number; message: string }[]>([]);
@@ -124,7 +122,7 @@ export const ToastProvider = ({ children }: PropsWithChildren) => {
     <ToastContext.Provider value={api}>
       {children}
       <div className="toast-region" role="status" aria-live="polite">
-        {toasts.slice(-MAX_VISIBLE).map((toast) => (
+        {toasts.map((toast) => (
           <div key={toast.id} className="toast">
             <span>{toast.message}</span>
             <button type="button" className="toast__action" onClick={() => undo(toast.id)}>
