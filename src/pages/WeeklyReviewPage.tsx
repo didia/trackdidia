@@ -55,7 +55,7 @@ import { applyCoachProposal, proposalPreviewText } from "../lib/ai/proposals/app
 import { loadLatestWeeklySynthesis } from "../lib/ai/weekly-synthesis-loader";
 import { WeeklySynthesisService } from "../lib/ai/weekly-synthesis-service";
 import { addDays, formatDateLong, formatDateShort, getTodayDate } from "../lib/date";
-import { formatPercent, formatTimestamp } from "../lib/format";
+import { formatDuration, formatPercent, formatTimestamp } from "../lib/format";
 import { nowIso } from "../lib/gtd/shared";
 import { loadDecoratedWeekEntries } from "../lib/storage/week-entries";
 
@@ -431,6 +431,7 @@ export const WeeklyReviewPage = () => {
     );
   }
 
+  const todayDate = getTodayDate();
   const notesWeekStart = dimancheNotesWeekStart(summary.weekStartDate, calendarDay);
   const notesOnNextWeek = notesWeekStart !== summary.weekStartDate;
   const weekMatchedGoalsSnapshot =
@@ -585,7 +586,7 @@ export const WeeklyReviewPage = () => {
           </article>
           <article className="status-card">
             <span>{t("weekly.overview.screenTime")}</span>
-            <strong>{summary.screenTimeTotalMinutes} min</strong>
+            <strong>{formatDuration(summary.screenTimeTotalMinutes)}</strong>
           </article>
           <article className="status-card">
             <span>{t("weekly.overview.pomodoris")}</span>
@@ -1006,6 +1007,7 @@ export const WeeklyReviewPage = () => {
       </SectionCard>
 
       <SectionCard title={t("weekly.days.title")} subtitle={t("weekly.days.subtitle")}>
+        {/* Days that have not happened yet stay blank instead of reading as failures. */}
         <div className="weekly-day-grid">
           {summary.days.map((day) => (
             <article key={day.date} className="schedule-day-group">
@@ -1013,36 +1015,44 @@ export const WeeklyReviewPage = () => {
                 <h3>{formatDateShort(day.date)}</h3>
                 <span>{deriveStatusLabel(day.status)}</span>
               </div>
-              <div className="weekly-day-card__metrics">
-                <span>
-                  {day.sleepQuality === null
-                    ? t("weekly.days.metrics.sleepNone")
-                    : t("weekly.days.metrics.sleep", {
-                        value: t("weekly.days.metrics.sleepValue", {
-                          n: Math.round(day.sleepQuality),
-                        }),
-                      })}
-                </span>
-                <span>
-                  {t("weekly.days.metrics.trc", {
-                    value: day.trcRespected ? tCommon("boolean.yes") : tCommon("boolean.no"),
-                  })}
-                </span>
-                <span>{t("weekly.days.metrics.screen", { n: day.screenTimeMinutes })}</span>
-                <span>{t("weekly.days.metrics.pomodoris", { n: day.pomodoris })}</span>
-                <span>{t("weekly.days.metrics.kcal", { n: day.calorieExpenditure })}</span>
-                <span>
-                  {t("weekly.days.metrics.discipline", {
-                    value: formatWholePercent(day.disciplineScore * 100),
-                  })}
-                </span>
-                <span>
-                  {t("weekly.days.metrics.tasks", {
-                    completed: day.tasksCompleted,
-                    added: day.tasksAdded,
-                  })}
-                </span>
-              </div>
+              {day.date > todayDate ? (
+                <p className="empty-copy">{t("weekly.days.upcoming")}</p>
+              ) : (
+                <div className="weekly-day-card__metrics">
+                  <span>
+                    {day.sleepQuality === null
+                      ? t("weekly.days.metrics.sleepNone")
+                      : t("weekly.days.metrics.sleep", {
+                          value: t("weekly.days.metrics.sleepValue", {
+                            n: Math.round(day.sleepQuality),
+                          }),
+                        })}
+                  </span>
+                  <span>
+                    {t("weekly.days.metrics.trc", {
+                      value: day.trcRespected ? tCommon("boolean.yes") : tCommon("boolean.no"),
+                    })}
+                  </span>
+                  <span>
+                    {t("weekly.days.metrics.screen", {
+                      value: formatDuration(day.screenTimeMinutes),
+                    })}
+                  </span>
+                  <span>{t("weekly.days.metrics.pomodoris", { n: day.pomodoris })}</span>
+                  <span>{t("weekly.days.metrics.kcal", { n: day.calorieExpenditure })}</span>
+                  <span>
+                    {t("weekly.days.metrics.discipline", {
+                      value: formatWholePercent(day.disciplineScore * 100),
+                    })}
+                  </span>
+                  <span>
+                    {t("weekly.days.metrics.tasks", {
+                      completed: day.tasksCompleted,
+                      added: day.tasksAdded,
+                    })}
+                  </span>
+                </div>
+              )}
             </article>
           ))}
         </div>

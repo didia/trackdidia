@@ -228,6 +228,19 @@ describe("WeeklyReviewPage", () => {
     expect(screen.queryByDisplayValue("Semaine qui commence")).not.toBeInTheDocument();
   });
 
+  it("leaves the days that have not happened yet blank", async () => {
+    vi.spyOn(dateModule, "getTodayDate").mockReturnValue("2026-04-14");
+
+    const repository = new MemoryRepository();
+    await repository.initialize();
+
+    await renderWithApp(<WeeklyReviewPage />, { repository, route: "/semaine?date=2026-04-12" });
+
+    // Sunday to Tuesday have happened; Wednesday to Saturday have not.
+    await waitFor(() => expect(screen.getAllByText("À venir")).toHaveLength(4));
+    expect(screen.getAllByText(/^TRC :/)).toHaveLength(3);
+  });
+
   it("opens the week from the query string even when it is not this week", async () => {
     vi.spyOn(dateModule, "getTodayDate").mockReturnValue("2026-04-12");
 

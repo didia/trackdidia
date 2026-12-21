@@ -33,7 +33,7 @@ import { RitualSectionList } from "../components/RitualSectionList";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import { formatDateLong, getTodayDate } from "../lib/date";
-import { formatPercent } from "../lib/format";
+import { formatDuration, formatPercent } from "../lib/format";
 import { formatTimestamp } from "../lib/format";
 import { resolveMonthlySnapshotInputs } from "../lib/ai/context/monthly-snapshot";
 import { loadLatestMonthlySynthesis } from "../lib/ai/monthly-synthesis-loader";
@@ -362,7 +362,7 @@ export const MonthlyReviewPage = () => {
           </article>
           <article className="status-card">
             <span>{t("monthly.summary.screenTime")}</span>
-            <strong>{summary.screenTimeTotalMinutes} min</strong>
+            <strong>{formatDuration(summary.screenTimeTotalMinutes)}</strong>
           </article>
           <article className="status-card">
             <span>{t("monthly.summary.pomodoris")}</span>

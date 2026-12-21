@@ -118,13 +118,14 @@
         "sleepNone": "Sommeil : —",
         "sleepValue": "{{n}} / 100",
         "trc": "TRC : {{value}}",
-        "screen": "Écran : {{n}} min",
+        "screen": "Écran : {{value}}",
         "pomodoris": "Pomodoris : {{n}}",
         "kcal": "Kcal : {{n}}",
         "discipline": "Discipline : {{value}}",
         "tasks": "Tâches : {{completed}}/{{added}}"
       },
-      "openHistory": "Ouvrir l'historique quotidien"
+      "openHistory": "Ouvrir l'historique quotidien",
+      "upcoming": "À venir"
     },
     "ritual": {
       "title": "Rituel hebdomadaire",
@@ -471,7 +472,9 @@
       "missingKey": "Clé RescueTime manquante. Configure-la dans",
       "settingsLink": "Paramètres",
       "missingKeySuffix": "pour suivre tes goals RescueTime.",
-      "loadingRescueTime": "Chargement de RescueTime..."
+      "loadingRescueTime": "Chargement de RescueTime...",
+      "summary_one": "{{count}} signal sans assez de données",
+      "summary_other": "{{count}} signaux sans assez de données"
     },
     "cachedNotice": "Données RescueTime de {{time}}.",
     "refresh": "Actualiser",
