@@ -249,9 +249,10 @@ History lists up to 120 saved entries. The user can:
 - reopen a day;
 - mark a day closed.
 
-Unlike the morning/evening flows, history textareas update local draft state
-immediately and persist when the explicit save action is used. A `?date=YYYY-MM-DD`
-query opens that day on load.
+Notes save when their field loses focus. Metric, principle and status edits save
+600 ms after the last change, and always before another day is opened or the page is
+left, so switching days cannot drop them. The explicit save action flushes at once. A
+`?date=YYYY-MM-DD` query opens that day on load.
 
 ## Journal
 

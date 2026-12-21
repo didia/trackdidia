@@ -398,6 +398,40 @@ describe("AnnualGoalsPage", () => {
     });
   });
 
+  it("keeps an unsaved edit on one goal when another goal is saved", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveAnnualGoal(
+      createEmptyAnnualGoal({ id: "goal-a", title: "Objectif A", measurementType: "binary" }),
+    );
+    await repository.saveAnnualGoal(
+      createEmptyAnnualGoal({ id: "goal-b", title: "Objectif B", measurementType: "binary" }),
+    );
+
+    const user = userEvent.setup();
+    await renderWithApp(<AnnualGoalsPage />, {
+      repository,
+      route: "/objectifs-annuels",
+      contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
+    });
+
+    const cardA = await findGoalCard("Objectif A");
+    const titleA = within(cardA).getByLabelText(/^titre$/i);
+    await user.clear(titleA);
+    await user.type(titleA, "Brouillon de A");
+
+    const cardB = await findGoalCard("Objectif B");
+    await user.click(within(cardB).getByRole("button", { name: /^enregistrer$/i }));
+
+    await waitFor(() => expect(within(cardB).getByLabelText(/^titre$/i)).toHaveValue("Objectif B"));
+    expect(within(await findGoalCard("Objectif A")).getByLabelText(/^titre$/i)).toHaveValue(
+      "Brouillon de A",
+    );
+    expect((await repository.listAnnualGoals()).find((goal) => goal.id === "goal-a")?.title).toBe(
+      "Objectif A",
+    );
+  });
+
   it("creates a recurring goal, logs adherence with the +1 action, and shows the readout", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();

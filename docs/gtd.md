@@ -152,6 +152,11 @@ task/project arrays remain linked. Context chips on the expanded task card still
 reflect only the task's stored `contextIds`; inherited project contexts are
 display and filter behavior, not a write to the task row.
 
+An open task card keeps its unsaved draft (and stays open) when the workspace reloads after
+a mutation elsewhere, such as completing another task or a task arriving through the LLM
+bridge. It resets and collapses only when that task's own content changed, compared by
+value.
+
 ## Projects
 
 Projects represent multi-action outcomes. They have notes, contexts, source, and one

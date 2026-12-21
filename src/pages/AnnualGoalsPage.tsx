@@ -584,7 +584,16 @@ const AnnualGoalCard = ({
   const { t } = useTranslation("goals");
   const [draft, setDraft] = useState(goal);
 
+  // `load()` rebuilds every goal after any save, so `goal` is a new object even for goals that did
+  // not change. Resetting the draft only on a real change keeps an unsaved edit on this card when
+  // another goal is saved.
+  const syncedGoalRef = useRef(JSON.stringify(goal));
   useEffect(() => {
+    const serialized = JSON.stringify(goal);
+    if (serialized === syncedGoalRef.current) {
+      return;
+    }
+    syncedGoalRef.current = serialized;
     setDraft(goal);
   }, [goal]);
 

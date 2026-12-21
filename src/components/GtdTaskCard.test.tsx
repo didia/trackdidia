@@ -445,3 +445,48 @@ describe("GtdTaskCard source link", () => {
     expect(screen.queryByRole("button", { name: /Ouvrir la source/ })).toBeNull();
   });
 });
+
+describe("GtdTaskCard unsaved edits", () => {
+  const cardProps = {
+    projects: [] as Project[],
+    contexts: [] as TaskContext[],
+    onSave: noopAsync,
+    onSaveContext: async (context: TaskContext) => context,
+    onComplete: noopAsync,
+    onCancel: noopAsync,
+    onClearPastRecurrences: noopAsync,
+  };
+
+  it("keeps an open, edited draft when the workspace reloads the same task", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<GtdTaskCard task={buildTask()} {...cardProps} />);
+
+    await user.click(screen.getAllByRole("button", { name: /^ouvrir$/i })[0]);
+    const title = screen.getByDisplayValue("Réviser les documents");
+    await user.clear(title);
+    await user.type(title, "Titre à moitié modifié");
+
+    // Another task was completed: every task comes back as a new object with the same content.
+    rerender(<GtdTaskCard task={{ ...buildTask() }} {...cardProps} />);
+
+    expect(screen.getByDisplayValue("Titre à moitié modifié")).toBeInTheDocument();
+  });
+
+  it("replaces the draft when this task really changed elsewhere", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<GtdTaskCard task={buildTask()} {...cardProps} />);
+
+    await user.click(screen.getAllByRole("button", { name: /^ouvrir$/i })[0]);
+    await user.type(screen.getByDisplayValue("Réviser les documents"), " (brouillon)");
+
+    rerender(
+      <GtdTaskCard
+        task={buildTask({ title: "Titre venu d'ailleurs", updatedAt: "2026-03-02T10:00:00.000Z" })}
+        {...cardProps}
+      />,
+    );
+
+    expect(screen.queryByDisplayValue(/brouillon/)).not.toBeInTheDocument();
+    expect(screen.getByText("Titre venu d'ailleurs")).toBeInTheDocument();
+  });
+});

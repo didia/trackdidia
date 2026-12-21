@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   Project,
@@ -81,7 +81,16 @@ export const GtdTaskCard = ({
   const [saveError, setSaveError] = useState("");
   const [recurringEditScope, setRecurringEditScope] = useState<RecurringEditScope>("occurrence");
 
+  // The workspace reloads every task after any mutation, so `task` is a new object on each reload
+  // even when nothing about it changed. Only a real change to this task may discard the draft;
+  // otherwise completing another task would silently throw away an edit in progress here.
+  const syncedTaskRef = useRef(JSON.stringify(task));
   useEffect(() => {
+    const serialized = JSON.stringify(task);
+    if (serialized === syncedTaskRef.current) {
+      return;
+    }
+    syncedTaskRef.current = serialized;
     setDraft(task);
     setExpanded(false);
     setRecurringEditScope("occurrence");
