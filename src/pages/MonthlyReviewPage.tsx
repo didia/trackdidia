@@ -306,6 +306,10 @@ export const MonthlyReviewPage = () => {
             label={t("monthly.picker.monthLabel")}
             value={selectedMonthKey}
             onChange={setSelectedMonthKey}
+            onStep={(monthKey) => {
+              setSelectedMonthKey(monthKey);
+              void loadMonth(monthKey);
+            }}
           />
           <div className="form-actions">
             <button
