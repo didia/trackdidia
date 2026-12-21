@@ -1,3 +1,7 @@
+# 2026-12-21 — Page crash recovery and scroll position
+
+Documented `RouteErrorBoundary` and `useScrollRestoration` in `AppShell`.
+
 # 2026-11-03 — First-run profile decision
 
 Documented the pre-generator profile choice, legacy detection, and timeout behavior.

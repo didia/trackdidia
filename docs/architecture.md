@@ -116,6 +116,13 @@ false. `finances` (`/finances`) is the first such conditional entry, gated on
 `settings.financeEnabled`. The `sync` entry (`/sync`) carries a `gate` instead: it is
 listed only when `isSyncPageEnabled(debugEnabled, settings)` (`multiDeviceSyncEnabled`; see [Multi-device sync](multi-device-sync.md#the-gate)).
 
+`AppShell` also wraps the routed page in `RouteErrorBoundary`, keyed by the path. A page that
+throws shows a recovery card (retry, back to Today, technical details) while the sidebar
+stays usable; opening another page clears it, and the error is logged under `app.routeError`.
+`useScrollRestoration` (`src/app/use-scroll-restoration.ts`) opens a new path at the top
+of the window and, on Back, returns to the position the page was left at (kept in memory
+for the session). A query-string change on the same path keeps the position.
+
 | Route | Screen | Purpose |
 |---|---|---|
 | `/` | Today | Daily status, coach messages, Pomodoro/GTD summaries, ritual reminders |

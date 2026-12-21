@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
+import { useScrollRestoration } from "../app/use-scroll-restoration";
 import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
 import { getQuoteOfTheDay } from "../lib/quote-of-the-day";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
+import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { SyncStatusChip } from "./sync/SyncStatusChip";
 
 const navigation = [
@@ -38,6 +40,7 @@ export const AppShell = () => {
   const { t: tCommon } = useTranslation("common");
   const { pomodoro, settings, debugEnabled, deviceProfile } = useAppContext();
   const { pathname } = useLocation();
+  useScrollRestoration();
   const hasActivePomodoroSession = Boolean(pomodoro.state.activeSession);
   const [idleNowMs, setIdleNowMs] = useState<number>(() => Date.now());
 
@@ -107,7 +110,9 @@ export const AppShell = () => {
       </aside>
 
       <main className={`content${hasFloatingPomodoro ? " content--with-floating-pomodoro" : ""}`}>
-        <Outlet />
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
       </main>
 
       <FloatingPomodoroTimer />
