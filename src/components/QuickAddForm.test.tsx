@@ -59,5 +59,9 @@ describe("QuickAddForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Base verrouillée");
     expect(screen.getByLabelText("Nouvelle entrée")).toHaveValue("Perdu ?");
+
+    // Editing the text clears the old message.
+    await user.type(screen.getByLabelText("Nouvelle entrée"), "!");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

@@ -51,7 +51,10 @@ export const QuickAddForm = ({
         <input
           ref={inputRef}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            setError("");
+            onChange(event.target.value);
+          }}
           placeholder={placeholder}
           aria-label={placeholder}
         />
