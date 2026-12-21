@@ -108,8 +108,14 @@ React page
 
 The stored work profile restricts the route set and Settings independently of the sync gate; see [Work shell and jobs](multi-device-sync.md#work-profile-guards-and-shell). Its index opens Next Actions and unknown routes redirect there.
 
-All routes render under `AppShell`, which supplies the sidebar, daily quote, and
-floating Pomodoro timer. The sidebar's nav list is normally static, but a nav
+All routes render under `AppShell`, which supplies the sidebar and the floating Pomodoro
+timer. The sidebar lists the links in four groups, Aujourd'hui (Today, morning and evening
+routines, Pomodoro, Mon temps), Tâches (Inbox, Next Actions, Scheduled, Projects, Waiting For,
+Someday / Maybe, Récurrences, References), Revues (week, mid-week, month) and Vie (annual goals,
+history, journal), then Finances and the experimental Synchronisation, with Paramètres pinned in
+a footer. The Inbox link carries a count of active inbox tasks (`useInboxCount`, refreshed on
+day change, page change and LLM-bridge writes, with the number in its accessible name). The daily
+quote is no longer in the sidebar: Today shows it as one line under the date. The sidebar's nav list is normally static, but a nav
 entry can carry a `flag` naming an `AppSettings` boolean; `AppShell` reads
 `settings` from `useAppContext()` and filters that entry out when the flag is
 false. `finances` (`/finances`) is the first such conditional entry, gated on

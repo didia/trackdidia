@@ -1,7 +1,8 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { defaultAppSettings } from "../domain/daily-entry";
 import { inertSyncController } from "../app/use-multi-device-sync";
+import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
 import { AppShell } from "./AppShell";
 
@@ -117,5 +118,58 @@ describe("AppShell sync status chip", () => {
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Aujourd'hui");
+  });
+
+  describe("grouped navigation", () => {
+    const shell = (
+      <Routes>
+        <Route path="/" element={<AppShell />}>
+          <Route index element={<p>today</p>} />
+        </Route>
+      </Routes>
+    );
+
+    it("groups the links by activity and keeps Paramètres in its own footer", async () => {
+      await renderWithApp(shell);
+
+      const nav = screen.getByRole("navigation", { name: "Navigation principale" });
+      for (const heading of ["Aujourd'hui", "Tâches", "Revues", "Vie"]) {
+        expect(within(nav).getByText(heading, { selector: "p" })).toBeInTheDocument();
+      }
+      const tasks = within(nav).getByText("Tâches", { selector: "p" }).closest(".nav__group");
+      expect(within(tasks as HTMLElement).getByRole("link", { name: "Inbox GTD" })).toBeVisible();
+      expect(within(tasks as HTMLElement).queryByRole("link", { name: "Semaine" })).toBeNull();
+      expect(
+        screen.getByRole("link", { name: "Paramètres" }).closest(".nav__footer"),
+      ).not.toBeNull();
+    });
+
+    it("shows how many items wait in the Inbox", async () => {
+      const repository = new MemoryRepository();
+      await repository.initialize();
+      await repository.createTask({ title: "Un", bucket: "inbox" });
+      await repository.createTask({ title: "Deux", bucket: "inbox" });
+      await repository.createTask({ title: "Faite ailleurs", bucket: "next_action" });
+
+      await renderWithApp(shell, { repository });
+
+      await waitFor(() =>
+        expect(screen.getByRole("link", { name: "Inbox GTD, 2 en attente" })).toBeInTheDocument(),
+      );
+    });
+
+    it("shows no count when the Inbox is empty", async () => {
+      await renderWithApp(shell);
+
+      expect(screen.getByRole("link", { name: "Inbox GTD" })).toBeInTheDocument();
+      expect(document.querySelector(".nav__count")).toBeNull();
+    });
+
+    it("no longer puts the daily quote in the sidebar", async () => {
+      await renderWithApp(shell);
+
+      expect(document.querySelector(".sidebar .brand-quote")).toBeNull();
+      expect(screen.getByText("Trackdidia", { selector: "p.brand-name" })).toBeInTheDocument();
+    });
   });
 });

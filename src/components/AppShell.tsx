@@ -3,38 +3,66 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { ToastProvider } from "../app/toast";
+import { useInboxCount } from "../app/use-inbox-count";
 import { useScrollRestoration } from "../app/use-scroll-restoration";
 import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
-import { getQuoteOfTheDay } from "../lib/quote-of-the-day";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { SyncStatusChip } from "./sync/SyncStatusChip";
 
+type NavGroup = "today" | "tasks" | "reviews" | "life" | "more";
+
 const navigation = [
-  { to: "/", labelKey: "today", end: true },
-  { to: "/routine-matin", labelKey: "morningRoutine" },
-  { to: "/fermeture-soir", labelKey: "eveningClose" },
-  { to: "/semaine", labelKey: "week" },
-  { to: "/mi-semaine", labelKey: "midWeek" },
-  { to: "/mois", labelKey: "month" },
-  { to: "/objectifs-annuels", labelKey: "annualGoals" },
-  { to: "/historique", labelKey: "dailyHistory" },
-  { to: "/journal", labelKey: "journal" },
-  { to: "/inbox", labelKey: "gtdInbox" },
-  { to: "/next-actions", labelKey: "nextActions" },
-  { to: "/projects", labelKey: "projects" },
-  { to: "/pomodoro", labelKey: "pomodoro" },
-  { to: "/temps", labelKey: "timeAllocation" },
-  { to: "/recurrences", labelKey: "recurrences" },
-  { to: "/finances", labelKey: "finances", flag: "financeEnabled" },
-  { to: "/references", labelKey: "references" },
-  { to: "/scheduled", labelKey: "scheduled" },
-  { to: "/waiting-for", labelKey: "waitingFor" },
-  { to: "/someday-maybe", labelKey: "somedayMaybe" },
-  { to: "/sync", labelKey: "sync", gate: "sync" },
-  { to: "/parametres", labelKey: "settings" },
+  { to: "/", labelKey: "today", end: true, group: "today" },
+  { to: "/routine-matin", labelKey: "morningRoutine", group: "today" },
+  { to: "/fermeture-soir", labelKey: "eveningClose", group: "today" },
+  { to: "/pomodoro", labelKey: "pomodoro", group: "today" },
+  { to: "/temps", labelKey: "timeAllocation", group: "today" },
+  { to: "/inbox", labelKey: "gtdInbox", group: "tasks", badge: "inbox" },
+  { to: "/next-actions", labelKey: "nextActions", group: "tasks" },
+  { to: "/scheduled", labelKey: "scheduled", group: "tasks" },
+  { to: "/projects", labelKey: "projects", group: "tasks" },
+  { to: "/waiting-for", labelKey: "waitingFor", group: "tasks" },
+  { to: "/someday-maybe", labelKey: "somedayMaybe", group: "tasks" },
+  { to: "/recurrences", labelKey: "recurrences", group: "tasks" },
+  { to: "/references", labelKey: "references", group: "tasks" },
+  { to: "/semaine", labelKey: "week", group: "reviews" },
+  { to: "/mi-semaine", labelKey: "midWeek", group: "reviews" },
+  { to: "/mois", labelKey: "month", group: "reviews" },
+  { to: "/objectifs-annuels", labelKey: "annualGoals", group: "life" },
+  { to: "/historique", labelKey: "dailyHistory", group: "life" },
+  { to: "/journal", labelKey: "journal", group: "life" },
+  { to: "/finances", labelKey: "finances", flag: "financeEnabled", group: "more" },
+  { to: "/sync", labelKey: "sync", gate: "sync", group: "more" },
 ] as const;
+
+type NavItem = {
+  to: string;
+  labelKey: (typeof navigation)[number]["labelKey"] | "settings";
+  end?: boolean;
+  badge?: string;
+};
+
+const settingsLink: NavItem = { to: "/parametres", labelKey: "settings" };
+
+const navGroups: NavGroup[] = ["today", "tasks", "reviews", "life", "more"];
+
+/** Routes the work profile keeps; everything else is personal. */
+const workRoutes: readonly string[] = [
+  "/inbox",
+  "/next-actions",
+  "/projects",
+  "/pomodoro",
+  "/temps",
+  "/recurrences",
+  "/references",
+  "/scheduled",
+  "/waiting-for",
+  "/someday-maybe",
+  "/sync",
+  "/parametres",
+];
 
 export const AppShell = () => {
   const { t } = useTranslation("nav");
@@ -62,53 +90,60 @@ export const AppShell = () => {
     pathname,
     new Date(idleNowMs).toISOString(),
   );
-  const quoteOfTheDay = getQuoteOfTheDay();
+  const inboxCount = useInboxCount();
+
+  const visibleItems = navigation
+    .filter((item) => deviceProfile === "personal" || workRoutes.includes(item.to))
+    .filter((item) => !("flag" in item) || settings[item.flag])
+    // The experimental sync page is listed only with debug mode AND sync enabled.
+    .filter((item) => !("gate" in item) || isSyncPageEnabled(debugEnabled, settings));
+
+  const renderLink = (item: NavItem) => {
+    const count = item.badge === "inbox" ? inboxCount : 0;
+    const label = t(item.labelKey);
+    return (
+      <NavLink
+        key={item.to}
+        end={item.end}
+        to={item.to}
+        aria-label={count > 0 ? t("countLabel", { label, count }) : undefined}
+        className={({ isActive }) => `nav__link${isActive ? " nav__link--active" : ""}`}
+      >
+        <span>{label}</span>
+        {count > 0 ? (
+          <span className="nav__count" aria-hidden="true">
+            {count}
+          </span>
+        ) : null}
+      </NavLink>
+    );
+  };
 
   return (
     <ToastProvider>
       <div className="layout">
         <aside className="sidebar">
           <div className="brand-block">
-            <p className="eyebrow">{tCommon("brand")}</p>
-            <p className="brand-quote">{quoteOfTheDay.quote}</p>
-            <p className="sidebar__copy">{t("authorPrefix", { author: quoteOfTheDay.author })}</p>
+            <p className="brand-name">{tCommon("brand")}</p>
             <SyncStatusChip />
           </div>
 
-          <nav className="nav">
-            {navigation
-              .filter(
-                (item) =>
-                  deviceProfile === "personal" ||
-                  [
-                    "/inbox",
-                    "/next-actions",
-                    "/projects",
-                    "/pomodoro",
-                    "/temps",
-                    "/recurrences",
-                    "/references",
-                    "/scheduled",
-                    "/waiting-for",
-                    "/someday-maybe",
-                    "/sync",
-                    "/parametres",
-                  ].includes(item.to),
-              )
-              .filter((item) => !("flag" in item) || settings[item.flag])
-              // The experimental sync page is listed only with debug mode AND sync enabled.
-              .filter((item) => !("gate" in item) || isSyncPageEnabled(debugEnabled, settings))
-              .map((item) => (
-                <NavLink
-                  key={item.to}
-                  end={"end" in item ? item.end : undefined}
-                  to={item.to}
-                  className={({ isActive }) => `nav__link${isActive ? " nav__link--active" : ""}`}
-                >
-                  {t(item.labelKey)}
-                </NavLink>
-              ))}
+          <nav className="nav" aria-label={t("navLabel")}>
+            {navGroups.map((group) => {
+              const items = visibleItems.filter((item) => item.group === group);
+              if (items.length === 0) {
+                return null;
+              }
+              return (
+                <div key={group} className="nav__group">
+                  {group === "more" ? null : <p className="nav__heading">{t(`group.${group}`)}</p>}
+                  {items.map(renderLink)}
+                </div>
+              );
+            })}
           </nav>
+
+          <div className="nav__footer">{renderLink(settingsLink)}</div>
         </aside>
 
         <main className={`content${hasFloatingPomodoro ? " content--with-floating-pomodoro" : ""}`}>
