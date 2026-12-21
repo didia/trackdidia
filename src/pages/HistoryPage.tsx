@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -25,6 +25,8 @@ import { SectionCard } from "../components/SectionCard";
 import { FillDayLink } from "../components/time-allocation/FillDayLink";
 import { formatDateLong, formatDateShort, getTodayDate } from "../lib/date";
 import { withHealthSuggestions } from "../lib/storage/health-days";
+
+const AUTOSAVE_DELAY_MS = 600;
 
 type DailyNoteKey = "morningIntention" | "nightReflection" | "tomorrowFocus";
 
@@ -63,11 +65,40 @@ export const HistoryPage = () => {
     return synthesized as DailyEntry;
   };
 
+  // Metric, principle and status edits are saved shortly after the last change, and always before
+  // another day is opened, so a click on another date can never drop them.
+  const pendingEntryRef = useRef<DailyEntry | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+
+  const flushPendingEntry = async () => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingEntryRef.current;
+    if (!pending) {
+      return;
+    }
+    pendingEntryRef.current = null;
+    await repository.saveDailyEntry(pending);
+    await loadEntries();
+  };
+
+  const commitEntry = (next: DailyEntry) => {
+    setSelectedEntry(next);
+    pendingEntryRef.current = next;
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => void flushPendingEntry(), AUTOSAVE_DELAY_MS);
+  };
+
   const loadEntry = async (date: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return;
     }
 
+    await flushPendingEntry();
     setSelectedDate(date);
     setSelectedEntry(await readEntry(date));
   };
@@ -84,6 +115,12 @@ export const HistoryPage = () => {
 
     const next = updateNote(current, key, value);
     setSelectedEntry(next);
+    // This save already carries any pending metric edit; an older snapshot must not overwrite it.
+    pendingEntryRef.current = null;
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     await repository.saveDailyEntry(next);
     await loadEntries();
   };
@@ -92,6 +129,11 @@ export const HistoryPage = () => {
     void loadEntries();
     void loadEntry(selectedDate);
   }, [repository]);
+
+  // Leaving the page flushes whatever is still waiting for its delay.
+  const flushOnUnmountRef = useRef(flushPendingEntry);
+  flushOnUnmountRef.current = flushPendingEntry;
+  useEffect(() => () => void flushOnUnmountRef.current(), []);
 
   // Only the suggestions are refreshed: edits not saved yet stay as typed.
   useOnHealthRevision(() => {
@@ -208,14 +250,14 @@ export const HistoryPage = () => {
           entry={selectedEntry}
           suggestionKeys={[...autoSuggestedMetricKeys]}
           suggestedValues={selectedEntry.suggestedMetrics}
-          onChange={(key, value) => setSelectedEntry(updateMetric(selectedEntry, key, value))}
+          onChange={(key, value) => commitEntry(updateMetric(selectedEntry, key, value))}
         />
       </SectionCard>
 
       <SectionCard title={t("principles.title")} subtitle={t("principles.subtitle")}>
         <PrincipleChecklist
           entry={selectedEntry}
-          onChange={(key, value) => setSelectedEntry(updatePrinciple(selectedEntry, key, value))}
+          onChange={(key, value) => commitEntry(updatePrinciple(selectedEntry, key, value))}
         />
       </SectionCard>
 
@@ -224,8 +266,8 @@ export const HistoryPage = () => {
           className="button button--primary"
           type="button"
           onClick={async () => {
-            await repository.saveDailyEntry(selectedEntry);
-            await loadEntries();
+            pendingEntryRef.current = selectedEntry;
+            await flushPendingEntry();
           }}
         >
           {t("actions.save")}
@@ -233,14 +275,14 @@ export const HistoryPage = () => {
         <button
           className="button"
           type="button"
-          onClick={() => setSelectedEntry(applyRoutineTransition(selectedEntry, "reopen_day"))}
+          onClick={() => commitEntry(applyRoutineTransition(selectedEntry, "reopen_day"))}
         >
           {t("actions.reopen")}
         </button>
         <button
           className="button"
           type="button"
-          onClick={() => setSelectedEntry(applyRoutineTransition(selectedEntry, "close_day"))}
+          onClick={() => commitEntry(applyRoutineTransition(selectedEntry, "close_day"))}
         >
           {t("actions.close")}
         </button>

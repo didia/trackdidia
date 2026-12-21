@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyDailyEntry } from "../domain/daily-entry";
 import { MemoryRepository } from "../lib/storage/memory-repository";
@@ -52,6 +52,45 @@ describe("HistoryPage", () => {
 
     const saved = await repository.getDailyEntry("2026-03-29");
     expect(saved?.nightReflection).toBe("Reflexion mise a jour");
+  });
+
+  it("saves metric edits before another day is opened", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveDailyEntry(createEmptyDailyEntry("2026-03-28"));
+    await repository.saveDailyEntry(createEmptyDailyEntry("2026-03-29"));
+
+    await renderWithApp(<HistoryPage />, { repository, route: "/historique?date=2026-03-29" });
+
+    const course = await screen.findByLabelText(/^course/i);
+    await user.type(course, "42");
+    await user.click(await screen.findByRole("button", { name: /28 mars/i }));
+
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry("2026-03-29"))?.metrics.course).toBe(42);
+    });
+  });
+
+  it("saves a principle answer without clicking save", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveDailyEntry(createEmptyDailyEntry("2026-03-29"));
+
+    await renderWithApp(<HistoryPage />, { repository, route: "/historique?date=2026-03-29" });
+
+    const group = await screen.findByRole("group", { name: /prière du matin/i });
+    await user.click(within(group).getByRole("button", { name: /^oui$/i }));
+
+    await waitFor(
+      async () => {
+        expect((await repository.getDailyEntry("2026-03-29"))?.principleChecks.priereDuMatin).toBe(
+          true,
+        );
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("opens the date from the query string", async () => {

@@ -567,7 +567,10 @@ Each goal card buffers field edits in local `draft` state until "Enregistrer" is
 clicked (see `AnnualGoalFields`/`AnnualGoalCard` in `AnnualGoalsPage.tsx`). Milestone
 and cumulative/recurring log actions on the same card build their patch off that same
 `draft` — not the (possibly stale) saved goal — so checking off a milestone or logging
-a period never silently discards an unsaved field edit in progress on the card.
+a period never silently discards an unsaved field edit in progress on the card. The same
+holds across cards: saving or deleting one goal reloads the list, but a card resets its
+draft only when its own goal actually changed (compared by content), so an unsaved edit on
+another card survives.
 
 Deleting a goal is a hard delete in the current local database. The goals list on
 `/objectifs-annuels` defaults to showing only `active` goals, with a toggle to show
