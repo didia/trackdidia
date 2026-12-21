@@ -452,6 +452,7 @@ export const GtdTaskCard = ({
               <button
                 key={context.id}
                 type="button"
+                aria-pressed={draft.contextIds.includes(context.id)}
                 className={`tag-chip${draft.contextIds.includes(context.id) ? " tag-chip--active" : ""}`}
                 onClick={() => toggleContext(context.id)}
               >

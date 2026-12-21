@@ -211,7 +211,8 @@
       "metrics_other": "{{count}} marchands n'ont pas de catégorie. La portée des données IA est limitée aux métriques, ce qui exclut la catégorisation : élargissez-la dans Paramètres.",
       "openSettings": "Ouvrir les paramètres"
     },
-    "aiCategorizationWarning": "L'import a réussi, mais la classification IA a échoué : des suggestions IA peuvent manquer. Utilisez « Classer les en attente (IA) » dans la file de révision pour réessayer."
+    "aiCategorizationWarning": "L'import a réussi, mais la classification IA a échoué : des suggestions IA peuvent manquer. Utilisez « Classer les en attente (IA) » dans la file de révision pour réessayer.",
+    "fileAria": "Fichiers CSV à importer"
   },
   "transactions": {
     "hero": {
@@ -302,7 +303,8 @@
       "title": "Recatégorisation groupée",
       "message": "{{count}} autre(s) transaction(s) du même marchand ont aussi été mises à jour.",
       "undo": "Annuler la recatégorisation groupée"
-    }
+    },
+    "selectAria": "Sélectionner la transaction {{description}}"
   },
   "review": {
     "hero": {
@@ -450,7 +452,9 @@
       "watch": "À surveiller",
       "will_run_out": "Dépassement prévu",
       "exhausted": "Épuisé"
-    }
+    },
+    "overspendPolicyAria": "Si l'enveloppe {{category}} est dépassée",
+    "coverFromAria": "Couvrir {{category}} depuis"
   },
   "alerts": {
     "title": "Alertes finances",

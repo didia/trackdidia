@@ -542,6 +542,7 @@ const AnnualGoalMilestonesEditor = ({
         <input
           value={titleDraft}
           placeholder={t("milestones.addPlaceholder")}
+          aria-label={t("milestones.addPlaceholder")}
           onChange={(event) => setTitleDraft(event.target.value)}
         />
         <button

@@ -401,6 +401,7 @@ export const FinanceBudgetPage = () => {
         </div>
         <div className="finance-envelope__actions">
           <select
+            aria-label={t("budget.overspendPolicyAria", { category: category.name })}
             value={row.overspendPolicy}
             disabled={mutationsDisabled}
             onChange={(event) =>
@@ -440,6 +441,7 @@ export const FinanceBudgetPage = () => {
           {row.availableMinor < 0 ? (
             <>
               <select
+                aria-label={t("budget.coverFromAria", { category: category.name })}
                 value={coverFromByCategory[category.id] ?? ""}
                 disabled={mutationsDisabled}
                 onChange={(event) =>

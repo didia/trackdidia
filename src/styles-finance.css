@@ -25,7 +25,7 @@
   align-items: end;
 }
 
-.finance-page .hero h2 {
+.finance-page .hero h1 {
   font-size: clamp(2rem, 3.2vw, 2.7rem);
 }
 

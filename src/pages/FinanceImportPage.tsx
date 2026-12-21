@@ -521,6 +521,7 @@ export const FinanceImportPage = () => {
       <SectionCard title={t("import.selectFileTitle")}>
         <input
           type="file"
+          aria-label={t("import.fileAria")}
           accept=".csv,text/csv"
           multiple
           onChange={(event) => void handleFilesSelected(event.target.files)}

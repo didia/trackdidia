@@ -105,4 +105,17 @@ describe("AppShell sync status chip", () => {
       view.unmount();
     }
   });
+
+  it("names the page, not the daily quote, as the one top-level heading", async () => {
+    await renderWithApp(
+      <Routes>
+        <Route path="/" element={<AppShell />}>
+          <Route index element={<h1>Aujourd'hui</h1>} />
+        </Route>
+      </Routes>,
+    );
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Aujourd'hui");
+  });
 });

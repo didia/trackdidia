@@ -70,7 +70,7 @@ export const AppShell = () => {
         <aside className="sidebar">
           <div className="brand-block">
             <p className="eyebrow">{tCommon("brand")}</p>
-            <h1>{quoteOfTheDay.quote}</h1>
+            <p className="brand-quote">{quoteOfTheDay.quote}</p>
             <p className="sidebar__copy">{t("authorPrefix", { author: quoteOfTheDay.author })}</p>
             <SyncStatusChip />
           </div>

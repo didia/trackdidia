@@ -361,6 +361,7 @@ export const FinanceAccountsPage = () => {
             value={personDraftName}
             onChange={(event) => setPersonDraftName(event.target.value)}
             placeholder={t("accounts.peoplePlaceholder")}
+            aria-label={t("accounts.peoplePlaceholder")}
           />
           <button
             type="button"

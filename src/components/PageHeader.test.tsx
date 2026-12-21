@@ -7,7 +7,7 @@ describe("PageHeader", () => {
     const { container } = render(<PageHeader eyebrow="Eyebrow" title="Title" copy="Copy" />);
     expect(container.querySelector("header.hero")).not.toBeNull();
     expect(screen.getByText("Eyebrow").className).toBe("eyebrow");
-    expect(screen.getByRole("heading", { level: 2, name: "Title" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Title" })).toBeTruthy();
     expect(screen.getByText("Copy").className).toBe("hero__copy");
     expect(container.querySelector(".hero__actions")).toBeNull();
   });

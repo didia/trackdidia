@@ -507,6 +507,9 @@ export const FinanceTransactionsPage = () => {
                 <div className="inline-form">
                   <input
                     type="checkbox"
+                    aria-label={t("transactions.selectAria", {
+                      description: transaction.descriptionRaw,
+                    })}
                     checked={selectedIds.has(transaction.id)}
                     onChange={() => toggleSelected(transaction.id)}
                   />
