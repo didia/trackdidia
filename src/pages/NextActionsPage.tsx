@@ -6,6 +6,7 @@ import { useTaskSelection } from "../app/use-task-selection";
 import { BulkTaskToolbar } from "../components/BulkTaskToolbar";
 import { GtdTaskList } from "../components/gtd/GtdTaskList";
 import { PageHeader } from "../components/PageHeader";
+import { QuickAddForm } from "../components/QuickAddForm";
 import { ContextFilterChips } from "../components/ContextFilterChips";
 import { SectionCard } from "../components/SectionCard";
 import type { Task } from "../domain/types";
@@ -101,24 +102,16 @@ export const NextActionsPage = () => {
       />
 
       <SectionCard title={t("nextActions.add.title")} subtitle={t("nextActions.add.subtitle")}>
-        <div className="inline-form">
-          <input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder={t("nextActions.add.placeholder")}
-          />
-          <button
-            className="button button--primary"
-            type="button"
-            disabled={!title.trim()}
-            onClick={async () => {
-              await createTask({ title, bucket: "next_action" });
-              setTitle("");
-            }}
-          >
-            {t("nextActions.add.button")}
-          </button>
-        </div>
+        <QuickAddForm
+          value={title}
+          onChange={setTitle}
+          placeholder={t("nextActions.add.placeholder")}
+          buttonLabel={t("nextActions.add.button")}
+          onSubmit={async () => {
+            await createTask({ title, bucket: "next_action" });
+            setTitle("");
+          }}
+        />
       </SectionCard>
 
       <SectionCard

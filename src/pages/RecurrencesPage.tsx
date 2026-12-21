@@ -486,64 +486,71 @@ export const RecurrencesPage = () => {
     [bucketFilter, contextFilter, projectFilter, ruleFilter, search, statusFilter, templates],
   );
 
+  const createTemplate = async () => {
+    if (!draft.title.trim()) {
+      return;
+    }
+    await repository.saveRecurringTaskTemplate(draft);
+    // Reads no longer generate occurrences; a template starting today needs it now.
+    await repository.reconcileDay(getTodayDate());
+    requestCalendarSync();
+    setDraft(createDraftTemplate());
+    await load();
+  };
+
   return (
     <div className="page">
       <PageHeader eyebrow={t("hero.eyebrow")} title={t("hero.title")} copy={t("hero.copy")} />
 
       <SectionCard title={t("create.title")} subtitle={t("create.subtitle")}>
-        <div className="task-card__grid">
-          <label className="stacked-field">
-            <span>{t("form.title")}</span>
-            <input
-              value={draft.title}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, title: event.target.value }))
-              }
-            />
-          </label>
-          <label className="stacked-field">
-            <span>{t("form.targetBucket")}</span>
-            <select
-              value={draft.targetBucket}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  targetBucket: event.target.value as "next_action" | "scheduled",
-                }))
-              }
-            >
-              <option value="next_action">{t("buckets.next_action")}</option>
-              <option value="scheduled">{t("buckets.scheduled")}</option>
-            </select>
-          </label>
-          <label className="stacked-field">
-            <span>{t("form.startDate")}</span>
-            <input
-              type="date"
-              value={draft.startDate}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, startDate: event.target.value }))
-              }
-            />
-          </label>
-        </div>
-        <div className="form-actions">
-          <button
-            className="button button--primary"
-            type="button"
-            disabled={!draft.title.trim()}
-            onClick={async () => {
-              await repository.saveRecurringTaskTemplate(draft);
-              // Reads no longer generate occurrences; a template starting today needs it now.
-              await repository.reconcileDay(getTodayDate());
-              requestCalendarSync();
-              setDraft(createDraftTemplate());
-              await load();
-            }}
-          >
-            {t("create.button")}
-          </button>
-        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createTemplate();
+          }}
+        >
+          <div className="task-card__grid">
+            <label className="stacked-field">
+              <span>{t("form.title")}</span>
+              <input
+                value={draft.title}
+                onChange={(event) =>
+                  setDraft((current) => ({ ...current, title: event.target.value }))
+                }
+              />
+            </label>
+            <label className="stacked-field">
+              <span>{t("form.targetBucket")}</span>
+              <select
+                value={draft.targetBucket}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    targetBucket: event.target.value as "next_action" | "scheduled",
+                  }))
+                }
+              >
+                <option value="next_action">{t("buckets.next_action")}</option>
+                <option value="scheduled">{t("buckets.scheduled")}</option>
+              </select>
+            </label>
+            <label className="stacked-field">
+              <span>{t("form.startDate")}</span>
+              <input
+                type="date"
+                value={draft.startDate}
+                onChange={(event) =>
+                  setDraft((current) => ({ ...current, startDate: event.target.value }))
+                }
+              />
+            </label>
+          </div>
+          <div className="form-actions">
+            <button className="button button--primary" type="submit" disabled={!draft.title.trim()}>
+              {t("create.button")}
+            </button>
+          </div>
+        </form>
       </SectionCard>
 
       <SectionCard title={t("filters.title")} subtitle={t("filters.subtitle")}>

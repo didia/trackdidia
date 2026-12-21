@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Quick-add fields submit on Enter, keep focus and show failures (`QuickAddForm`); the recurrence form submits on Enter | `docs/conventions.md` | `QuickAddForm.tsx`, `QuickAddForm.test.tsx`, `NextActionsPage.test.tsx` |
 | 2026-10-06 | Added `RichTextarea` (auto-growing note field preserving whitespace, list continuation, Tab indentation) behind `PersistedTextarea` and every plain textarea; fixed Settings relationship lists swallowing Enter by keeping raw text in state; added grouped form layouts (`form-section`, `note-stack`, `settings-form` switch rows) | `docs/conventions.md` | `RichTextarea.tsx`, `text-editing.ts`, `RichTextarea.test.tsx` |
 | 2026-10-03 | Extended the finance minor-units convention: the `finance_categorization` AI surface's amount bucket is computed via `threshold * 10 ** currencyExponent(baseCurrency)` (integer multiplication), never a division, so no float rounding can shift a borderline amount across a bucket boundary | `docs/conventions.md` | `src/lib/ai/context/finance-categorization-snapshot.ts` |
 | 2026-10-03 | Decomposed `WeeklyReviewPage` and shared ritual/synthesis scaffolding with `MonthlyReviewPage` via `src/app/reviews/` hooks, `RitualSectionList`, and tested query-param helpers (no behavior change; proposal acceptance stays on `useProposalAcceptance`) | `docs/conventions.md` | `src/app/reviews/*`, `RitualSectionList.tsx`, `WeeklyReviewPage.tsx`, `MonthlyReviewPage.tsx` |

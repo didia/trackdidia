@@ -864,6 +864,11 @@ textarea {
   gap: 12px;
 }
 
+.quick-add {
+  display: grid;
+  gap: 8px;
+}
+
 .inline-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

@@ -54,6 +54,12 @@ Page chrome uses shared primitives in `src/components/`: `PageHeader` (the
 row). They reuse the existing `hero` / `tag-row` / `tag-chip` classes, so
 `styles.css` is unchanged.
 
+One-line "add" fields use `QuickAddForm` (`src/components/QuickAddForm.tsx`): Enter or
+the button adds, the field keeps focus for the next item, a blank value is ignored and
+a failed add shows its message under the field instead of being swallowed. Inbox, the
+other quick-add GTD lists, Next Actions and the new-project field use it; the new
+recurrence form submits on Enter too.
+
 Prefer pure functions for calculations and state transitions. Pages should compose
 those functions and repository calls rather than becoming alternate business-rule
 implementations.

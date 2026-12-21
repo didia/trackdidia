@@ -7,6 +7,7 @@ import type { Task } from "../../domain/types";
 import { effectiveTaskContextIds } from "../../lib/gtd/engine";
 import { BulkTaskToolbar } from "../BulkTaskToolbar";
 import { PageHeader } from "../PageHeader";
+import { QuickAddForm } from "../QuickAddForm";
 import { ContextFilterChips } from "../ContextFilterChips";
 import { SectionCard } from "../SectionCard";
 import { GtdTaskList } from "./GtdTaskList";
@@ -153,24 +154,16 @@ export const BucketTaskListPage = ({
 
       {quickAdd && labels.add ? (
         <SectionCard title={t(labels.add.title)} subtitle={t(labels.add.subtitle)}>
-          <div className="inline-form">
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={t(labels.add.placeholder)}
-            />
-            <button
-              className="button button--primary"
-              type="button"
-              disabled={!title.trim()}
-              onClick={async () => {
-                await createTask({ title, bucket });
-                setTitle("");
-              }}
-            >
-              {t(labels.add.button)}
-            </button>
-          </div>
+          <QuickAddForm
+            value={title}
+            onChange={setTitle}
+            placeholder={t(labels.add.placeholder)}
+            buttonLabel={t(labels.add.button)}
+            onSubmit={async () => {
+              await createTask({ title, bucket });
+              setTitle("");
+            }}
+          />
         </SectionCard>
       ) : null}
 
