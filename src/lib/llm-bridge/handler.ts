@@ -40,7 +40,10 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
   return {
     clientId: client.id,
     scopes: effectiveScopes(client, settings.syncProfile),
-    sections: effectiveSections(client, settings.syncProfile),
+    // Nothing of finance exists for a client while the feature is off.
+    sections: effectiveSections(client, settings.syncProfile).filter(
+      (section) => settings.financeEnabled || !section.startsWith("finance_"),
+    ),
     decide: (action: AssistantActionType) =>
       decideAutonomy({
         actions: [action],

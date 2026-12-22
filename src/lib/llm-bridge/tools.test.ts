@@ -65,6 +65,8 @@ describe("LLM bridge tools", () => {
       "get_assistant_context",
       "get_task",
       "get_project",
+      "get_finance",
+      "list_finance_transactions",
     ]);
     for (const tool of LLM_BRIDGE_TOOLS) {
       expect(tool.inputSchema.type).toBe("object");
@@ -448,7 +450,10 @@ describe("handleBridgeRequest", () => {
   it("serves tools/list, notifies after writes only, and rejects bad requests", async () => {
     const { send, call, names, onMutation } = await setup();
 
-    expect(await names()).toEqual(LLM_BRIDGE_TOOLS.map((tool) => tool.name));
+    // Finance is off by default: none of its tools exists then.
+    expect(await names()).toEqual(
+      LLM_BRIDGE_TOOLS.map((tool) => tool.name).filter((name) => !name.includes("finance")),
+    );
     const listed = (await send("tools/list")) as { tools: object[] };
     expect(listed.tools[0]).not.toHaveProperty("requires");
 

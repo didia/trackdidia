@@ -30,6 +30,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | What the finance reads send, and hidden accounts | `docs/ai-settings-and-privacy.md` | `lib/llm-bridge/finance-tools.ts` |
 | 2026-12-22 | What the day, week, goals and context reads expose | `docs/ai-settings-and-privacy.md` | `lib/llm-bridge/snapshot-tools.ts` |
 | 2026-12-22 | What coaching reads expose, and hidden contexts | `docs/ai-settings-and-privacy.md` | `lib/llm-bridge/visibility.ts` |
 | 2026-12-22 | LLM bridge tokens are per client and stored as hashes | `docs/ai-settings-and-privacy.md` | `lib/assistant/clients.ts` |
