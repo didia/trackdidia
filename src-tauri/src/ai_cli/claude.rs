@@ -71,9 +71,7 @@ impl Events {
         let text = result["result"].as_str().unwrap_or_default().to_lowercase();
         match result["api_error_status"].as_u64() {
             _ if text.contains("not logged in") || text.contains("/login") => AiCliError::SignedOut,
-            _ if self.limit_resets_at.is_some() => {
-                AiCliError::LimitReached(self.limit_resets_at)
-            }
+            _ if self.limit_resets_at.is_some() => AiCliError::LimitReached(self.limit_resets_at),
             Some(429) => AiCliError::LimitReached(None),
             Some(401 | 403) => AiCliError::SignedOut,
             Some(404) => AiCliError::ModelUnavailable,
@@ -167,7 +165,9 @@ pub(super) fn status(tool: &Tool) -> AiCliStatus {
     let report = super::capture(tool, &["auth", "status"], MAX_OUTPUT_BYTES)
         .ok()
         .and_then(|finished| serde_json::from_str::<Value>(finished.stdout.trim()).ok());
-    let logged_in = report.as_ref().is_some_and(|value| value["loggedIn"] == true);
+    let logged_in = report
+        .as_ref()
+        .is_some_and(|value| value["loggedIn"] == true);
     // A Console sign-in bills per token, which this provider must never do.
     let subscription = report
         .as_ref()

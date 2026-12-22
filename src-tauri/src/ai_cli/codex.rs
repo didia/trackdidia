@@ -33,7 +33,13 @@ const UNVERIFIABLE_FEATURES: &[&str] = &["unified_exec"];
 
 /// The only item kinds that cannot read, write, run or fetch anything by themselves. A bare
 /// `tool_call` wraps the real action, which would arrive as its own item and stop the call.
-const HARMLESS_ITEMS: &[&str] = &["agent_message", "reasoning", "error", "todo_list", "tool_call"];
+const HARMLESS_ITEMS: &[&str] = &[
+    "agent_message",
+    "reasoning",
+    "error",
+    "todo_list",
+    "tool_call",
+];
 
 fn disable_args() -> impl Iterator<Item = String> {
     DISABLED_FEATURES
@@ -254,7 +260,9 @@ pub(super) fn status(tool: &Tool) -> AiCliStatus {
         .ok()
         .filter(|finished| finished.success)
         .map(|finished| format!("{}{}", finished.stdout, finished.stderr));
-    let logged_in = report.as_ref().is_some_and(|text| text.contains("Logged in"));
+    let logged_in = report
+        .as_ref()
+        .is_some_and(|text| text.contains("Logged in"));
     let subscription = report.as_ref().is_some_and(|text| text.contains("ChatGPT"));
     AiCliStatus::installed(version, logged_in, subscription)
 }

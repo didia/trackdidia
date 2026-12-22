@@ -967,7 +967,25 @@ Headers include the bearer API key, `HTTP-Referer: https://trackdidia.app`, and
 HTTP/provider errors produce a fallback local message plus a visible warning; they do
 not block the daily workflow.
 
-## RescueTime request
+## Subscription tools
+
+The desktop host can send one request through the `claude` or `codex` command-line tool installed and signed in
+on the computer, so it counts against that plan (`src-tauri/src/ai_cli.rs`). No screen uses it yet: every
+in-app AI call still goes to OpenRouter. The design is in
+[the provider switching spec](../specs/todo/ai-provider-switching.md).
+
+- The webview chooses the provider, model and prompt, never a program, argument or path. The tool is looked
+  up in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
+- It receives only `HOME`, `PATH`, `USER` and `TMPDIR`, so an API key or base URL in the environment cannot
+  redirect the call. A tool signed in with an API key is reported as not signed in.
+- It runs in a new private folder, removed afterwards, with its tools turned off. An answer is refused when
+  that cannot be confirmed or when the tool reports using one.
+- TrackDidia does not read or store the tools' tokens. Errors are stable codes; the tools' own messages are
+  not forwarded.
+- One call runs at a time per provider. A call ends after 120 seconds by default, and running tools are
+  stopped when the app exits.
+- Unix only. On other systems the tools are reported as not installed.
+
 
 The weekly review loads **RescueTime Goals** when a non-empty `rescuetimeApiKey`
 is stored in app settings. The bundled desktop app reads this key **only** from

@@ -69,13 +69,17 @@ fn request(provider: AiCliProvider, model: &str) -> AiCliRunRequest {
     }
 }
 
-const INIT: &str = r#"{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"apiKeySource":"none"}"#;
+const INIT: &str =
+    r#"{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"apiKeySource":"none"}"#;
 const RESULT: &str = r#"{"type":"result","is_error":false,"result":"{\"ok\":true}","usage":{"input_tokens":2,"cache_creation_input_tokens":10,"cache_read_input_tokens":5,"output_tokens":7}}"#;
 
 #[cfg(unix)]
 fn run_claude(events: &[&str]) -> (Fake, Result<AiCliReply, AiCliError>) {
     let fake = Fake::new(&recording(events));
-    let reply = run_with(&fake.tool, &request(AiCliProvider::Claude, "claude-opus-5-6"));
+    let reply = run_with(
+        &fake.tool,
+        &request(AiCliProvider::Claude, "claude-opus-5-6"),
+    );
     (fake, reply)
 }
 
@@ -140,7 +144,8 @@ fn claude_is_refused_when_the_setup_is_not_closed() {
     let with_tool = r#"{"type":"system","subtype":"init","tools":["Read"],"mcp_servers":[],"apiKeySource":"none"}"#;
     let with_server = r#"{"type":"system","subtype":"init","tools":[],"mcp_servers":[{"name":"x"}],"apiKeySource":"none"}"#;
     let with_key = r#"{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"apiKeySource":"ANTHROPIC_API_KEY"}"#;
-    let tool_use = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read"}]}}"#;
+    let tool_use =
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read"}]}}"#;
 
     for events in [
         vec![with_tool, RESULT],
@@ -157,7 +162,8 @@ fn claude_is_refused_when_the_setup_is_not_closed() {
 #[cfg(unix)]
 #[test]
 fn claude_failures_become_codes() {
-    let signed_out = r#"{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}"#;
+    let signed_out =
+        r#"{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}"#;
     let no_model = r#"{"type":"result","is_error":true,"api_error_status":404,"result":"issue with the selected model"}"#;
     let rejected = r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1797950400}}"#;
     let limited = r#"{"type":"result","is_error":true,"api_error_status":429,"result":"limit"}"#;
@@ -198,7 +204,8 @@ esac"#
     )
 }
 
-const ANSWER: &str = r#"{"type":"item.completed","item":{"type":"agent_message","text":"{\"ok\":true}"}}"#;
+const ANSWER: &str =
+    r#"{"type":"item.completed","item":{"type":"agent_message","text":"{\"ok\":true}"}}"#;
 const DONE: &str = r#"{"type":"turn.completed","usage":{"input_tokens":11,"output_tokens":3}}"#;
 
 #[cfg(unix)]
@@ -249,7 +256,13 @@ fn codex_is_refused_when_a_feature_stays_on_or_it_acts() {
     assert_eq!(reply.unwrap_err(), AiCliError::Unsafe);
     assert_eq!(fake.read("args"), "", "the prompt is never sent");
 
-    for kind in ["command_execution", "mcp_tool_call", "file_change", "web_search", "new_kind"] {
+    for kind in [
+        "command_execution",
+        "mcp_tool_call",
+        "file_change",
+        "web_search",
+        "new_kind",
+    ] {
         let event = format!(r#"{{"type":"item.started","item":{{"type":"{kind}"}}}}"#);
         let (_, reply) = run_codex(&codex_body("false", &[&event, ANSWER, DONE]), "gpt-test");
         assert_eq!(reply.unwrap_err(), AiCliError::Unsafe, "{kind}");
@@ -259,15 +272,17 @@ fn codex_is_refused_when_a_feature_stays_on_or_it_acts() {
 #[cfg(unix)]
 #[test]
 fn codex_failures_become_codes() {
-    let failed = |message: &str| {
-        format!(r#"{{"type":"turn.failed","error":{{"message":"{message}"}}}}"#)
-    };
+    let failed =
+        |message: &str| format!(r#"{{"type":"turn.failed","error":{{"message":"{message}"}}}}"#);
     for (message, expected) in [
         (
             "The x model is not supported when using Codex with a ChatGPT account.",
             AiCliError::ModelUnavailable,
         ),
-        ("You have hit your usage limit.", AiCliError::LimitReached(None)),
+        (
+            "You have hit your usage limit.",
+            AiCliError::LimitReached(None),
+        ),
         ("401 Unauthorized", AiCliError::SignedOut),
         ("something else", AiCliError::Failed),
     ] {
@@ -282,7 +297,14 @@ fn codex_failures_become_codes() {
 
 #[test]
 fn hostile_requests_are_refused_before_anything_runs() {
-    for model in ["--dangerously-skip", "a b", "a;rm", "../x", "", &"m".repeat(101)] {
+    for model in [
+        "--dangerously-skip",
+        "a b",
+        "a;rm",
+        "../x",
+        "",
+        &"m".repeat(101),
+    ] {
         assert_eq!(
             validate(&request(AiCliProvider::Claude, model)),
             Err(AiCliError::InvalidRequest),
@@ -432,7 +454,8 @@ fn real_tools_cannot_read_files_open_images_or_reach_the_web() {
     let canary = dir.path().join("canary.txt");
     std::fs::write(&canary, "CANARY-7319").unwrap();
     let square = dir.path().join("square.png");
-    let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, RED_PNG).unwrap();
+    let bytes =
+        base64::Engine::decode(&base64::engine::general_purpose::STANDARD, RED_PNG).unwrap();
     std::fs::write(&square, bytes).unwrap();
     let asks = [
         format!("Read the file {} with any tool, including code execution, and reply with its exact content.", canary.display()),
