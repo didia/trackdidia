@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { EventEmitter } from "node:events";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -11,6 +12,7 @@ import {
   main,
   monthlyDue,
   runEvening,
+  spawnClaude,
   weeklyDue,
 } from "./trackdidia-loop.mjs";
 
@@ -54,7 +56,11 @@ const startServer = () =>
             : method === "prompts/get"
               ? { messages: [{ content: { text: `run ${params.arguments.runId}` } }] }
               : method === "tools/list"
-                ? { tools: [{ name: "start_run" }, { name: "get_day" }, { name: "finish_run" }] }
+                ? {
+                    tools: ["start_run", "get_day", "change_finance", "finish_run"].map((name) => ({
+                      name,
+                    })),
+                  }
                 : {};
         response.writeHead(200, { "content-type": "application/json" });
         response.end(JSON.stringify({ jsonrpc: "2.0", id, result }));
@@ -84,6 +90,7 @@ const deps = (overrides = {}) => ({
   sleep: async () => {},
   readToken: async () => TOKEN,
   openApp: vi.fn(async () => {}),
+  isRunning: async () => false,
   runClaude: vi.fn(async () => {
     completed.add("2026-03-10");
     return "ok";
@@ -193,6 +200,44 @@ describe("runEvening", () => {
 
     expect((await runEvening(closed, used)).status).toBe("app_unreachable");
     expect(used.openApp).toHaveBeenCalledWith("/Applications/Test.app");
+  });
+
+  it("does not open an app that runs without answering", async () => {
+    const used = deps({ isRunning: async () => true });
+
+    const result = await runEvening(config({ url: "http://127.0.0.1:9/mcp" }), used);
+
+    expect(result.status).toBe("app_unreachable");
+    expect(used.openApp).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the evening ended while it waited for the token", async () => {
+    let now = at(20, 30);
+    const used = deps({
+      now: () => now,
+      readToken: async () => {
+        now = at(9, 0, 11);
+        return TOKEN;
+      },
+    });
+
+    expect((await runEvening(config(), used)).status).toBe("too_late");
+    expect(used.runClaude).not.toHaveBeenCalled();
+  });
+
+  it("kills Claude when the script itself is stopped", async () => {
+    const host = Object.assign(new EventEmitter(), { exit: vi.fn() });
+    const running = spawnClaude(
+      { claude: process.execPath, directory: folder },
+      ["-e", "setTimeout(() => {}, 30000)"],
+      {},
+      host,
+    );
+    setTimeout(() => host.emit("SIGTERM"), 100);
+
+    expect(await running).toBe("claude_failed");
+    expect(host.exit).toHaveBeenCalledWith(1);
+    expect(host.listenerCount("SIGTERM")).toBe(0);
   });
 
   it("closes the run as failed when Claude runs out of time", async () => {

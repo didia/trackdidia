@@ -26,23 +26,32 @@ Fix the first and fourth before the revamp: they are bugs, and a redesign would 
 
 ## Shipped so far
 
-As of 2026-12-22 (PRs #294 to #346, except #340 and #345).
+As of 2026-12-22 (PRs #294 to #405, leaving out those of other workstreams).
 
 | Done | Findings |
 |---|---|
 | Repairs | F1 to F14 |
-| Navigation and layout | N1 to N4, N5 (pages, projects, open tasks; not journal text or finished tasks), N6 (in-app), N7, N8 (task lists), N9 (Next Actions) |
-| Today | T1, T2 (choosing; no evening review of them), T3 to T8 |
-| Tasks and projects | G1 to G5, G7 to G11, G14, G15, P2 to P6 |
-| Focus | O1 to O3 |
-| Daily | D1 to D5, D7, D8 (principles page), D9, D10, D12 |
-| Reviews | R1, R2, R6 to R9 |
-| Goals, finance, settings | A1 (folded cards), A3, A4, A5, M1 (folded controls), M2 to M4, M6 to M8, S1 (jump menu), S2, S3 |
-| Wording and accessibility | C2, C3 (task lists), C5, Y1 to Y5 |
-| Delight | W2, W4, W5, W6, W7 (on the journal page) |
+| Navigation and layout | N1 to N4, N5 (pages, projects, open and finished tasks, journal text), N6 (in-app), N7, N8 (task lists), N9 (Next Actions), N10 |
+| Today | T1 to T8 |
+| Tasks and projects | G1 to G15, P1 to P6 |
+| Focus | O1 to O6 |
+| Daily | D1 to D7, D8 (principles page), D9, D10, D11 (tabs between journal and history), D12 |
+| Reviews | R1 to R9 |
+| Goals, finance, settings | A1 (folded cards), A2 to A6, M1 (folded controls), M2 to M8, S1 (jump menu), S2 to S5, S6 (principles only) |
+| Wording and accessibility | C1 (French, except "Inbox" and "Pomodoro"), C2, C3 (task lists), C4, C5, Y1 to Y5 |
+| Feedback and first use | X1 (undo for removals and moves), X2 to X4 |
+| Visual design | V1 to V6 |
+| Delight | W1 to W12 (W7 on the journal page) |
 
-Still open: N10, G6, G12, G13, P1, O4 to O6, D6, D11, R3 to R5, A2, A6, M5, S4 to S6, C1, C4,
-X1 (partly: undo exists for removals only), X2 to X4, V1 to V6, W1, W3, W8 to W12.
+Narrower than proposed:
+
+- S6: principles can be renamed, reordered and left untracked. Metrics stay fixed in code,
+  there is one list rather than one per year, and no new principle can be added.
+- D11: the journal and the history are two tabs, not one merged area.
+
+Restore from backup (S5), the menu bar timer and capture (W10) and the global shortcut are
+covered by tests but were not tried in a built app. Take a manual backup before the first
+real restore.
 
 ## How this was checked
 

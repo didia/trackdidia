@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { notifyAssistantClientsChange } from "../app/assistant-clients-change";
 import { createAssistantClient, rotateAssistantToken } from "./assistant/clients";
+import { logDebug } from "./debug";
 import { nowIso } from "./gtd/shared";
 import { isTauriRuntime } from "./storage/factory";
 import type { AppRepository } from "./storage/repository";
@@ -12,6 +13,9 @@ export interface EveningLoopStatus {
   /** When the reviews are prepared; null for a job installed before they were. */
   weeklyTime: string | null;
   clientId: string | null;
+  port: number | null;
+  /** The job runs an older script, or a program it needs is gone. */
+  stale: boolean;
   last: { at: string; date: string | null; status: string; seconds: number } | null;
 }
 
@@ -21,6 +25,8 @@ const UNSUPPORTED: EveningLoopStatus = {
   time: null,
   weeklyTime: null,
   clientId: null,
+  port: null,
+  stale: false,
   last: null,
 };
 
@@ -50,24 +56,34 @@ export const installEveningLoop = async (
         ({ client, token }) => ({ id: client.id, token }),
       );
   notifyAssistantClientsChange();
-  return invoke<EveningLoopStatus>("evening_loop_install", {
-    time: input.time,
-    weeklyTime: input.weeklyTime,
-    port: input.port,
-    token,
-    clientId: id,
-  });
+  try {
+    return await invoke<EveningLoopStatus>("evening_loop_install", {
+      time: input.time,
+      weeklyTime: input.weeklyTime,
+      port: input.port,
+      token,
+      clientId: id,
+    });
+  } catch (error) {
+    // The token is new and the job did not take it: leave neither a live client nor a dead job.
+    await uninstallEveningLoop(repository, id).catch((failure) =>
+      logDebug("warn", "settings.loop", "Failed to clean up", failure),
+    );
+    throw error;
+  }
 };
 
-/** Removes the job and the Keychain entry, and revokes the job's client. */
+/** Removes the job, its files and the Keychain entry, and revokes the job's client. */
 export const uninstallEveningLoop = async (
   repository: AppRepository,
+  alsoRevoke?: string,
 ): Promise<EveningLoopStatus> => {
   if (!isTauriRuntime()) return UNSUPPORTED;
   const { clientId } = await readEveningLoop();
   const status = await invoke<EveningLoopStatus>("evening_loop_uninstall");
-  const known = await usableClient(repository, clientId);
-  if (known) {
+  for (const id of new Set([clientId, alsoRevoke ?? null])) {
+    const known = await usableClient(repository, id);
+    if (!known) continue;
     await repository.updateAssistantClient(known.id, { revokedAt: nowIso() });
     notifyAssistantClientsChange();
   }

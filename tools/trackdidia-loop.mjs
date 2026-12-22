@@ -21,6 +21,29 @@ const CALL_TIMEOUT_MS = 40_000;
 const RUN_TIMEOUT_MS = 5 * 60_000;
 /** Days a review run can still be caught up after its own, when the Mac was off. */
 const CATCH_UP_DAYS = 2;
+/** For the Keychain and `open`: a prompt nobody answers must not hold the job for days. */
+const SYSTEM_TIMEOUT_MS = 30_000;
+/** What each kind of run is allowed to call: what its prompt uses, whatever else the client may. */
+const ALLOWED_TOOLS = {
+  evening: [
+    "get_assistant_context",
+    "get_day",
+    "list_tasks",
+    "change_tasks",
+    "set_day_priorities",
+    "propose_notes",
+    "ask_user",
+    "finish_run",
+  ],
+  weekly: [
+    "get_assistant_context",
+    "get_week",
+    "propose_notes",
+    "propose_review_items",
+    "finish_run",
+  ],
+  monthly: ["get_assistant_context", "get_goals", "get_week", "propose_notes", "finish_run"],
+};
 
 const pad = (value) => String(value).padStart(2, "0");
 const localDate = (date) =>
@@ -120,6 +143,8 @@ const reachApp = async (config, token, deps) => {
     return;
   } catch (error) {
     if (error.status !== "app_unreachable" || !config.app) throw error;
+    // Opening an app that runs would bring its window up: it is running and does not answer.
+    if (await deps.isRunning(config.app)) throw error;
   }
   await deps.openApp(config.app);
   const waited = config.appWaitMs ?? APP_WAIT_MS;
@@ -153,7 +178,7 @@ export const claudeArguments = (config, prompt, tools) => [
 ];
 
 /** One run of a kind. Returns its status; never throws and never returns content. */
-export const runJob = async (config, deps, kind, date) => {
+export const runJob = async (config, deps, kind, date, stillDue = () => true) => {
   let token = "";
   try {
     try {
@@ -162,6 +187,8 @@ export const runJob = async (config, deps, kind, date) => {
       throw new LoopError("no_token");
     }
     await reachApp(config, token, deps);
+    // Waiting can take long (a locked Keychain, a Mac asleep): the time may have passed.
+    if (!stillDue()) return { status: "too_late", date };
 
     // The app opens the run, so that it can refuse a second one for the same period.
     const started = await callTool(config.url, token, "start_run", { kind, scopeKey: date });
@@ -176,7 +203,9 @@ export const runJob = async (config, deps, kind, date) => {
     try {
       const prompt = await rpc(config.url, token, "prompts/get", JOBS[kind](date, runId));
       const listed = await rpc(config.url, token, "tools/list", {});
-      const tools = listed.tools.map((tool) => tool.name).filter((name) => name !== "start_run");
+      const tools = listed.tools
+        .map((tool) => tool.name)
+        .filter((name) => ALLOWED_TOOLS[kind].includes(name));
       writeFileSync(
         config.mcpConfig,
         JSON.stringify({
@@ -210,7 +239,9 @@ export const runJob = async (config, deps, kind, date) => {
 
 export const runEvening = async (config, deps, forced = false) => {
   const date = eveningDate(deps.now(), config.time, forced);
-  return date ? runJob(config, deps, "evening", date) : { status: "too_late", date: null };
+  if (!date) return { status: "too_late", date: null };
+  const stillDue = () => eveningDate(deps.now(), config.time, forced) === date;
+  return runJob(config, deps, "evening", date, stillDue);
 };
 
 /** What is due now, oldest ritual first. "Relancer" is about the evening only. */
@@ -228,12 +259,15 @@ const readKeychain = (config) =>
     execFile(
       "/usr/bin/security",
       ["find-generic-password", "-s", config.keychainService, "-a", config.keychainAccount, "-w"],
+      { timeout: SYSTEM_TIMEOUT_MS },
       (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
     );
   });
 
+const STOP_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"];
+
 /** "ok", "timeout" or "claude_failed". What Claude prints is thrown away. */
-const spawnClaude = (config, args, env) =>
+export const spawnClaude = (config, args, env, host = process) =>
   new Promise((resolve) => {
     const child = spawn(config.claude, args, {
       cwd: config.directory,
@@ -242,23 +276,31 @@ const spawnClaude = (config, args, env) =>
       detached: true,
     });
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      // The whole group: nothing it started stays behind.
+    // The whole group: nothing it started stays behind.
+    const killAll = () => {
       try {
         process.kill(-child.pid, "SIGKILL");
       } catch {
         child.kill("SIGKILL");
       }
+    };
+    // Removing or reinstalling the job stops this script: its limit must not die with it.
+    const stopped = () => {
+      killAll();
+      host.exit(1);
+    };
+    for (const signal of STOP_SIGNALS) host.once(signal, stopped);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killAll();
     }, config.runTimeoutMs ?? RUN_TIMEOUT_MS);
-    child.on("error", () => {
+    const done = (status) => {
       clearTimeout(timer);
-      resolve("claude_missing");
-    });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      resolve(timedOut ? "timeout" : code === 0 ? "ok" : "claude_failed");
-    });
+      for (const signal of STOP_SIGNALS) host.removeListener(signal, stopped);
+      resolve(status);
+    };
+    child.on("error", () => done("claude_missing"));
+    child.on("exit", (code) => done(timedOut ? "timeout" : code === 0 ? "ok" : "claude_failed"));
   });
 
 export const systemDeps = {
@@ -267,7 +309,16 @@ export const systemDeps = {
   readToken: readKeychain,
   openApp: (app) =>
     new Promise((resolve) => {
-      execFile("/usr/bin/open", ["-g", "-j", app, "--args", "--hidden"], () => resolve());
+      execFile(
+        "/usr/bin/open",
+        ["-g", "-j", app, "--args", "--hidden"],
+        { timeout: SYSTEM_TIMEOUT_MS },
+        () => resolve(),
+      );
+    }),
+  isRunning: (app) =>
+    new Promise((resolve) => {
+      execFile("/usr/bin/pgrep", ["-f", `${app}/Contents/MacOS/`], (error) => resolve(!error));
     }),
   runClaude: spawnClaude,
 };
@@ -285,7 +336,8 @@ const FINE = ["ok", "already_done", "too_late"];
 /** Runs what is due, one log line each. Returns the first status that needs attention. */
 export const main = async (argv, deps = systemDeps) => {
   const config = JSON.parse(readFileSync(argv[0], "utf8"));
-  const jobs = dueJobs(deps.now(), config, argv.includes("--now"));
+  const forced = argv.includes("--now");
+  const jobs = dueJobs(deps.now(), config, forced);
   if (jobs.length === 0) {
     const at = deps.now().toISOString();
     appendLog(config.log, { at, kind: "evening", date: null, status: "too_late", seconds: 0 });
@@ -294,7 +346,9 @@ export const main = async (argv, deps = systemDeps) => {
   const statuses = [];
   for (const [kind, date] of jobs) {
     const started = deps.now();
-    const { status } = await runJob(config, deps, kind, date);
+    const stillDue = () =>
+      dueJobs(deps.now(), config, forced).some(([due, about]) => due === kind && about === date);
+    const { status } = await runJob(config, deps, kind, date, stillDue);
     const seconds = Math.round((deps.now() - started) / 1000);
     appendLog(config.log, { at: started.toISOString(), kind, date, status, seconds });
     statuses.push(status);

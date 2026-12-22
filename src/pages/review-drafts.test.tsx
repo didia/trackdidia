@@ -15,6 +15,7 @@ describe("drafts inside the weekly review", () => {
   beforeEach(async () => {
     repository = new MemoryRepository();
     await repository.initialize();
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
     const { client } = await createAssistantClient(repository, { name: "Loop", preset: "loop" });
     const run = await repository.startAssistantRun({
       clientId: client.id,

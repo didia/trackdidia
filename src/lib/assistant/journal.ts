@@ -128,13 +128,25 @@ export const startRun = async (
   // A scheduled run happens once for its evening, week or month.
   const period = SCHEDULED_PERIODS[input.kind];
   if (client.preset === "loop" && period) {
+    // Checked here too: removing the job can fail, or settings can come back from a backup.
+    const settings = await host.settings();
+    if (!settings.assistantLoopsEnabled || settings.syncProfile !== "personal") {
+      throw new Error("Scheduled runs are turned off.");
+    }
     const loops = new Set(
       (await host.store.listClients()).filter((item) => item.preset === "loop").map((c) => c.id),
     );
-    const done = await host.store.listRuns({ status: "completed" });
     const samePeriod = (run: AssistantRun) =>
       run.kind === input.kind && run.scopeKey === input.scopeKey && loops.has(run.clientId);
+    const done = await host.store.listRuns({ status: "completed" });
     if (done.some(samePeriod)) throw new Error(`This ${period} already has a completed run.`);
+    const now = nowIso();
+    for (const open of (await host.store.listRuns({ status: "running" })).filter(samePeriod)) {
+      // A run that stopped answering does not block a retry.
+      if (!(await isIdle(host, open, now))) {
+        throw new Error(`This ${period} already has a run in progress.`);
+      }
+    }
   }
   const run: AssistantRun = {
     id: createEntityId("assistant-run"),

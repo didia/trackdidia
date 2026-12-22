@@ -29,6 +29,7 @@ describe("PresenceSection", () => {
   it("dates the last routine of a scheduled client, not a single call's run", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
     await repository.saveAssistantClient({
       id: "assistant-client:loop",
       name: "Routine",

@@ -79,11 +79,14 @@ export const EveningLoopSection = () => {
       }),
     );
 
-  const ready = loops && settings.llmBridgeEnabled;
+  // Without the tray, opening the closed app at run time would show its window.
+  const ready = loops && settings.llmBridgeEnabled && settings.runInTray;
   const outdated =
     status.installed &&
-    (status.time !== settings.assistantEveningTime ||
-      status.weeklyTime !== settings.assistantWeeklyTime);
+    (status.stale ||
+      status.time !== settings.assistantEveningTime ||
+      status.weeklyTime !== settings.assistantWeeklyTime ||
+      status.port !== settings.llmBridgePort);
 
   return (
     <SectionCard title={t("loop.title")} subtitle={t("loop.subtitle")}>

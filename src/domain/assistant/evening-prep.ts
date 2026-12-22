@@ -75,8 +75,11 @@ export const buildEveningPrep = (input: EveningPrepInput): EveningPrep => {
     ["picked", openAmong(input.tomorrowPriorities)[0]],
     [
       "due",
+      // The lists Today draws from: something waited on or set aside is not tomorrow's focus.
       [...open.values()].find(
-        (task) => task.scheduledFor === tomorrow || task.deadline === tomorrow,
+        (task) =>
+          (task.bucket === "next_action" || task.bucket === "scheduled") &&
+          (task.scheduledFor === tomorrow || task.deadline === tomorrow),
       ),
     ],
     ["unfinished", unfinished[0]],

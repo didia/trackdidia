@@ -46,6 +46,7 @@ import {
 } from "./use-health-sync";
 import { useTimeEvidenceRetention } from "./use-time-evidence-retention";
 import { useLlmBridge, type LlmBridgeStatus } from "./use-llm-bridge";
+import { useEveningLoopGuard } from "./use-evening-loop-guard";
 import { useLocalDayReconciliation } from "./use-local-day-reconciliation";
 import { type MultiDeviceSyncController, useMultiDeviceSync } from "./use-multi-device-sync";
 import { usePomodoroController, type PomodoroControllerValue } from "./use-pomodoro-controller";
@@ -134,6 +135,14 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   useStartupReport({
     needsAttention: Boolean(startupError || profileChoice),
     ready: !loading,
+  });
+  useEveningLoopGuard({
+    repository,
+    ready: !browserPreview && !loading && !startupError && !profileChoice,
+    allowed:
+      settings.assistantLoopsEnabled &&
+      settings.llmBridgeEnabled &&
+      settings.syncProfile === "personal",
   });
 
   const getSettings = useCallback(() => settingsRef.current, []);

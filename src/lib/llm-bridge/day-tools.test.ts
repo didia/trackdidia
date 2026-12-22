@@ -182,6 +182,7 @@ describe("preparing the day through the bridge", () => {
 
   it("gives a scheduled client no way to record a value", async () => {
     await seedTestClient(repository, "loop");
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
     const loop: BridgeAccess = { ...access, requiresRun: true };
     const { runId } = await call("start_run", { kind: "evening" }, loop);
 
