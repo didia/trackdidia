@@ -223,7 +223,13 @@
     "created": "Sauvegarde créée avec succès : {{path}}",
     "createError": "Échec de la sauvegarde manuelle.",
     "exporting": "Export en cours...",
-    "export": "Exporter une sauvegarde maintenant"
+    "export": "Exporter une sauvegarde maintenant",
+    "restore": {
+      "choose": "Restaurer une sauvegarde…",
+      "confirm": "Remplacer tes données par « {{file}} » ? La base actuelle est mise de côté, l'application redémarre et la synchronisation multi-appareils est désactivée.",
+      "go": "Restaurer et redémarrer",
+      "cancel": "Annuler"
+    }
   },
   "gtdImport": {
     "title": "État GTD",
@@ -626,7 +632,8 @@
     "tray": {
       "paused": "Assistant suspendu",
       "listening": "Assistant prêt",
-      "notListening": "Assistant injoignable"
+      "notListening": "Assistant injoignable",
+      "pauseFailed": "La suspension de l'assistant n'a pas été enregistrée. Réessaie depuis Réglages."
     },
     "loops": "Préparer mes soirées (page du soir préparée, routines de l'assistant)",
     "wakeTime": "Heure de réveil visée",

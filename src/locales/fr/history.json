@@ -36,6 +36,14 @@
     "title": "Principes",
     "window": "Les {{days}} derniers jours",
     "kept": "{{kept}} sur {{answered}} jours répondus",
-    "legend": "Plein : tenu. Clair : manqué. Vide : sans réponse."
+    "legend": "Plein : tenu. Clair : manqué. Vide : sans réponse.",
+    "edit": {
+      "title": "Modifier la liste",
+      "note": "Choisis ce que tu suis cette année. Les réponses passées sont gardées ; les anciens pourcentages sont recalculés avec la liste actuelle.",
+      "track": "Suivre {{name}}",
+      "name": "Nom de {{name}}",
+      "up": "Monter {{name}}",
+      "down": "Descendre {{name}}"
+    }
   }
 }

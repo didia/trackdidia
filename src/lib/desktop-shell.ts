@@ -68,6 +68,22 @@ export const setDesktopPresence = async (presence: DesktopPresence): Promise<voi
   await invoke("desktop_set_presence", { ...presence }).catch(() => undefined);
 };
 
+/** Tells the host how startup went; a problem shows the window, even after a hidden start. */
+export const reportStartup = async (needsAttention: boolean): Promise<void> => {
+  if (!isTauriRuntime()) return;
+  await invoke("desktop_report_startup", { needsAttention }).catch(() => undefined);
+};
+
+/** Whether the tray icon is really there, or null when it cannot be known. */
+export const readTrayExists = async (browserPreview: boolean): Promise<boolean | null> => {
+  if (browserPreview || !isTauriRuntime()) return null;
+  try {
+    return await invoke<boolean>("desktop_tray_exists");
+  } catch {
+    return null;
+  }
+};
+
 /** What is chosen in the tray menu and left to the webview. */
 export const listenTrayActions = (handler: (action: string) => void): Promise<UnlistenFn> =>
   isTauriRuntime()

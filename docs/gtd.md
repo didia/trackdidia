@@ -75,7 +75,8 @@ button, opens a dialog that adds one line to the Inbox on Enter and stays open f
 Escape closes it and returns focus. From two characters, the same text also lists matching
 pages, open projects and active tasks (`searchEverything` in `src/domain/search.ts`, accents and
 case ignored, five per kind). Picking one opens its page and brings the row into view when
-that page shows it (`useFocusTarget`). Journal text and finished tasks are not searched.
+that page shows it (`useFocusTarget`). Completed tasks (opens `/terminees`) and daily journal notes (opens `/journal` with the same
+search) are listed too.
 
 A captured line may carry `#projet`, `@contexte` and, at the very end, a date: aujourd'hui,
 demain, après-demain, a weekday (the next one), "dans N jours" or "le JJ/MM" (next year once
@@ -108,8 +109,9 @@ resolve one, so Planned is effectively project-card-only for now. The skip and
 Each project has its own page (`/projects/:projectId`, "Page du projet"): the project card alone,
 opened, with its notes, tasks and planned queue.
 
-**Waiting For** rows show how long ago each item was noted. There is no separate person or
-follow-up field: the title carries the person and the deadline the follow-up date.
+**Waiting For** rows show how long ago each item was noted. The task editor also has "En attente de"
+(`waitingOn`) and "Relancer le" (`followUpOn`); the row shows both, and the follow-up date is
+highlighted once it arrives. Neither creates a reminder or moves the task.
 
 **Someday / Maybe** offers "Faire le tri": one idea at a time, keep, activate (to Next Actions) or
 drop. **References** show the first lines of each note on the row.
