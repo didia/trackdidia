@@ -383,33 +383,6 @@ export const MonthlyReviewPage = () => {
         </div>
       </SectionCard>
 
-      <SectionCard title={t("monthly.coach.title")} subtitle={t("monthly.coach.subtitle")}>
-        <MonthlySynthesisPanel
-          goalTitles={goalTitles}
-          result={synthesisResult}
-          loading={synthesisLoading}
-          notice={synthesisNotice}
-          settings={settings}
-          onRequestCoach={() => {
-            if (!summary) {
-              return;
-            }
-            void runSynthesis({ monthKey: summary.monthKey, trigger: "explicit" });
-          }}
-          onRegenerate={() => {
-            if (!summary) {
-              return;
-            }
-            void runSynthesis({
-              monthKey: summary.monthKey,
-              trigger: "explicit",
-              bypassCache: true,
-            });
-          }}
-          decisions={decisions}
-        />
-      </SectionCard>
-
       <SectionCard title={t("monthly.weeks.title")} subtitle={t("monthly.weeks.subtitle")}>
         <div className="weekly-day-grid">
           {summary.weeks.map((week) => (
@@ -575,6 +548,33 @@ export const MonthlyReviewPage = () => {
             }
             return saveReview(updateMonthlyReviewNote(currentReview, sectionKey, value));
           }}
+        />
+      </SectionCard>
+
+      <SectionCard title={t("monthly.coach.title")} subtitle={t("monthly.coach.subtitle")}>
+        <MonthlySynthesisPanel
+          goalTitles={goalTitles}
+          result={synthesisResult}
+          loading={synthesisLoading}
+          notice={synthesisNotice}
+          settings={settings}
+          onRequestCoach={() => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({ monthKey: summary.monthKey, trigger: "explicit" });
+          }}
+          onRegenerate={() => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({
+              monthKey: summary.monthKey,
+              trigger: "explicit",
+              bypassCache: true,
+            });
+          }}
+          decisions={decisions}
         />
       </SectionCard>
 

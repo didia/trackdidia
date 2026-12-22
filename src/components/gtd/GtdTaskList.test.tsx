@@ -217,3 +217,24 @@ describe("GtdTaskList", () => {
     expect(workspace.completeTask).toHaveBeenCalledWith("b");
   });
 });
+
+describe("GtdTaskList move confirmation", () => {
+  it("says where a moved task went and can put it back", async () => {
+    const user = userEvent.setup();
+    const task = buildTask("a");
+    const workspace = buildWorkspace();
+    render(
+      <ToastProvider>
+        <GtdTaskList tasks={[task]} workspace={workspace} />
+      </ToastProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Task a/ }));
+    await user.selectOptions(screen.getByLabelText("Liste"), "someday_maybe");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("Déplacée vers Un jour peut-être : Task a")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(workspace.saveTask).toHaveBeenLastCalledWith(task);
+  });
+});

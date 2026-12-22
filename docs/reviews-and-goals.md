@@ -364,6 +364,9 @@ totals with a documented approximation.
 
 ### Weekly coach synthesis
 
+On `/semaine` and `/mois` the coach card sits below the ritual, so its drafts come after you
+have written; its "Accepter" buttons are secondary.
+
 Opening `/semaine` triggers the `weekly_synthesis` AI surface for the selected week
 (Sunday start). The coach panel shows a headline, score explanation, strongest/weakest
 axes, and accept-step proposals:
