@@ -210,7 +210,7 @@ describe("GtdTaskCard planned bucket", () => {
     const user = userEvent.setup();
     renderCard(buildTask());
     await user.click(screen.getByRole("button", { name: /^Ouvrir$/ }));
-    const options = screen.getByLabelText("Bucket GTD").querySelectorAll("option");
+    const options = screen.getByLabelText("Liste").querySelectorAll("option");
     expect([...options].map((option) => option.getAttribute("value"))).not.toContain("planned");
   });
 
@@ -232,7 +232,7 @@ describe("GtdTaskCard planned bucket", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Promouvoir Réviser les documents en next action" }),
+      screen.getByRole("button", { name: "Promouvoir Réviser les documents en prochaine action" }),
     ).toBeEnabled();
     expect(screen.getByRole("button", { name: /Monter Réviser les documents/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Descendre Réviser les documents/ })).toBeEnabled();
@@ -287,14 +287,14 @@ describe("GtdTaskCard planned bucket", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Promouvoir Preparer le brief en next action" }),
+      screen.getByRole("button", { name: "Promouvoir Preparer le brief en prochaine action" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Promouvoir Relire le contrat en next action" }),
+      screen.getByRole("button", { name: "Promouvoir Relire le contrat en prochaine action" }),
     ).toBeInTheDocument();
   });
 
-  it("setting scheduledFor via the date input keeps the task Planned instead of moving it to Scheduled", async () => {
+  it("setting scheduledFor via the date input keeps the task Planned instead of moving it to Planifié", async () => {
     const user = userEvent.setup();
     renderCard(buildTask({ bucket: "planned", projectId: "project:mentoria", plannedOrder: 0 }), [
       buildProject(),
@@ -304,7 +304,7 @@ describe("GtdTaskCard planned bucket", () => {
     const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
     await user.type(dateInput, "2026-04-15");
 
-    expect((screen.getByLabelText("Bucket GTD") as HTMLSelectElement).value).toBe("planned");
+    expect((screen.getByLabelText("Liste") as HTMLSelectElement).value).toBe("planned");
   });
 
   it("clearing the project on a Planned task moves it off Planned so saving does not throw", async () => {
@@ -406,7 +406,7 @@ describe("GtdTaskCard next-action age", () => {
     expect(screen.queryByText(/Depuis/)).not.toBeInTheDocument();
   });
 
-  it("shows Aujourd'hui when the task entered next actions today", () => {
+  it("shows Aujourd'hui when the task entered prochaines actions today", () => {
     renderWithAge(0);
     expect(screen.getByText("Aujourd'hui")).toBeInTheDocument();
   });

@@ -54,7 +54,7 @@ const expandProjectCard = async (title: string) => {
   return user;
 };
 
-describe("ProjectsPage planned group", () => {
+describe("ProjetsPage planned group", () => {
   it("lists active planned tasks in order inside the project and never in the global bucket", async () => {
     const { repository } = await setupProjectWithPlannedQueue();
     await renderWithApp(<ProjectsPage />, { repository });
@@ -95,7 +95,7 @@ describe("ProjectsPage planned group", () => {
 
     await screen.findByText("Premiere tache planifiee");
     const promoteButtons = screen.getAllByRole("button", {
-      name: /^Promouvoir .* en next action$/,
+      name: /^Promouvoir .* en prochaine action$/,
     });
     await user.click(promoteButtons[0]);
 
@@ -156,7 +156,7 @@ describe("ProjectsPage planned group", () => {
   });
 });
 
-describe("ProjectsPage search and context filtering", () => {
+describe("ProjetsPage search and context filtering", () => {
   it("finds a project by title/context of its only active Planned task", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
@@ -165,7 +165,7 @@ describe("ProjectsPage search and context filtering", () => {
     const searchableProjectId = "project:only-planned";
     await repository.saveProject({
       id: searchableProjectId,
-      title: "Projet sans next action visible",
+      title: "Projet sans prochaine action visible",
       status: "active",
       statusChangedAt: `${today}T00:00:00.000Z`,
       notes: "",
@@ -203,7 +203,7 @@ describe("ProjectsPage search and context filtering", () => {
     const user = userEvent.setup();
     await renderWithApp(<ProjectsPage />, { repository });
 
-    expect(await screen.findByText("Projet sans next action visible")).toBeInTheDocument();
+    expect(await screen.findByText("Projet sans prochaine action visible")).toBeInTheDocument();
     expect(screen.getByText("Projet sans lien")).toBeInTheDocument();
 
     const searchInput = screen.getByPlaceholderText(
@@ -211,13 +211,13 @@ describe("ProjectsPage search and context filtering", () => {
     );
     await user.type(searchInput, "fournisseur exotique");
 
-    expect(await screen.findByText("Projet sans next action visible")).toBeInTheDocument();
+    expect(await screen.findByText("Projet sans prochaine action visible")).toBeInTheDocument();
     expect(screen.queryByText("Projet sans lien")).not.toBeInTheDocument();
   });
 });
 
-describe("ProjectsPage next actions", () => {
-  it("flags an active project without a next action and adds one in place", async () => {
+describe("ProjetsPage prochaines actions", () => {
+  it("flags an active project without a prochaine action and adds one in place", async () => {
     const user = userEvent.setup();
     const repository = new MemoryRepository();
     await repository.initialize();

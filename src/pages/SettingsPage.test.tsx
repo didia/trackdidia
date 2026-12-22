@@ -185,21 +185,21 @@ describe("SettingsPage AI cost and analytics", () => {
   });
 });
 
-describe("SettingsPage backup destination", () => {
+describe("SettingsPage sauvegarde destination", () => {
   it("shows an unconfigured destination, a missing-folder warning, and a disabled export", async () => {
     await renderWithApp(<SettingsPage />);
 
-    expect(screen.getAllByText("Mode preview").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Mode aperçu").length).toBeGreaterThan(0);
     expect(
       screen.getByText(
-        "Choisis un dossier de backup pour activer les exports et les backups automatiques.",
+        "Choisis un dossier de sauvegarde pour activer les exports et les sauvegardes automatiques.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Exporter un backup maintenant" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Choisir le dossier Google Drive" })).toBeDisabled();
   });
 
-  it("keeps the missing-folder warning when automatic backup is disabled", async () => {
+  it("keeps the missing-folder warning when automatic sauvegarde is disabled", async () => {
     await renderWithApp(<SettingsPage />, {
       contextOverrides: {
         settings: {
@@ -211,10 +211,10 @@ describe("SettingsPage backup destination", () => {
 
     expect(
       screen.getByText(
-        "Choisis un dossier de backup pour activer les exports et les backups automatiques.",
+        "Choisis un dossier de sauvegarde pour activer les exports et les sauvegardes automatiques.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Exporter un backup maintenant" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" })).toBeDisabled();
   });
 
   it("shows preview labels for a chosen folder and keeps export disabled in browser preview", async () => {
@@ -227,17 +227,17 @@ describe("SettingsPage backup destination", () => {
       },
     });
 
-    expect(screen.getAllByText("Mode preview").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Mode aperçu").length).toBeGreaterThan(0);
     expect(screen.queryByText("/Users/didia/Drive/TrackDidia")).not.toBeInTheDocument();
     expect(
       screen.queryByText(
-        "Choisis un dossier de backup pour activer les exports et les backups automatiques.",
+        "Choisis un dossier de sauvegarde pour activer les exports et les sauvegardes automatiques.",
       ),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Exporter un backup maintenant" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" })).toBeDisabled();
   });
 
-  it("shows the resolved environment backup folder outside preview", async () => {
+  it("shows the resolved environment sauvegarde folder outside preview", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     vi.spyOn(repository, "getStorageInfo").mockResolvedValue({
@@ -282,7 +282,7 @@ describe("SettingsPage backup destination", () => {
         backupDestinationDir: "/Users/didia/Drive/TrackDidia",
       });
     });
-    expect(screen.getByText("Dossier de backup enregistré.")).toBeInTheDocument();
+    expect(screen.getByText("Dossier de sauvegarde enregistré.")).toBeInTheDocument();
   });
 });
 
@@ -325,7 +325,7 @@ describe("SettingsPage multi-device sync card", () => {
   });
 });
 
-describe("SettingsPage backup folder picker and the shared GTD folder", () => {
+describe("SettingsPage sauvegarde folder picker and the shared GTD folder", () => {
   const pick = async (chosen: string, syncGtdFolderDir: string) => {
     vi.mocked(open).mockReset();
     vi.mocked(open).mockResolvedValue(chosen);
@@ -345,7 +345,7 @@ describe("SettingsPage backup folder picker and the shared GTD folder", () => {
     ["the shared GTD folder", "/Drive/Shared/GTD"],
     ["a folder inside it", "/Drive/Shared/GTD/archive"],
     ["a folder around it", "/Drive/Shared"],
-  ])("refuses %s as the backup destination and saves nothing", async (_label, chosen) => {
+  ])("refuses %s as the sauvegarde destination and saves nothing", async (_label, chosen) => {
     const updateSettings = await pick(chosen, "/Drive/Shared/GTD");
     expect(await screen.findByText(/ne peut pas être le dossier GTD partagé/)).toBeInTheDocument();
     expect(updateSettings).not.toHaveBeenCalled();
@@ -353,7 +353,7 @@ describe("SettingsPage backup folder picker and the shared GTD folder", () => {
 
   it("accepts any folder when no GTD folder is set, and a folder apart from it", async () => {
     let updateSettings = await pick("/Drive/Shared/GTD", "");
-    expect(await screen.findByText("Dossier de backup enregistré.")).toBeInTheDocument();
+    expect(await screen.findByText("Dossier de sauvegarde enregistré.")).toBeInTheDocument();
     expect(updateSettings).toHaveBeenCalledTimes(1);
     document.body.innerHTML = "";
     updateSettings = await pick("/Drive/Perso", "/Drive/Shared/GTD");
@@ -362,7 +362,7 @@ describe("SettingsPage backup folder picker and the shared GTD folder", () => {
 });
 
 describe("work profile settings", () => {
-  it("hides personal and finance controls while keeping backup and the LLM bridge", async () => {
+  it("hides personal and finance controls while keeping sauvegarde and the LLM bridge", async () => {
     await renderWithApp(<SettingsPage />, {
       contextOverrides: { deviceProfile: "work", debugEnabled: true },
     });

@@ -16,8 +16,8 @@
     "5": "5e"
   },
   "buckets": {
-    "next_action": "Next Actions",
-    "scheduled": "Scheduled"
+    "next_action": "Prochaines actions",
+    "scheduled": "Planifié"
   },
   "rule": {
     "daily_one": "Tous les jours",
@@ -36,7 +36,7 @@
   },
   "form": {
     "title": "Titre",
-    "targetBucket": "Bucket cible",
+    "targetBucket": "Liste cible",
     "startDate": "Date de départ",
     "notes": "Notes",
     "sectionDetails": "Détails",
@@ -63,7 +63,7 @@
   "hero": {
     "eyebrow": "Tâches",
     "title": "Récurrences",
-    "copy": "Définis une série, laisse l'app générer l'occurrence du jour à minuit, et garde de la visibilité sur les dates à venir dans Scheduled."
+    "copy": "Définis une série, laisse l'app générer l'occurrence du jour à minuit, et garde de la visibilité sur les dates à venir dans Planifié."
   },
   "create": {
     "title": "Nouvelle récurrence",
@@ -79,7 +79,7 @@
     "active": "Actives",
     "paused": "En pause",
     "cancelled": "Annulées",
-    "bucket": "Bucket",
+    "bucket": "Liste",
     "context": "Contexte",
     "rule": "Règle",
     "ruleAll": "Toutes",
