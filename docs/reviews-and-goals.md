@@ -54,6 +54,8 @@ The overview on `/semaine` is one scorecard (`WeeklyScorecard`): each measure wi
 the share of target reached, and the change in points since the week before
 (`buildWeeklyScorecard`). A change shows only when both weeks measured that axis; the two
 RescueTime rows have no comparison.
+"Focus par projet" totals the week's Pomodoro time by project (`buildFocusByProject`); it is
+hidden for a week without focus time.
 The "Vue 7 jours" cards show "À venir" for days after today instead of those zeros.
 Screen time reads as a duration ("36 h 34", `formatDuration`) on the weekly and monthly pages.
 On `/mi-semaine`, signals without enough data are one folded line naming them, not a card each.
