@@ -322,6 +322,12 @@ stylesheets by `node scripts/build-dark-theme.mjs`; never edit it. Run the scrip
 colour change: `src/dark-theme.test.ts` fails when the file is stale. The handful of rules a
 colour transform cannot get right live in `FIXES` inside the script.
 
+## Sizes and shapes
+
+Text between 0.7 and 1.65rem uses one of 0.75, 0.85, 0.92, 1, 1.15, 1.35 or 1.6rem; larger
+display sizes are chosen per screen. Card corners use 10, 12, 16 or 24px. Only the section
+panel casts a shadow; cards inside it sit flat.
+
 ## Interface vocabulary
 
 The interface is French, with two borrowed names kept: "Inbox" and "Pomodoro". Use
