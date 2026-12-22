@@ -1744,27 +1744,6 @@ button.tag-chip:active:not(:disabled) {
   gap: 22px;
 }
 
-.history-list {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 8px;
-}
-
-.history-item {
-  display: grid;
-  gap: 4px;
-  min-width: 110px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.66);
-}
-
-.history-item--active {
-  background: var(--accent-soft);
-}
-
 .journal-feed {
   display: grid;
   gap: 16px;
