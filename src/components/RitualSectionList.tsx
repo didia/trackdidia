@@ -1,6 +1,6 @@
 import { type MutableRefObject, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { RitualSection } from "../app/reviews/ritual-sections";
 import { PersistedTextarea, type PersistedTextareaHandle } from "./PersistedTextarea";
 
@@ -88,6 +88,7 @@ export const RitualSectionList = <K extends string>({
   renderAfterNotes,
   readOnlyKeys = [],
 }: RitualSectionListProps<K>) => {
+  const { pathname, search } = useLocation();
   const { t } = useTranslation("common");
   // Guided mode shows one section at a time. The others stay mounted (only hidden), so drafts and
   // note handles are untouched.
@@ -184,7 +185,11 @@ export const RitualSectionList = <K extends string>({
             {renderAfterNotes?.(section)}
             {section.linkTo && section.linkLabel ? (
               <div className="section-actions">
-                <Link className="button button--ghost" to={section.linkTo}>
+                <Link
+                  className="button button--ghost"
+                  to={section.linkTo}
+                  state={{ returnTo: `${pathname}${search}` }}
+                >
                   {section.linkLabel}
                 </Link>
               </div>

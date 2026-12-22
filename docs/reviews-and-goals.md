@@ -532,6 +532,12 @@ same `t(...)` value-and-fallback shape as the `/objectifs-annuels` card so the t
 pages report identical numbers for identical goal data. Coverage for all four
 measurement types lives in `src/pages/MonthlyReviewPage.test.tsx`.
 
+## Leaving a ritual step
+
+A step's link to another page (Inbox, Projects, History…) keeps the review address. Until a
+review page is opened again, or the bar is closed, a "Retour à la revue" bar sits above the
+content (`ReturnToReviewBar`).
+
 ## Yearly review (`/annee`)
 
 In January the page reviews the year just ended, the rest of the time the current one. It
