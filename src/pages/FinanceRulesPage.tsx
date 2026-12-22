@@ -109,6 +109,38 @@ export const FinanceRulesPage = () => {
       <PageHeader eyebrow={t("rules.hero.eyebrow")} title={t("rules.hero.title")} />
       <FinanceTabs />
 
+      <SectionCard title={t("rules.listTitle")}>
+        <div className="actions-row">
+          <button type="button" className="button" onClick={() => void applyToExisting()}>
+            {t("rules.applyToExisting")}
+          </button>
+        </div>
+        {reapplyMessage ? <p className="field-card__helper">{reapplyMessage}</p> : null}
+        {rules.length === 0 ? <p>{t("rules.noRules")}</p> : null}
+        <div className="stack">
+          {rules.map((rule) => (
+            <article key={rule.id} className="list-card">
+              <h3>{rule.name}</h3>
+              <p>
+                {t("rules.priorityLabel")}: {rule.priority} ·{" "}
+                {rule.actions.categoryId
+                  ? (categoryNameById.get(rule.actions.categoryId) ?? rule.actions.categoryId)
+                  : ""}
+              </p>
+              <p>{t("rules.appliedCount", { count: rule.appliedCount })}</p>
+              <div className="actions-row">
+                <button type="button" className="button" onClick={() => void toggleEnabled(rule)}>
+                  {rule.enabled ? t("rules.disable") : t("rules.enable")}
+                </button>
+                <button type="button" className="button" onClick={() => void deleteRule(rule)}>
+                  {t("rules.delete")}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </SectionCard>
+
       <SectionCard title={t("rules.addTitle")}>
         <div className="form-grid">
           <label>
@@ -160,38 +192,6 @@ export const FinanceRulesPage = () => {
           <button type="button" className="button button--primary" onClick={() => void addRule()}>
             {t("rules.addRule")}
           </button>
-        </div>
-      </SectionCard>
-
-      <SectionCard title={t("rules.listTitle")}>
-        <div className="actions-row">
-          <button type="button" className="button" onClick={() => void applyToExisting()}>
-            {t("rules.applyToExisting")}
-          </button>
-        </div>
-        {reapplyMessage ? <p className="field-card__helper">{reapplyMessage}</p> : null}
-        {rules.length === 0 ? <p>{t("rules.noRules")}</p> : null}
-        <div className="stack">
-          {rules.map((rule) => (
-            <article key={rule.id} className="list-card">
-              <h3>{rule.name}</h3>
-              <p>
-                {t("rules.priorityLabel")}: {rule.priority} ·{" "}
-                {rule.actions.categoryId
-                  ? (categoryNameById.get(rule.actions.categoryId) ?? rule.actions.categoryId)
-                  : ""}
-              </p>
-              <p>{t("rules.appliedCount", { count: rule.appliedCount })}</p>
-              <div className="actions-row">
-                <button type="button" className="button" onClick={() => void toggleEnabled(rule)}>
-                  {rule.enabled ? t("rules.disable") : t("rules.enable")}
-                </button>
-                <button type="button" className="button" onClick={() => void deleteRule(rule)}>
-                  {t("rules.delete")}
-                </button>
-              </div>
-            </article>
-          ))}
         </div>
       </SectionCard>
     </div>

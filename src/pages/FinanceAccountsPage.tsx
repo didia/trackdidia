@@ -355,35 +355,6 @@ export const FinanceAccountsPage = () => {
       <PageHeader eyebrow={t("accounts.hero.eyebrow")} title={t("accounts.hero.title")} />
       <FinanceTabs />
 
-      <SectionCard title={t("accounts.peopleTitle")}>
-        <div className="inline-form">
-          <input
-            value={personDraftName}
-            onChange={(event) => setPersonDraftName(event.target.value)}
-            placeholder={t("accounts.peoplePlaceholder")}
-            aria-label={t("accounts.peoplePlaceholder")}
-          />
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={!personDraftName.trim()}
-            onClick={() => void addPerson()}
-          >
-            {t("accounts.addPerson")}
-          </button>
-        </div>
-        <div className="stack">
-          {people.map((person) => (
-            <article key={person.id} className="list-card">
-              <h3>{person.displayName}</h3>
-              <button type="button" className="button" onClick={() => void archivePerson(person)}>
-                {person.archived ? t("accounts.unarchive") : t("accounts.archive")}
-              </button>
-            </article>
-          ))}
-        </div>
-      </SectionCard>
-
       <SectionCard
         title={editingAccount ? t("accounts.editAccountTitle") : t("accounts.addAccountTitle")}
       >
@@ -727,6 +698,35 @@ export const FinanceAccountsPage = () => {
               </article>
             );
           })}
+        </div>
+      </SectionCard>
+
+      <SectionCard title={t("accounts.peopleTitle")}>
+        <div className="inline-form">
+          <input
+            value={personDraftName}
+            onChange={(event) => setPersonDraftName(event.target.value)}
+            placeholder={t("accounts.peoplePlaceholder")}
+            aria-label={t("accounts.peoplePlaceholder")}
+          />
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={!personDraftName.trim()}
+            onClick={() => void addPerson()}
+          >
+            {t("accounts.addPerson")}
+          </button>
+        </div>
+        <div className="stack">
+          {people.map((person) => (
+            <article key={person.id} className="list-card">
+              <h3>{person.displayName}</h3>
+              <button type="button" className="button" onClick={() => void archivePerson(person)}>
+                {person.archived ? t("accounts.unarchive") : t("accounts.archive")}
+              </button>
+            </article>
+          ))}
         </div>
       </SectionCard>
     </div>

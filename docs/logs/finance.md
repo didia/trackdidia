@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page: [finance.md](../finance.
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
 | 2026-12-22 | Secondary transaction controls are folded | `docs/finance.md` | `FinanceTransactionsPage.tsx` |
+| 2026-12-22 | Lists come before add forms; AI cost, analytics and payload preview moved to the bottom of Settings | `docs/finance.md` | finance pages, `SettingsPage.tsx` |
 | 2026-12-22 | Today finance alerts fold into one line unless cash runs out | `docs/finance.md` | `FinanceAlertsCard.tsx` |
 | 2026-12-21 | Upcoming bills whose date has passed are marked "En retard" | `docs/finance.md` | `FinanceOverviewPage.tsx` |
 | 2026-12-21 | An envelope spent to the dollar with nothing more expected is `on_track`, not a critical "exhausted" alert | `docs/finance.md` | `forecast.ts`, `forecast.test.ts` |
