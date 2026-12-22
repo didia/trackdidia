@@ -84,6 +84,21 @@ export const GtdTaskCard = ({
   const [draft, setDraft] = useState<Task>(task);
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [completing, setCompleting] = useState(false);
+
+  // With motion allowed, the circle fills and the row fades before the task is completed.
+  // The timer is left running if the card unmounts, so the completion is never lost.
+  const handleCheck = () => {
+    if (completing) {
+      return;
+    }
+    if (!window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches) {
+      void onComplete(task.id);
+      return;
+    }
+    setCompleting(true);
+    window.setTimeout(() => void onComplete(task.id).finally(() => setCompleting(false)), 180);
+  };
   const [saveError, setSaveError] = useState("");
   const [recurringEditScope, setRecurringEditScope] = useState<RecurringEditScope>("occurrence");
 
@@ -165,11 +180,11 @@ export const GtdTaskCard = ({
         ) : null}
 
         <button
-          className="task-check"
+          className={completing ? "task-check task-check--done" : "task-check"}
           type="button"
           aria-label={t("task.complete")}
           title={t("task.complete")}
-          onClick={() => void onComplete(task.id)}
+          onClick={handleCheck}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="m3.500 8.500 3 3 6-7" />

@@ -490,3 +490,29 @@ describe("GtdTaskCard unsaved edits", () => {
     expect(screen.getByText("Titre venu d'ailleurs")).toBeInTheDocument();
   });
 });
+
+describe("GtdTaskCard completion", () => {
+  it("fills the circle before completing when motion is allowed", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const onComplete = vi.fn(noopAsync);
+    render(
+      <GtdTaskCard
+        task={buildTask()}
+        projects={[]}
+        contexts={[]}
+        onSave={noopAsync}
+        onSaveContext={async (context) => context}
+        onComplete={onComplete}
+        onCancel={noopAsync}
+        onClearPastRecurrences={noopAsync}
+      />,
+    );
+
+    const check = screen.getByRole("button", { name: "Terminée" });
+    await userEvent.click(check);
+
+    expect(check).toHaveClass("task-check--done");
+    await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    vi.unstubAllGlobals();
+  });
+});
