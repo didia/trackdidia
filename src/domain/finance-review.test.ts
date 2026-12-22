@@ -48,6 +48,17 @@ describe("eveningFinanceAlert", () => {
     ).toEqual({ kind: "envelope", categoryId: "category:1" });
   });
 
+  it("moves on from a bill you made a task of", () => {
+    expect(
+      eveningFinanceAlert({
+        today,
+        forecast: forecast(null, [exhausted]),
+        series: [series()],
+        handled: (merchantKey, date) => merchantKey === "loyer" && date === "2026-03-12",
+      }),
+    ).toEqual({ kind: "envelope", categoryId: "category:1" });
+  });
+
   it("says nothing when nothing needs you", () => {
     const later = series({ nextExpectedDate: "2026-03-14" });
     const income = series({ expectedAmountMinor: 10_000 });
@@ -60,21 +71,40 @@ describe("eveningFinanceAlert", () => {
 });
 
 describe("recurringChanges", () => {
-  const paid = (amountMinor: number) =>
-    ({
-      merchantKey: "loyer",
-      accountId: "account:1",
-      postedDate: "2026-03-02",
-      amountMinor,
-    }) as FinanceTransaction;
+  const paid = (postedDate: string, amountMinor = -10_000, merchantKey = "loyer") =>
+    ({ merchantKey, accountId: "account:1", postedDate, amountMinor }) as FinanceTransaction;
+  /** The account was followed well before. */
+  const history = paid("2025-09-01", -500, "autre");
 
-  it("names bills first seen in the month or paid for another amount", () => {
-    expect(recurringChanges([series()], [paid(-10_050)], "2026-03")).toEqual([]);
-    expect(recurringChanges([series()], [paid(-12_000)], "2026-03")).toEqual([
-      { kind: "amount", merchantKey: "loyer", expectedMinor: 10_000, paidMinor: 12_000 },
-    ]);
+  it("names a bill paid another amount than the time before, once", () => {
+    const usual = [
+      history,
+      paid("2025-10-02"),
+      paid("2025-11-02"),
+      paid("2025-12-02"),
+      paid("2026-01-02"),
+    ];
     expect(
-      recurringChanges([series({ createdAt: "2026-03-05T00:00:00.000Z" })], [], "2026-03"),
-    ).toMatchObject([{ kind: "new" }]);
+      recurringChanges([series()], [...usual, paid("2026-02-02", -10_050)], "2026-02"),
+    ).toEqual([]);
+    const raised = [...usual, paid("2026-02-02", -12_000), paid("2026-03-02", -12_000)];
+    expect(recurringChanges([series()], raised, "2026-02")).toMatchObject([
+      { kind: "amount", paidMinor: 12_000, previousMinor: 10_000 },
+    ]);
+    // The month after, and the month before, say nothing.
+    expect(recurringChanges([series()], raised, "2026-03")).toEqual([]);
+    expect(recurringChanges([series()], raised, "2026-01")).toEqual([]);
+  });
+
+  it("calls a bill new the month it comes back often enough, never on a first import", () => {
+    const payments = [paid("2026-01-02"), paid("2026-02-02"), paid("2026-03-02")];
+    expect(recurringChanges([series()], [history, ...payments], "2026-03")).toMatchObject([
+      { kind: "new" },
+    ]);
+    expect(recurringChanges([series()], payments, "2026-03")).toEqual([]);
+    // Added by you from one payment.
+    expect(recurringChanges([series()], [history, paid("2026-03-02")], "2026-03")).toMatchObject([
+      { kind: "new" },
+    ]);
   });
 });
