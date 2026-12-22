@@ -3233,3 +3233,94 @@ button.tag-chip:active:not(:disabled) {
 .scorecard__change--down {
   color: var(--accent-deep);
 }
+
+.skeleton {
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton__block {
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(55, 42, 28, 0.08);
+  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.skeleton__block--header {
+  height: 96px;
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton__block {
+    animation: none;
+  }
+}
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+/* Assistant */
+.assistant-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.assistant-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.assistant-card__subject {
+  font-weight: 600;
+}
+
+.assistant-card__reason {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.assistant-lines {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.assistant-group__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.assistant-editor {
+  display: grid;
+  gap: 8px;
+}
+
+.assistant-editor label {
+  display: grid;
+  gap: 4px;
+}
+
+.assistant-history {
+  overflow-x: auto;
+}
+
+.assistant-history th,
+.assistant-history td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 10px 6px 0;
+}

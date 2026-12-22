@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { useCoachPulse } from "../app/use-coach-pulse";
 import { useDailyEntry } from "../app/use-daily-entry";
+import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
 import { DayRecap } from "../components/DayRecap";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
@@ -22,6 +23,7 @@ import {
 import { principleDefinitions } from "../domain/definitions";
 import type { PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
+import { PageLoading } from "../components/PageLoading";
 
 export const EveningClosurePage = () => {
   const { t } = useTranslation("evening");
@@ -67,11 +69,7 @@ export const EveningClosurePage = () => {
   });
 
   if (loading || !entry) {
-    return (
-      <div className="page">
-        <p>{t("loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("loading")} />;
   }
 
   const foldedKeys = answeredAtOpenRef.current?.keys ?? [];
@@ -107,6 +105,8 @@ export const EveningClosurePage = () => {
         onRegenerate={() => void loadCoach({ trigger: "explicit", bypassCache: true })}
         decisions={decisions}
       />
+
+      <AssistantDecisions date={entry.date} />
 
       <SectionCard title={t("metrics.title")} subtitle={t("metrics.subtitle")}>
         <MetricGrid

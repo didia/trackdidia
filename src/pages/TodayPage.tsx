@@ -8,6 +8,7 @@ import { useCoachPulse } from "../app/use-coach-pulse";
 import { useLatestRequest } from "../app/use-latest-request";
 import { useDailyEntry } from "../app/use-daily-entry";
 import { usePastorVerse } from "../app/use-pastor-verse";
+import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { FinanceAlertsCard } from "../components/FinanceAlertsCard";
@@ -24,6 +25,7 @@ import { formatTimestamp } from "../lib/format";
 import { getQuoteOfTheDay } from "../lib/quote-of-the-day";
 import { bucketLabelKeys } from "../lib/gtd/labels";
 import type { DailyTaskBreakdown } from "../lib/storage/repository";
+import { PageLoading } from "../components/PageLoading";
 
 /** From this hour, closing the day is the next thing to do. */
 const EVENING_HOUR = 17;
@@ -82,11 +84,7 @@ export const TodayPage = () => {
   });
 
   if (loading || !entry) {
-    return (
-      <div className="page">
-        <p>{t("loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("loading")} />;
   }
 
   // Morning asks for the intention, evening for the reflection; the other stays one line.
@@ -178,6 +176,8 @@ export const TodayPage = () => {
         onRegenerate={() => void loadCoach({ trigger: "explicit", bypassCache: true })}
         decisions={decisions}
       />
+
+      <AssistantDecisions date={entry.date} />
 
       <SectionCard title={t("state.title")}>
         <div className="note-stack">

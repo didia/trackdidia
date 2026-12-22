@@ -47,6 +47,7 @@ import { loadLatestGoalPacing } from "../lib/ai/goal-pacing-loader";
 import { GoalPacingService } from "../lib/ai/goal-pacing-service";
 import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
 import { getTodayDate } from "../lib/date";
+import { PageLoading } from "../components/PageLoading";
 
 const formatMaybeNumber = (value: number | null, unit: string, noneLabel: string): string =>
   value === null ? noneLabel : `${Math.round(value)} ${unit}`.trim();
@@ -1005,11 +1006,7 @@ export const AnnualGoalsPage = () => {
   );
 
   if (loading) {
-    return (
-      <div className="page">
-        <p>{t("loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("loading")} />;
   }
 
   return (

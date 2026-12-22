@@ -13,6 +13,7 @@ import { addDays } from "../lib/date";
 import { projectsForAssignment, projectAssignmentLabel } from "../lib/gtd/engine";
 import { createRecurringTemplate, findNextRecurringDate } from "../lib/recurring/engine";
 import { RichTextarea } from "../components/RichTextarea";
+import { PageLoading } from "../components/PageLoading";
 
 const weekdayValues = [0, 1, 2, 3, 4, 5, 6] as const;
 const nthWeekValues = [1, 2, 3, 4, 5] as const;
@@ -657,7 +658,7 @@ export const RecurrencesPage = () => {
         subtitle={t("list.subtitle", { count: visibleTemplates.length })}
       >
         {loading ? (
-          <p>{t("loading")}</p>
+          <PageLoading inline label={t("loading")} />
         ) : visibleTemplates.length === 0 ? (
           <p className="empty-copy">{t("empty")}</p>
         ) : (

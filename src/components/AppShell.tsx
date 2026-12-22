@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { ToastProvider } from "../app/toast";
 import { useFocusTarget } from "../app/use-focus-target";
+import { useAssistantCount } from "../app/use-assistant-count";
 import { useInboxCount } from "../app/use-inbox-count";
 import { useScrollRestoration } from "../app/use-scroll-restoration";
 import { isSyncPageEnabled } from "../lib/sync/gate";
@@ -23,6 +24,7 @@ const navigation = [
   { to: "/fermeture-soir", labelKey: "eveningClose", group: "today" },
   { to: "/pomodoro", labelKey: "pomodoro", group: "today" },
   { to: "/temps", labelKey: "timeAllocation", group: "today" },
+  { to: "/assistant", labelKey: "assistant", group: "today", badge: "assistant" },
   { to: "/inbox", labelKey: "gtdInbox", group: "tasks", badge: "inbox" },
   { to: "/next-actions", labelKey: "nextActions", group: "tasks" },
   { to: "/scheduled", labelKey: "scheduled", group: "tasks" },
@@ -100,6 +102,7 @@ export const AppShell = () => {
     new Date(idleNowMs).toISOString(),
   );
   const inboxCount = useInboxCount();
+  const assistantCount = useAssistantCount();
 
   const visibleItems = navigation
     .filter((item) => deviceProfile === "personal" || workRoutes.includes(item.to))
@@ -108,7 +111,8 @@ export const AppShell = () => {
     .filter((item) => !("gate" in item) || isSyncPageEnabled(debugEnabled, settings));
 
   const renderLink = (item: NavItem) => {
-    const count = item.badge === "inbox" ? inboxCount : 0;
+    const count =
+      item.badge === "inbox" ? inboxCount : item.badge === "assistant" ? assistantCount : 0;
     const label = t(item.labelKey);
     return (
       <NavLink

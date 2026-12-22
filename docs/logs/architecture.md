@@ -21,6 +21,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | New route `/assistant` | `docs/architecture.md` | `src/App.tsx` |
 | 2026-12-22 | The quote of the day only picks French quotes | `docs/architecture.md` | `src/lib/quote-of-the-day.ts` |
 | 2026-12-22 | An in-app Back button appears after navigating | `docs/architecture.md` | `BackButton.tsx` |
 | 2026-12-09 | Boot flow: after bootstrap the `useHealthSync` hook mounts (never part of bootstrap, 5 s delayed first run, no-op in preview/fallback/work profile) and exposes health sync state and a change signal through the app context. | [architecture.md](../architecture.md), [health-sources.md](../health-sources.md#sync) | `src/app/use-health-sync.ts`, `src/app/use-health-sync.test.tsx` |

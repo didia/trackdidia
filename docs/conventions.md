@@ -61,6 +61,9 @@ carries `aria-pressed`, so the state is not colour only; every field has an acce
 (a wrapping `<label>` or `aria-label`, including row checkboxes and select-in-a-row);
 field borders and placeholders keep at least 3:1 and 4.5:1 contrast on the cream panels.
 
+While data loads, pages render `PageLoading` (placeholders that keep the layout, with the
+loading text for screen readers) instead of a line of text.
+
 Removals that cannot be reversed afterwards (completing or removing a task, stopping a
 recurrence series, deleting a goal or a standing objective) use `useToast().undoable`
 (`src/app/toast.tsx`, hosted by `AppShell`): the interface changes at once, a toast offers

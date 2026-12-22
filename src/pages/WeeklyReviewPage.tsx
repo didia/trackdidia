@@ -61,6 +61,7 @@ import { addDays, formatDateLong, formatDateShort, getTodayDate } from "../lib/d
 import { formatDuration, formatPercent, formatTimestamp } from "../lib/format";
 import { nowIso } from "../lib/gtd/shared";
 import { loadDecoratedWeekEntries } from "../lib/storage/week-entries";
+import { PageLoading } from "../components/PageLoading";
 
 const ritualSectionMeta: ReadonlyArray<RitualSectionMeta<WeeklyRitualSectionKey>> = [
   { key: "bilan" },
@@ -434,11 +435,7 @@ export const WeeklyReviewPage = () => {
     value === null ? t("weekly.format.none") : t("weekly.format.score", { n: Math.round(value) });
 
   if (loading || !review || !summary || !displayedSummary) {
-    return (
-      <div className="page">
-        <p>{t("weekly.loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("weekly.loading")} />;
   }
 
   const todayDate = getTodayDate();

@@ -983,6 +983,18 @@ select {
   color: var(--accent-deep);
 }
 
+.skeleton__block {
+  background: rgba(55, 42, 28, 0.08);
+}
+
+.assistant-card {
+  border: 1px solid var(--line);
+}
+
+.assistant-card:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
 .finance-page {
   --fin-positive: hsla(153, 40.4%, 72.2%, 1);
   --fin-positive-soft: rgba(45, 106, 79, 0.12);
