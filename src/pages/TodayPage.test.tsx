@@ -1407,4 +1407,35 @@ describe("TodayPage time allocation", () => {
 
     await waitFor(() => expect(done()).toHaveTextContent("1"));
   });
+
+  it("keeps up to three chosen priorities at the top of the day", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    for (const title of ["Un", "Deux", "Trois", "Quatre"]) {
+      await repository.createTask({ title, bucket: "next_action" });
+    }
+    let settings = await repository.getSettings();
+    const context = {
+      get settings() {
+        return settings;
+      },
+      updateSettings: async (updater: Parameters<typeof repository.updateSettings>[0]) => {
+        settings = await repository.updateSettings(updater);
+        return settings;
+      },
+    };
+
+    await renderWithApp(<TodayPage />, { repository, contextOverrides: context });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Choisir mes priorités (0 sur 3)" }),
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Deux" }));
+
+    await waitFor(async () =>
+      expect((await repository.getSettings()).todayPriorities.taskIds).toHaveLength(1),
+    );
+    expect((await repository.getSettings()).todayPriorities.date).toBe(getTodayDate());
+  });
 });

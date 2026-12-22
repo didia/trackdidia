@@ -86,6 +86,7 @@ export const defaultAppSettings = (): AppSettings => ({
   relationshipDrawChildrenProcessedDate: "",
   relationshipDrawSpouseProcessedDate: "",
   previousDayReviewDoneDate: "",
+  todayPriorities: { date: "", taskIds: [] },
   financeEnabled: false,
   financeBaseCurrency: "CAD",
   financeAiCategorizationEnabled: false,
@@ -139,6 +140,9 @@ export const normalizeAppSettings = (
   relationshipDrawSpouseActivities: Array.isArray(settings.relationshipDrawSpouseActivities)
     ? settings.relationshipDrawSpouseActivities
     : defaults.relationshipDrawSpouseActivities,
+  todayPriorities: Array.isArray(settings.todayPriorities?.taskIds)
+    ? (settings.todayPriorities as AppSettings["todayPriorities"])
+    : defaults.todayPriorities,
   aiPastorCustomVerses: Array.isArray(settings.aiPastorCustomVerses)
     ? settings.aiPastorCustomVerses
     : defaults.aiPastorCustomVerses,

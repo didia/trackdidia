@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Today takes up to three priorities for the day | `docs/daily-routines.md` | `TodayTasksCard.tsx`, `settings.ts` |
 | 2026-12-21 | The morning routine quotes what last evening set for tomorrow | `docs/daily-routines.md` | `MorningRoutinePage.tsx` |
 | 2026-12-21 | Evening closure folds already-answered principles, shows progress and uses a compact grid | `docs/daily-routines.md` | `EveningClosurePage.tsx`, `styles.css` |
 | 2026-12-21 | Morning opens on today's intention; finishing yesterday comes after it | `docs/daily-routines.md` | `MorningRoutinePage.tsx` |

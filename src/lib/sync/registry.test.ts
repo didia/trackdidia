@@ -1051,6 +1051,7 @@ describe("settings registry", () => {
         "timeAllocationGitRepos",
         "timeAllocationRecentDays",
         "timeAllocationTimeZone",
+        "todayPriorities",
       ].sort(),
     );
   });

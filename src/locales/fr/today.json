@@ -117,6 +117,8 @@
     "title": "À faire aujourd'hui",
     "late": "En retard",
     "today": "Prévu aujourd'hui",
-    "empty": "Rien n'est dû aujourd'hui. Choisis ta prochaine action."
+    "empty": "Rien n'est dû aujourd'hui. Choisis ta prochaine action.",
+    "priorities": "Tes priorités",
+    "choose": "Choisir mes priorités ({{count}} sur {{max}})"
   }
 }

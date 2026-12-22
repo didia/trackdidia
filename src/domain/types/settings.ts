@@ -50,6 +50,8 @@ export interface AppSettings {
   relationshipDrawChildrenProcessedDate: string;
   relationshipDrawSpouseProcessedDate: string;
   previousDayReviewDoneDate: string;
+  /** Up to three tasks picked for `date`; ignored on any other day. Kept on this device. */
+  todayPriorities: { date: string; taskIds: string[] };
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */
   financeEnabled: boolean;
   financeBaseCurrency: string;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
@@ -8,11 +8,14 @@ import { selectTodayTasks } from "../domain/today-tasks";
 import { GtdTaskList } from "./gtd/GtdTaskList";
 import { SectionCard } from "./SectionCard";
 
+const MAX_PRIORITIES = 3;
+
 /** The work of the day, first on the Today page. */
 export const TodayTasksCard = ({ date }: { date: string }) => {
   const { t } = useTranslation("today");
-  const { pomodoro } = useAppContext();
+  const { pomodoro, settings, updateSettings } = useAppContext();
   const workspace = useGtdWorkspace();
+  const [picking, setPicking] = useState(false);
   const { late, today } = useMemo(
     () => selectTodayTasks(workspace.tasks, workspace.taskEvents, date),
     [date, workspace.taskEvents, workspace.tasks],
@@ -31,13 +34,30 @@ export const TodayTasksCard = ({ date }: { date: string }) => {
     previousIds.current = activeIds;
   }, [activeIds, workspace.loading]);
 
+  const priorityIds =
+    settings.todayPriorities.date === date ? settings.todayPriorities.taskIds : [];
+  const priorities = priorityIds.flatMap((id) => workspace.tasks.filter((task) => task.id === id));
+  const candidates = workspace.tasks.filter(
+    (task) => task.bucket === "next_action" || priorityIds.includes(task.id),
+  );
+  const togglePriority = (id: string) => {
+    // Only tasks still open count towards the three.
+    const open = priorities.map((task) => task.id);
+    const taskIds = open.includes(id)
+      ? open.filter((other) => other !== id)
+      : [...open, id].slice(0, MAX_PRIORITIES);
+    void updateSettings((current) => ({ ...current, todayPriorities: { date, taskIds } }));
+  };
+
   const activeTaskId =
     pomodoro.state.activeSession?.kind === "focus"
       ? (pomodoro.state.activeSession.activeTaskId ?? null)
       : null;
+  const notPriority = (task: { id: string }) => !priorityIds.includes(task.id);
   const groups = [
-    { key: "late", title: t("tasks.late"), tasks: late },
-    { key: "today", title: t("tasks.today"), tasks: today },
+    { key: "priorities", title: t("tasks.priorities"), tasks: priorities },
+    { key: "late", title: t("tasks.late"), tasks: late.filter(notPriority) },
+    { key: "today", title: t("tasks.today"), tasks: today.filter(notPriority) },
   ].filter((group) => group.tasks.length > 0);
 
   return (
@@ -60,6 +80,38 @@ export const TodayTasksCard = ({ date }: { date: string }) => {
           </section>
         ))
       )}
+      {candidates.length > 0 ? (
+        <div className="priority-picker">
+          {/* The list is built only while open, so titles are not repeated on the page. */}
+          <button
+            type="button"
+            className="button button--ghost"
+            aria-expanded={picking}
+            onClick={() => setPicking(!picking)}
+          >
+            {t("tasks.choose", { count: priorities.length, max: MAX_PRIORITIES })}
+          </button>
+          {picking ? (
+            <ul>
+              {candidates.map((task) => (
+                <li key={task.id}>
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={priorityIds.includes(task.id)}
+                      disabled={
+                        !priorityIds.includes(task.id) && priorities.length >= MAX_PRIORITIES
+                      }
+                      onChange={() => togglePriority(task.id)}
+                    />
+                    <span>{task.title}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       <div className="section-actions">
         <Link className="button" to="/next-actions">
           {t("gtd.openNextActions")}
