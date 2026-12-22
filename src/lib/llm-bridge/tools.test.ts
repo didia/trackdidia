@@ -1,7 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultScopes, defaultSections } from "../../domain/assistant/rights";
+import { createAssistantClient } from "../assistant/clients";
 import { MemoryRepository } from "../storage/memory-repository";
 import { handleBridgeRequest } from "./handler";
-import { BridgeRpcError, callBridgeTool, LLM_BRIDGE_TOOLS, MAX_TASKS_PER_CALL } from "./tools";
+import {
+  type BridgeAccess,
+  BridgeRpcError,
+  type BridgeTool,
+  callBridgeTool,
+  LLM_BRIDGE_TOOLS,
+  MAX_TASKS_PER_CALL,
+} from "./tools";
+
+const fullAccess: BridgeAccess = {
+  scopes: ["capture", "organize"],
+  sections: ["names", "tasks"],
+  decide: () => ({ kind: "apply", report: false }),
+};
 
 const parse = (outcome: { result: unknown }) =>
   JSON.parse((outcome.result as { content: { text: string }[] }).content[0].text);
@@ -48,9 +63,14 @@ describe("LLM bridge tools", () => {
   });
 
   it("adds tasks to the Inbox by default with LLM provenance and lifecycle events", async () => {
-    const outcome = await callBridgeTool(repository, "add_tasks", {
-      tasks: [{ title: "  Appeler le plombier ", notes: "Fuite sous l'évier" }],
-    });
+    const outcome = await callBridgeTool(
+      repository,
+      "add_tasks",
+      {
+        tasks: [{ title: "  Appeler le plombier ", notes: "Fuite sous l'évier" }],
+      },
+      fullAccess,
+    );
 
     expect(outcome.mutated).toBe(true);
     const body = parse(outcome);
@@ -82,12 +102,17 @@ describe("LLM bridge tools", () => {
     });
 
     const body = parse(
-      await callBridgeTool(repository, "add_tasks", {
-        tasks: [
-          { title: "A", project: "déménagement", contexts: ["personal"], bucket: "next_action" },
-          { title: "B", project: "project:Déménagement", contexts: ["context:personal"] },
-        ],
-      }),
+      await callBridgeTool(
+        repository,
+        "add_tasks",
+        {
+          tasks: [
+            { title: "A", project: "déménagement", contexts: ["personal"], bucket: "next_action" },
+            { title: "B", project: "project:Déménagement", contexts: ["context:personal"] },
+          ],
+        },
+        fullAccess,
+      ),
     );
 
     expect(body.created).toBe(2);
@@ -102,24 +127,29 @@ describe("LLM bridge tools", () => {
   it("reports per-task errors without blocking valid tasks", async () => {
     await seedProject(repository, "Archivé", "completed");
 
-    const outcome = await callBridgeTool(repository, "add_tasks", {
-      tasks: [
-        { title: "Valide" },
-        { title: "" },
-        { title: "Contexte inconnu", contexts: ["Nope"] },
-        { title: "Date invalide", deadline: "2026-02-30" },
-        { title: "Planned sans projet", bucket: "planned" },
-        { title: "Scheduled sans date", bucket: "scheduled" },
-        { title: "Date hors scheduled", scheduledDate: "2026-05-01" },
-        { title: "Bucket inconnu", bucket: "nowhere" },
-        {
-          title: "Heure invalide",
-          bucket: "scheduled",
-          scheduledDate: "2026-05-01",
-          scheduledTime: "25:00",
-        },
-      ],
-    });
+    const outcome = await callBridgeTool(
+      repository,
+      "add_tasks",
+      {
+        tasks: [
+          { title: "Valide" },
+          { title: "" },
+          { title: "Contexte inconnu", contexts: ["Nope"] },
+          { title: "Date invalide", deadline: "2026-02-30" },
+          { title: "Planned sans projet", bucket: "planned" },
+          { title: "Scheduled sans date", bucket: "scheduled" },
+          { title: "Date hors scheduled", scheduledDate: "2026-05-01" },
+          { title: "Bucket inconnu", bucket: "nowhere" },
+          {
+            title: "Heure invalide",
+            bucket: "scheduled",
+            scheduledDate: "2026-05-01",
+            scheduledTime: "25:00",
+          },
+        ],
+      },
+      fullAccess,
+    );
 
     const body = parse(outcome);
     expect(body.created).toBe(1);
@@ -135,12 +165,17 @@ describe("LLM bridge tools", () => {
     await seedProject(repository, "Archivé", "completed");
 
     const body = parse(
-      await callBridgeTool(repository, "add_tasks", {
-        tasks: [
-          { title: "Projet inconnu", project: "Nope", bucket: "next_action" },
-          { title: "Projet inactif", project: "Archivé" },
-        ],
-      }),
+      await callBridgeTool(
+        repository,
+        "add_tasks",
+        {
+          tasks: [
+            { title: "Projet inconnu", project: "Nope", bucket: "next_action" },
+            { title: "Projet inactif", project: "Archivé" },
+          ],
+        },
+        fullAccess,
+      ),
     );
 
     expect(body.created).toBe(2);
@@ -156,12 +191,17 @@ describe("LLM bridge tools", () => {
 
   it("falls back from planned to inbox, or scheduled when dated, if the project is unknown", async () => {
     const body = parse(
-      await callBridgeTool(repository, "add_tasks", {
-        tasks: [
-          { title: "Sans date", bucket: "planned", project: "Nope" },
-          { title: "Avec date", bucket: "planned", project: "Nope", scheduledDate: "2099-05-01" },
-        ],
-      }),
+      await callBridgeTool(
+        repository,
+        "add_tasks",
+        {
+          tasks: [
+            { title: "Sans date", bucket: "planned", project: "Nope" },
+            { title: "Avec date", bucket: "planned", project: "Nope", scheduledDate: "2099-05-01" },
+          ],
+        },
+        fullAccess,
+      ),
     );
 
     expect(body.created).toBe(2);
@@ -171,16 +211,21 @@ describe("LLM bridge tools", () => {
 
   it("creates scheduled tasks from a local date and time", async () => {
     const body = parse(
-      await callBridgeTool(repository, "add_tasks", {
-        tasks: [
-          {
-            title: "Dentiste",
-            bucket: "scheduled",
-            scheduledDate: "2099-05-01",
-            scheduledTime: "14:30",
-          },
-        ],
-      }),
+      await callBridgeTool(
+        repository,
+        "add_tasks",
+        {
+          tasks: [
+            {
+              title: "Dentiste",
+              bucket: "scheduled",
+              scheduledDate: "2099-05-01",
+              scheduledTime: "14:30",
+            },
+          ],
+        },
+        fullAccess,
+      ),
     );
 
     expect(body.created).toBe(1);
@@ -193,13 +238,23 @@ describe("LLM bridge tools", () => {
 
   it("is idempotent for a repeated clientId", async () => {
     const first = parse(
-      await callBridgeTool(repository, "add_tasks", {
-        tasks: [{ title: "Une fois", clientId: "k1" }],
-      }),
+      await callBridgeTool(
+        repository,
+        "add_tasks",
+        {
+          tasks: [{ title: "Une fois", clientId: "k1" }],
+        },
+        fullAccess,
+      ),
     );
-    const retry = await callBridgeTool(repository, "add_tasks", {
-      tasks: [{ title: "Une fois", clientId: "k1" }],
-    });
+    const retry = await callBridgeTool(
+      repository,
+      "add_tasks",
+      {
+        tasks: [{ title: "Une fois", clientId: "k1" }],
+      },
+      fullAccess,
+    );
 
     expect(parse(retry).outcomes[0]).toMatchObject({
       status: "duplicate",
@@ -210,17 +265,22 @@ describe("LLM bridge tools", () => {
   });
 
   it("stores an http(s) sourceUrl, exposes it in list_tasks, and rejects other schemes", async () => {
-    const outcome = await callBridgeTool(repository, "add_tasks", {
-      tasks: [
-        {
-          title: "Répondre à la facture",
-          sourceUrl: " https://mail.google.com/mail/u/0/#inbox/abc123 ",
-          clientId: "gmail:abc123",
-        },
-        { title: "Lien piégé", sourceUrl: "javascript:alert(1)" },
-        { title: "Lien local", sourceUrl: "message://%3Cid@example.com%3E" },
-      ],
-    });
+    const outcome = await callBridgeTool(
+      repository,
+      "add_tasks",
+      {
+        tasks: [
+          {
+            title: "Répondre à la facture",
+            sourceUrl: " https://mail.google.com/mail/u/0/#inbox/abc123 ",
+            clientId: "gmail:abc123",
+          },
+          { title: "Lien piégé", sourceUrl: "javascript:alert(1)" },
+          { title: "Lien local", sourceUrl: "message://%3Cid@example.com%3E" },
+        ],
+      },
+      fullAccess,
+    );
 
     const body = parse(outcome);
     expect(body.created).toBe(1);
@@ -234,16 +294,21 @@ describe("LLM bridge tools", () => {
     expect(task.sourceUrl).toBe("https://mail.google.com/mail/u/0/#inbox/abc123");
     expect(task.sourceExternalId).toBe("llm:gmail:abc123");
 
-    const listed = parse(await callBridgeTool(repository, "list_tasks", {}));
+    const listed = parse(await callBridgeTool(repository, "list_tasks", {}, fullAccess));
     expect(listed.tasks[0].sourceUrl).toBe("https://mail.google.com/mail/u/0/#inbox/abc123");
   });
 
   it("keeps committed outcomes and still reports a mutation when reconciliation fails", async () => {
     vi.spyOn(repository, "reconcileDay").mockRejectedValue(new Error("db locked"));
 
-    const outcome = await callBridgeTool(repository, "add_tasks", {
-      tasks: [{ title: "Sauvegardée" }],
-    });
+    const outcome = await callBridgeTool(
+      repository,
+      "add_tasks",
+      {
+        tasks: [{ title: "Sauvegardée" }],
+      },
+      fullAccess,
+    );
 
     expect(outcome.mutated).toBe(true);
     expect(isError(outcome)).toBe(false);
@@ -255,21 +320,28 @@ describe("LLM bridge tools", () => {
   });
 
   it("rejects empty and oversized batches as invalid params", async () => {
-    await expect(callBridgeTool(repository, "add_tasks", { tasks: [] })).rejects.toBeInstanceOf(
-      BridgeRpcError,
-    );
     await expect(
-      callBridgeTool(repository, "add_tasks", {
-        tasks: Array.from({ length: MAX_TASKS_PER_CALL + 1 }, (_, index) => ({
-          title: `t${index}`,
-        })),
-      }),
+      callBridgeTool(repository, "add_tasks", { tasks: [] }, fullAccess),
+    ).rejects.toBeInstanceOf(BridgeRpcError);
+    await expect(
+      callBridgeTool(
+        repository,
+        "add_tasks",
+        {
+          tasks: Array.from({ length: MAX_TASKS_PER_CALL + 1 }, (_, index) => ({
+            title: `t${index}`,
+          })),
+        },
+        fullAccess,
+      ),
     ).rejects.toMatchObject({ code: -32602 });
     expect(await repository.listTasks({ includeCompleted: true })).toHaveLength(0);
   });
 
   it("rejects an unknown tool name as invalid params", async () => {
-    await expect(callBridgeTool(repository, "delete_everything", {})).rejects.toMatchObject({
+    await expect(
+      callBridgeTool(repository, "delete_everything", {}, fullAccess),
+    ).rejects.toMatchObject({
       code: -32602,
     });
   });
@@ -285,19 +357,19 @@ describe("LLM bridge tools", () => {
     });
 
     expect(
-      parse(await callBridgeTool(repository, "list_projects", {})).map(
+      parse(await callBridgeTool(repository, "list_projects", {}, fullAccess)).map(
         (p: { title: string }) => p.title,
       ),
     ).toEqual(["Actif"]);
     expect(
-      parse(await callBridgeTool(repository, "list_projects", { status: "all" })),
+      parse(await callBridgeTool(repository, "list_projects", { status: "all" }, fullAccess)),
     ).toHaveLength(2);
-    expect(parse(await callBridgeTool(repository, "list_contexts", {}))).toEqual([
+    expect(parse(await callBridgeTool(repository, "list_contexts", {}, fullAccess))).toEqual([
       { id: "context:work", name: "Work" },
     ]);
-    expect(isError(await callBridgeTool(repository, "list_projects", { status: "bogus" }))).toBe(
-      true,
-    );
+    expect(
+      isError(await callBridgeTool(repository, "list_projects", { status: "bogus" }, fullAccess)),
+    ).toBe(true);
   });
 
   it("lists only active tasks with bucket filter and limit", async () => {
@@ -307,15 +379,25 @@ describe("LLM bridge tools", () => {
     await repository.createTask({ title: "Autre", bucket: "next_action" });
 
     const body = parse(
-      await callBridgeTool(repository, "list_tasks", { bucket: "inbox", limit: 5 }),
+      await callBridgeTool(repository, "list_tasks", { bucket: "inbox", limit: 5 }, fullAccess),
     );
     expect(body.total).toBe(1);
     expect(body.tasks[0].id).toBe(keep.id);
   });
 
   it("creates a project once and returns the existing one for the same title", async () => {
-    const first = await callBridgeTool(repository, "create_project", { title: "Voyage" });
-    const second = await callBridgeTool(repository, "create_project", { title: "voyage" });
+    const first = await callBridgeTool(
+      repository,
+      "create_project",
+      { title: "Voyage" },
+      fullAccess,
+    );
+    const second = await callBridgeTool(
+      repository,
+      "create_project",
+      { title: "voyage" },
+      fullAccess,
+    );
 
     expect(first.mutated).toBe(true);
     expect(second.mutated).toBe(false);
@@ -325,40 +407,156 @@ describe("LLM bridge tools", () => {
 });
 
 describe("handleBridgeRequest", () => {
-  it("serves tools/list, notifies after writes only, and rejects bad requests", async () => {
+  const setup = async (preset: "interactive" | "capture" | "legacy" | "loop" = "interactive") => {
     const repository = new MemoryRepository();
     await repository.initialize();
+    const { client } = await createAssistantClient(repository, {
+      name: "Test",
+      preset: preset === "legacy" ? "interactive" : preset,
+    });
+    if (preset === "legacy") {
+      await repository.saveAssistantClient({
+        ...client,
+        preset,
+        scopes: defaultScopes(preset),
+        readSections: defaultSections(preset),
+      });
+    }
     const onMutation = vi.fn();
+    const send = (method: string, params?: unknown, tools?: readonly BridgeTool[]) =>
+      handleBridgeRequest(repository, { method, params, clientId: client.id }, onMutation, tools);
+    const call = (name: string, args: unknown = {}) =>
+      send("tools/call", { name, arguments: args });
+    const names = async (tools?: readonly BridgeTool[]) =>
+      ((await send("tools/list", undefined, tools)) as { tools: { name: string }[] }).tools.map(
+        (tool) => tool.name,
+      );
+    return { repository, client, onMutation, send, call, names };
+  };
+  const body = async (result: Promise<unknown>) => parse({ result: await result });
 
-    const listed = (await handleBridgeRequest(
-      repository,
-      { method: "tools/list", params: undefined },
-      onMutation,
-    )) as { tools: unknown[] };
-    expect(listed.tools).toHaveLength(LLM_BRIDGE_TOOLS.length);
+  it("serves tools/list, notifies after writes only, and rejects bad requests", async () => {
+    const { send, call, names, onMutation } = await setup();
 
-    await handleBridgeRequest(
-      repository,
-      { method: "tools/call", params: { name: "list_contexts", arguments: {} } },
-      onMutation,
-    );
+    expect(await names()).toEqual(LLM_BRIDGE_TOOLS.map((tool) => tool.name));
+    const listed = (await send("tools/list")) as { tools: object[] };
+    expect(listed.tools[0]).not.toHaveProperty("requires");
+
+    await call("list_contexts");
     expect(onMutation).not.toHaveBeenCalled();
-
-    await handleBridgeRequest(
-      repository,
-      {
-        method: "tools/call",
-        params: { name: "add_tasks", arguments: { tasks: [{ title: "X" }] } },
-      },
-      onMutation,
-    );
+    await call("add_tasks", { tasks: [{ title: "X" }] });
     expect(onMutation).toHaveBeenCalledTimes(1);
 
+    await expect(send("resources/list", null)).rejects.toMatchObject({ code: -32601 });
+    await expect(send("tools/call", { name: 3 })).rejects.toMatchObject({ code: -32602 });
+  });
+
+  it("refuses an unknown or revoked client, and records when one was last used", async () => {
+    const { repository, client, call, send } = await setup();
+
+    await call("list_contexts");
+    expect((await repository.listAssistantClients())[0].lastUsedAt).not.toBeNull();
+
+    await repository.updateAssistantClient(client.id, { revokedAt: new Date().toISOString() });
+    await expect(send("tools/list")).rejects.toMatchObject({ code: -32001 });
     await expect(
-      handleBridgeRequest(repository, { method: "resources/list", params: null }, onMutation),
-    ).rejects.toMatchObject({ code: -32601 });
-    await expect(
-      handleBridgeRequest(repository, { method: "tools/call", params: { name: 3 } }, onMutation),
-    ).rejects.toMatchObject({ code: -32602 });
+      handleBridgeRequest(
+        repository,
+        { method: "tools/list", params: null, clientId: "assistant-client:none" },
+        vi.fn(),
+      ),
+    ).rejects.toMatchObject({ code: -32001 });
+  });
+
+  it("gives an email client names and Inbox capture, nothing else", async () => {
+    const { repository, call, names } = await setup("capture");
+    await seedProject(repository, "voyage");
+    await repository.createTask({ title: "Secret", bucket: "next_action" });
+
+    expect(await names()).toEqual(["list_projects", "list_contexts", "add_tasks"]);
+    await expect(call("list_tasks")).rejects.toMatchObject({ code: -32602 });
+    await expect(call("create_project", { title: "x" })).rejects.toMatchObject({ code: -32602 });
+
+    const projects = (await call("list_projects")) as { content: { text: string }[] };
+    expect(JSON.parse(projects.content[0].text)[0]).not.toHaveProperty("notes");
+    expect(JSON.parse(projects.content[1].text)).toEqual({ withheld: ["tasks"] });
+
+    const result = await body(
+      call("add_tasks", {
+        tasks: [
+          { title: "Captured", clientId: "mail-1" },
+          { title: "Sorted", bucket: "next_action" },
+        ],
+      }),
+    );
+    expect(result).toMatchObject({ created: 1, failed: 1 });
+    const again = await body(call("add_tasks", { tasks: [{ title: "x", clientId: "mail-1" }] }));
+    expect(again.outcomes[0]).toEqual({
+      index: 0,
+      status: "duplicate",
+      taskId: result.outcomes[0].taskId,
+    });
+  });
+
+  it("keeps the original token to exactly its five tools", async () => {
+    const { names, call } = await setup("legacy");
+
+    expect(await names()).toEqual([
+      "list_projects",
+      "list_contexts",
+      "list_tasks",
+      "add_tasks",
+      "create_project",
+    ]);
+    expect(
+      await body(call("add_tasks", { tasks: [{ title: "Sorted", bucket: "next_action" }] })),
+    ).toMatchObject({ created: 1 });
+  });
+
+  it("writes nothing while the assistant is paused, and still reads", async () => {
+    const { repository, call, onMutation } = await setup();
+    await repository.updateSettings((current) => ({ ...current, assistantPaused: true }));
+
+    for (const [name, args] of [
+      ["add_tasks", { tasks: [{ title: "X" }] }],
+      ["create_project", { title: "X" }],
+    ] as const) {
+      expect(isError({ result: await call(name, args) })).toBe(true);
+    }
+    expect(await repository.listTasks()).toEqual([]);
+    expect(await repository.listProjects()).toEqual([]);
+    expect(onMutation).not.toHaveBeenCalled();
+    expect(isError({ result: await call("list_tasks") })).toBe(false);
+  });
+
+  it("lets a scheduled client capture, and not yet sort or create projects", async () => {
+    const { repository, call } = await setup("loop");
+
+    expect(await body(call("add_tasks", { tasks: [{ title: "Ok" }] }))).toMatchObject({
+      created: 1,
+    });
+    expect(
+      await body(call("add_tasks", { tasks: [{ title: "No", bucket: "next_action" }] })),
+    ).toMatchObject({ created: 0, failed: 1 });
+    expect(isError({ result: await call("create_project", { title: "No" }) })).toBe(true);
+    expect(await repository.listProjects()).toEqual([]);
+  });
+
+  it("on a work profile, lists no personal tool and refuses a direct call", async () => {
+    const { repository, call, names, client } = await setup();
+    const personal: BridgeTool = {
+      name: "read_metrics",
+      description: "A personal reading tool",
+      inputSchema: { type: "object" },
+      requires: { section: "metrics" },
+    };
+    const tools = [...LLM_BRIDGE_TOOLS, personal];
+    await repository.updateAssistantClient(client.id, { readSections: ["names", "metrics"] });
+    expect(await names(tools)).toContain("read_metrics");
+
+    await repository.updateSettings((current) => ({ ...current, syncProfile: "work" }));
+
+    expect(await names(tools)).not.toContain("read_metrics");
+    await expect(call("read_metrics")).rejects.toMatchObject({ code: -32602 });
   });
 });

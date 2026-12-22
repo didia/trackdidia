@@ -1042,11 +1042,11 @@ committed fixtures.
 ## LLM bridge (optional)
 
 Separate from the OpenRouter coach: when `llmBridgeEnabled` is on, a local MCP endpoint
-lets a client the user configured read project/context/task lists and add tasks. The
+lets a client the user configured read what its ticked sections allow and add tasks. The
 bridge itself sends nothing over the network, but whatever the client reads is
-available to that client's model provider. The bearer token (`llmBridgeToken`) is
-stored in plaintext in the settings JSON and therefore appears in backups. See
-[LLM bridge](llm-bridge.md).
+available to that client's model provider. Each client has its own token, stored only
+as a hash; backups hold the hashes, not the tokens. See
+[LLM bridge](llm-bridge.md) and [Assistant](assistant.md).
 
 ## Relationship activity draws
 

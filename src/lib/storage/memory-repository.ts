@@ -15,6 +15,7 @@ import type {
   AssistantAction,
   AssistantActionFilters,
   AssistantClient,
+  AssistantClientPatch,
   AssistantDecisionInput,
   AssistantOutcome,
   AssistantRun,
@@ -1686,6 +1687,16 @@ export class MemoryRepository implements AppRepository {
 
   saveAssistantClient(client: AssistantClient): Promise<void> {
     return this.assistantTransaction((host) => host.store.saveClient(client));
+  }
+
+  updateAssistantClient(id: string, patch: AssistantClientPatch): Promise<AssistantClient | null> {
+    return this.assistantTransaction(async (host) => {
+      const current = await host.store.getClient(id);
+      if (!current) return null;
+      const next = { ...current, ...patch };
+      await host.store.saveClient(next);
+      return next;
+    });
   }
 
   startAssistantRun(input: {

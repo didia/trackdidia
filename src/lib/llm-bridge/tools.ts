@@ -1,3 +1,7 @@
+import { requestActions } from "../../domain/assistant/requests";
+import type { AssistantScope, AssistantSection } from "../../domain/assistant/rights";
+import type { AutonomyDecision } from "../../domain/assistant/policy";
+import type { AssistantActionType } from "../../domain/assistant/types";
 import type { CreateTaskInput, Project, ProjectStatus, Task, TaskBucket } from "../../domain/types";
 import { buildIsoFromLocalDateAndTime, getTodayDate, isValidLocalDate } from "../date";
 import { buildContextId, createEntityId, nowIso } from "../gtd/shared";
@@ -15,6 +19,7 @@ export class BridgeRpcError extends Error {
   }
 }
 
+const UNAUTHORIZED = -32001;
 const INVALID_PARAMS = -32602;
 const METHOD_NOT_FOUND = -32601;
 
@@ -42,7 +47,26 @@ export interface BridgeTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** A read tool needs its section ticked, a writing tool its scope. Never sent to clients. */
+  requires: { section: AssistantSection } | { scope: AssistantScope };
 }
+
+/** What the calling client may do, read again for every request. */
+export interface BridgeAccess {
+  scopes: readonly AssistantScope[];
+  sections: readonly AssistantSection[];
+  decide(action: AssistantActionType): AutonomyDecision;
+}
+
+export const toolsFor = (
+  access: BridgeAccess,
+  tools: readonly BridgeTool[] = LLM_BRIDGE_TOOLS,
+): BridgeTool[] =>
+  tools.filter((tool) =>
+    "section" in tool.requires
+      ? access.sections.includes(tool.requires.section)
+      : access.scopes.includes(tool.requires.scope),
+  );
 
 const taskInputSchema = {
   type: "object",
@@ -98,6 +122,7 @@ const taskInputSchema = {
 export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
   {
     name: "list_projects",
+    requires: { section: "names" },
     description:
       "List the user's TrackDidia projects (multi-step outcomes). Call this before add_tasks " +
       "when tasks should be attached to a project.",
@@ -115,11 +140,13 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
   },
   {
     name: "list_contexts",
+    requires: { section: "names" },
     description: "List the user's GTD contexts (flat tags such as Personal or Computer).",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "list_tasks",
+    requires: { section: "tasks" },
     description:
       "List active (not completed or cancelled) tasks, newest first. Use it to avoid adding " +
       "duplicates. Read-only.",
@@ -136,6 +163,7 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
   },
   {
     name: "add_tasks",
+    requires: { scope: "capture" },
     description:
       "Add one or more tasks to TrackDidia. By default they go to the Inbox so the user can " +
       `clarify them later. At most ${MAX_TASKS_PER_CALL} tasks per call; each task succeeds or ` +
@@ -156,6 +184,7 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
   },
   {
     name: "create_project",
+    requires: { scope: "organize" },
     description:
       "Create an active project, or return the existing active project with the same title. " +
       "Add its tasks afterwards with add_tasks.",
@@ -264,7 +293,13 @@ const textResult = (data: unknown, isError = false) => ({
   ...(isError ? { isError: true } : {}),
 });
 
-const listProjects = async (repository: AppRepository, args: Args) => {
+/** Names what was left out, so the model says "not shared" instead of inventing. */
+const withheld = (result: ReturnType<typeof textResult>, sections: AssistantSection[]) => ({
+  ...result,
+  content: [...result.content, { type: "text", text: JSON.stringify({ withheld: sections }) }],
+});
+
+const listProjects = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   const status = optionalString(args, "status", 20) ?? "active";
   if (status !== "all" && !projectStatusValues.includes(status as ProjectStatus)) {
     throw new Error(`status must be one of ${[...projectStatusValues, "all"].join(", ")}`);
@@ -274,18 +309,24 @@ const listProjects = async (repository: AppRepository, args: Args) => {
     repository.listContexts(),
   ]);
   const contextNames = new Map(contexts.map((context) => [context.id, context.name]));
-  return textResult(
+  const showNotes = access.sections.includes("tasks");
+  const result = textResult(
     projects.map((project) => ({
       id: project.id,
       title: project.title,
       status: project.status,
-      notes:
-        project.notes.length > NOTES_PREVIEW_LENGTH
-          ? `${project.notes.slice(0, NOTES_PREVIEW_LENGTH)}…`
-          : project.notes,
+      ...(showNotes
+        ? {
+            notes:
+              project.notes.length > NOTES_PREVIEW_LENGTH
+                ? `${project.notes.slice(0, NOTES_PREVIEW_LENGTH)}…`
+                : project.notes,
+          }
+        : {}),
       contexts: project.contextIds.map((id) => contextNames.get(id) ?? id),
     })),
   );
+  return showNotes ? result : withheld(result, ["tasks"]);
 };
 
 const listContexts = async (repository: AppRepository) =>
@@ -404,7 +445,23 @@ const buildTaskInput = (
   };
 };
 
-const addTasks = async (repository: AppRepository, args: Args) => {
+/** Until a tool can propose, a change that may not apply at once is refused. */
+const requireApply = (access: BridgeAccess, action: AssistantActionType): void => {
+  const decision = access.decide(action);
+  if (decision.kind === "apply") return;
+  if (decision.kind === "suppressed" && decision.reason === "paused") {
+    throw new Error("The user paused the assistant: nothing may be written for now.");
+  }
+  throw new Error(
+    action === "add_to_inbox"
+      ? "This client may not add tasks."
+      : action === "add_to_list"
+        ? "This client may only add tasks to the Inbox, without a date."
+        : "This client may not create projects.",
+  );
+};
+
+const addTasks = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   const rawTasks = args.tasks;
   if (!Array.isArray(rawTasks) || rawTasks.length === 0) {
     throw new BridgeRpcError(INVALID_PARAMS, "tasks must be a non-empty array");
@@ -415,6 +472,9 @@ const addTasks = async (repository: AppRepository, args: Args) => {
       `At most ${MAX_TASKS_PER_CALL} tasks per call (received ${rawTasks.length})`,
     );
   }
+
+  requireApply(access, "add_to_inbox");
+  const readsTasks = access.sections.includes("tasks");
 
   const [projects, contexts, existingTasks] = await Promise.all([
     repository.listProjects(),
@@ -440,12 +500,15 @@ const addTasks = async (repository: AppRepository, args: Args) => {
           index,
           status: "duplicate",
           taskId: duplicate.id,
-          title: duplicate.title,
-          bucket: duplicate.bucket,
+          // A client that may not read tasks learns only that this one exists.
+          ...(readsTasks ? { title: duplicate.title, bucket: duplicate.bucket } : {}),
         });
         continue;
       }
       const { input, warnings } = buildTaskInput(raw, lookups);
+      for (const action of requestActions({ type: "add_task", task: input }, null)) {
+        requireApply(access, action);
+      }
       const task = await repository.createTask({ ...input, sourceExternalId: externalId });
       existingByExternalId.set(externalId, task);
       created += 1;
@@ -495,7 +558,8 @@ const addTasks = async (repository: AppRepository, args: Args) => {
   };
 };
 
-const createProject = async (repository: AppRepository, args: Args) => {
+const createProject = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
+  requireApply(access, "create_project");
   const title = requiredTitle(args);
   const [projects, contexts] = await Promise.all([
     repository.listProjects(),
@@ -540,22 +604,23 @@ export const callBridgeTool = async (
   repository: AppRepository,
   name: string,
   rawArgs: unknown,
+  access: BridgeAccess,
 ): Promise<BridgeCallOutcome> => {
   const args = asRecord(rawArgs, "arguments");
   try {
     switch (name) {
       case "list_projects":
-        return { result: await listProjects(repository, args), mutated: false };
+        return { result: await listProjects(repository, args, access), mutated: false };
       case "list_contexts":
         return { result: await listContexts(repository), mutated: false };
       case "list_tasks":
         return { result: await listTasks(repository, args), mutated: false };
       case "add_tasks": {
-        const { created, result } = await addTasks(repository, args);
+        const { created, result } = await addTasks(repository, args, access);
         return { result, mutated: created > 0 };
       }
       case "create_project": {
-        const { created, result } = await createProject(repository, args);
+        const { created, result } = await createProject(repository, args, access);
         return { result, mutated: created };
       }
       default:
@@ -576,4 +641,4 @@ export const callBridgeTool = async (
   }
 };
 
-export { INVALID_PARAMS, METHOD_NOT_FOUND };
+export { INVALID_PARAMS, METHOD_NOT_FOUND, UNAUTHORIZED };
