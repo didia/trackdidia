@@ -75,7 +75,13 @@ button, opens a dialog that adds one line to the Inbox on Enter and stays open f
 Escape closes it and returns focus. From two characters, the same text also lists matching
 pages, open projects and active tasks (`searchEverything` in `src/domain/search.ts`, accents and
 case ignored, five per kind). Picking one opens its page and brings the row into view when
-that page shows it (`useFocusTarget`). Journal text and finished tasks are not searched. When a task is completed or removed, keyboard focus moves to the next row.
+that page shows it (`useFocusTarget`). Journal text and finished tasks are not searched.
+
+A captured line may carry `#projet`, `@contexte` and, at the very end, a date: aujourd'hui,
+demain, après-demain, a weekday (the next one), "dans N jours" or "le JJ/MM" (next year once
+past). A date schedules the task at 09:00; otherwise it goes to the Inbox. A name must match
+exactly one open project or context (accents, case and spaces ignored), else it stays in the
+title. The dialog previews the reading before Enter (`parseCapture`). When a task is completed or removed, keyboard focus moves to the next row.
 
 A task row is compact (about 57 px): a round check completes the task (accessible name
 "Terminée"), the title and its project, contexts, date, deadline and age pills share one line,
