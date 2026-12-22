@@ -264,6 +264,9 @@ export const FinanceOverviewPage = () => {
               <h3 className="finance-row__title">{series.merchantKey}</h3>
               <span className="finance-row__meta">
                 {t("overview.recurringNextDate", { date: series.nextExpectedDate })}
+                {series.nextExpectedDate < getTodayDate() ? (
+                  <strong className="finance-row__late"> {t("overview.recurringLate")}</strong>
+                ) : null}
               </span>
             </div>
             <span className="finance-row__amount">

@@ -1628,3 +1628,6 @@ a decided one is a no-op, so merchant memory is never reinforced twice. The revi
 page also disables its actions while one is running. When several enabled rules
 match, `addLabels` is the deduplicated union across all of them. The transactions
 page keeps the last bulk-undo banner through unrelated single-row edits.
+
+A recurring bill or income on the overview whose next expected date is before today is marked
+"En retard".

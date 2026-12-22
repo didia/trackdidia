@@ -65,6 +65,8 @@ health suggestions (see [architecture](architecture.md#daily-entry-decoration)).
 
 The day's intention comes first; "Finaliser hier" (shown only when yesterday is incomplete)
 follows it.
+Above the intention, "Hier soir, tu as écrit" quotes yesterday's tomorrow-focus when there is
+one.
 
 The morning screen captures:
 
