@@ -45,8 +45,8 @@ const navigation = [
   { to: "/annee", labelKey: "year", group: "reviews" },
   { to: "/objectifs-annuels", labelKey: "annualGoals", group: "life" },
   { to: "/principes", labelKey: "principles", group: "life" },
-  { to: "/historique", labelKey: "dailyHistory", group: "life" },
-  { to: "/journal", labelKey: "journal", group: "life" },
+  // The reading view and the day view (`/historique`) are one area with one entry.
+  { to: "/journal", labelKey: "journal", group: "life", alsoActiveOn: "/historique" },
   { to: "/finances", labelKey: "finances", flag: "financeEnabled", group: "more" },
   { to: "/sync", labelKey: "sync", gate: "sync", group: "more" },
 ] as const;
@@ -56,6 +56,7 @@ type NavItem = {
   labelKey: (typeof navigation)[number]["labelKey"] | "settings";
   end?: boolean;
   badge?: string;
+  alsoActiveOn?: string;
 };
 
 const settingsLink: NavItem = { to: "/parametres", labelKey: "settings" };
@@ -130,7 +131,10 @@ export const AppShell = () => {
         end={item.end}
         to={item.to}
         aria-label={count > 0 ? t("countLabel", { label, count }) : undefined}
-        className={({ isActive }) => `nav__link${isActive ? " nav__link--active" : ""}`}
+        aria-current={pathname === item.alsoActiveOn ? "page" : undefined}
+        className={({ isActive }) =>
+          `nav__link${isActive || pathname === item.alsoActiveOn ? " nav__link--active" : ""}`
+        }
       >
         <NavIcon name={item.labelKey} />
         <span>{label}</span>

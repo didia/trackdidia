@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | change | `daily-routines` | One Journal area: single sidebar entry, calendar in both views (`AppShell`, `JournalPage`) |
 | 2026-12-22 | Prepared evening (off by default): known facts folded, what is missing, what stays open, a tomorrow focus offered on tap. | [daily-routines.md](../daily-routines.md#prepared-evening) | `src/domain/assistant/evening-prep.ts`, `src/pages/EveningClosurePage.prepared.test.tsx` |
 | 2026-12-22 | Principles can be renamed, reordered and left untracked | `docs/daily-routines.md` | `src/domain/definitions.ts` |
 | 2026-12-22 | The daily quote can be starred | `docs/daily-routines.md` | `src/lib/quote-of-the-day.ts` |

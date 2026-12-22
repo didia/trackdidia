@@ -328,8 +328,10 @@ fixed: several formulas depend on them.
 
 ## Journal
 
-Tabs at the top of `/journal` ("Lecture") and `/historique` ("Jour par jour") move between the
-two views of the same days (`JournalTabs`).
+The journal is one area with one sidebar entry. Tabs at the top switch between the reading view
+(`/journal`, "Lecture") and the day view (`/historique`, "Jour par jour"); the entry stays
+highlighted on both. Both show the calendar: in the reading view, choosing a day opens it in the
+day view.
 
 The Journal screen (`/journal`) is a read-only timeline of authored notes across
 daily, weekly, and monthly records. Each card is one period (a calendar day, a

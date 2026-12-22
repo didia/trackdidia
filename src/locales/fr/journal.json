@@ -5,6 +5,10 @@
     "title": "Journal",
     "copy": "Quotidien, hebdomadaire et mensuel, filtrés par période et triés par date d'entrée."
   },
+  "calendar": {
+    "title": "Calendrier",
+    "subtitle": "Choisis un jour pour l'ouvrir. La couleur suit la discipline."
+  },
   "filters": {
     "title": "Filtres",
     "subtitle": "Limiter la vue à une période, un type de journal, et un ordre de lecture.",
