@@ -3,6 +3,7 @@ import { defaultScopes, defaultSections } from "../../domain/assistant/rights";
 import { createAssistantClient } from "../assistant/clients";
 import { MemoryRepository } from "../storage/memory-repository";
 import { handleBridgeRequest } from "./handler";
+import { seedTestClient, TEST_CLIENT_ID } from "./test-client";
 import {
   type BridgeAccess,
   BridgeRpcError,
@@ -13,6 +14,7 @@ import {
 } from "./tools";
 
 const fullAccess: BridgeAccess = {
+  clientId: TEST_CLIENT_ID,
   scopes: ["capture", "organize"],
   sections: ["names", "tasks"],
   decide: () => ({ kind: "apply", report: false }),
@@ -46,6 +48,7 @@ describe("LLM bridge tools", () => {
   beforeEach(async () => {
     repository = new MemoryRepository();
     await repository.initialize();
+    await seedTestClient(repository);
   });
 
   it("advertises its tools with object input schemas", () => {
@@ -65,6 +68,13 @@ describe("LLM bridge tools", () => {
       "get_assistant_context",
       "get_task",
       "get_project",
+      "get_finance",
+      "list_finance_transactions",
+      "start_run",
+      "finish_run",
+      "change_tasks",
+      "list_run_actions",
+      "undo_run_actions",
     ]);
     for (const tool of LLM_BRIDGE_TOOLS) {
       expect(tool.inputSchema.type).toBe("object");
@@ -448,7 +458,10 @@ describe("handleBridgeRequest", () => {
   it("serves tools/list, notifies after writes only, and rejects bad requests", async () => {
     const { send, call, names, onMutation } = await setup();
 
-    expect(await names()).toEqual(LLM_BRIDGE_TOOLS.map((tool) => tool.name));
+    // Finance is off by default: none of its tools exists then.
+    expect(await names()).toEqual(
+      LLM_BRIDGE_TOOLS.map((tool) => tool.name).filter((name) => !name.includes("finance")),
+    );
     const listed = (await send("tools/list")) as { tools: object[] };
     expect(listed.tools[0]).not.toHaveProperty("requires");
 
@@ -560,17 +573,28 @@ describe("handleBridgeRequest", () => {
     expect(isError({ result: await call("list_tasks") })).toBe(false);
   });
 
-  it("lets a scheduled client capture, and not yet sort or create projects", async () => {
+  it("makes a scheduled client name its run, and only propose what sorts", async () => {
     const { repository, call } = await setup("loop");
 
-    expect(await body(call("add_tasks", { tasks: [{ title: "Ok" }] }))).toMatchObject({
+    expect(isError({ result: await call("add_tasks", { tasks: [{ title: "No run" }] }) })).toBe(
+      true,
+    );
+
+    const { runId } = await body(call("start_run", { kind: "evening" }));
+    expect(await body(call("add_tasks", { runId, tasks: [{ title: "Ok" }] }))).toMatchObject({
       created: 1,
     });
     expect(
-      await body(call("add_tasks", { tasks: [{ title: "No", bucket: "next_action" }] })),
-    ).toMatchObject({ created: 0, failed: 1 });
-    expect(isError({ result: await call("create_project", { title: "No" }) })).toBe(true);
+      await body(call("add_tasks", { runId, tasks: [{ title: "Next", bucket: "next_action" }] })),
+    ).toMatchObject({ created: 0, proposed: 1 });
+    expect(await body(call("create_project", { runId, title: "Later" }))).toMatchObject({
+      created: false,
+      proposed: true,
+    });
     expect(await repository.listProjects()).toEqual([]);
+    expect((await repository.listTasks({ includeCompleted: true })).map((t) => t.title)).toEqual([
+      "Ok",
+    ]);
   });
 
   it("on a work profile, lists no personal tool and refuses a direct call", async () => {

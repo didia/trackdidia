@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { addDays, getTodayDate } from "../date";
 import { MemoryRepository } from "../storage/memory-repository";
+import { seedTestClient, TEST_CLIENT_ID } from "./test-client";
 import type { AppRepository } from "../storage/repository";
 import { type BridgeAccess, callBridgeTool } from "./tools";
 
 const access: BridgeAccess = {
+  clientId: TEST_CLIENT_ID,
   scopes: ["capture", "organize"],
   sections: ["names", "tasks"],
   decide: () => ({ kind: "apply", report: false }),
@@ -66,6 +68,7 @@ describe("coaching reads and the exclusion filter", () => {
   beforeEach(async () => {
     repository = new MemoryRepository();
     await repository.initialize();
+    await seedTestClient(repository);
     await repository.saveContext({
       id: PERSONAL,
       name: "Personal",

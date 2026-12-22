@@ -3,6 +3,9 @@ export const MAX_CHANGES_PER_CALL = 20;
 export const MAX_APPLIED_PER_RUN = 40;
 export const MAX_PROPOSED_PER_RUN = 10;
 export const MAX_OPEN_QUESTIONS_PER_RUN = 3;
+/** Across runs, so that opening runs gives no more room. Inbox captures are not counted. */
+export const MAX_APPLIED_PER_DAY = 100;
+export const MAX_PROPOSED_PER_DAY = 40;
 /** A request touching more existing tasks than this becomes a proposal, whatever its level. */
 export const MAX_EXISTING_TASKS_APPLIED = 5;
 /** More transactions of one merchant than this with the same new category become a proposal. */

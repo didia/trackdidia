@@ -229,6 +229,10 @@
       "title": "Focus par projet",
       "subtitle": "Temps de Pomodoro de la semaine.",
       "noProject": "Sans projet"
+    },
+    "idleGoals": {
+      "title": "Objectifs sans travail cette semaine",
+      "subtitle": "Leur projet lié n'a ni tâche terminée ni temps de focus."
     }
   },
   "monthly": {

@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createAssistantClient } from "../assistant/clients";
+import { MemoryRepository } from "../storage/memory-repository";
+import { handleBridgeRequest } from "./handler";
+import { COACH_RULES, getBridgePrompt, LLM_BRIDGE_PROMPTS, listBridgePrompts } from "./prompts";
+import { type BridgeAccess, toolsFor } from "./tools";
+
+const access: BridgeAccess = {
+  scopes: ["capture"],
+  sections: ["names", "tasks", "metrics", "reviews", "goals"],
+  decide: () => ({ kind: "propose" }),
+};
+
+const textOf = (name: string, args?: unknown) =>
+  getBridgePrompt(access, name, args).messages[0].content.text;
+
+describe("bridge prompts", () => {
+  it("gives every prompt the shared rules", () => {
+    for (const prompt of LLM_BRIDGE_PROMPTS) {
+      expect(textOf(prompt.name), prompt.name).toContain(COACH_RULES);
+    }
+  });
+
+  it("names only tools the client that sees it can call", () => {
+    for (const prompt of LLM_BRIDGE_PROMPTS) {
+      const minimum: BridgeAccess = {
+        ...access,
+        sections: [...prompt.requires],
+        scopes: prompt.scope ? [prompt.scope] : [],
+      };
+      const tools = new Set(toolsFor(minimum).map((tool) => tool.name));
+      const named = getBridgePrompt(minimum, prompt.name, {}).messages[0].content.text.match(
+        /\b(get|list|add|create|change|record)_[a-z_]+\b/g,
+      );
+      for (const name of named ?? []) expect(tools.has(name), `${prompt.name}: ${name}`).toBe(true);
+    }
+  });
+
+  it("lists only what the client's sections allow", () => {
+    const names = (sections: BridgeAccess["sections"]) =>
+      listBridgePrompts({ ...access, sections }).prompts.map((prompt) => prompt.name);
+
+    expect(names(["names"])).toEqual([]);
+    expect(names(["tasks", "names"])).toEqual([
+      "clarify_inbox",
+      "unstick_projects",
+      "daily_plan",
+      "weekly_gtd_review",
+    ]);
+    expect(() => getBridgePrompt({ ...access, sections: ["names"] }, "monthly_loop", {})).toThrow(
+      "Unknown prompt",
+    );
+  });
+
+  it("takes validated arguments", () => {
+    expect(textOf("clarify_inbox", { limit: "5" })).toContain("limit 5");
+    expect(textOf("daily_plan", { constraints: "réunion à 10 h" })).toContain("réunion à 10 h");
+    expect(() => textOf("clarify_inbox", { limit: "500" })).toThrow("limit must be");
+    expect(() => textOf("daily_plan", { constraints: "x".repeat(501) })).toThrow("too long");
+    expect(() => textOf("daily_plan", { focusBlocks: 3 })).toThrow("object of strings");
+  });
+
+  describe("through the handler", () => {
+    let repository: MemoryRepository;
+    let clientId: string;
+
+    beforeEach(async () => {
+      repository = new MemoryRepository();
+      await repository.initialize();
+      ({
+        client: { id: clientId },
+      } = await createAssistantClient(repository, {
+        name: "Test",
+        preset: "interactive",
+      }));
+    });
+
+    const request = (method: string, params: unknown) =>
+      handleBridgeRequest(repository, { method, params, clientId }, () => {});
+
+    it("answers prompts/list and prompts/get", async () => {
+      const listed = (await request("prompts/list", {})) as { prompts: { name: string }[] };
+      expect(listed.prompts.map((prompt) => prompt.name)).toContain("morning_plan");
+
+      const prompt = (await request("prompts/get", { name: "morning_plan" })) as {
+        messages: unknown[];
+      };
+      expect(prompt.messages).toHaveLength(1);
+
+      await expect(request("prompts/get", { name: "nope" })).rejects.toThrow("Unknown prompt");
+    });
+  });
+});

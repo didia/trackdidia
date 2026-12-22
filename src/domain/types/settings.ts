@@ -59,6 +59,8 @@ export interface AppSettings {
   yearIntentions: Record<string, string>;
   /** Up to three tasks picked for `date`; ignored on any other day. Kept on this device. */
   todayPriorities: { date: string; taskIds: string[] };
+  /** Annual goal id to the project that moves it forward. */
+  goalProjectLinks: Record<string, string>;
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */
   financeEnabled: boolean;
   financeBaseCurrency: string;
@@ -80,6 +82,8 @@ export interface AppSettings {
   llmBridgeToken: string;
   /** Contexts whose tasks and projects no bridge client may see. Per computer. */
   llmBridgeExcludedContextIds: string[];
+  /** Finance accounts no assistant client is told about. Per computer. */
+  assistantHiddenFinanceAccountIds: string[];
   /** Refuses every assistant write at once. */
   assistantPaused: boolean;
   /** Autonomy levels the user changed; see `domain/assistant/policy.ts`. */
