@@ -123,6 +123,9 @@ The card shows only what is still missing for yesterday:
   a real answer and is not re-asked;
 - the night reflection, if empty.
 
+The card stays hidden until a daily entry exists for yesterday or earlier, so a first launch
+asks nothing about a day before the app was used.
+
 The set of missing fields is frozen on first load of yesterday's entry, so a
 field does not disappear mid-edit as soon as the user answers it. The card
 reuses `useDailyEntry`, `MetricGrid`, `PrincipleChecklist`, and
