@@ -5,6 +5,8 @@ export interface TodayTasks {
   late: Task[];
   /** Deadline today, or moved from Scheduled to Next Actions today. */
   today: Task[];
+  /** Waiting For items whose follow-up date has come. */
+  followUps: Task[];
 }
 
 /**
@@ -39,7 +41,18 @@ export const selectTodayTasks = (
     .sort(byDeadline);
   const lateIds = new Set(late.map((task) => task.id));
 
+  const followUps = tasks
+    .filter(
+      (task) =>
+        task.status === "active" &&
+        task.bucket === "waiting_for" &&
+        Boolean(task.followUpOn) &&
+        (task.followUpOn as string) <= today,
+    )
+    .sort((left, right) => (left.followUpOn ?? "").localeCompare(right.followUpOn ?? ""));
+
   return {
+    followUps,
     late,
     today: actionable
       .filter(

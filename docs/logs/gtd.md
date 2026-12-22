@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | A follow-up that has come shows on Today; moving to Waiting For records an event | `docs/gtd.md` | `src/domain/today-tasks.test.ts`, `src/lib/gtd/waiting-event.test.ts` |
 | 2026-12-22 | A task can carry an estimated duration, with a suggestion from the project's focus time | `docs/gtd.md` | `src/domain/task-estimate.test.ts` |
 | 2026-12-22 | Search from capture includes finished tasks and journal notes | `docs/gtd.md` | `src/domain/search.ts` |
 | 2026-12-22 | Waiting For records who and when to follow up | `docs/gtd.md` | `src/components/GtdTaskCard.tsx` |

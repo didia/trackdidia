@@ -251,6 +251,8 @@ const taskSummary = (task: Task, notesLimit = NOTES_PREVIEW_LENGTH) => ({
   deadline: task.deadline,
   scheduledFor: task.scheduledFor,
   sourceUrl: task.sourceUrl,
+  ...(task.waitingOn ? { waitingOn: task.waitingOn } : {}),
+  ...(task.followUpOn ? { followUpOn: task.followUpOn } : {}),
   updatedAt: task.updatedAt,
   notes: task.notes.length > notesLimit ? `${task.notes.slice(0, notesLimit)}…` : task.notes,
 });

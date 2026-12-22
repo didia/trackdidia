@@ -30,6 +30,8 @@ export const ASSISTANT_ACTION_TYPES = [
   "change_deadline",
   "record_metric",
   "draft_note",
+  /** A message to someone waited on, kept in the task's notes for you to send. */
+  "draft_follow_up",
   "propose_review_item",
   "ask_question",
   /** A principle, the night reflection, closing a day or a review. */
@@ -106,6 +108,9 @@ export interface AssistantTaskFields {
   projectId: string | null;
   scheduledFor: string | null;
   deadline: string | null;
+  /** Waiting For: who it is waiting on, and when to follow up. */
+  waitingOn: string | null;
+  followUpOn: string | null;
 }
 
 /** Where a proposed note goes. The night reflection is never one of them. */
@@ -158,6 +163,14 @@ export type AssistantTaskRequest =
   | {
       type: "create_project";
       project: { title: string; notes?: string; contextIds?: string[] };
+    }
+  | {
+      type: "draft_follow_up";
+      taskId: string;
+      expectedUpdatedAt: string;
+      /** Only the message: it is added under the notes as they are when it is applied. */
+      message: string;
+      followUpOn?: string | null;
     }
   | {
       type: "update_task";

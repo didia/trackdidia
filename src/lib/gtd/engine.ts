@@ -470,6 +470,12 @@ export const buildLifecycleEvents = (previous: Task | null, next: Task): TaskEve
       );
     }
 
+    if (next.status === "active" && next.bucket === "waiting_for") {
+      events.push(
+        eventFor(next.id, "task_moved_to_waiting_for", creationEventDate, { bucket: next.bucket }),
+      );
+    }
+
     if (
       next.status === "active" &&
       next.bucket === "scheduled" &&
@@ -524,6 +530,16 @@ export const buildLifecycleEvents = (previous: Task | null, next: Task): TaskEve
   ) {
     events.push(
       eventFor(next.id, "task_moved_to_next_action", updateEventDate, { from: previous.bucket }),
+    );
+  }
+
+  if (
+    previous.bucket !== "waiting_for" &&
+    next.bucket === "waiting_for" &&
+    next.status === "active"
+  ) {
+    events.push(
+      eventFor(next.id, "task_moved_to_waiting_for", updateEventDate, { from: previous.bucket }),
     );
   }
 

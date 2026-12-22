@@ -277,4 +277,52 @@ describe("changing tasks through the bridge", () => {
     expect(again.created).toBe(true);
     expect((await repository.listProjects()).map((project) => project.title)).toEqual(["Projet"]);
   });
+
+  it("only proposes a follow-up draft, and accepting adds it under the notes as they are", async () => {
+    const waited = await repository.createTask({
+      title: "Soumission",
+      bucket: "waiting_for",
+      notes: "Demandée lundi.",
+    });
+    const item = change(waited, { type: "draft_follow_up", message: "Bonjour, où en est-on ?" });
+    const stored = async () =>
+      (await repository.listTasks({})).find((candidate) => candidate.id === waited.id);
+
+    const [outcome] = await apply([item]);
+    expect(outcome.status).toBe("proposed");
+    expect((await stored())?.notes).toBe("Demandée lundi.");
+    const [again] = await apply([item]);
+    expect(again.status).toBe("duplicate");
+
+    // A line you add afterwards is not lost on accepting.
+    const current = await stored();
+    const edited = await repository.saveTask({
+      ...(current as NonNullable<typeof current>),
+      notes: "Demandée lundi.\nRappelé mardi.",
+    });
+    await repository.decideAssistantAction(String(outcome.actionId), "accept", {
+      expectedUpdatedAt: edited.updatedAt,
+    });
+    expect((await stored())?.notes).toMatch(
+      /^Demandée lundi\.\nRappelé mardi\.\n\nRelance à envoyer \(brouillon du \d{4}-\d{2}-\d{2}\) :\nBonjour, où en est-on \?$/,
+    );
+
+    const after = await stored();
+    const [second] = await apply([
+      change(
+        after as NonNullable<typeof after>,
+        { type: "draft_follow_up", message: "Encore ?" },
+        "second-draft",
+      ),
+    ]);
+    expect(second.status).toBe("invalid");
+  });
+
+  it("refuses a follow-up draft for a task that is not waiting", async () => {
+    const target = await task("Autre");
+    const [outcome] = await apply([
+      change(target, { type: "draft_follow_up", message: "Bonjour" }),
+    ]);
+    expect(outcome.status).toBe("invalid");
+  });
 });

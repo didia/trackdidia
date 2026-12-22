@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The assistant can set follow-up fields and prepare a follow-up message under a task's notes | `docs/assistant.md` | `src/lib/llm-bridge/change-tools.test.ts` |
 | 2026-12-22 | The in-app coach stays silent for an evening, week or month a routine already prepared. | [assistant.md](../assistant.md#one-voice) | `src/lib/assistant/routine-ran.ts`, `coach-pulse-loader.test.ts` |
 | 2026-12-22 | Money in the prepared evening (one card) and in the weekly and monthly review steps; scheduled runs may sort transactions and draft the money notes. | [assistant.md](../assistant.md#money-in-the-evening-and-the-reviews) | `src/domain/finance-review.ts` and its tests, `EveningFinanceCard.test.tsx`, `review-drafts.test.ts`, `prompts.test.ts` |
 | 2026-12-22 | The scheduled job also prepares the review of the ended week and month; drafts wait in their review step. | [assistant.md](../assistant.md#sunday-and-the-month-prepared) | `tools/trackdidia-loop.mjs` and its tests, `evening_loop.rs`, `review-drafts.test.tsx` |

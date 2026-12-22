@@ -128,6 +128,7 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
         `Call get_assistant_context, then get_day for ${date}. "Today" below means ${date}. If the context says engagement is "away" or "not_logging", prepare nothing in detail: at most one question, no priorities, a one-line summary.`,
         "If you can list tasks, look at up to 10 of the oldest Inbox items and use change_tasks for those whose decision is clear.",
         "For tasks that look finished or stuck, use change_tasks. What waits for the user is only a proposal.",
+        `If you can list tasks, call list_tasks with bucket "waiting_for". For a followUpOn that is ${date} or earlier, you may propose a short message with change_tasks, type draft_follow_up. You never send it; a task that already holds a draft for that date is refused, leave it.`,
         money.changes &&
           "Call list_finance_transactions with toCategorize true, and give a category with change_finance to those you are sure of. Leave the others. Change nothing else about money.",
         `Call get_day for ${addDays(date, 1)}. Set at most three priorities for that day with set_day_priorities, drawn only from existing tasks, and draft its focus with propose_notes (field tomorrowFocus, date ${date}).`,

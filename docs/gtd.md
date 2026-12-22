@@ -119,7 +119,10 @@ to keep it), and they are left out of the suggestion, since all occurrences shar
 
 **Waiting For** rows show how long ago each item was noted. The task editor also has "En attente de"
 (`waitingOn`) and "Relancer le" (`followUpOn`); the row shows both, and the follow-up date is
-highlighted once it arrives. Neither creates a reminder or moves the task.
+highlighted once it arrives. Once it has, the task is also listed on Today under "Relances". Neither
+creates a reminder or moves the task. Moving a task to Waiting For records a
+`task_moved_to_waiting_for` event, which the daily counts ignore. The
+[assistant](assistant.md) may set both fields and prepare a message, which you send yourself.
 
 **Someday / Maybe** offers "Faire le tri": one idea at a time, keep, activate (to Next Actions) or
 drop. **References** show the first lines of each note on the row.
@@ -358,6 +361,7 @@ Task writes can emit:
 | `task_created` | A task is first persisted |
 | `task_moved_to_next_action` | Created/moved into Next Actions, including a new recurrence date. A recurring instance pulled back to an EARLIER due date (a laptop whose local day is behind another's) emits it once, with a stable `dedupe_key` `task_moved_to_next_action:pullback:<taskId>:<dueDate>`, so repeated pull-backs do not add events |
 | `task_scheduled_for_day` | Created/moved into Scheduled for the event's local date. A pull-back of a scheduled-target recurring instance to an earlier due date keys it the same way (`task_scheduled_for_day:pullback:<taskId>:<dueDate>`) |
+| `task_moved_to_waiting_for` | Created/moved into Waiting For. The daily counts ignore it |
 | `task_completed` | Status transitions into completed |
 | `weekly_carryover` | Active actionable work exists before a Sunday boundary |
 | `event_voided` | An undo: `metadata.voids` names the event that no longer counts, with dedupe key `void:<eventId>` |

@@ -37,6 +37,7 @@ export const formatValue = (
     case "scheduledFor":
       return formatTimestamp(text);
     case "deadline":
+    case "followUpOn":
       return formatDateMedium(text);
     default:
       return text;

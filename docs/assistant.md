@@ -50,6 +50,7 @@ suppressed (paused, refused recently, run limit) or denied.
 | Remove a task or change its deadline | propose | propose | no | propose |
 | Record a metric value you gave | report | question | no | report |
 | Draft intention, focus, review notes | propose | propose | no | propose |
+| Draft a follow-up message for a Waiting For task | propose | propose | no | propose |
 | Weekly objective, goal evaluation, memory | propose | propose | no | propose |
 | Principle, night reflection, closing a day or review | question | question | no | question |
 | Stop a recurrence, edit an annual goal's definition | no | no | no | no |
@@ -309,6 +310,15 @@ the evening run may categorize transactions, the weekly run drafts the budget no
 moves to cover overspending, and the monthly run drafts the finances note with a budget for next month. The
 [autonomy rules](#autonomy-rules) apply. Money text is descriptive: no investment, tax or credit advice.
 With finance off, the steps look as before.
+
+## Follow-ups
+
+`change_tasks` can set who a task waits on and its follow-up date. The type `draft_follow_up` only
+ever proposes a message ([autonomy rules](#autonomy-rules)). Accepted, it is added under the task's
+notes, headed "Relance à envoyer (brouillon du AAAA-MM-JJ)"; the notes are kept as they are at that
+moment. Nothing is ever sent: you copy the message yourself. One draft waits per task (a newer one
+replaces it), none is asked while the notes already hold a draft for the follow-up that is due, and
+refusing one keeps the others away for two weeks.
 
 ## Budget changes
 

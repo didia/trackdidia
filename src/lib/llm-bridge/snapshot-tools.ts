@@ -142,6 +142,8 @@ const taskView =
     status: task.status,
     deadline: task.deadline,
     scheduledFor: task.scheduledFor,
+    ...(task.waitingOn ? { waitingOn: task.waitingOn } : {}),
+    ...(task.followUpOn ? { followUpOn: task.followUpOn } : {}),
     updatedAt: task.updatedAt,
     ...(has(access, "names")
       ? {
@@ -184,6 +186,7 @@ const visibleRequest = (visibility: BridgeVisibility, visibleTaskIds: ReadonlySe
         return visible(request.project);
       case "update_task":
         return visibleTaskIds.has(request.taskId) && visible(request.changes);
+      case "draft_follow_up":
       case "complete_task":
       case "cancel_task":
         return visibleTaskIds.has(request.taskId);
