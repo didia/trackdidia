@@ -1,0 +1,255 @@
+#!/usr/bin/env node
+// The scheduled evening run: asks TrackDidia for a run, then lets Claude Code work with TrackDidia's
+// tools and nothing else. Started by the launchd job TrackDidia installs. No dependencies.
+//
+//   node trackdidia-loop.mjs <config.json> [--now]
+//
+// The client token is read from the macOS Keychain and handed over in an environment variable, never
+// as an argument. The log keeps the time, the status and the duration of a run, never its content.
+import { execFile, spawn } from "node:child_process";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const TOKEN_VARIABLE = "TRACKDIDIA_LOOP_TOKEN";
+const SERVER = "trackdidia";
+/** A run started after this hour is too late to be about the evening before. */
+const LAST_HOUR = 3;
+const APP_WAIT_MS = 60_000;
+const APP_POLL_MS = 2_000;
+const CALL_TIMEOUT_MS = 40_000;
+const RUN_TIMEOUT_MS = 5 * 60_000;
+
+const pad = (value) => String(value).padStart(2, "0");
+const localDate = (date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/**
+ * The evening a run started now is about: today from the planned time on, yesterday until 03:00,
+ * and none otherwise (a job missed during sleep and fired the next day does nothing). `forced` is
+ * the "Relancer" button: today, or yesterday before 03:00.
+ */
+export const eveningDate = (now, time, forced = false) => {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  if (minutes < LAST_HOUR * 60) {
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    return localDate(yesterday);
+  }
+  const [hour, minute] = time.split(":").map(Number);
+  return forced || minutes >= hour * 60 + minute ? localDate(now) : null;
+};
+
+class LoopError extends Error {
+  constructor(status) {
+    super(status);
+    this.status = status;
+  }
+}
+
+let nextId = 0;
+const rpc = async (url, token, method, params) => {
+  nextId += 1;
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: nextId, method, params }),
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    });
+  } catch {
+    throw new LoopError("app_unreachable");
+  }
+  if (response.status === 401) throw new LoopError("wrong_token");
+  if (!response.ok) throw new LoopError("app_unreachable");
+  const body = await response.json();
+  if (body.error) throw new LoopError("refused");
+  return body.result;
+};
+
+const callTool = async (url, token, name, args) => {
+  const result = await rpc(url, token, "tools/call", { name, arguments: args });
+  const text = result?.content?.[0]?.text ?? "";
+  if (result?.isError) return { ok: false, text };
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: true, value: {} };
+  }
+};
+
+/** Answers as soon as the bridge does, opening the app hidden when nothing listens. */
+const reachApp = async (config, token, deps) => {
+  const hello = () =>
+    rpc(config.url, token, "initialize", { protocolVersion: "2025-03-26", capabilities: {} });
+  try {
+    await hello();
+    return;
+  } catch (error) {
+    if (error.status !== "app_unreachable" || !config.app) throw error;
+  }
+  await deps.openApp(config.app);
+  const waited = config.appWaitMs ?? APP_WAIT_MS;
+  const poll = config.appPollMs ?? APP_POLL_MS;
+  for (let elapsed = 0; ; elapsed += poll) {
+    await deps.sleep(poll);
+    try {
+      await hello();
+      return;
+    } catch (error) {
+      if (error.status !== "app_unreachable" || elapsed + poll >= waited) throw error;
+    }
+  }
+};
+
+export const claudeArguments = (config, prompt, tools) => [
+  "-p",
+  prompt,
+  "--strict-mcp-config",
+  "--mcp-config",
+  config.mcpConfig,
+  "--setting-sources",
+  "",
+  "--tools",
+  "",
+  "--allowedTools",
+  tools.map((tool) => `mcp__${SERVER}__${tool}`).join(","),
+  "--permission-mode",
+  "dontAsk",
+  "--no-session-persistence",
+];
+
+/** One evening run. Returns its status; never throws and never returns content. */
+export const runEvening = async (config, deps, forced = false) => {
+  const date = eveningDate(deps.now(), config.time, forced);
+  if (!date) return { status: "too_late", date: null };
+  let token = "";
+  try {
+    try {
+      token = await deps.readToken(config);
+    } catch {
+      throw new LoopError("no_token");
+    }
+    await reachApp(config, token, deps);
+
+    // The app opens the run, so that it can refuse a second one for the same evening.
+    const started = await callTool(config.url, token, "start_run", {
+      kind: "evening",
+      scopeKey: date,
+    });
+    if (!started.ok) {
+      return { status: /already/i.test(started.text) ? "already_done" : "refused", date };
+    }
+    const runId = started.value.runId;
+    const finish = (status) =>
+      callTool(config.url, token, "finish_run", { runId, status }).catch(() => ({ ok: false }));
+
+    let outcome;
+    try {
+      const prompt = await rpc(config.url, token, "prompts/get", {
+        name: "evening_run",
+        arguments: { date, runId },
+      });
+      const listed = await rpc(config.url, token, "tools/list", {});
+      const tools = listed.tools.map((tool) => tool.name).filter((name) => name !== "start_run");
+      writeFileSync(
+        config.mcpConfig,
+        JSON.stringify({
+          mcpServers: {
+            [SERVER]: {
+              type: "http",
+              url: config.url,
+              headers: { Authorization: `Bearer \${${TOKEN_VARIABLE}}` },
+            },
+          },
+        }),
+      );
+      outcome = await deps.runClaude(
+        config,
+        claudeArguments(config, prompt.messages[0].content.text, tools),
+        { [TOKEN_VARIABLE]: token },
+      );
+    } catch (error) {
+      await finish("failed");
+      throw error;
+    }
+
+    // Closes a run the model left open, and says how one it closed itself ended.
+    const closed = await finish("failed");
+    if (outcome !== "ok") return { status: outcome, date };
+    return { status: closed.value?.status === "completed" ? "ok" : "incomplete", date };
+  } catch (error) {
+    return { status: error instanceof LoopError ? error.status : "failed", date };
+  }
+};
+
+const readKeychain = (config) =>
+  new Promise((resolve, reject) => {
+    execFile(
+      "/usr/bin/security",
+      ["find-generic-password", "-s", config.keychainService, "-a", config.keychainAccount, "-w"],
+      (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
+    );
+  });
+
+/** "ok", "timeout" or "claude_failed". What Claude prints is thrown away. */
+const spawnClaude = (config, args, env) =>
+  new Promise((resolve) => {
+    const child = spawn(config.claude, args, {
+      cwd: config.directory,
+      env: { ...process.env, ...env },
+      stdio: "ignore",
+      detached: true,
+    });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      // The whole group: nothing it started stays behind.
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+    }, config.runTimeoutMs ?? RUN_TIMEOUT_MS);
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve("claude_missing");
+    });
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve(timedOut ? "timeout" : code === 0 ? "ok" : "claude_failed");
+    });
+  });
+
+export const systemDeps = {
+  now: () => new Date(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  readToken: readKeychain,
+  openApp: (app) =>
+    new Promise((resolve) => {
+      execFile("/usr/bin/open", ["-g", "-j", app, "--args", "--hidden"], () => resolve());
+    }),
+  runClaude: spawnClaude,
+};
+
+const LOG_LINES = 100;
+
+export const appendLog = (path, entry) => {
+  appendFileSync(path, `${JSON.stringify(entry)}\n`);
+  const lines = readFileSync(path, "utf8").trimEnd().split("\n");
+  if (lines.length > LOG_LINES) writeFileSync(path, `${lines.slice(-LOG_LINES).join("\n")}\n`);
+};
+
+export const main = async (argv, deps = systemDeps) => {
+  const config = JSON.parse(readFileSync(argv[0], "utf8"));
+  const started = deps.now();
+  const { status, date } = await runEvening(config, deps, argv.includes("--now"));
+  const seconds = Math.round((deps.now() - started) / 1000);
+  appendLog(config.log, { at: started.toISOString(), date, status, seconds });
+  return status;
+};
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const status = await main(process.argv.slice(2));
+  process.exitCode = ["ok", "already_done", "too_late"].includes(status) ? 0 : 1;
+}

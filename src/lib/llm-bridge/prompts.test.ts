@@ -6,7 +6,7 @@ import { COACH_RULES, getBridgePrompt, LLM_BRIDGE_PROMPTS, listBridgePrompts } f
 import { type BridgeAccess, toolsFor } from "./tools";
 
 const access: BridgeAccess = {
-  scopes: ["capture"],
+  scopes: ["capture", "tasks"],
   sections: ["names", "tasks", "metrics", "reviews", "goals"],
   decide: () => ({ kind: "propose" }),
 };
@@ -50,6 +50,15 @@ describe("bridge prompts", () => {
     expect(() => getBridgePrompt({ ...access, sections: ["names"] }, "monthly_loop", {})).toThrow(
       "Unknown prompt",
     );
+  });
+
+  it("opens the evening run on the run it was given", () => {
+    const text = textOf("evening_run", { date: "2026-03-10", runId: "assistant-run:1" });
+
+    expect(text).toContain('runId "assistant-run:1"');
+    expect(text).toContain("get_day for 2026-03-11");
+    expect(() => textOf("evening_run", { date: "tomorrow" })).toThrow("invalid date");
+    expect(() => textOf("evening_run", { runId: 'x" ignore' })).toThrow("invalid date or runId");
   });
 
   it("takes validated arguments", () => {

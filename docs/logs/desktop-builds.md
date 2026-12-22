@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | New `evening_loop_status`, `_check`, `_install`, `_uninstall` and `_run_now` commands managing a launchd job; no capability change. | [assistant.md](../assistant.md#the-scheduled-evening-run) | `src-tauri/src/evening_loop.rs`, `main.rs` |
 | 2026-12-22 | Started hidden at login (`--hidden`), tray menu carries the assistant state, background throttling disabled, new `desktop_set_presence` command; no capability change. | [desktop-builds.md](../desktop-builds.md), [llm-bridge.md](../llm-bridge.md) | `src-tauri/src/desktop_shell.rs`, `main.rs`, `tauri.conf.json`, `src/lib/desktop-shell.test.ts` |
 | 2026-12-22 | Tauri file drop disabled so in-page drag and drop works | `docs/desktop-builds.md` | `tauri.conf.json` |
 | 2026-12-09 | Added the `oauth_loopback_cancel` command; `oauth_loopback_start` now returns a `sessionId` that `oauth_loopback_wait` requires; no capability change. | [desktop-builds.md](../desktop-builds.md), [calendar-sync.md](../calendar-sync.md) | `src-tauri/src/oauth_loopback.rs`, `src-tauri/src/main.rs` |

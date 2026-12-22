@@ -131,6 +131,7 @@ only when the client has the sections it needs.
 | Prompt | Needs | Does |
 |---|---|---|
 | `evening_loop` | tasks, metrics | Closes the day: done, late, missing values, tomorrow |
+| `evening_run { date?, runId? }` | tasks, metrics, changing tasks | The unattended [evening run](assistant.md#the-scheduled-evening-run): asks nothing in chat |
 | `morning_plan` | tasks, metrics | At most three priorities for today |
 | `weekly_loop` | reviews, tasks, metrics | Walks the week's review |
 | `monthly_loop` | goals | Month against the annual goals |

@@ -151,6 +151,42 @@ as usual, and you undo on the laptop where the assistant ran.
   overwritten. A question you skip is dismissed; one nobody answers expires
   after seven days.
 
+## The scheduled evening run
+
+Settings → **Routine du soir** (personal profile, macOS) installs a launchd job that runs
+`tools/trackdidia-loop.mjs` every day at `assistantEveningTime`. It needs the bridge on, **Préparer mes
+soirées** on, and `node` and `claude` on the user's shell path. Claude Desktop's scheduled tasks are not
+used: they would put your other servers and connectors beside your journal.
+
+Installing creates (or renews) a `loop` client named "Routine du soir". Its token is stored in the macOS
+Keychain through `security -i`, so it is never a process argument, and is shown to nobody. The app writes
+the script, its configuration and the job (`<identifier>.evening-loop`, `.dev` added in development) in
+`<app data>/loop/` and `~/Library/LaunchAgents/`. **Retirer**, or turning **Préparer mes soirées** off,
+removes the job and the Keychain entry and revokes the client.
+
+A run:
+
+1. Picks the evening: today from the planned time, yesterday until 03:00, otherwise nothing (a job
+   missed during sleep and fired the next morning does nothing).
+2. Reads the token from the Keychain and checks the bridge; if nothing listens, opens the app hidden and
+   waits up to 60 seconds.
+3. Opens an `evening` run itself. The app refuses a second completed evening run by a routine for the
+   same day, so Claude is not started again.
+4. Starts Claude Code with `--strict-mcp-config --mcp-config <file naming the token variable>
+   --setting-sources "" --tools "" --allowedTools <this client's tools, start_run aside>
+   --permission-mode dontAsk --no-session-persistence` and the [`evening_run`](llm-bridge.md#prompts)
+   prompt. No shell, file or web tool exists in that session.
+5. Stops it after 5 minutes and closes the run as failed if Claude left it open.
+
+`loop.log` keeps the time, evening, status and duration of the last runs, never their content. Settings
+shows the last one. What the run reads is sent to Anthropic through your own Claude Code sign-in; untick
+sections on the client to narrow it. The rights and autonomy rules above apply unchanged: changes to
+existing tasks wait for you.
+
+Checked on macOS with a placeholder server and token (Claude Code 2.1.354): with these flags the session
+lists only the server's tools, a tool outside `--allowedTools` is denied, the token is taken from the
+environment, the Keychain item is readable from a launchd job and the sign-in works unattended.
+
 ## Budget changes
 
 Only on the `personal` profile with finance turned on, from a client that reads transactions. A

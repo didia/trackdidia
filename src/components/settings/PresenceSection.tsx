@@ -5,6 +5,7 @@ import { subscribeAssistantChange } from "../../app/assistant-change";
 import { subscribeAssistantClientsChange } from "../../app/assistant-clients-change";
 import { logDebug } from "../../lib/debug";
 import { applyDesktopShellPrefs, readLaunchAtLogin } from "../../lib/desktop-shell";
+import { uninstallEveningLoop } from "../../lib/evening-loop";
 import { formatTimestamp } from "../../lib/format";
 import type { AppRepository } from "../../lib/storage/repository";
 import { SectionCard } from "../SectionCard";
@@ -147,9 +148,10 @@ export const PresenceSection = () => {
           checked={settings.assistantLoopsEnabled}
           onChange={(event) => {
             const assistantLoopsEnabled = event.target.checked;
-            void updateSettings((current) => ({ ...current, assistantLoopsEnabled })).catch(() =>
-              setFailed(true),
-            );
+            void updateSettings((current) => ({ ...current, assistantLoopsEnabled }))
+              // Off restores how it was: no job keeps running.
+              .then(() => (assistantLoopsEnabled ? undefined : uninstallEveningLoop(repository)))
+              .catch(() => setFailed(true));
           }}
         />
         <span>{t("presence.loops")}</span>

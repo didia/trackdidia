@@ -150,7 +150,8 @@ happens ([Automatic triggers](multi-device-sync.md#automatic-triggers)). `deskto
 `desktop_exit` are app commands registered in `main.rs` and need no capability entry (`core:default` already
 covers the event listener).
 
-`desktop_set_presence` is also an app command. The main window is created hidden (`"visible": false`) and
+`desktop_set_presence` and the `evening_loop_*` commands (the [scheduled evening
+run](assistant.md#the-scheduled-evening-run)'s launchd job) are also app commands. The main window is created hidden (`"visible": false`) and
 shown at setup unless the app was started with `--hidden`; `backgroundThrottling` is disabled so a hidden
 window keeps answering.
 

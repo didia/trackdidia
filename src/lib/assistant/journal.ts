@@ -109,6 +109,16 @@ export const startRun = async (
 ): Promise<AssistantRun> => {
   const client = await host.store.getClient(input.clientId);
   if (!client || client.revokedAt) throw new Error("Unknown or revoked assistant client");
+  // The scheduled evening happens once.
+  if (client.preset === "loop" && input.kind === "evening") {
+    const loops = new Set(
+      (await host.store.listClients()).filter((item) => item.preset === "loop").map((c) => c.id),
+    );
+    const done = await host.store.listRuns({ status: "completed" });
+    const sameEvening = (run: AssistantRun) =>
+      run.kind === "evening" && run.scopeKey === input.scopeKey && loops.has(run.clientId);
+    if (done.some(sameEvening)) throw new Error("This evening already has a completed run.");
+  }
   const run: AssistantRun = {
     id: createEntityId("assistant-run"),
     clientId: client.id,
