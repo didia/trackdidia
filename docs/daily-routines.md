@@ -261,7 +261,8 @@ See [GTD](gtd.md) for how the four source counts are computed.
 Both Today and History offer **Remplir ma journée** for the day shown, which opens
 [time allocation](time-allocation.md) for that date.
 
-History lists up to 120 saved entries. The user can:
+History shows up to 90 saved entries as a calendar (a column per weekday), each day coloured by
+the share of answered principles that were kept. The user can:
 
 - select an existing day;
 - create/load an unsaved date;
