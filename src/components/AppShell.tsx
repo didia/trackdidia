@@ -11,6 +11,7 @@ import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
 import { BackButton } from "./BackButton";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
+import { NavIcon } from "./NavIcon";
 import { QuickCapture } from "./QuickCapture";
 import { ReturnToReviewBar } from "./ReturnToReviewBar";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
@@ -124,6 +125,7 @@ export const AppShell = () => {
         aria-label={count > 0 ? t("countLabel", { label, count }) : undefined}
         className={({ isActive }) => `nav__link${isActive ? " nav__link--active" : ""}`}
       >
+        <NavIcon name={item.labelKey} />
         <span>{label}</span>
         {count > 0 ? (
           <span className="nav__count" aria-hidden="true">
