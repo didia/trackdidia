@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [finance.md](../finance.
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Reports show comparison bars and quick periods | `docs/finance.md` | `FinanceReportsPage.tsx` |
 | 2026-12-21 | Counts use real French plurals instead of "(s)"; recurrence label no longer shows a raw `{{n}}` for daily rules | `docs/finance.md`, `docs/conventions.md` | `src/locales/fr/` |
 | 2026-12-21 | Less-used screens fold under Gérer, row shortcuts under Options, and assigning all of Ready to Assign asks first | `docs/finance.md` | `FinanceTabs.tsx`, `FinanceBudgetPage.tsx` |
 | 2026-12-22 | Secondary transaction controls are folded | `docs/finance.md` | `FinanceTransactionsPage.tsx` |
