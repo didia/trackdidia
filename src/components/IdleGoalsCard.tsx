@@ -51,7 +51,7 @@ export const IdleGoalsCard = ({ weekStartDate }: { weekStartDate: string }) => {
         {idle.map((goal) => (
           <li key={goal.goalId}>
             <span>{goal.goalTitle}</span>
-            <Link to="/projects">{goal.projectTitle}</Link>
+            <Link to={`/projects/${goal.projectId}`}>{goal.projectTitle}</Link>
           </li>
         ))}
       </ul>

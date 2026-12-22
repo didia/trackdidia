@@ -4,6 +4,7 @@ import { toLocalDateString } from "../lib/date";
 export interface IdleGoal {
   goalId: string;
   goalTitle: string;
+  projectId: string;
   projectTitle: string;
 }
 
@@ -44,7 +45,14 @@ export const findIdleGoals = ({
   return goals.flatMap((goal) => {
     const project = projects.find((item) => item.id === links[goal.id]);
     return goal.status === "active" && project && !worked.has(project.id)
-      ? [{ goalId: goal.id, goalTitle: goal.title, projectTitle: project.title }]
+      ? [
+          {
+            goalId: goal.id,
+            goalTitle: goal.title,
+            projectId: project.id,
+            projectTitle: project.title,
+          },
+        ]
       : [];
   });
 };
