@@ -183,8 +183,8 @@ export const useWeeklyReviewNotes = (calendarDay: string) => {
       const scope = current.weekStartDate;
       if (!saver.get(scope)) saver.hydrate(scope, current);
       return saver.run(scope, async (snapshot) => {
-        await saver.flush(scope);
         const beforeVersion = saver.version(scope);
+        await saver.flush(scope);
         const outcome = await work(snapshot);
         if (!outcome.weeklyReview) return outcome;
         const latest = saver.get(scope) ?? snapshot;

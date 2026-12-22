@@ -14,6 +14,8 @@ import type {
 export type DailyEntryPatch = Partial<
   Pick<DailyEntry, "status" | "morningIntention" | "nightReflection" | "tomorrowFocus">
 > & {
+  /** A carried-forward intention nobody typed: written only while the stored one is empty. */
+  morningIntentionIfEmpty?: string;
   metrics?: Partial<DailyEntry["metrics"]>;
   principleChecks?: Partial<DailyEntry["principleChecks"]>;
 };
@@ -74,13 +76,19 @@ export const diffMonthlyReview = (base: MonthlyReview, next: MonthlyReview): Mon
 
 export const isEmptyPatch = (patch: object): boolean => Object.keys(patch).length === 0;
 
-export const applyDailyEntryPatch = (entry: DailyEntry, patch: DailyEntryPatch): DailyEntry => ({
-  ...entry,
-  ...patch,
-  metrics: { ...entry.metrics, ...patch.metrics },
-  principleChecks: { ...entry.principleChecks, ...patch.principleChecks },
-  updatedAt: new Date().toISOString(),
-});
+export const applyDailyEntryPatch = (entry: DailyEntry, patch: DailyEntryPatch): DailyEntry => {
+  const { morningIntentionIfEmpty, ...fields } = patch;
+  return {
+    ...entry,
+    ...(morningIntentionIfEmpty !== undefined && !entry.morningIntention.trim()
+      ? { morningIntention: morningIntentionIfEmpty }
+      : {}),
+    ...fields,
+    metrics: { ...entry.metrics, ...patch.metrics },
+    principleChecks: { ...entry.principleChecks, ...patch.principleChecks },
+    updatedAt: new Date().toISOString(),
+  };
+};
 
 export const applyWeeklyReviewPatch = (
   review: WeeklyReview,

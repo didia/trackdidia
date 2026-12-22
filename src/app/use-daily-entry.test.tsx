@@ -69,6 +69,49 @@ const wrapRepository = (repository: MemoryRepository) => {
 };
 
 describe("useDailyEntry", () => {
+  it("still sends an undo after the refresh that follows a save failed", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const date = addDays(getTodayDate(), -2);
+    await repository.saveDailyEntry(createEmptyDailyEntry(date));
+    const { result } = renderHook(() => useDailyEntry(date), {
+      wrapper: wrapRepository(repository),
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    vi.spyOn(repository, "computeDailyTaskStats").mockRejectedValueOnce(new Error("busy"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await act(async () => {
+      await result.current.save((current) => updateNote(current, "tomorrowFocus", "Draft"));
+    });
+    await act(async () => {
+      await result.current.save((current) => updateNote(current, "tomorrowFocus", ""));
+    });
+
+    expect((await repository.getDailyEntry(date))?.tomorrowFocus).toBe("");
+    warn.mockRestore();
+  });
+
+  it("does not let an untouched carried-forward intention replace one written meanwhile", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const today = getTodayDate();
+    await repository.saveDailyEntry(
+      updateNote(createEmptyDailyEntry(addDays(today, -1)), "tomorrowFocus", "Carried"),
+    );
+    const { result } = renderHook(() => useDailyEntry(today), {
+      wrapper: wrapRepository(repository),
+    });
+    await waitFor(() => expect(result.current.entry?.morningIntention).toBe("Carried"));
+    await repository.patchDailyEntry(today, { morningIntention: "Written elsewhere" });
+
+    await act(async () => {
+      await result.current.save((current) => updateNote(current, "nightReflection", "Evening"));
+    });
+
+    expect((await repository.getDailyEntry(today))?.morningIntention).toBe("Written elsewhere");
+  });
+
   it("keeps a value written elsewhere in another field, and keeps yours in the same field", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();

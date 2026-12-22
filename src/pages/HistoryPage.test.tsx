@@ -120,4 +120,33 @@ describe("HistoryPage time allocation", () => {
       "/temps?date=2026-03-29&run=1",
     );
   });
+
+  it("keeps a note whose save failed when the day is opened again", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const seeded = createEmptyDailyEntry("2026-03-29");
+    seeded.nightReflection = "Reflexion initiale";
+    await repository.saveDailyEntry(seeded);
+    const patch = vi
+      .spyOn(repository, "patchDailyEntry")
+      .mockRejectedValueOnce(new Error("disk full"));
+    await renderWithApp(<HistoryPage />, { repository, route: "/historique?date=2026-03-29" });
+    const field = await screen.findByDisplayValue("Reflexion initiale");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await user.clear(field);
+    await user.type(field, "Non enregistree");
+    await user.tab();
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: /charger/i }));
+
+    expect(await screen.findByDisplayValue("Non enregistree")).toBeInTheDocument();
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry("2026-03-29"))?.nightReflection).toBe(
+        "Non enregistree",
+      );
+    });
+    warn.mockRestore();
+  });
 });

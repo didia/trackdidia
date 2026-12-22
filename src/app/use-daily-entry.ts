@@ -30,6 +30,8 @@ export const useDailyEntry = (date: string) => {
   const entryRef = useRef<DailyEntry | null>(null);
   const dateRef = useRef(date);
   dateRef.current = date;
+  // The intention carried forward from yesterday, per day, while it is only shown.
+  const prefillRef = useRef(new Map<string, string>());
 
   const publishEntry = (nextEntry: DailyEntry) => {
     entryRef.current = nextEntry;
@@ -39,29 +41,46 @@ export const useDailyEntry = (date: string) => {
   const persistEntry = useCallback(
     async (snapshot: DailyEntry, base?: DailyEntry) => {
       // Only the fields changed here are sent, so a value written by someone else survives.
-      if (base) await repository.patchDailyEntry(snapshot.date, diffDailyEntry(base, snapshot));
-      else await repository.saveDailyEntry(snapshot);
-      if (snapshot.date === getTodayDate()) {
-        await repository.generateDailyRelationshipTasks(snapshot.date);
-      }
-      const [stats, nextPomodoroStats] = await Promise.all([
-        repository.computeDailyTaskStats(snapshot.date),
-        repository.computeDailyPomodoroStats(snapshot.date),
-      ]);
-
-      if (dateRef.current !== snapshot.date) {
-        return;
+      if (base) {
+        const patch = diffDailyEntry(base, snapshot);
+        if (patch.morningIntention === prefillRef.current.get(snapshot.date)) {
+          patch.morningIntentionIfEmpty = patch.morningIntention;
+          delete patch.morningIntention;
+        }
+        await repository.patchDailyEntry(snapshot.date, patch);
+      } else {
+        await repository.saveDailyEntry(snapshot);
       }
 
-      setTaskStats(stats);
-      setPomodoroStats(nextPomodoroStats);
-      const latest = entryRef.current;
-      if (!latest || latest.date !== snapshot.date) {
-        return;
+      // The entry is stored from here on: a failed refresh must not report a failed save, or the
+      // saver would keep an outdated base and miss a later undo.
+      try {
+        if (snapshot.date === getTodayDate()) {
+          await repository.generateDailyRelationshipTasks(snapshot.date);
+        }
+        const [stats, nextPomodoroStats] = await Promise.all([
+          repository.computeDailyTaskStats(snapshot.date),
+          repository.computeDailyPomodoroStats(snapshot.date),
+        ]);
+
+        if (dateRef.current !== snapshot.date) {
+          return;
+        }
+
+        setTaskStats(stats);
+        setPomodoroStats(nextPomodoroStats);
+        const latest = entryRef.current;
+        if (!latest || latest.date !== snapshot.date) {
+          return;
+        }
+        // `latest` is the local, possibly unsaved edit (not a repository read), so it still needs
+        // the freshly derived suggestions applied once.
+        publishEntry(
+          applyDailyPomodoroStats(applyDailyTaskStats(latest, stats), nextPomodoroStats),
+        );
+      } catch (error) {
+        console.warn("[Trackdidia][app.dailyEntry] Actualisation après enregistrement", error);
       }
-      // `latest` is the local, possibly unsaved edit (not a repository read), so it still needs
-      // the freshly derived suggestions applied once.
-      publishEntry(applyDailyPomodoroStats(applyDailyTaskStats(latest, stats), nextPomodoroStats));
     },
     [repository],
   );
@@ -112,6 +131,13 @@ export const useDailyEntry = (date: string) => {
             ? prefillMorningIntentionFromYesterday(decorated, yesterday)
             : decorated;
           const keepLocal = saver.version(date) !== loadVersion || saver.isDirty(date);
+          if (!keepLocal) {
+            if (nextEntry.morningIntention !== decorated.morningIntention) {
+              prefillRef.current.set(date, nextEntry.morningIntention);
+            } else {
+              prefillRef.current.delete(date);
+            }
+          }
           if (!keepLocal) saver.hydrate(date, nextEntry, decorated);
           const local = keepLocal ? saver.get(date) : undefined;
           // An unsaved edit stays as typed but still takes the freshly read health suggestions.
@@ -160,9 +186,10 @@ export const useDailyEntry = (date: string) => {
       if (!current) return {};
       if (!saver.get(current.date)) saver.hydrate(current.date, current);
       return saver.run(current.date, async (snapshot) => {
+        // Read before the flush, so an edit typed during it is not taken for saved.
+        const beforeVersion = saver.version(snapshot.date);
         // A failed save is written first: the acceptance below only writes the note.
         await saver.flush(snapshot.date);
-        const beforeVersion = saver.version(snapshot.date);
         const applied = await applyCoachProposal(repository, proposal, {
           acceptedDate: snapshot.date,
           dailyEntry: snapshot,

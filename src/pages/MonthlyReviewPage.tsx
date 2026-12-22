@@ -227,8 +227,8 @@ export const MonthlyReviewPage = () => {
             const current = latestReviewRef.current ?? review ?? createEmptyMonthlyReview(monthKey);
             if (!reviewSaver.get(monthKey)) reviewSaver.hydrate(monthKey, current);
             return reviewSaver.run(monthKey, async (snapshot) => {
-              await reviewSaver.flush(monthKey);
               const beforeVersion = reviewSaver.version(monthKey);
+              await reviewSaver.flush(monthKey);
               const outcome = await work(snapshot);
               if (!outcome.monthlyReview) return outcome;
               const latest = reviewSaver.get(monthKey) ?? snapshot;

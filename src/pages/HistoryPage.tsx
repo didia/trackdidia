@@ -82,6 +82,10 @@ export const HistoryPage = () => {
   // Serialized per day, and sends only the fields changed on this screen.
   const saver = useLatestValueSaver<string, DailyEntry>(persistEntry);
 
+  // A failed write stays dirty in the saver: it is retried when its day is opened again.
+  const keepDraft = (error: unknown) =>
+    console.warn("[Trackdidia][app.history] Enregistrement en échec", error);
+
   const flushPendingEntry = async () => {
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
@@ -92,11 +96,12 @@ export const HistoryPage = () => {
       return;
     }
     pendingEntryRef.current = null;
-    await saver.set(pending.date, pending);
+    await saver.set(pending.date, pending).catch(keepDraft);
     await loadEntries();
   };
 
   const commitEntry = (next: DailyEntry) => {
+    saver.remember(next.date, next);
     setSelectedEntry(next);
     pendingEntryRef.current = next;
     if (saveTimerRef.current !== null) {
@@ -112,14 +117,22 @@ export const HistoryPage = () => {
 
     await flushPendingEntry();
     await saver.settled(date).catch(() => undefined);
+    if (saver.isDirty(date)) await saver.run(date, () => saver.flush(date)).catch(keepDraft);
     setSelectedDate(date);
+    const loadVersion = saver.version(date);
     const loaded = await readEntry(date);
-    saver.hydrate(date, loaded);
-    setSelectedEntry(loaded);
+    // An edit made during the read, or left behind by a failed save, stays on screen.
+    const keepLocal = saver.version(date) !== loadVersion || saver.isDirty(date);
+    if (!keepLocal) saver.hydrate(date, loaded);
+    const local = keepLocal ? saver.get(date) : undefined;
+    setSelectedEntry(local ? copyHealthSuggestions(local, loaded) : loaded);
   };
 
   const persistNoteDraft = (key: DailyNoteKey, value: string) => {
-    setSelectedEntry((current) => (current ? updateNote(current, key, value) : current));
+    if (!selectedEntry) return;
+    const next = updateNote(selectedEntry, key, value);
+    saver.remember(next.date, next);
+    setSelectedEntry(next);
   };
 
   const saveNoteOnBlur = async (key: DailyNoteKey, value: string) => {
@@ -136,7 +149,7 @@ export const HistoryPage = () => {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    await saver.set(next.date, next);
+    await saver.set(next.date, next).catch(keepDraft);
     await loadEntries();
   };
 
