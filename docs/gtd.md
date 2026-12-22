@@ -311,6 +311,7 @@ Task writes can emit:
 | `task_scheduled_for_day` | Created/moved into Scheduled for the event's local date. A pull-back of a scheduled-target recurring instance to an earlier due date keys it the same way (`task_scheduled_for_day:pullback:<taskId>:<dueDate>`) |
 | `task_completed` | Status transitions into completed |
 | `weekly_carryover` | Active actionable work exists before a Sunday boundary |
+| `event_voided` | An undo: `metadata.voids` names the event that no longer counts, with dedupe key `void:<eventId>` |
 
 Events hold a local business date and an ISO event timestamp. The event ledger is
 used instead of reconstructing all history from the current task row.
@@ -327,6 +328,19 @@ weekly_carryover:<weekStartDate>:<taskId>
 ```
 
 as a unique dedupe key, making repeated calculations for that week idempotent.
+
+### Voided events
+
+The ledger stays grow-only, so undo never deletes an event: it adds an `event_voided`
+marker. `effectiveTaskEvents` (`src/lib/gtd/engine.ts`) removes voided events and the
+markers, whatever order they arrive in through sync. `listTaskEvents` returns the
+effective ledger (`includeVoided` gives the raw one), and daily counts, Next Action age,
+Today and project activity read it. Carryover reads the raw ledger so a voided carryover
+keeps its key and is not written again.
+
+A keyed event (carryover, a pulled-back recurrence) may exist on two devices under different ids,
+so its marker also carries the key without the task id and voids every copy. A voided event keeps
+its key: doing the same thing again writes it under the next one (`#2`), and it counts.
 
 ## Daily reconciliation
 

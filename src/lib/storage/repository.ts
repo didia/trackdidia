@@ -298,6 +298,10 @@ export interface AppRepository {
   listProjects(filters?: ProjectFilters): Promise<Project[]>;
   saveProject(project: Project): Promise<Project>;
   listTasks(filters?: TaskFilters): Promise<Task[]>;
+  /**
+   * The effective ledger (voided events and their markers removed) unless `includeVoided`.
+   * Parity: chronological by `eventAt`.
+   */
   listTaskEvents(filters?: TaskEventFilters): Promise<TaskEvent[]>;
   createTask(input: CreateTaskInput): Promise<Task>;
   saveTask(task: Task): Promise<Task>;
