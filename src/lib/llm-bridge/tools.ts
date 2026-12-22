@@ -374,8 +374,7 @@ const listTasks = async (repository: AppRepository, args: Args, access: BridgeAc
       (task) => contextId === null || effectiveTaskContextIds(task, projects).includes(contextId),
     )
     .sort(
-      (a, b) =>
-        direction * (a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
+      (a, b) => direction * (a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
     );
   const page = active.slice(offsetValue, offsetValue + limit);
   const today = getTodayDate();

@@ -31,10 +31,7 @@ export const activityIdentity = (segment: PomodoroSegment): string =>
     : `manual:${(segment.title ?? "").trim().toLowerCase()}`;
 
 /** Positive-duration segments in start order: paused-retarget placeholders are dropped. */
-export const workedSegments = (
-  session: PomodoroSessionDetails,
-  now: string,
-): PomodoroSegment[] =>
+export const workedSegments = (session: PomodoroSessionDetails, now: string): PomodoroSegment[] =>
   session.segments
     .filter((segment) => segmentDurationMs(segment, now) > 0)
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
@@ -53,7 +50,8 @@ export const computeFocusQualityFindings = (
 ): FocusQualityFinding[] => {
   const focus = sessions.filter(
     (session) =>
-      session.kind === "focus" && (session.status === "completed" || session.status === "cancelled"),
+      session.kind === "focus" &&
+      (session.status === "completed" || session.status === "cancelled"),
   );
   const completed = focus.filter((session) => session.status === "completed");
   const cancelled = focus.length - completed.length;
@@ -82,8 +80,7 @@ export const computeFocusQualityFindings = (
   return [
     {
       kind: "focus_fragmentation",
-      severity:
-        fragmentationMeaningful && meanSwitches >= FOCUS_SWITCHES_WATCH ? "watch" : "info",
+      severity: fragmentationMeaningful && meanSwitches >= FOCUS_SWITCHES_WATCH ? "watch" : "info",
       value: meanSwitches,
       threshold: FOCUS_SWITCHES_WATCH,
       sampleSize: completed.length,

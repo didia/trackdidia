@@ -247,9 +247,7 @@ export const buildGtdHealthReport = (input: GtdHealthInput): GtdHealthReport => 
         deadline: task.deadline,
         ageDays: daysBetweenLocalDates(toLocalDateString(task.updatedAt), today),
       })).sort((a, b) =>
-        a.type === "task" && b.type === "task"
-          ? Number(a.hasDeadline) - Number(b.hasDeadline)
-          : 0,
+        a.type === "task" && b.type === "task" ? Number(a.hasDeadline) - Number(b.hasDeadline) : 0,
       ),
     ),
   );
@@ -353,9 +351,7 @@ export const buildGtdHealthReport = (input: GtdHealthInput): GtdHealthReport => 
     );
   }
 
-  findings.sort(
-    (a, b) => severityRank[a.severity] - severityRank[b.severity] || b.value - a.value,
-  );
+  findings.sort((a, b) => severityRank[a.severity] - severityRank[b.severity] || b.value - a.value);
 
   return {
     generatedAt: now,

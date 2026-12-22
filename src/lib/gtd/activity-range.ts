@@ -28,9 +28,8 @@ export const buildTaskActivityRange = (
     totals: {
       added: days.reduce((sum, day) => sum + day.tasksAdded, 0),
       completed: days.reduce((sum, day) => sum + day.tasksCompleted, 0),
-      captured: events.filter(
-        (event) => event.type === "task_created" && inRange(event.eventDate),
-      ).length,
+      captured: events.filter((event) => event.type === "task_created" && inRange(event.eventDate))
+        .length,
       cancelled: tasks.filter(
         (task) => task.status === "cancelled" && inRange(toLocalDateString(task.updatedAt)),
       ).length,

@@ -34,6 +34,7 @@ const navigation = [
   { to: "/recurrences", labelKey: "recurrences", group: "tasks" },
   { to: "/references", labelKey: "references", group: "tasks" },
   { to: "/terminees", labelKey: "completed", group: "tasks" },
+  { to: "/gtd-health", labelKey: "gtdHealth", group: "tasks" },
   { to: "/semaine", labelKey: "week", group: "reviews" },
   { to: "/mi-semaine", labelKey: "midWeek", group: "reviews" },
   { to: "/mois", labelKey: "month", group: "reviews" },
@@ -70,6 +71,7 @@ const workRoutes: readonly string[] = [
   "/scheduled",
   "/waiting-for",
   "/someday-maybe",
+  "/gtd-health",
   "/sync",
   "/parametres",
 ];

@@ -3242,3 +3242,22 @@ button.tag-chip:active:not(:disabled) {
   vertical-align: top;
   padding: 6px 10px 6px 0;
 }
+
+.health-watch {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.health-items {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.health-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
