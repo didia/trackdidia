@@ -13,6 +13,7 @@
       "!src-tauri/target",
       "!src-tauri/gen",
       "!specs/assets",
+      "!src/styles-dark.css",
       "!package-lock.json"
     ]
   },

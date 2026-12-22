@@ -308,3 +308,10 @@ documentation.
    JSON and therefore in every database backup.
 3. **Backup restore is manual.** The app can create snapshots but cannot validate or
    restore one through the UI.
+
+## Dark theme
+
+The app follows the system appearance. `src/styles-dark.css` is generated from the light
+stylesheets by `node scripts/build-dark-theme.mjs`; never edit it. Run the script after any
+colour change: `src/dark-theme.test.ts` fails when the file is stale. The handful of rules a
+colour transform cannot get right live in `FIXES` inside the script.
