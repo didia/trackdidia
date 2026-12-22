@@ -6,6 +6,28 @@ scheduled loop, an email triage. It reaches the app through the local
 [specs/todo/assistant-driven.md](../specs/todo/assistant-driven.md); this page describes only what
 is shipped.
 
+## What a client may read
+
+Sections are ticked per client (`src/domain/assistant/rights.ts`). An unticked one is absent from
+answers. Defaults:
+
+| Section | `loop` | `interactive` | `capture` | `legacy` |
+|---|---|---|---|---|
+| Project and context names | on | on | on | on |
+| Tasks, project notes, Pomodoro | on | on | never | on |
+| Daily metrics | on | on | never | never |
+| Reviews and weekly objectives, annual goals | on | on | never | never |
+| Principles, today's and yesterday's notes, coach memories | on | off | never | never |
+| Finance summary, finance transactions | on | off | never | never |
+| Older journal | off | off | never | never |
+
+Only the first two sections have tools today ([bridge tools](llm-bridge.md#tools)); only those two
+exist on the `work` profile. Turning on a private section for an `interactive` client shows a
+warning, since that client may also have web or mail tools.
+
+Writing tools come in groups (`capture`, `organize`, `tasks`, `day`, `finance`), set by the preset.
+How clients are created and revoked: [LLM bridge](llm-bridge.md#clients).
+
 ## Autonomy rules
 
 `decideAutonomy` (`src/domain/assistant/policy.ts`) is a pure function: it reads the client's preset,

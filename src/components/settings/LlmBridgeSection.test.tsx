@@ -15,11 +15,10 @@ describe("LlmBridgeSection", () => {
     ).toBe(true);
   });
 
-  it("enabling generates a token, persists the port, and nothing is shown while disabled", async () => {
+  it("enables and persists the port, without creating a token on its own", async () => {
     const { repository } = await renderWithApp(<LlmBridgeSection />, {
       contextOverrides: { browserPreview: false },
     });
-    expect(screen.queryByText("Jeton")).toBeNull();
 
     fireEvent.click(screen.getByLabelText("Activer la connexion LLM"));
     fireEvent.change(screen.getByLabelText("Port local"), { target: { value: "50123" } });
@@ -29,8 +28,9 @@ describe("LlmBridgeSection", () => {
       const saved = await repository.getSettings();
       expect(saved.llmBridgeEnabled).toBe(true);
       expect(saved.llmBridgePort).toBe(50_123);
-      expect(saved.llmBridgeToken).toMatch(/^[0-9a-f]{64}$/);
+      expect(saved.llmBridgeToken).toBe("");
     });
+    expect(await repository.listAssistantClients()).toEqual([]);
   });
 
   it("rejects an out-of-range port without saving", async () => {
@@ -48,15 +48,11 @@ describe("LlmBridgeSection", () => {
     expect((await repository.getSettings()).llmBridgeEnabled).toBe(false);
   });
 
-  it("shows the endpoint, masked token and status once configured", async () => {
+  it("shows the endpoint and status once enabled", async () => {
     await renderWithApp(<LlmBridgeSection />, {
       contextOverrides: {
         browserPreview: false,
-        settings: {
-          ...defaultAppSettings(),
-          llmBridgeEnabled: true,
-          llmBridgeToken: "secret-token-value",
-        },
+        settings: { ...defaultAppSettings(), llmBridgeEnabled: true },
         llmBridgeStatus: { state: "running", port: 47_821 },
       },
     });
@@ -65,10 +61,79 @@ describe("LlmBridgeSection", () => {
     expect((screen.getByLabelText("Adresse") as HTMLInputElement).value).toBe(
       "http://127.0.0.1:47821/mcp",
     );
-    const token = screen.getByLabelText("Jeton") as HTMLInputElement;
-    expect(token.type).toBe("password");
-    fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
-    expect(token.type).toBe("text");
+  });
+
+  it("creates a client and shows its token once", async () => {
+    const { repository } = await renderWithApp(<LlmBridgeSection />, {
+      contextOverrides: { browserPreview: false },
+    });
+
+    fireEvent.change(screen.getByLabelText("Nom du client"), { target: { value: "Mails" } });
+    fireEvent.change(screen.getByLabelText("Type de client"), { target: { value: "capture" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter le client" }));
+
+    const token = (await screen.findByLabelText("Jeton")) as HTMLInputElement;
+    expect(token.value).toMatch(/^[0-9a-f]{64}$/);
+    const [client] = await repository.listAssistantClients();
+    expect(client).toMatchObject({ name: "Mails", preset: "capture" });
+    expect(client.tokenHash).not.toBe(token.value);
+
+    fireEvent.click(screen.getByRole("button", { name: "C'est copié" }));
+    expect(screen.queryByLabelText("Jeton")).toBeNull();
+    // An email client has no section to tick.
+    expect(screen.queryByText("Ce que ce client peut lire")).toBeNull();
+  });
+
+  it("ticks a section, warns about a private one, and revokes after a confirmation", async () => {
+    const { repository } = await renderWithApp(<LlmBridgeSection />, {
+      contextOverrides: { browserPreview: false },
+    });
+    fireEvent.change(screen.getByLabelText("Nom du client"), { target: { value: "Claude" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter le client" }));
+    await screen.findByText("Ce que ce client peut lire");
+
+    fireEvent.click(screen.getByLabelText("Principes"));
+
+    expect(await screen.findByText(/peut sortir avec eux/)).toBeTruthy();
+    expect((await repository.listAssistantClients())[0].readSections).toContain("principles");
+
+    fireEvent.click(screen.getByRole("button", { name: "Révoquer" }));
+    expect((await repository.listAssistantClients())[0].revokedAt).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer la révocation" }));
+
+    await waitFor(async () => {
+      expect((await repository.listAssistantClients())[0].revokedAt).not.toBeNull();
+    });
+    expect(screen.queryByRole("button", { name: "Nouveau jeton" })).toBeNull();
+  });
+
+  it("keeps both of two quick unticks", async () => {
+    const { repository } = await renderWithApp(<LlmBridgeSection />, {
+      contextOverrides: { browserPreview: false },
+    });
+    fireEvent.change(screen.getByLabelText("Nom du client"), { target: { value: "Claude" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter le client" }));
+    await screen.findByText("Ce que ce client peut lire");
+
+    fireEvent.click(screen.getByLabelText("Métriques du jour"));
+    fireEvent.click(screen.getByLabelText("Objectifs annuels"));
+
+    await waitFor(async () => {
+      const [client] = await repository.listAssistantClients();
+      expect(client.readSections).toEqual(["names", "tasks", "reviews"]);
+    });
+  });
+
+  it("suspends the assistant", async () => {
+    const { repository } = await renderWithApp(<LlmBridgeSection />, {
+      contextOverrides: { browserPreview: false },
+    });
+
+    fireEvent.click(screen.getByLabelText(/Suspendre l'assistant/));
+
+    await waitFor(async () => {
+      expect((await repository.getSettings()).assistantPaused).toBe(true);
+    });
   });
 
   it("offers a retry when the endpoint failed to start, and saving also retries", async () => {
@@ -76,7 +141,7 @@ describe("LlmBridgeSection", () => {
     await renderWithApp(<LlmBridgeSection />, {
       contextOverrides: {
         browserPreview: false,
-        settings: { ...defaultAppSettings(), llmBridgeEnabled: true, llmBridgeToken: "tok" },
+        settings: { ...defaultAppSettings(), llmBridgeEnabled: true },
         llmBridgeStatus: { state: "error", message: "port pris" },
         retryLlmBridge: retry,
       },

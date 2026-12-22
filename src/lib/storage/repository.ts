@@ -4,6 +4,7 @@ import type {
   AssistantAction,
   AssistantActionFilters,
   AssistantClient,
+  AssistantClientPatch,
   AssistantDecisionInput,
   AssistantOutcome,
   AssistantRun,
@@ -199,6 +200,14 @@ export interface AppRepository {
   // The assistant journal (device-local). Every write an assistant makes goes through these.
   listAssistantClients(): Promise<AssistantClient[]>;
   saveAssistantClient(client: AssistantClient): Promise<void>;
+  /**
+   * Changes only the named fields, against what is stored now; null when the client is unknown. Give
+   * a function when the new value depends on the stored one.
+   */
+  updateAssistantClient(
+    id: string,
+    change: AssistantClientPatch | ((current: AssistantClient) => AssistantClientPatch),
+  ): Promise<AssistantClient | null>;
   startAssistantRun(input: {
     clientId: string;
     kind: AssistantRunKind;

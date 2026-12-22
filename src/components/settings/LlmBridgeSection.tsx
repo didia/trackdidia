@@ -2,12 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
 import { isValidLlmBridgePort } from "../../domain/settings";
-import {
-  buildClaudeCodeCommand,
-  buildLlmBridgeEndpoint,
-  generateLlmBridgeToken,
-} from "../../lib/llm-bridge/connection";
+import { buildLlmBridgeEndpoint } from "../../lib/llm-bridge/connection";
 import { SectionCard } from "../SectionCard";
+import { AssistantClientsPanel } from "./AssistantClientsPanel";
 import { useSectionSave } from "./useSectionSave";
 
 export const LlmBridgeSection = () => {
@@ -16,8 +13,6 @@ export const LlmBridgeSection = () => {
     useAppContext();
   const [enabledDraft, setEnabledDraft] = useState(settings.llmBridgeEnabled);
   const [portDraft, setPortDraft] = useState(String(settings.llmBridgePort));
-  const [tokenVisible, setTokenVisible] = useState(false);
-  const [copyMessage, setCopyMessage] = useState("");
 
   const save = useSectionSave(async () => {
     const port = Number(portDraft.trim());
@@ -28,27 +23,12 @@ export const LlmBridgeSection = () => {
       ...current,
       llmBridgeEnabled: enabledDraft,
       llmBridgePort: port,
-      llmBridgeToken:
-        enabledDraft && !current.llmBridgeToken ? generateLlmBridgeToken() : current.llmBridgeToken,
     }));
     // Saving unchanged settings must still re-attempt a failed start (e.g. the port was freed).
     if (llmBridgeStatus.state === "error") {
       retryLlmBridge();
     }
   });
-
-  const regenerate = useSectionSave(async () => {
-    await updateSettings((current) => ({ ...current, llmBridgeToken: generateLlmBridgeToken() }));
-  });
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyMessage(t("llmBridge.copied"));
-    } catch {
-      setCopyMessage("");
-    }
-  };
 
   const statusLabel = (() => {
     switch (llmBridgeStatus.state) {
@@ -62,7 +42,6 @@ export const LlmBridgeSection = () => {
         return t("llmBridge.status.off");
     }
   })();
-  const configured = settings.llmBridgeEnabled && settings.llmBridgeToken !== "";
 
   return (
     <SectionCard title={t("llmBridge.title")} subtitle={t("llmBridge.subtitle")}>
@@ -102,58 +81,11 @@ export const LlmBridgeSection = () => {
           </div>
         ) : null}
 
-        {configured && !browserPreview ? (
-          <>
-            <label>
-              <span>{t("llmBridge.endpoint")}</span>
-              <input type="text" readOnly value={buildLlmBridgeEndpoint(settings.llmBridgePort)} />
-            </label>
-            <label>
-              <span>{t("llmBridge.token")}</span>
-              <input
-                type={tokenVisible ? "text" : "password"}
-                readOnly
-                autoComplete="off"
-                value={settings.llmBridgeToken}
-              />
-            </label>
-            <div className="form-actions">
-              <button
-                className="button"
-                type="button"
-                onClick={() => setTokenVisible((visible) => !visible)}
-              >
-                {tokenVisible ? t("llmBridge.hide") : t("llmBridge.show")}
-              </button>
-              <button
-                className="button"
-                type="button"
-                onClick={() => void copy(settings.llmBridgeToken)}
-              >
-                {t("llmBridge.copyToken")}
-              </button>
-              <button
-                className="button"
-                type="button"
-                onClick={() =>
-                  void copy(buildClaudeCodeCommand(settings.llmBridgePort, settings.llmBridgeToken))
-                }
-              >
-                {t("llmBridge.copyCommand")}
-              </button>
-              <button
-                className="button"
-                type="button"
-                disabled={regenerate.saving}
-                onClick={() => void regenerate.run(t("llmBridge.saved"), t("llmBridge.saveError"))}
-              >
-                {t("llmBridge.regenerate")}
-              </button>
-            </div>
-            <p className="muted" role="note">
-              {copyMessage} {t("llmBridge.regenerateHint")}
-            </p>
-          </>
+        {settings.llmBridgeEnabled && !browserPreview ? (
+          <label>
+            <span>{t("llmBridge.endpoint")}</span>
+            <input type="text" readOnly value={buildLlmBridgeEndpoint(settings.llmBridgePort)} />
+          </label>
         ) : null}
 
         <p className="muted">{t("llmBridge.tokenLocalNotice")}</p>
@@ -170,6 +102,8 @@ export const LlmBridgeSection = () => {
           {save.saving ? t("llmBridge.saving") : t("llmBridge.save")}
         </button>
       </div>
+
+      {browserPreview ? null : <AssistantClientsPanel />}
     </SectionCard>
   );
 };

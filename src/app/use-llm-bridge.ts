@@ -6,6 +6,7 @@ import { handleBridgeRequest } from "../lib/llm-bridge/handler";
 import { BridgeRpcError } from "../lib/llm-bridge/tools";
 import { createSerialQueue } from "../lib/serial-queue";
 import type { AppRepository } from "../lib/storage/repository";
+import { subscribeAssistantClientsChange } from "./assistant-clients-change";
 import { notifyGtdExternalChange } from "./gtd-external-change";
 
 export type LlmBridgeStatus =
@@ -19,6 +20,8 @@ const INTERNAL_ERROR = -32603;
 
 interface BridgeRequestEvent {
   id: string;
+  /** Which client's token the listener matched. */
+  clientId: string;
   method: string;
   params: unknown;
 }
@@ -44,17 +47,18 @@ export const useLlmBridge = (
     allowStart: boolean;
     enabled: boolean;
     port: number;
-    token: string;
   },
 ): { status: LlmBridgeStatus; retry: () => void } => {
-  const { browserPreview, allowStart, enabled, port, token } = options;
+  const { browserPreview, allowStart, enabled, port } = options;
   const [status, setStatus] = useState<LlmBridgeStatus>({ state: "off" });
   // Bumping this reruns the effect with unchanged settings, e.g. after a port was freed.
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((current) => current + 1), []);
+  // A created, rotated or revoked client restarts the listener, which also cuts open connections.
+  useEffect(() => subscribeAssistantClientsChange(retry), [retry]);
 
   useEffect(() => {
-    if (!repository || browserPreview || !allowStart || !enabled || !token) {
+    if (!repository || browserPreview || !allowStart || !enabled) {
       setStatus({ state: "off" });
       return;
     }
@@ -88,6 +92,12 @@ export const useLlmBridge = (
 
     void (async () => {
       try {
+        // Wait for a previous listener to be stopped: a request it accepted, perhaps with a token
+        // since replaced, must not reach the new handler.
+        await configureQueue.run(() => Promise.resolve());
+        if (cancelled) {
+          return;
+        }
         const stop = await listen<BridgeRequestEvent>(LLM_BRIDGE_REQUEST_EVENT, (event) => {
           void onRequest(event.payload);
         });
@@ -96,9 +106,13 @@ export const useLlmBridge = (
           return;
         }
         unlisten = stop;
-        await configureQueue.run(() =>
-          invoke("llm_bridge_configure", { enabled: true, port, token }),
-        );
+        await configureQueue.run(async () => {
+          // Read inside the queue: a later start must not be overtaken by an older list.
+          const clients = (await repository.listAssistantClients())
+            .filter((client) => !client.revokedAt)
+            .map((client) => ({ clientId: client.id, tokenHash: client.tokenHash }));
+          await invoke("llm_bridge_configure", { enabled: true, port, clients });
+        });
         if (!cancelled) {
           setStatus({ state: "running", port });
         }
@@ -116,10 +130,10 @@ export const useLlmBridge = (
       cancelled = true;
       unlisten?.();
       void configureQueue
-        .run(() => invoke("llm_bridge_configure", { enabled: false, port, token: "" }))
+        .run(() => invoke("llm_bridge_configure", { enabled: false, port, clients: [] }))
         .catch(() => undefined);
     };
-  }, [repository, browserPreview, allowStart, enabled, port, token, attempt]);
+  }, [repository, browserPreview, allowStart, enabled, port, attempt]);
 
   return { status, retry };
 };
