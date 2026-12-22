@@ -504,12 +504,14 @@ export const GtdTaskCard = ({
               />
             </label>
 
-            <EstimateField
-              task={draft}
-              onChange={(estimateMinutes) =>
-                setDraft((current) => ({ ...current, estimateMinutes }))
-              }
-            />
+            {draft.isRecurringInstance ? null : (
+              <EstimateField
+                task={draft}
+                onChange={(estimateMinutes) =>
+                  setDraft((current) => ({ ...current, estimateMinutes }))
+                }
+              />
+            )}
 
             {draft.bucket === "waiting_for" ? (
               <>

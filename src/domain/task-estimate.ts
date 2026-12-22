@@ -28,7 +28,8 @@ const focusSecondsByTask = (sessions: readonly PomodoroSessionDetails[]): Map<st
 
 /**
  * The median focus time of the finished tasks of a project, rounded to 5 minutes. Null with fewer
- * than five such tasks: one long afternoon says little about the next task.
+ * than five such tasks: one long afternoon says little about the next task. Recurring tasks are
+ * left out: every occurrence shares one id, so a year of them would read as one very long task.
  */
 export const suggestEstimateMinutes = (
   task: Pick<Task, "id" | "projectId">,
@@ -40,7 +41,10 @@ export const suggestEstimateMinutes = (
   const durations = tasks
     .filter(
       (other) =>
-        other.id !== task.id && other.projectId === task.projectId && other.status === "completed",
+        other.id !== task.id &&
+        other.projectId === task.projectId &&
+        other.status === "completed" &&
+        !other.isRecurringInstance,
     )
     .map((other) => totals.get(other.id) ?? 0)
     .filter((seconds) => seconds >= 60)

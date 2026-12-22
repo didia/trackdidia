@@ -148,6 +148,9 @@ export const WeeklyReviewPage = () => {
   const nextWeekDimancheRef = useRef<PersistedTextareaHandle | null>(null);
   const weekRequest = useLatestRequest();
 
+  /* The period a routine prepared: the coach then waits to be asked. */
+  const [silentPeriod, setSilentPeriod] = useState<string | null>(null);
+
   const runSynthesisRequest = useCallback(
     async (
       options: WeeklySynthesisRunOptions,
@@ -172,7 +175,12 @@ export const WeeklyReviewPage = () => {
           return;
         }
         // The routine prepared this week: the coach waits to be asked.
-        if ((await routineRan(repository, "weekly", options.weekStartDate)) || !signal.isLatest()) {
+        const silent = await routineRan(repository, "weekly", options.weekStartDate);
+        if (!signal.isLatest()) {
+          return;
+        }
+        if (silent) {
+          setSilentPeriod(options.weekStartDate);
           return;
         }
       }
@@ -1115,6 +1123,7 @@ export const WeeklyReviewPage = () => {
         <WeeklySynthesisPanel
           result={synthesisResult}
           loading={synthesisLoading}
+          waiting={silentPeriod !== null && silentPeriod === summary?.weekStartDate}
           settings={settings}
           onRequestCoach={() => {
             if (!summary) {

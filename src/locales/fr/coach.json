@@ -166,6 +166,7 @@
   "accept": "Accepter",
   "dismiss": "Ignorer",
   "request": "Demander au coach",
+  "waiting": "Ta routine a préparé ce moment. Le coach n'écrit que si tu le lui demandes.",
   "regenerate": "Régénérer",
   "promptRevisionNote": "Candidat de révision de prompt",
   "analytics": {
