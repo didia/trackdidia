@@ -33,7 +33,7 @@ import { RitualSectionList } from "../components/RitualSectionList";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import { TrendsCard } from "../components/TrendsCard";
-import { formatDateLong, getTodayDate } from "../lib/date";
+import { formatDateLong, getTodayDate, formatDateShort } from "../lib/date";
 import { formatDuration, formatPercent } from "../lib/format";
 import { formatTimestamp } from "../lib/format";
 import { resolveMonthlySnapshotInputs } from "../lib/ai/context/monthly-snapshot";
@@ -418,7 +418,7 @@ export const MonthlyReviewPage = () => {
           {summary.weeks.map((week) => (
             <article key={week.weekStartDate} className="schedule-day-group">
               <div className="schedule-day-group__header">
-                <h3>{week.weekStartDate}</h3>
+                <h3>{formatDateShort(week.weekStartDate)}</h3>
                 <span>
                   {week.reviewStatus === "missing"
                     ? t("monthly.weeks.status.missing")
@@ -428,7 +428,9 @@ export const MonthlyReviewPage = () => {
                 </span>
               </div>
               <div className="weekly-day-card__metrics">
-                <span>{t("monthly.weeks.metrics.end", { date: week.weekEndDate })}</span>
+                <span>
+                  {t("monthly.weeks.metrics.end", { date: formatDateShort(week.weekEndDate) })}
+                </span>
                 <span>
                   {t("monthly.weeks.metrics.score", { n: formatPercent(week.weeklyScore) })}
                 </span>

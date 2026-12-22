@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Remaining raw `YYYY-MM-DD` dates on screen use the shared date formats | `docs/conventions.md` | `src/lib/date.ts` |
 | 2026-12-22 | One French vocabulary across the interface (Inbox and Pomodoro kept) | `docs/conventions.md` | `src/locales/fr/` |
 | 2026-12-22 | Dark theme that follows the system, generated from the light styles | `docs/conventions.md` | `build-dark-theme.mjs`, `styles-dark.css` |
 | 2026-12-22 | Page titles are page names; view filters can use `useSessionState` | `docs/conventions.md` | `use-session-state.ts`, locales |

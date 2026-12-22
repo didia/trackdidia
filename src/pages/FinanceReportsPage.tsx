@@ -19,7 +19,7 @@ import {
   getMonthStartDate,
   getPreviousMonthKey,
 } from "../domain/monthly-review";
-import { addDays, atLocalNoon, getTodayDate } from "../lib/date";
+import { addDays, atLocalNoon, getTodayDate, formatDateMedium } from "../lib/date";
 import { formatMoney } from "../lib/finance/money";
 
 const MERCHANT_SPEND_LIMIT = 10;
@@ -259,7 +259,7 @@ export const FinanceReportsPage = () => {
             <ul className="stack">
               {drilldown.map((line) => (
                 <li key={line.lineId}>
-                  {line.postedDate} — {line.merchantDisplay ?? line.merchantKey} —{" "}
+                  {formatDateMedium(line.postedDate)} — {line.merchantDisplay ?? line.merchantKey} —{" "}
                   {formatMoney({ amountMinor: -line.amountMinor, currency: baseCurrency })}
                 </li>
               ))}
