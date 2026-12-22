@@ -105,6 +105,9 @@ surfaces (Inbox, Next Actions, Scheduled, Waiting For, Someday/Maybe, References
 resolve one, so Planned is effectively project-card-only for now. The skip and
 `scheduledFor` rules live in `planBulkBucketMove` (`src/lib/gtd/bulk-move.ts`).
 
+**Someday / Maybe** offers "Faire le tri": one idea at a time, keep, activate (to Next Actions) or
+drop. **References** show the first lines of each note on the row.
+
 Saving a task into another list shows "Déplacée vers …" with "Annuler". The move is already
 written, so Undo saves the task back as it was.
 

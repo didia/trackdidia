@@ -999,6 +999,10 @@ select {
   color: var(--accent-deep);
 }
 
+.task-card__excerpt {
+  color: var(--muted);
+}
+
 .finance-page {
   --fin-positive: hsla(153, 40.4%, 72.2%, 1);
   --fin-positive-soft: rgba(45, 106, 79, 0.12);

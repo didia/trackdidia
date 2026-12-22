@@ -10,6 +10,7 @@ import { PageHeader } from "../PageHeader";
 import { QuickAddForm } from "../QuickAddForm";
 import { ContextFilterChips } from "../ContextFilterChips";
 import { SectionCard } from "../SectionCard";
+import { SomedayPass } from "./SomedayPass";
 import { ClarifyInbox } from "./ClarifyInbox";
 import { GtdTaskList } from "./GtdTaskList";
 import { PageLoading } from "../PageLoading";
@@ -120,6 +121,7 @@ export const BucketTaskListPage = ({
   const [selectedContextId, setSelectedContextId] = useState("all");
   const [title, setTitle] = useState("");
   const [clarifying, setClarifying] = useState(false);
+  const [sorting, setSorting] = useState(false);
   const [visibleCount, setVisibleCount] = useState(pageSize ?? 0);
 
   const bucketTasks = useMemo(() => {
@@ -161,6 +163,23 @@ export const BucketTaskListPage = ({
             onClick={() => setClarifying(true)}
           >
             {t("clarify.start")}
+          </button>
+        </div>
+      ) : null}
+
+      {bucket === "someday_maybe" && sorting ? (
+        <SectionCard title={t("someday.pass.start")}>
+          <SomedayPass
+            tasks={bucketTasks}
+            onActivate={(taskId) => moveTasksToBucket([taskId], "next_action")}
+            onDrop={(taskId) => cancelTasks([taskId])}
+            onClose={() => setSorting(false)}
+          />
+        </SectionCard>
+      ) : bucket === "someday_maybe" && bucketTasks.length > 0 ? (
+        <div className="form-actions">
+          <button className="button" type="button" onClick={() => setSorting(true)}>
+            {t("someday.pass.start")}
           </button>
         </div>
       ) : null}
@@ -226,6 +245,7 @@ export const BucketTaskListPage = ({
             workspace={workspace}
             selection={selection}
             showBucket={false}
+            showNotes={bucket === "reference"}
           />
         )}
 

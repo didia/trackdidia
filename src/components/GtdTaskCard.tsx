@@ -35,6 +35,7 @@ interface GtdTaskCardProps {
   hideProjectTitle?: boolean;
   /** Names the bucket in the row. A page that lists a single bucket already says it in its title. */
   showBucket?: boolean;
+  showNotes?: boolean;
   onToggleSelected?: (taskId: string) => void;
   onSave: (task: Task) => Promise<void>;
   onSaveContext: (context: TaskContext) => Promise<TaskContext>;
@@ -65,6 +66,7 @@ export const GtdTaskCard = ({
   selected = false,
   hideProjectTitle = false,
   showBucket = true,
+  showNotes = false,
   onToggleSelected,
   onSave,
   onSaveContext,
@@ -249,6 +251,9 @@ export const GtdTaskCard = ({
               <span className="task-card__recurrence-pill">{t("task.recurring")}</span>
             ) : null}
           </span>
+          {showNotes && task.notes && !expanded ? (
+            <span className="task-card__excerpt">{task.notes}</span>
+          ) : null}
         </button>
 
         <div className="task-card__quick-actions">
