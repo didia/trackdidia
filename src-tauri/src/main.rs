@@ -5,6 +5,7 @@ mod backup;
 mod db;
 mod desktop_shell;
 mod device_id;
+mod evening_loop;
 mod git_log;
 mod llm_bridge;
 mod oauth_loopback;
@@ -95,6 +96,11 @@ fn main() {
             desktop_shell::desktop_set_exit_handshake,
             desktop_shell::desktop_exit,
             desktop_shell::desktop_set_presence,
+            evening_loop::evening_loop_status,
+            evening_loop::evening_loop_check,
+            evening_loop::evening_loop_install,
+            evening_loop::evening_loop_uninstall,
+            evening_loop::evening_loop_run_now,
             desktop_shell::desktop_report_startup,
             desktop_shell::desktop_tray_exists,
             pomodoro_alarm::pomodoro_alarm_set,

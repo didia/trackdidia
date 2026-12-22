@@ -14,6 +14,7 @@ import { RichTextarea } from "../components/RichTextarea";
 import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
 import { DesktopShellSection } from "../components/settings/DesktopShellSection";
+import { EveningLoopSection } from "../components/settings/EveningLoopSection";
 import { PresenceSection } from "../components/settings/PresenceSection";
 import { HealthSourcesSection } from "../components/settings/HealthSourcesSection";
 import { LlmBridgeSection } from "../components/settings/LlmBridgeSection";
@@ -876,6 +877,7 @@ export const SettingsPage = () => {
       {deviceProfile === "personal" && <DesktopShellSection />}
 
       {deviceProfile === "personal" && <PresenceSection />}
+      {deviceProfile === "personal" && <EveningLoopSection />}
 
       {deviceProfile === "personal" && (
         <SectionCard title={t("finance.title")} subtitle={t("finance.subtitle")}>

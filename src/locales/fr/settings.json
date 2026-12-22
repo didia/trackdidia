@@ -617,5 +617,40 @@
       "pauseFailed": "La suspension de l'assistant n'a pas été enregistrée. Réessaie depuis Réglages."
     },
     "loops": "Préparer mes soirées (page du soir préparée, routines de l'assistant)"
+  },
+  "loop": {
+    "title": "Routine du soir",
+    "subtitle": "À l'heure choisie, Claude Code prépare ta soirée avec les seuls outils de TrackDidia. Ce qui touche à tes tâches existantes attend ton accord. Ce que le client « Routine du soir » peut lire se règle dans « Connexion LLM ».",
+    "clientName": "Routine du soir",
+    "time": "Heure",
+    "needs": "Active le pont, « Rester dans la barre » et « Préparer mes soirées » pour installer la routine.",
+    "notInstalled": "La routine n'est pas installée.",
+    "installed": "Installée : tous les jours à {{time}}. Si le Mac dort, elle part au réveil, jusqu'à 3 h.",
+    "outdated": "L'heure, le port ou l'application ont changé : réinstalle la routine.",
+    "last": "Dernier passage : {{when}}, {{result}}.",
+    "install": "Installer",
+    "reinstall": "Réinstaller",
+    "remove": "Retirer",
+    "result": {
+      "ok": "réussi",
+      "already_done": "la soirée était déjà préparée",
+      "too_late": "trop tard pour la soirée, rien fait",
+      "app_unreachable": "l'application ne répondait pas",
+      "wrong_token": "le jeton a été refusé, réinstalle la routine",
+      "no_token": "le jeton est introuvable dans le Trousseau, réinstalle la routine",
+      "claude_missing": "Claude Code est introuvable, réinstalle la routine",
+      "claude_failed": "Claude Code s'est arrêté avec une erreur",
+      "timeout": "arrêté après 5 minutes",
+      "incomplete": "terminé sans clore la préparation",
+      "refused": "refusé par l'application",
+      "failed": "échec"
+    },
+    "error": {
+      "node_missing": "Node.js est introuvable sur ce Mac.",
+      "claude_missing": "Claude Code (la commande claude) est introuvable sur ce Mac.",
+      "keychain_failed": "Le Trousseau a refusé d'enregistrer le jeton.",
+      "launchd_failed": "macOS a refusé d'installer la tâche planifiée.",
+      "other": "La routine n'a pas pu être modifiée."
+    }
   }
 }
