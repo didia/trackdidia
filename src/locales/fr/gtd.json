@@ -85,7 +85,7 @@
     },
     "create": {
       "title": "Nouveau projet",
-      "subtitle": "Ajoute un projet manuel en plus de ceux importés depuis Google Tasks.",
+      "subtitle": "Un résultat qui demande plus d'une action.",
       "placeholder": "Titre du projet",
       "button": "Créer"
     },
@@ -155,7 +155,7 @@
     "hero": {
       "eyebrow": "Tâches",
       "title": "Planifié",
-      "copy": "Cette vue remplace la planification Google Calendar pour V1, avec une date et une heure locales."
+      "copy": "Ce qui a une date, et une heure au besoin."
     },
     "range": {
       "title": "Choisir la plage",
