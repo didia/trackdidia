@@ -23,6 +23,15 @@ every metric, principle, or note before a transition.
 
 ## Today dashboard (`/`)
 
+The first card, "À faire aujourd'hui", lists the work of the day with the normal task rows
+(complete with undo, open, Pomodoro): **En retard** (active Next Actions or Scheduled tasks
+whose deadline has passed), then **Prévu aujourd'hui** (deadline today, or moved from Scheduled
+to Next Actions today, read from the promotion event; `selectTodayTasks`). The main button
+follows the day: "Ouvrir le matin" until the morning is done, "Fermer le soir" from 17:00 once
+it is, neither after closing. Until a day is closed the summary strip counts answered
+principles ("2 / 14 répondus") instead of showing a discipline percentage; this strip is shared
+with the morning, evening and history screens.
+
 The Today screen is the daily control center. It:
 
 - opens the morning and evening screens;

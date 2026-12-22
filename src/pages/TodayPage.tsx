@@ -15,6 +15,7 @@ import { PastorVerseCard } from "../components/PastorVerseCard";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
+import { TodayTasksCard } from "../components/TodayTasksCard";
 import { FillDayLink } from "../components/time-allocation/FillDayLink";
 import { resolveMetricValue, updateNote } from "../domain/daily-entry";
 import { getDefaultMonthlyReviewMonthKey, isFirstSaturdayOfMonth } from "../domain/monthly-review";
@@ -26,6 +27,9 @@ import { getQuoteOfTheDay } from "../lib/quote-of-the-day";
 import { bucketLabelKeys } from "../lib/gtd/labels";
 import { isSunday, isWednesday } from "../lib/date";
 import type { DailyTaskBreakdown } from "../lib/storage/repository";
+
+/** From this hour, closing the day is the next thing to do. */
+const EVENING_HOUR = 17;
 
 export const TodayPage = () => {
   const { t } = useTranslation("today");
@@ -114,10 +118,20 @@ export const TodayPage = () => {
         copy={t("hero.copy")}
         actions={
           <>
-            <Link className="button button--primary" to="/routine-matin">
+            <Link
+              className={`button${entry.status === "not_started" ? " button--primary" : ""}`}
+              to="/routine-matin"
+            >
               {t("hero.openMorning")}
             </Link>
-            <Link className="button" to="/fermeture-soir">
+            <Link
+              className={`button${
+                entry.status === "morning_done" && new Date().getHours() >= EVENING_HOUR
+                  ? " button--primary"
+                  : ""
+              }`}
+              to="/fermeture-soir"
+            >
               {t("hero.closeEvening")}
             </Link>
             <FillDayLink date={entry.date} />
@@ -132,6 +146,8 @@ export const TodayPage = () => {
       {browserPreview ? <div className="banner">{t("banner.browserPreview")}</div> : null}
 
       <EntrySummaryStrip entry={entry} />
+
+      <TodayTasksCard date={entry.date} />
 
       <FinanceAlertsCard />
 

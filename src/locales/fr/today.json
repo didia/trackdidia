@@ -47,7 +47,6 @@
       "new_teaching": "Nouvel enseignement",
       "both": "Renforcement et nouvel enseignement"
     },
-
     "regenerate": "Nouveau verset",
     "regenerating": "Nouveau verset...",
     "addToList": "Ajouter à ma liste",
@@ -110,6 +109,14 @@
   "summary": {
     "status": "Statut",
     "discipline": "Discipline",
-    "tasksCompleted": "Rythme des tâches"
+    "tasksCompleted": "Rythme des tâches",
+    "principles": "Principes",
+    "answered": "{{count}} / {{total}} répondus"
+  },
+  "tasks": {
+    "title": "À faire aujourd'hui",
+    "late": "En retard",
+    "today": "Prévu aujourd'hui",
+    "empty": "Rien n'est dû aujourd'hui. Choisis ta prochaine action."
   }
 }

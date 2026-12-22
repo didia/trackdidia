@@ -1361,4 +1361,50 @@ describe("TodayPage time allocation", () => {
     expect(line).toBeInTheDocument();
     expect(line.closest(".page")).not.toBeNull();
   });
+
+  it("lists overdue and due-today work first, and counts answers until the day closes", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const today = getTodayDate();
+    await repository.createTask({
+      title: "Facture en retard",
+      bucket: "next_action",
+      deadline: "2020-01-01",
+    });
+    await repository.createTask({
+      title: "Due aujourd'hui",
+      bucket: "next_action",
+      deadline: today,
+    });
+    await repository.createTask({ title: "Sans date", bucket: "next_action" });
+
+    await renderWithApp(<TodayPage />, { repository });
+
+    const card = await screen.findByRole("region", { name: "À faire aujourd'hui" });
+    expect(await within(card).findByText("Facture en retard")).toBeInTheDocument();
+    expect(within(card).getByText("Due aujourd'hui")).toBeInTheDocument();
+    expect(within(card).queryByText("Sans date")).not.toBeInTheDocument();
+    expect(screen.getByText("0 / 14 répondus")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ouvrir le matin" })).toHaveClass("button--primary");
+  });
+
+  it("refreshes the day's counts when a task is completed from the Today card", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.createTask({
+      title: "À finir",
+      bucket: "next_action",
+      deadline: getTodayDate(),
+    });
+
+    await renderWithApp(<TodayPage />, { repository });
+
+    const done = () => screen.getByRole("button", { name: /^Réalisées/ });
+    await waitFor(() => expect(done()).toHaveTextContent("0"));
+    const card = screen.getByRole("region", { name: "À faire aujourd'hui" });
+    await user.click(await within(card).findByRole("button", { name: "Terminée" }));
+
+    await waitFor(() => expect(done()).toHaveTextContent("1"));
+  });
 });
