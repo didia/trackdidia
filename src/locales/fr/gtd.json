@@ -139,7 +139,8 @@
       "plannedEmpty": "Aucune tâche planifiée pour ce projet.",
       "noNextAction": "Sans prochaine action",
       "nextPlaceholder": "Quelle est la prochaine action ?",
-      "nextAdd": "Ajouter l'action"
+      "nextAdd": "Ajouter l'action",
+      "moreAria": "Autres actions pour {{title}}"
     }
   },
   "scheduled": {

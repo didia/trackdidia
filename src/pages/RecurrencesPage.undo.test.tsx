@@ -30,7 +30,7 @@ describe("RecurrencesPage stopping a series", () => {
       { repository },
     );
     await screen.findByText("Reviewer la semaine");
-    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await user.click(screen.getByRole("button", { name: "Arrêter la série" }));
     return { repository, user };
   };
 

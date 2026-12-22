@@ -2944,3 +2944,37 @@ button.tag-chip:active:not(:disabled) {
     min-height: 0;
   }
 }
+
+.menu {
+  position: relative;
+}
+
+.menu > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu__items {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+  padding: 8px;
+  border: 1px solid rgba(23, 33, 43, 0.12);
+  border-radius: 12px;
+  background: #fffdf8;
+  box-shadow: 0 10px 30px rgba(23, 33, 43, 0.12);
+}
+
+.filter-more {
+  margin-top: 12px;
+}
+
+.filter-more > summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
