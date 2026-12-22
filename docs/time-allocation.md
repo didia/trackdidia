@@ -36,6 +36,16 @@ personal and work profiles); the Today and History day views link to it with
 - Rules can be disabled or deleted at the bottom of the page.
 - Times are shown in the RescueTime account time zone (setting, `America/Toronto` by default).
 
+## From the evening
+
+The [prepared evening](daily-routines.md#prepared-evening) shows **Temps de la journée** when a
+RescueTime key is set (`src/components/evening/DayTime.tsx`): the day is loaded and the engine run as
+on this screen, **without AI**, and shown as minutes per project (confirmed entries plus proposed
+blocks, `dayTotalsByProject`) and the time left to check. **Confirmer les blocs sûrs** writes only the
+`high` confidence blocks, as one batch that can be undone there or here; it writes no ignored run. The
+rest stays on this screen. Nothing of this is sent to the [LLM bridge](llm-bridge.md), window titles
+included.
+
 ## Data from RescueTime
 
 One read-only request per day, through the shared transport (`fetchRescueTimeJson`, native

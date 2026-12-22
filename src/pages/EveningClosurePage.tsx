@@ -27,6 +27,7 @@ import {
 import { metricDefinitions, principleDefinitions } from "../domain/definitions";
 import type { MetricKey, PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
+import { DayTime } from "../components/evening/DayTime";
 import { PageLoading } from "../components/PageLoading";
 
 export const EveningClosurePage = () => {
@@ -158,7 +159,12 @@ export const EveningClosurePage = () => {
 
       <AssistantDecisions date={entry.date} />
 
-      {prepared && prep ? <OpenWork prep={prep} /> : null}
+      {prepared && prep ? (
+        <>
+          <OpenWork prep={prep} />
+          <DayTime date={entry.date} />
+        </>
+      ) : null}
 
       {prepared ? null : (
         <>
