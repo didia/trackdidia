@@ -373,6 +373,12 @@ scored like the built-in ones, but the morning screen and the coach's verse cata
 built-in keys. Names shown are this year's. Removing a built-in metric only hides it: formulas
 that read its stored values still do.
 
+## Trends beside each item
+
+Every metric and principle field shows its last 14 days, ending on the day being edited
+(`RecentTrend`): a line for a metric, one mark per day for a principle. It appears once two days have
+a value, and the answer on screen counts at once.
+
 ## Journal
 
 The journal is one area with one sidebar entry. Tabs at the top switch between the reading view

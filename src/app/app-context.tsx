@@ -90,6 +90,9 @@ export interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+/** For pieces that only add something when the app is around them, and work without it. */
+export const useOptionalAppContext = (): AppContextValue | null => useContext(AppContext);
+
 export const useAppContext = (): AppContextValue => {
   const value = useContext(AppContext);
   if (!value) {
