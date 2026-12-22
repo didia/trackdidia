@@ -30,11 +30,15 @@ export const MEMORY_KINDS: readonly MemoryKind[] = [
   "principle",
 ];
 
+/** How many tasks one proposed day may order. */
+export const MAX_PLAN_TASKS = 12;
+
 /** Counted by the app from your tasks and Pomodoros: never written by an assistant. */
 export const CALCULATED_METRICS: readonly MetricKey[] = [...gtdMetricKeys, "pomodoris"];
 
 const DAY_KEYS: Record<AssistantDayRequest["type"], readonly string[]> = {
   set_priorities: ["type", "date", "taskIds"],
+  set_day_plan: ["type", "date", "taskIds", "note"],
   record_metric: ["type", "date", "metric", "value"],
   draft_note: ["type", "target", "text"],
   add_weekly_objective: ["type", "weekStart", "title"],
@@ -125,6 +129,18 @@ export const dayRequestError = (request: AssistantDayRequest): string | null => 
         ? null
         : `priorities are 1 to ${MAX_PRIORITIES} different tasks`;
     }
+    case "set_day_plan": {
+      if (!isDate(request.date)) return "invalid date";
+      if (!isOptionalText(request.note, MAX_STATEMENT_LENGTH)) return "invalid note";
+      const ids = request.taskIds;
+      return Array.isArray(ids) &&
+        ids.length >= 1 &&
+        ids.length <= MAX_PLAN_TASKS &&
+        ids.every((id) => typeof id === "string" && id) &&
+        new Set(ids).size === ids.length
+        ? null
+        : `a plan holds 1 to ${MAX_PLAN_TASKS} different tasks`;
+    }
     case "record_metric":
       if (!isDate(request.date)) return "invalid date";
       return metricError(request.metric) ?? metricValueError(request.metric, request.value);
@@ -163,6 +179,8 @@ export const dayRequestAction = (request: AssistantDayRequest): AssistantActionT
   switch (request.type) {
     case "set_priorities":
       return "set_priorities";
+    case "set_day_plan":
+      return "set_day_plan";
     case "record_metric":
       return "record_metric";
     case "draft_note":
@@ -182,6 +200,8 @@ export const dayRequestTarget = (request: AssistantDayRequest): string => {
   switch (request.type) {
     case "set_priorities":
       return `priorities:${request.date}`;
+    case "set_day_plan":
+      return `day-plan:${request.date}`;
     case "record_metric":
       return `metric:${request.date}:${request.metric}`;
     case "draft_note": {
@@ -210,6 +230,8 @@ export const dayRequestEntity = (
   switch (request.type) {
     case "set_priorities":
       return { table: "app_settings", id: "todayPriorities" };
+    case "set_day_plan":
+      return { table: "app_settings", id: "dayPlanProposal" };
     case "record_metric":
       return { table: "daily_entries", id: request.date };
     case "draft_note": {

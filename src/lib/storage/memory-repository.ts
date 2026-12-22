@@ -1856,6 +1856,9 @@ export class MemoryRepository implements AppRepository {
       savePriorities: async (slot, priorities) => {
         await this.updateSettings((current) => ({ ...current, [slot]: priorities }));
       },
+      saveDayPlan: async (dayPlanProposal) => {
+        await this.updateSettings((current) => ({ ...current, dayPlanProposal }));
+      },
       getTask: async (id) => {
         const task = this.tasks.get(id);
         return task ? cloneTask(task) : null;

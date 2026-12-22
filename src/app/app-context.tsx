@@ -47,6 +47,7 @@ import {
 import { useTimeEvidenceRetention } from "./use-time-evidence-retention";
 import { useLlmBridge, type LlmBridgeStatus } from "./use-llm-bridge";
 import { useEveningLoopGuard } from "./use-evening-loop-guard";
+import { useMorningRun } from "./use-morning-run";
 import { useLocalDayReconciliation } from "./use-local-day-reconciliation";
 import { type MultiDeviceSyncController, useMultiDeviceSync } from "./use-multi-device-sync";
 import { usePomodoroController, type PomodoroControllerValue } from "./use-pomodoro-controller";
@@ -143,6 +144,18 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     repository,
     ready: !browserPreview && !loading && !startupError && !profileChoice,
     allowed:
+      settings.assistantLoopsEnabled &&
+      settings.llmBridgeEnabled &&
+      settings.syncProfile === "personal",
+  });
+
+  useMorningRun({
+    repository,
+    allowed:
+      !browserPreview &&
+      !loading &&
+      !startupError &&
+      !profileChoice &&
       settings.assistantLoopsEnabled &&
       settings.llmBridgeEnabled &&
       settings.syncProfile === "personal",

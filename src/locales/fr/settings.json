@@ -707,5 +707,21 @@
       "unreadable_calendar": "Un des agendas n'a pas pu être lu : vérifie son identifiant.",
       "connect_failed": "La connexion a échoué."
     }
+  },
+  "dayPlan": {
+    "title": "Plan de la journée",
+    "subtitle": "Les heures que le plan peut remplir. Il en garde toujours un quart libre.",
+    "days": "Jours travaillés",
+    "start": "Début",
+    "end": "Fin",
+    "weekday": {
+      "0": "Dim",
+      "1": "Lun",
+      "2": "Mar",
+      "3": "Mer",
+      "4": "Jeu",
+      "5": "Ven",
+      "6": "Sam"
+    }
   }
 }

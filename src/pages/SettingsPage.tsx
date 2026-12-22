@@ -18,6 +18,7 @@ import { EveningLoopSection } from "../components/settings/EveningLoopSection";
 import { AssistantReviewSection } from "../components/settings/AssistantReviewSection";
 import { PresenceSection } from "../components/settings/PresenceSection";
 import { BusyTimesSection } from "../components/settings/BusyTimesSection";
+import { DayPlanSection } from "../components/settings/DayPlanSection";
 import { HealthSourcesSection } from "../components/settings/HealthSourcesSection";
 import { LlmBridgeSection } from "../components/settings/LlmBridgeSection";
 import { SyncJoinSection } from "../components/settings/SyncJoinSection";
@@ -1187,6 +1188,8 @@ export const SettingsPage = () => {
       </SectionCard>
 
       <HealthSourcesSection />
+
+      <DayPlanSection />
 
       <BusyTimesSection />
 

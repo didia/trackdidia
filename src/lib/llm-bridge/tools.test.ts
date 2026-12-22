@@ -76,6 +76,7 @@ describe("LLM bridge tools", () => {
       "list_run_actions",
       "undo_run_actions",
       "set_day_priorities",
+      "propose_day_plan",
       "record_metrics",
       "propose_notes",
       "propose_review_items",

@@ -115,6 +115,7 @@ const invalid = (reason: string): AssistantOutcome => ({ status: "invalid", reas
 
 const SCHEDULED_PERIODS: Partial<Record<AssistantRunKind, string>> = {
   evening: "evening",
+  morning: "morning",
   weekly: "week",
   monthly: "month",
 };
@@ -585,6 +586,7 @@ const forClient = (client: AssistantClient, outcome: AssistantOutcome): Assistan
 /** What holds one value: only the latest waiting proposal for it makes sense. */
 const ONE_VALUE: readonly AssistantRequest["type"][] = [
   "set_priorities",
+  "set_day_plan",
   "draft_note",
   "evaluate_goal",
   "categorize_transaction",

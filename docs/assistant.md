@@ -237,6 +237,15 @@ Checked on macOS with a placeholder server and token (Claude Code 2.1.354): with
 lists only the server's tools, a tool outside `--allowedTools` is denied, the token is taken from the
 environment, the Keychain item is readable from a launchd job and the sign-in works unattended.
 
+### The morning plan
+
+The same job can prepare today's [day plan](daily-routines.md#day-plan). The app asks it to when you
+first look at it between 04:00 and 14:00: once a day, with the job installed and up to date, and when no
+morning run ran today. A job installed before the morning plan existed is out of date and must be
+reinstalled. The run (`--morning`) may use `get_assistant_context`, `get_day`, `list_tasks`,
+`propose_day_plan` and `finish_run`, and follows the same steps and limits as the
+evening run.
+
 ### Notice and missed run
 
 When a routine's evening run completes, the app sends one desktop notification with counts only

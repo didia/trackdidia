@@ -42,6 +42,7 @@ describe("bridge prompts", () => {
 
     expect(names(["names"])).toEqual([]);
     expect(names(["tasks", "names"])).toEqual([
+      "morning_run",
       "clarify_inbox",
       "unstick_projects",
       "daily_plan",

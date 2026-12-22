@@ -224,7 +224,34 @@ ${UNATTENDED_RULES}${money.budget ? `\n${MONEY_RULE}` : ""}`;
 1. Call get_assistant_context, then get_day for today and yesterday.
 2. Call get_gtd_health and list_tasks with bucket "next_action".
 3. Name what is due or late, then propose at most three priorities drawn only from existing tasks, each with its reason.
-4. Name one thing to unstick. Ask before adding anything.`,
+4. Name one thing to unstick. Ask before adding anything.
+5. Once I agree on an order, save it with propose_day_plan, if you have it. If it is refused because it does not fit, say what you would leave out.`,
+  },
+  {
+    name: "morning_run",
+    description: "The unattended morning run: order the day's work, nobody is there to answer.",
+    requires: ["tasks"],
+    scope: "tasks",
+    arguments: [
+      optional("date", "The day to plan, YYYY-MM-DD, today by default."),
+      optional("runId", "The run already opened for it."),
+    ],
+    body: (args) => {
+      const date = args.date?.trim() || getTodayDate();
+      if (!isValidLocalDate(date)) {
+        throw new BridgeRpcError(INVALID_PARAMS, "invalid date");
+      }
+      const steps = numbered([
+        `Call get_assistant_context, then get_day for ${date}. If the context says engagement is "away" or "not_logging", call finish_run with a one-line summary and nothing else.`,
+        'Call list_tasks with bucket "next_action".',
+        `Call propose_day_plan for ${date} with the task ids in the order to do them: the user's priorities first, then what is late or due, then at most two tasks that move something forward. Give one line of reason, in French. If it is refused because it does not fit, leave the last tasks out and try once more.`,
+        "Call finish_run with a short summary in French.",
+      ]);
+      return `This is the unattended morning run for ${date}. ${unattended("morning", date, args.runId)}
+${steps}
+
+${UNATTENDED_RULES}`;
+    },
   },
   {
     name: "weekly_loop",

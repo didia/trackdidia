@@ -66,6 +66,7 @@ export interface DayHost {
     slot: "todayPriorities" | "upcomingPriorities",
     priorities: AppSettings["todayPriorities"],
   ): Promise<void>;
+  saveDayPlan(proposal: AppSettings["dayPlanProposal"]): Promise<void>;
   settings(): Promise<AppSettings>;
 }
 
@@ -128,6 +129,15 @@ export const dayDataError = async (
   request: AssistantDayRequest,
 ): Promise<string | null> => {
   switch (request.type) {
+    case "set_day_plan": {
+      if (request.date < getTodayDate()) return "a plan is for today or later";
+      for (const id of request.taskIds) {
+        const task = await host.getTask(id);
+        if (!task) return "task not found";
+        if (task.status !== "active") return "task is not active";
+      }
+      return null;
+    }
     case "set_priorities": {
       const today = getTodayDate();
       if (request.date < today) return "priorities are for today or later";
@@ -167,7 +177,9 @@ export const readDayFields = async (
 ): Promise<Fields | null> => {
   switch (table) {
     case "app_settings":
-      return { ...(await host.settings())[prioritySlot(id)] };
+      return id === "dayPlanProposal"
+        ? { ...(await host.settings()).dayPlanProposal }
+        : { ...(await host.settings())[prioritySlot(id)] };
     case "annual_goals": {
       const goal = await host.getAnnualGoal(id);
       if (!goal) return null;
@@ -218,7 +230,9 @@ export const writeDayFields = async (
   id: string,
   fields: Fields,
 ): Promise<void> => {
-  if (table === "app_settings") {
+  if (table === "app_settings" && id === "dayPlanProposal") {
+    await host.saveDayPlan(fields as unknown as AppSettings["dayPlanProposal"]);
+  } else if (table === "app_settings") {
     await host.savePriorities(prioritySlot(id), fields as AppSettings["todayPriorities"]);
   } else if (table === "annual_goals") {
     let goal = await host.getAnnualGoal(id);
@@ -293,6 +307,12 @@ export const executeDay = async (
       }
       return writeRecorded(host, table, "upcomingPriorities", picks);
     }
+    case "set_day_plan":
+      return writeRecorded(host, table, id, {
+        date: request.date,
+        taskIds: request.taskIds,
+        note: request.note,
+      });
     case "record_metric":
       return writeRecorded(host, table, id, { [`metrics.${request.metric}`]: request.value });
     case "draft_note": {

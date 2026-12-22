@@ -2714,6 +2714,10 @@ export class TauriSqliteRepository implements AppRepository {
         const current = await this.getSettings();
         await this.writeSettingsRow(transactionDb(open()), { ...current, [slot]: priorities });
       },
+      saveDayPlan: async (dayPlanProposal) => {
+        const current = await this.getSettings();
+        await this.writeSettingsRow(transactionDb(open()), { ...current, dayPlanProposal });
+      },
       getTask: (id) => this.getTaskById(id),
       getProject: (id) => this.getProjectById(id),
       contextIds: async () => (await this.listContexts()).map((context) => context.id),

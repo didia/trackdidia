@@ -25,6 +25,7 @@ export const ASSISTANT_ACTION_TYPES = [
   "complete_task",
   "move_task",
   "set_priorities",
+  "set_day_plan",
   "complete_recurring_task",
   "remove_task",
   "change_deadline",
@@ -127,6 +128,7 @@ export type AssistantAnswer = string | number | boolean;
 /** Changes to the day, the reviews and what you are asked. */
 export type AssistantDayRequest =
   | { type: "set_priorities"; date: string; taskIds: string[] }
+  | { type: "set_day_plan"; date: string; taskIds: string[]; note: string }
   | { type: "record_metric"; date: string; metric: MetricKey; value: number }
   | { type: "draft_note"; target: AssistantNoteTarget; text: string }
   | { type: "add_weekly_objective"; weekStart: string; title: string }

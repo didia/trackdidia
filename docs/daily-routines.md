@@ -224,6 +224,28 @@ Evening-specific principles include daily retro, quality time with children, eve
 prayer, attention to spouse, TRC, and goals achieved. Anytime and morning principles
 remain editable so the full day can be corrected before closure.
 
+## Day plan
+
+Today shows **Plan de la journée** (`DayPlanCard`): the day's work placed into the time that is free.
+The engine is pure (`buildDayPlan`, `src/domain/day-plan.ts`; `loadDayPlan` in `src/lib/day-plan.ts`
+reads what it needs).
+
+- **What is planned:** today's priorities, then what is late, then what is due or scheduled today.
+  Next Actions are not picked for you.
+- **How long:** the task's [estimated duration](gtd.md), else the suggestion from the project's focus
+  time, else 30 minutes. A guess is shown as "environ".
+- **Where:** your work hours (Settings → Plan de la journée; Monday to Friday, 09:00–17:00 by
+  default), from now on for today, minus the [busy times](calendar-sync.md#busy-times-reading) when
+  connected. A task is never cut in two, and 10 minutes separate two tasks.
+- **A quarter of the free time stays free.** What does not fit is listed with why.
+- **Démarrer** starts a Pomodoro on the task. No calendar event is created and nothing is stored.
+
+The assistant may propose an order with `propose_day_plan` through the [bridge](assistant.md). The app
+checks it with the same engine and refuses a plan that does not fit; an accepted one is journalled
+(undo as for priorities) and shown with its reason. With scheduled routines on and the job installed,
+the app asks for this `morning_run` the first time it is looked at on a day, between 04:00 and 14:00
+(`useMorningRun`), not at a fixed hour.
+
 ## Metrics
 
 | Key | Label | Unit / bounds |

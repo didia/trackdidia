@@ -22,6 +22,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ReviewReminders } from "../components/ReviewReminders";
 import { SectionCard } from "../components/SectionCard";
 import { TodayTasksCard } from "../components/TodayTasksCard";
+import { DayPlanCard } from "../components/DayPlanCard";
 import { FillDayLink } from "../components/time-allocation/FillDayLink";
 import { resolveMetricValue, updateNote } from "../domain/daily-entry";
 import { formatDateLong, formatDateTimeShort, getTodayDate } from "../lib/date";
@@ -174,6 +175,8 @@ export const TodayPage = () => {
       <DailyTruthLine date={entry.date} />
 
       <TodayTasksCard date={entry.date} />
+
+      <DayPlanCard date={entry.date} />
 
       <FamilyMomentsCard />
 
