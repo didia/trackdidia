@@ -23,5 +23,14 @@
     "tomorrowFocus": "Focus de demain",
     "tomorrowPlaceholder": "Quel est le prochain acte simple qui compte ?"
   },
-  "closeDay": "Clôturer la journée"
+  "closeDay": "Clôturer la journée",
+  "recap": {
+    "title": "La journée se pose",
+    "tasks": "Tâches faites",
+    "focus": "Séances de focus",
+    "principles": "Principes tenus",
+    "tomorrow": "Demain : {{text}}",
+    "home": "Retour à Aujourd'hui",
+    "edit": "Revoir la soirée"
+  }
 }

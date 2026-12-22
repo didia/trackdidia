@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Closing the day shows a recap | `docs/daily-routines.md` | `DayRecap.tsx`, `EveningClosurePage.tsx` |
 | 2026-12-22 | History is a calendar coloured by discipline | `docs/daily-routines.md` | `HistoryCalendar.tsx` |
 | 2026-12-22 | New Principes page: 28 days per principle | `docs/daily-routines.md`, `docs/architecture.md` | `PrinciplesPage.tsx` |
 | 2026-12-22 | Today takes up to three priorities for the day | `docs/daily-routines.md` | `TodayTasksCard.tsx`, `settings.ts` |

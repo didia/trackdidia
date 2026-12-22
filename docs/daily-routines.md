@@ -144,6 +144,9 @@ JSON blob merged with `defaultAppSettings()` on read.
 
 ## Evening closure (`/fermeture-soir`)
 
+Closing the day shows a recap (tasks done, focus sessions, principles kept, the first line of
+the reflection and tomorrow's focus) with a way back to Today or to the form.
+
 Principles already answered when the page opens are folded under "Déjà répondu"; the rest are
 shown in a compact grid with a progress count. An answer given on the page stays in place.
 

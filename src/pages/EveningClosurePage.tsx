@@ -1,11 +1,11 @@
 import { useProposalDecisions } from "../app/use-proposal-decisions";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { useCoachPulse } from "../app/use-coach-pulse";
 import { useDailyEntry } from "../app/use-daily-entry";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
+import { DayRecap } from "../components/DayRecap";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { MetricGrid } from "../components/MetricGrid";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
@@ -25,7 +25,7 @@ import { formatDateLong, getTodayDate } from "../lib/date";
 
 export const EveningClosurePage = () => {
   const { t } = useTranslation("evening");
-  const navigate = useNavigate();
+  const [recap, setRecap] = useState(false);
   const { settings } = useAppContext();
   const { entry, loading, save, applyProposal } = useDailyEntry(getTodayDate());
   const {
@@ -78,6 +78,15 @@ export const EveningClosurePage = () => {
   const openKeys = principleDefinitions
     .map(({ key }) => key)
     .filter((key) => !foldedKeys.includes(key));
+
+  if (recap) {
+    return (
+      <div className="page">
+        <PageHeader eyebrow={t("hero.eyebrow")} title={formatDateLong(entry.date)} />
+        <DayRecap entry={entry} onEdit={() => setRecap(false)} />
+      </div>
+    );
+  }
 
   return (
     <div className="page">
@@ -187,7 +196,8 @@ export const EveningClosurePage = () => {
                 "close_day",
               ),
             );
-            navigate("/");
+            setRecap(true);
+            window.scrollTo?.(0, 0);
           }}
         >
           {t("closeDay")}
