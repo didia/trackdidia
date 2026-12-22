@@ -180,6 +180,8 @@ export type AssistantFinanceRequest =
       fromCategoryId: string;
       /** The overspent envelope. */
       toCategoryId: string;
+      /** Set by the app on a waiting proposal: the amount its card shows. */
+      quotedMinor?: number;
     }
   | { type: "add_finance_rule"; merchant: string; categoryId: string }
   | {

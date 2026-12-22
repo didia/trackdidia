@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
+import { DESKTOP_FOCUS_EVENT, onDesktopEvent } from "../lib/desktop-menu";
+import { TrayTimer } from "./TrayTimer";
 import { ToastProvider } from "../app/toast";
 import { useFocusTarget } from "../app/use-focus-target";
 import { useAssistantCount } from "../app/use-assistant-count";
@@ -85,6 +87,10 @@ export const AppShell = () => {
   const { pathname } = useLocation();
   useScrollRestoration();
   useFocusTarget();
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  useEffect(() => onDesktopEvent(DESKTOP_FOCUS_EVENT, () => navigateRef.current("/pomodoro")), []);
   const hasActivePomodoroSession = Boolean(pomodoro.state.activeSession);
   const [idleNowMs, setIdleNowMs] = useState<number>(() => Date.now());
 
@@ -145,6 +151,8 @@ export const AppShell = () => {
             <p className="brand-name">{tCommon("brand")}</p>
             <SyncStatusChip />
           </div>
+
+          {settings.runInTray ? <TrayTimer /> : null}
 
           <QuickCapture
             pages={[...visibleItems, settingsLink].map((item) => ({

@@ -6,6 +6,7 @@ import {
   computeDailyPomodoroStats,
   createPomodoroSegment,
   createPomodoroSession,
+  getPomodoroDurationMs,
   getPomodoroRunningBreakSessionIdsToAutoCompleteWhenReset,
   getPomodoroTiming,
   isPomodoroPlaceholderSegment,
@@ -13,6 +14,7 @@ import {
   pauseSession,
   resolveFocusOnTaskAction,
   resumeSession,
+  setPomodoroMinutes,
   shouldShowFloatingPomodoro,
   startSession,
   stopSession,
@@ -665,5 +667,19 @@ describe("pomodoro engine", () => {
         totalSeconds: 1500,
       }),
     ]);
+  });
+});
+
+describe("setPomodoroMinutes", () => {
+  afterEach(() => setPomodoroMinutes(undefined));
+
+  it("times new sessions with the chosen length and ignores values out of range", () => {
+    setPomodoroMinutes({ focus: 50, short_break: 0 });
+
+    expect(getPomodoroDurationMs("focus")).toBe(50 * 60 * 1000);
+    expect(getPomodoroDurationMs("short_break")).toBe(5 * 60 * 1000);
+    expect(createPomodoroSession("focus", "2027-01-04T09:00:00.000Z", 1).endsAt).toBe(
+      "2027-01-04T09:50:00.000Z",
+    );
   });
 });

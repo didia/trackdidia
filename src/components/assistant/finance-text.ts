@@ -60,7 +60,12 @@ export const financeContent = (
     case "assign_budget":
       return [t("finance.assigned", { amount: money(request.assignedMinor) })];
     case "cover_overspending":
-      return [t("finance.cover", { category: category(t, data, request.fromCategoryId) })];
+      return [
+        t("finance.cover", {
+          category: category(t, data, request.fromCategoryId),
+          amount: money(request.quotedMinor ?? 0),
+        }),
+      ];
     case "split_transaction": {
       const currency = data.finance.transactions.get(request.transactionId)?.currency;
       return request.splits.map((split) =>

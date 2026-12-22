@@ -206,6 +206,10 @@ Do not assume every task displaying missed recurrences has a local template. See
 | Short break | 5 minutes |
 | Long break | 25 minutes |
 
+These are the defaults. The Pomodoro page ("Durées") sets each length from 1 to 120 minutes
+(`pomodoroMinutes`, kept on this device) and is locked while a session is active. The 25-minute
+idle reset below does not change with them.
+
 The cycle is:
 
 ```text

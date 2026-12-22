@@ -382,7 +382,8 @@ from sleeping: nothing is answered while it sleeps.
 **Tray menu.** When the bridge is on, a first line says what the assistant is doing (listening, not
 listening, suspended) and an entry suspends or resumes it (the same `assistantPaused` setting as the
 [assistant screen](assistant.md)). On the personal profile, **Préparer ma soirée** opens the evening
-closure. `DesktopTray` sends this state with `desktop_set_presence` and carries out what is chosen
+closure. The menu's **Capture rapide** and **Pomodoro** entries are described in
+[desktop-builds.md](desktop-builds.md#native-plugins-and-permissions). `DesktopTray` sends this state with `desktop_set_presence` and carries out what is chosen
 (`desktop-tray-action` event).
 
 **Settings → Présence** (personal profile) answers "will a call be answered?": resident in the tray,
