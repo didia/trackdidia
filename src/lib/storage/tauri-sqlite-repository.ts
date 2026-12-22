@@ -25,6 +25,7 @@ import {
   submitAction,
   sweepActions,
   undoAction,
+  undoOrder,
 } from "../assistant/journal";
 import { createProjectDraft } from "../assistant/project-draft";
 import type {
@@ -32,6 +33,7 @@ import type {
   AssistantActionFilters,
   AssistantClient,
   AssistantDecisionInput,
+  AssistantEntityTable,
   AssistantOutcome,
   AssistantRun,
   AssistantRunFilters,
@@ -2596,7 +2598,9 @@ export class TauriSqliteRepository implements AppRepository {
 
   async undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]> {
     const wanted = new Set(ids);
-    const ordered = (await this.listAssistantActions()).filter((action) => wanted.has(action.id));
+    const ordered = undoOrder(
+      (await this.listAssistantActions()).filter((action) => wanted.has(action.id)),
+    );
     const known = new Set(ordered.map((action) => action.id));
     const results: AssistantUndoResult[] = [];
     for (const action of ordered) {
@@ -2639,8 +2643,8 @@ export class TauriSqliteRepository implements AppRepository {
       settings: () => this.getSettings(),
       getTask: (id) => this.getTaskById(id),
       getProject: (id) => this.getProjectById(id),
-      projectHasTasks: async (projectId) =>
-        (await this.getAllTasks()).some((task) => task.projectId === projectId),
+      contextIds: async () => (await this.listContexts()).map((context) => context.id),
+      isInUse: (table, id) => this.isReferenced(table, id),
       createTask: (input) => this.createTaskInternal(open(), input),
       saveTask: (task) => this.saveTaskInternal(open(), task),
       closeTask: (task, status) => this.closeTaskInternal(open(), task, status),
@@ -2663,6 +2667,34 @@ export class TauriSqliteRepository implements AppRepository {
         await this.reconcileProjectsInternal(open(), projectIds);
       },
     };
+  }
+
+  private async isReferenced(table: AssistantEntityTable, id: string): Promise<boolean> {
+    const db = await this.getDb();
+    const references =
+      table === "gtd_projects"
+        ? [
+            ["gtd_tasks", "project_id"],
+            ["recurring_task_templates", "project_id"],
+            ["time_entries", "project_id"],
+            ["time_allocation_rules", "project_id"],
+          ]
+        : [
+            ["gtd_tasks", "parent_task_id"],
+            ["pomodoro_segments", "task_id"],
+            ["time_entries", "task_id"],
+            ["time_allocation_rules", "task_id"],
+          ];
+    for (const [referencing, column] of references) {
+      const rows = await db.select<unknown[]>(
+        `SELECT 1 FROM ${referencing} WHERE ${column} = $1 LIMIT 1`,
+        [id],
+      );
+      if (rows.length > 0) return true;
+    }
+    if (table === "gtd_projects") return false;
+    const { todayPriorities } = await this.getSettings();
+    return todayPriorities.date === getTodayDate() && todayPriorities.taskIds.includes(id);
   }
 
   private async closeTaskInternal(

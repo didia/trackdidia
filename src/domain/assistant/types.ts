@@ -98,7 +98,6 @@ export type AssistantRequest =
       type: "add_task";
       task: Partial<AssistantTaskFields> & {
         title: string;
-        source?: Task["source"];
         sourceExternalId?: string | null;
         sourceUrl?: string | null;
       };
@@ -122,7 +121,8 @@ export interface AssistantEntity {
   table: AssistantEntityTable;
   id: string;
   updatedAt: string;
-  value: Task | Project;
+  /** Null for a client that may not read tasks. */
+  value: Task | Project | null;
 }
 
 /** The changed fields of one row; `before` is null for a row the action created. */

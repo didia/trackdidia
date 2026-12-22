@@ -18,7 +18,7 @@ const client = (id: string, preset: AssistantClient["preset"]): AssistantClient 
   preset,
   tokenHash: `hash-of-${id}`,
   scopes: [],
-  readSections: [],
+  readSections: preset === "capture" ? ["names"] : ["names", "tasks"],
   createdAt: new Date().toISOString(),
   lastUsedAt: null,
   revokedAt: null,
@@ -86,7 +86,9 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
       });
     };
     const task = async (id: string) =>
-      (await repository.listTasks()).find((candidate) => candidate.id === id) as Task;
+      (await repository.listTasks({ includeCompleted: true })).find(
+        (candidate) => candidate.id === id,
+      ) as Task;
     const stats = () => repository.computeDailyTaskStats(getTodayDate());
     return { ...fixture, run, submit, task, stats };
   };
@@ -426,6 +428,213 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
     expect(await repository.listAssistantRuns()).toEqual([]);
   });
 
+  const project = (repository: AppRepository, title: string) =>
+    repository.saveProject({
+      id: "",
+      title,
+      status: "active",
+      statusChangedAt: "",
+      notes: "",
+      contextIds: [],
+      source: "manual",
+      sourceExternalId: null,
+      createdAt: "",
+      updatedAt: "",
+    });
+
+  it("never lets an addition name an existing row or an unknown field", async () => {
+    const { repository, submit, task } = await setup("capture");
+    const mine = await repository.createTask({ title: "Mine", bucket: "next_action" });
+
+    const hijack = await submit({
+      type: "add_task",
+      task: { title: "Other", id: mine.id } as never,
+    });
+    const extra = await submit({
+      type: "create_project",
+      project: { title: "Other", status: "completed" } as never,
+    });
+
+    expect(hijack).toEqual({ status: "invalid", reason: "unknown field" });
+    expect(extra).toEqual({ status: "invalid", reason: "unknown field" });
+    expect((await task(mine.id)).title).toBe("Mine");
+  });
+
+  it("answers invalid for an unknown context, an impossible date or a bad link", async () => {
+    const { repository, submit } = await setup();
+    const add = (fields: object) =>
+      submit({ type: "add_task", task: { title: "x", ...fields } as never });
+
+    for (const fields of [
+      { contextIds: ["context:made-up"] },
+      { deadline: "2026-99-99" },
+      { deadline: "2026-01-02 junk" },
+      { scheduledFor: 1 },
+      { sourceUrl: "file:///etc/passwd" },
+    ]) {
+      expect((await add(fields)).status).toBe("invalid");
+    }
+    expect((await repository.listContexts()).map((context) => context.id)).not.toContain(
+      "context:made-up",
+    );
+    expect(await repository.listTasks()).toEqual([]);
+  });
+
+  it("checks rights before it says anything about a task", async () => {
+    const { repository, submit } = await setup("capture");
+    const mine = await repository.createTask({ title: "Secret", bucket: "next_action" });
+    const stale = complete({ ...mine, updatedAt: "2026-01-01T00:00:00.000Z" });
+
+    expect((await submit(stale)).status).toBe("denied");
+    await repository.updateSettings((current) => ({ ...current, assistantPaused: true }));
+    expect(await submit(stale)).toEqual({ status: "suppressed", reason: "paused" });
+  });
+
+  it("gives no row back to a client that may not read tasks, and nothing once revoked", async () => {
+    const { repository, submit, task } = await setup("capture");
+    const request: AssistantRequest = { type: "add_task", task: { title: "Captured" } };
+    const first = await submit(request, "one");
+    if (first.status !== "applied") throw new Error("not applied");
+    expect(first.entity.value).toBeNull();
+    await repository.saveTask({ ...(await task(first.entity.id)), notes: "private" });
+
+    expect(await submit(request, "one")).toMatchObject({
+      status: "duplicate",
+      original: { status: "applied", entity: { value: null } },
+    });
+    await repository.saveAssistantClient({
+      ...client("client:a", "capture"),
+      revokedAt: new Date().toISOString(),
+    });
+    expect((await submit(request, "one")).status).toBe("denied");
+  });
+
+  it("treats a dated Inbox addition as more than a capture, and a move as a move", async () => {
+    const { repository, submit, task } = await setup("loop");
+    const at = new Date(Date.now() + 86_400_000).toISOString();
+
+    expect(
+      (await submit({ type: "add_task", task: { title: "Dated", scheduledFor: at } })).status,
+    ).toBe("proposed");
+
+    const dated = await repository.createTask({ title: "Inbox with a date" });
+    await repository.saveTask({ ...dated, scheduledFor: at });
+    const current = await task(dated.id);
+    const same = await submit({
+      type: "update_task",
+      taskId: current.id,
+      expectedUpdatedAt: current.updatedAt,
+      changes: { scheduledFor: at },
+    });
+    expect(same.status).toBe("proposed");
+    expect((await task(dated.id)).bucket).toBe("inbox");
+  });
+
+  it("does not undo over a promoted task you finished since", async () => {
+    const { repository, submit, task } = await setup();
+    const atlas = await project(repository, "Atlas");
+    const first = await repository.createTask({
+      title: "First",
+      bucket: "next_action",
+      projectId: atlas.id,
+    });
+    const second = await repository.createTask({
+      title: "Second",
+      bucket: "planned",
+      projectId: atlas.id,
+    });
+    const outcome = await submit(complete(first));
+    await repository.completeTask(second.id);
+
+    const [result] = await repository.undoAssistantActions([actionId(outcome)]);
+
+    expect(result.status).toBe("conflict");
+    expect((await task(first.id)).status).toBe("completed");
+    expect((await task(second.id)).status).toBe("completed");
+  });
+
+  it("does not put a task back in a queue whose project it left", async () => {
+    const { repository, submit, task } = await setup();
+    const atlas = await project(repository, "Atlas");
+    await repository.createTask({ title: "Next", bucket: "next_action", projectId: atlas.id });
+    const planned = await repository.createTask({
+      title: "Later",
+      bucket: "planned",
+      projectId: atlas.id,
+    });
+    const outcome = await submit({
+      type: "update_task",
+      taskId: planned.id,
+      expectedUpdatedAt: planned.updatedAt,
+      changes: { bucket: "next_action" },
+    });
+    await repository.saveTask({ ...(await task(planned.id)), projectId: null });
+
+    const [result] = await repository.undoAssistantActions([actionId(outcome)]);
+
+    expect(result.status).toBe("conflict");
+    expect((await task(planned.id)).bucket).toBe("next_action");
+  });
+
+  it("undoes queued additions one at a time, whatever their position became", async () => {
+    const { repository, submit } = await setup();
+    const atlas = await project(repository, "Atlas");
+    await repository.createTask({ title: "Next", bucket: "next_action", projectId: atlas.id });
+    const add = (title: string) =>
+      submit({ type: "add_task", task: { title, bucket: "planned", projectId: atlas.id } });
+    const first = await add("P1");
+    const second = await add("P2");
+
+    expect((await repository.undoAssistantActions([actionId(first)]))[0].status).toBe("undone");
+    expect((await repository.undoAssistantActions([actionId(second)]))[0].status).toBe("undone");
+    expect(await repository.listTasks()).toHaveLength(1);
+  });
+
+  it("does not delete a created task that was used since", async () => {
+    const { repository, submit } = await setup();
+    const outcome = await submit({
+      type: "add_task",
+      task: { title: "Tracked", bucket: "next_action" },
+    });
+    if (outcome.status !== "applied") throw new Error("not applied");
+    await repository.startPomodoro({ taskId: outcome.entity.id });
+
+    const [result] = await repository.undoAssistantActions([outcome.actionId]);
+
+    expect(result).toMatchObject({ status: "conflict", conflicts: [{ field: "used" }] });
+    expect(await repository.listTasks()).toHaveLength(1);
+  });
+
+  it("undoes a run in the order changes were applied, not asked", async () => {
+    const { repository, submit, task } = await setup();
+    const target = await repository.createTask({ title: "T", bucket: "next_action" });
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const proposed = await submit({
+      type: "update_task",
+      taskId: target.id,
+      expectedUpdatedAt: target.updatedAt,
+      changes: { bucket: "waiting_for", deadline: tomorrow },
+    });
+    expect(proposed.status).toBe("proposed");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const direct = await submit({
+      type: "update_task",
+      taskId: target.id,
+      expectedUpdatedAt: target.updatedAt,
+      changes: { bucket: "someday_maybe" },
+    });
+    expect(direct.status).toBe("applied");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await repository.decideAssistantAction(actionId(proposed), "accept", {
+      expectedUpdatedAt: (await task(target.id)).updatedAt,
+    });
+
+    const results = await repository.undoAssistantActions([actionId(direct), actionId(proposed)]);
+
+    expect(results.map((result) => result.status)).toEqual(["undone", "undone"]);
+    expect(await task(target.id)).toMatchObject({ bucket: "next_action", deadline: null });
+  });
+
   it("abandons a run with no call for thirty minutes", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { repository, submit } = await setup();
@@ -437,6 +646,18 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
     expect((await repository.listAssistantRuns())[0].status).toBe("abandoned");
     expect(await repository.listTasks()).toEqual([]);
   });
+});
+
+it("captures no sync change for the journal tables", async () => {
+  const db = createNodeSqliteDatabase();
+  const repository = new TauriSqliteRepository("sqlite::memory:", async () => db);
+  await repository.initialize();
+
+  const triggers = await db.select<unknown[]>(
+    "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name LIKE 'assistant_%'",
+  );
+
+  expect(triggers).toEqual([]);
 });
 
 it("keeps the journal tables on this device", () => {

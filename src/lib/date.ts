@@ -204,3 +204,13 @@ export const formatSecondsCompact = (totalSeconds: number): string => {
     ? t("compactHoursMinutes", { ns: "relativeTime", hours, minutes: remainingMinutes })
     : t("compactHours", { ns: "relativeTime", count: hours });
 };
+
+/** A real calendar day written `YYYY-MM-DD`. */
+export const isValidLocalDate = (value: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+};

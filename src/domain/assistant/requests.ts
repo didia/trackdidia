@@ -1,10 +1,15 @@
 /** Pure rules of one assistant request: is it well formed, and what does it amount to. */
+import { isValidLocalDate } from "../../lib/date";
+import { applyScheduleChange } from "../../lib/gtd/schedule";
+import { isWebUrl } from "../../lib/open-external";
 import type { Task, TaskBucket } from "../types";
-import type { AssistantActionType, AssistantRequest } from "./types";
+import type { AssistantActionType, AssistantRequest, AssistantTaskFields } from "./types";
 
 export const MAX_TITLE_LENGTH = 300;
 export const MAX_NOTES_LENGTH = 10_000;
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 200;
+const MAX_SOURCE_ID_LENGTH = 500;
+const MAX_SOURCE_URL_LENGTH = 2_000;
 
 const BUCKETS: readonly TaskBucket[] = [
   "inbox",
@@ -25,6 +30,19 @@ const CHANGE_KEYS = [
   "scheduledFor",
   "deadline",
 ] as const;
+
+/** A request is runtime input: any other key is refused, never passed on to a writer. */
+const ADD_TASK_KEYS: readonly string[] = [...CHANGE_KEYS, "sourceExternalId", "sourceUrl"];
+const PROJECT_KEYS: readonly string[] = ["title", "notes", "contextIds"];
+
+const hasOnly = (fields: object, allowed: readonly string[]): boolean =>
+  Object.keys(fields).every((key) => allowed.includes(key));
+
+const isInstant = (value: unknown): boolean =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}T/.test(value) &&
+  isValidLocalDate(value.slice(0, 10)) &&
+  !Number.isNaN(Date.parse(value));
 
 const isText = (value: unknown, max: number): boolean =>
   typeof value === "string" && value.length <= max;
@@ -47,15 +65,21 @@ const fieldError = (fields: object): string | null => {
   if (projectId !== undefined && projectId !== null && typeof projectId !== "string") {
     return "invalid project";
   }
-  if (deadline !== undefined && deadline !== null && !/^\d{4}-\d{2}-\d{2}/.test(String(deadline))) {
+  if (deadline !== undefined && deadline !== null && !isValidLocalDate(String(deadline))) {
     return "invalid deadline";
   }
-  if (
-    scheduledFor !== undefined &&
-    scheduledFor !== null &&
-    Number.isNaN(new Date(String(scheduledFor)).getTime())
-  ) {
+  if (scheduledFor !== undefined && scheduledFor !== null && !isInstant(scheduledFor)) {
     return "invalid scheduled date";
+  }
+  const { sourceExternalId, sourceUrl } = values;
+  if (sourceExternalId != null && !isText(sourceExternalId, MAX_SOURCE_ID_LENGTH)) {
+    return "invalid source id";
+  }
+  if (
+    sourceUrl != null &&
+    (!isText(sourceUrl, MAX_SOURCE_URL_LENGTH) || !isWebUrl(sourceUrl as string))
+  ) {
+    return "invalid source link";
   }
   return null;
 };
@@ -65,9 +89,11 @@ export const requestError = (request: AssistantRequest): string | null => {
   switch (request?.type) {
     case "add_task":
       if (!isTitle(request.task?.title)) return "invalid title";
+      if (!hasOnly(request.task, ADD_TASK_KEYS)) return "unknown field";
       return fieldError(request.task);
     case "create_project":
       if (!isTitle(request.project?.title)) return "invalid title";
+      if (!hasOnly(request.project, PROJECT_KEYS)) return "unknown field";
       return fieldError(request.project);
     case "update_task": {
       const changes = request.changes ?? {};
@@ -94,7 +120,23 @@ export const requestTaskId = (request: AssistantRequest): string | null =>
   "taskId" in request ? request.taskId : null;
 
 const differs = (left: unknown, right: unknown): boolean =>
-  JSON.stringify(left) !== JSON.stringify(right);
+  JSON.stringify(left ?? null) !== JSON.stringify(right ?? null);
+
+/** The task an edit leads to: what is classified and what is written cannot disagree. */
+export const applyTaskChanges = (task: Task, changes: Partial<AssistantTaskFields>): Task => {
+  const { scheduledFor, ...rest } = changes;
+  const scheduled =
+    scheduledFor === undefined
+      ? task
+      : applyScheduleChange(
+          task,
+          scheduledFor === null ? null : new Date(scheduledFor).toISOString(),
+        );
+  const defined = Object.fromEntries(
+    Object.entries(rest).filter(([, value]) => value !== undefined),
+  );
+  return { ...scheduled, ...defined };
+};
 
 /**
  * Everything a request amounts to for the autonomy table, the most telling first. `current` is the
@@ -106,8 +148,8 @@ export const requestActions = (
 ): AssistantActionType[] => {
   switch (request.type) {
     case "add_task":
-      return (request.task.bucket ?? (request.task.scheduledFor ? "scheduled" : "inbox")) ===
-        "inbox"
+      // A dated capture is already sorted: it is not a plain Inbox addition.
+      return (request.task.bucket ?? "inbox") === "inbox" && !request.task.scheduledFor
         ? ["add_to_inbox"]
         : ["add_to_list"];
     case "create_project":
@@ -117,10 +159,10 @@ export const requestActions = (
     case "cancel_task":
       return ["remove_task"];
     case "update_task": {
-      const { changes } = request;
+      const next = current ? applyTaskChanges(current, request.changes) : null;
+      const changed = (key: "deadline" | "bucket" | "scheduledFor") =>
+        differs(next?.[key], current?.[key]);
       const actions: AssistantActionType[] = [];
-      const changed = (key: keyof typeof changes) =>
-        changes[key] !== undefined && differs(changes[key], current?.[key]);
       if (changed("deadline")) actions.push("change_deadline");
       const inInbox = current?.bucket === "inbox";
       if (changed("bucket") || changed("scheduledFor")) {
