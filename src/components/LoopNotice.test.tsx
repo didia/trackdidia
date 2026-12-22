@@ -2,6 +2,7 @@ import { waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultAppSettings } from "../domain/daily-entry";
 import type { AppSettings } from "../domain/types";
+import { loopNoticesOn } from "../lib/assistant/loop-notices";
 import { getTodayDate } from "../lib/date";
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
@@ -47,7 +48,7 @@ const settings = (overrides: Partial<AppSettings> = {}): AppSettings => ({
 describe("LoopNotice", () => {
   beforeEach(() => {
     send.mockClear();
-    localStorage.removeItem(ANNOUNCED_KEY);
+    localStorage.clear();
   });
 
   it("says once that the evening is prepared, with counts only", async () => {
@@ -74,5 +75,26 @@ describe("LoopNotice", () => {
 
     await waitFor(() => expect(localStorage.getItem(ANNOUNCED_KEY)).not.toBeNull());
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("counts its own notice against the day's cap", async () => {
+    await renderWithApp(<LoopNotice />, {
+      repository: await finishedRun(),
+      contextOverrides: { settings: settings() },
+    });
+
+    await waitFor(() => expect(loopNoticesOn(getTodayDate())).toBe(1));
+  });
+
+  it("keeps an undelivered notice to be said later", async () => {
+    send.mockResolvedValueOnce(false);
+    await renderWithApp(<LoopNotice />, {
+      repository: await finishedRun(),
+      contextOverrides: { settings: settings() },
+    });
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(localStorage.getItem(ANNOUNCED_KEY)).toBeNull());
+    expect(loopNoticesOn(getTodayDate())).toBe(0);
   });
 });

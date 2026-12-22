@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
 import { subscribeAssistantChange } from "../../app/assistant-change";
-import { completedEveningRun, isEveningRunOverdue } from "../../domain/assistant/evening-run";
+import {
+  completedEveningRun,
+  isRunAlive,
+  openEveningRun,
+  overdueEvening,
+} from "../../domain/assistant/evening-run";
 import { logDebug } from "../../lib/debug";
 import { type EveningLoopStatus, readEveningLoop, runEveningLoopNow } from "../../lib/evening-loop";
 import { resultKey } from "../settings/EveningLoopSection";
@@ -13,8 +18,10 @@ const CHECK_MS = 60_000;
 export const MissedRun = ({ date }: { date: string }) => {
   const { t } = useTranslation(["evening", "settings"]);
   const { repository, settings } = useAppContext();
-  const [missing, setMissing] = useState<EveningLoopStatus | null>(null);
-  const [relaunched, setRelaunched] = useState(false);
+  const [missing, setMissing] = useState<{ job: EveningLoopStatus; evening: string } | null>(null);
+  // The log line that was the last one when "Relancer" was pressed: a newer line means that attempt
+  // is over.
+  const [relaunchedAfter, setRelaunchedAfter] = useState<{ at: string | null } | null>(null);
   const [tick, setTick] = useState(0);
   const time = settings.assistantEveningTime;
 
@@ -31,14 +38,25 @@ export const MissedRun = ({ date }: { date: string }) => {
   useEffect(() => {
     let cancelled = false;
     const check = async () => {
-      if (!isEveningRunOverdue(new Date(), time, date)) return null;
       const job = await readEveningLoop();
       if (!job.installed) return null;
+      const now = new Date();
+      // The installed job decides when it runs, not a time changed in Settings since.
+      const evening = overdueEvening(now, job.time ?? time);
+      // Yesterday's missed run is still said after midnight, while it can be started again.
+      if (!evening || evening > date) return null;
+      if (evening < date && now.getHours() >= 3) return null;
       const [runs, clients] = await Promise.all([
-        repository.listAssistantRuns({ status: "completed" }),
+        repository.listAssistantRuns(),
         repository.listAssistantClients(),
       ]);
-      return completedEveningRun(runs, clients, date) ? null : job;
+      if (completedEveningRun(runs, clients, evening)) return null;
+      const open = openEveningRun(runs, clients, evening);
+      if (open) {
+        const [latest] = await repository.listAssistantActions({ runId: open.id, limit: 1 });
+        if (isRunAlive(now, open, latest?.createdAt ?? null)) return null;
+      }
+      return { job, evening };
     };
     void check()
       .then((next) => {
@@ -51,7 +69,9 @@ export const MissedRun = ({ date }: { date: string }) => {
   }, [repository, date, time, tick]);
 
   if (!missing) return null;
-  const last = missing.last?.date === date ? missing.last : null;
+  const last = missing.job.last?.date === missing.evening ? missing.job.last : null;
+  const lastAt = missing.job.last?.at ?? null;
+  const relaunched = relaunchedAfter !== null && relaunchedAfter.at === lastAt;
 
   return (
     <div className="banner" role="status">
@@ -67,9 +87,9 @@ export const MissedRun = ({ date }: { date: string }) => {
           className="button"
           disabled={relaunched}
           onClick={() => {
-            setRelaunched(true);
+            setRelaunchedAfter({ at: lastAt });
             void runEveningLoopNow().catch((error) => {
-              setRelaunched(false);
+              setRelaunchedAfter(null);
               logDebug("warn", "evening.missed", "Failed to start the run", error);
             });
           }}
