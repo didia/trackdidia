@@ -774,7 +774,7 @@ the previous starting point, it does not accumulate.
      "Analyser avec l'IA". The same reconcile step runs on the result. If the automatic
      read fails, the manual retry is offered.
 
-   It is a direct `chatCompletion` call (not a persisted `AiSurface`; no `ai_messages`
+   It is a direct gateway `generateText` call (not a persisted `AiSurface`; no `ai_messages`
    row) using the `finance_categorization` model override or `aiModel`. The reply is
    validated (decimal balance string, real ISO dates, 4-digit last-four, 3-letter
    currency, account type from a fixed list). **Reconcile rules**: the parser's value

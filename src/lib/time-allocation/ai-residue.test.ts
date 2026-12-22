@@ -36,6 +36,7 @@ const reply = (suggestions: unknown) =>
     text: JSON.stringify({ suggestions }),
     usage: { tokensPrompt: 1, tokensCompletion: 1 },
     finishReasons: [],
+    model: "test-model",
   }));
 
 describe("redaction", () => {
@@ -78,7 +79,7 @@ describe("AI residue", () => {
     ]);
     const result = await askAiResidue(allowed, proposal, PROJECTS, chat);
 
-    const payload = chat.mock.calls[0][0].messages[1].content as string;
+    const payload = chat.mock.calls[0][0].user as string;
     expect(payload).toContain("[conversation privée]");
     expect(payload).not.toMatch(
       /Sam Example|Robin|Jordan|sam@example|12345678|usp=sharing|1AbCdEf/i,
@@ -104,7 +105,7 @@ describe("AI residue", () => {
     );
     await askAiResidue(allowed, privateProposal, PROJECTS, chat);
 
-    const payload = chat.mock.calls[0][0].messages[1].content as string;
+    const payload = chat.mock.calls[0][0].user as string;
     expect(payload).not.toMatch(/Sam Example|private-org|secret-client|github/i);
     expect(JSON.parse(payload).items[0].screen[0]).toMatchObject({
       app: "slack",
@@ -120,6 +121,7 @@ describe("AI residue", () => {
       text: "not json: Sam Example",
       usage: { tokensPrompt: 0, tokensCompletion: 0 },
       finishReasons: [],
+      model: "test-model",
     }));
     await expect(askAiResidue(allowed, proposal, PROJECTS, chat)).rejects.toThrow(
       "time_allocation_ai_invalid_response",

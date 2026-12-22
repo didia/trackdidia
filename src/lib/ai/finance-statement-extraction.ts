@@ -17,7 +17,7 @@ import type { FinanceAccountType } from "../../domain/finance";
 import type { AppSettings } from "../../domain/types";
 import { parseAmountToMinor } from "../finance/money";
 import { findAmounts, findDates, type StatementExtraction } from "../finance/statement-parser";
-import { chatCompletion } from "./openrouter-client";
+import { generateText, isAiConfigured } from "./gateway";
 
 const HEADER_LINES = 40;
 const MAX_CHARS = 8_000;
@@ -76,9 +76,7 @@ export const buildStatementAiExcerpt = (text: string): string => {
 };
 
 export const isStatementAiAvailable = (settings: AppSettings): boolean =>
-  settings.aiEnabled &&
-  settings.aiApiKey.trim().length > 0 &&
-  settings.aiPayloadScope !== "metrics";
+  isAiConfigured(settings) && settings.aiPayloadScope !== "metrics";
 
 const SYSTEM_PROMPT = `Tu extrais les chiffres cles d'un releve de compte bancaire ou de carte de credit a partir d'extraits de texte (francais ou anglais).
 Reponds uniquement avec un objet JSON de la forme:
@@ -187,20 +185,13 @@ export const extractStatementWithAi = async (
   if (!isStatementAiAvailable(settings)) {
     return null;
   }
-  const result = await chatCompletion({
-    baseUrl: settings.aiBaseUrl,
-    apiKey: settings.aiApiKey,
-    model: settings.aiSurfaceModels.finance_categorization?.trim() || settings.aiModel,
+  const result = await generateText({
+    settings,
+    surface: "finance_categorization",
+    system: SYSTEM_PROMPT,
+    user: buildStatementAiExcerpt(text),
     temperature: 0,
     maxTokens: Math.min(settings.aiMaxTokens, 600),
-    responseFormat: { type: "json_object" },
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: buildStatementAiExcerpt(text) },
-    ],
-    timeoutMs: settings.aiTimeoutMs,
-    transport: "fetch",
-    retry: true,
   });
   return parseStatementAiResponse(result.text);
 };

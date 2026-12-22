@@ -9,7 +9,7 @@ import { createEmptyDailyEntry, defaultAppSettings } from "../domain/daily-entry
 import type { MidWeekLaggingSnapshot } from "../domain/mid-week-review";
 import type { AppSettings } from "../domain/types";
 import { MidWeekSteeringService } from "../lib/ai/mid-week-steering-service";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { RescueTimeGoalsService } from "../lib/rescuetime/rescuetime-goals-service";
 import { WeeklyObjectivesService } from "../lib/rescuetime/weekly-objectives-service";
 import { MemoryRepository } from "../lib/storage/memory-repository";
@@ -289,7 +289,7 @@ describe("MidWeekReviewPage", () => {
       await repository.initialize();
       await seedPomodoros(repository, [8, 0, 0]);
       const generate = vi
-        .spyOn(OpenRouterProvider.prototype, "generateStructured")
+        .spyOn(GatewayAiProvider.prototype, "generateStructured")
         .mockImplementation(async () => ({
           text: JSON.stringify({
             headline: "Le focus décroche",
@@ -319,7 +319,7 @@ describe("MidWeekReviewPage", () => {
       const repository = new MemoryRepository();
       await repository.initialize();
       await seedPomodoros(repository, [8, 0, 0]);
-      const generate = vi.spyOn(OpenRouterProvider.prototype, "generateStructured");
+      const generate = vi.spyOn(GatewayAiProvider.prototype, "generateStructured");
       await renderPage(repository, WEDNESDAY);
 
       await waitFor(async () => {
@@ -370,7 +370,7 @@ describe("MidWeekReviewPage", () => {
         score: null,
         rescuetimeConfigured: true,
       });
-      vi.spyOn(OpenRouterProvider.prototype, "generateStructured").mockImplementation(async () => ({
+      vi.spyOn(GatewayAiProvider.prototype, "generateStructured").mockImplementation(async () => ({
         text: JSON.stringify({
           headline: "Cap",
           read: "Lecture",
@@ -485,7 +485,7 @@ describe("MidWeekReviewPage", () => {
     it("uses no AI at all on Sunday: no provider call, no ai_messages row, one line", async () => {
       const repository = new MemoryRepository();
       await repository.initialize();
-      const generate = vi.spyOn(OpenRouterProvider.prototype, "generateStructured");
+      const generate = vi.spyOn(GatewayAiProvider.prototype, "generateStructured");
       const fetchSpy = vi.spyOn(globalThis, "fetch");
       await renderPage(repository, SUNDAY, aiSettings());
 

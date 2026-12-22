@@ -45,7 +45,7 @@ import type {
 import { resolveGoalPacingSnapshotInputs } from "../lib/ai/context/goal-pacing-snapshot";
 import { loadLatestGoalPacing } from "../lib/ai/goal-pacing-loader";
 import { GoalPacingService } from "../lib/ai/goal-pacing-service";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { getTodayDate } from "../lib/date";
 import { PageLoading } from "../components/PageLoading";
 
@@ -835,7 +835,7 @@ export const AnnualGoalsPage = () => {
   const { t: tCommon } = useTranslation("common");
   const toast = useToast();
   const { repository, settings } = useAppContext();
-  const pacingService = useMemo(() => new GoalPacingService(new OpenRouterProvider()), []);
+  const pacingService = useMemo(() => new GoalPacingService(new GatewayAiProvider()), []);
   const currentYear = Number(getTodayDate().slice(0, 4));
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [evaluationMonthKey, setEvaluationMonthKey] = useState(getMonthKey(getTodayDate()));

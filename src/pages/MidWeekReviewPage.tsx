@@ -27,7 +27,7 @@ import type {
 } from "../domain/types";
 import { loadLatestMidWeekSteering } from "../lib/ai/mid-week-steering-loader";
 import { MidWeekSteeringService } from "../lib/ai/mid-week-steering-service";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { logDebug } from "../lib/debug";
 import { formatDateLong } from "../lib/date";
 import { formatPercent, formatTimestamp } from "../lib/format";
@@ -226,7 +226,7 @@ export const MidWeekReviewPage = () => {
   const [showAllLagging, setShowAllLagging] = useState(false);
 
   // ---- AI steering (display only; never on Sunday) ---------------------------------------
-  const steeringService = useMemo(() => new MidWeekSteeringService(new OpenRouterProvider()), []);
+  const steeringService = useMemo(() => new MidWeekSteeringService(new GatewayAiProvider()), []);
   const steeringRequest = useLatestRequest();
   const [steeringResult, setSteeringResult] = useState<MidWeekSteeringResult | null>(null);
   const [steeringLoading, setSteeringLoading] = useState(false);
