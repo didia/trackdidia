@@ -49,6 +49,7 @@ export const ACTION_RULES: Readonly<Record<AssistantActionType, ActionRule>> = {
   complete_task: rule("report", "propose", "report"),
   move_task: rule("report", "propose", "report"),
   set_priorities: rule("report", "report", "report"),
+  set_day_plan: rule("report", "report", "report"),
   complete_recurring_task: rule("propose", "propose", "propose"),
   remove_task: rule("propose", "propose", "propose"),
   change_deadline: rule("propose", "propose", "propose"),

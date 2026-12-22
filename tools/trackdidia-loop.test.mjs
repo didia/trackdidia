@@ -124,6 +124,11 @@ describe("eveningDate", () => {
 
 // March 2026 starts on a Sunday: its first Saturday is the 7th.
 describe("review runs", () => {
+  it("plans the morning only when asked, and not in the small hours", () => {
+    expect(dueJobs(at(7, 30, 9), config, false, true)).toEqual([["morning", "2026-03-09"]]);
+    expect(dueJobs(at(2, 30, 9), config, false, true)).toEqual([]);
+  });
+
   it("prepares the ended week from Sunday morning, catching up until Tuesday", () => {
     expect(weeklyDue(at(7, 59, 8), "08:00")).toBeNull();
     expect(weeklyDue(at(8, 0, 8), "08:00")).toBe("2026-03-01");

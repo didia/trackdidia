@@ -2,8 +2,12 @@
  * Preparing the day and the week: priorities, values you gave, drafts, review items and questions.
  * Every write goes through the journal, which decides what applies and what waits for you.
  */
+import { BUSY_DAYS } from "../../domain/busy";
+import { ensureFreshBusyTimes } from "../busy/connection";
+import { settleWithin } from "../health-sync/before-evening";
 import {
   MAX_DRAFT_LENGTH,
+  MAX_PLAN_TASKS,
   MAX_PRIORITIES,
   MAX_QUESTION_LENGTH,
   MAX_STATEMENT_LENGTH,
@@ -19,7 +23,8 @@ import type {
 import { metricDefinitions, principleDefinitions } from "../../domain/definitions";
 import { prioritiesFor } from "../../domain/priorities";
 import type { MemoryKind, MetricKey, PrincipleKey } from "../../domain/types";
-import { getTodayDate, getWeekStartSunday, isValidLocalDate } from "../date";
+import { addDays, getTodayDate, getWeekStartSunday, isValidLocalDate } from "../date";
+import { loadDayPlan } from "../day-plan";
 import type { AppRepository } from "../storage/repository";
 import {
   type Args,
@@ -61,6 +66,22 @@ export const DAY_TOOLS: BridgeTool[] = [
       {
         date,
         taskIds: { type: "array", minItems: 1, maxItems: MAX_PRIORITIES, items: string },
+        reason,
+      },
+      ["taskIds", "reason"],
+    ),
+  },
+  {
+    name: "propose_day_plan",
+    requires: { scope: "day", section: "tasks" },
+    description:
+      "Propose the order of the tasks of today or a day to come. The app places them into the " +
+      "free time of the user's work hours, keeps a quarter free and refuses a plan that does not " +
+      "fit. Nothing is put in a calendar. Ask before calling.",
+    inputSchema: inputSchema(
+      {
+        date,
+        taskIds: { type: "array", minItems: 1, maxItems: MAX_PLAN_TASKS, items: string },
         reason,
       },
       ["taskIds", "reason"],
@@ -279,6 +300,9 @@ const hiddenTaskIds = async (repository: AppRepository): Promise<Set<string>> =>
   ]);
   return new Set(tasks.filter((task) => visibility.isHiddenTask(task)).map((task) => task.id));
 };
+/** How long a plan waits for busy times before it is checked against those already read. */
+const BUSY_WAIT_MS = 5_000;
+
 /** Stands for a hidden task: unknown to the journal, and one per place so none look alike. */
 const noTask = (index: number) => `gtd-task:none-${index}`;
 
@@ -311,6 +335,60 @@ const setPriorities = async (repository: AppRepository, args: Args, access: Brid
       }),
     },
   ]);
+};
+
+const proposeDayPlan = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
+  const day = readDate(args);
+  if (day < getTodayDate()) throw new Error("a plan is for today or later");
+  const given = args.taskIds;
+  if (
+    !Array.isArray(given) ||
+    given.length < 1 ||
+    given.length > MAX_PLAN_TASKS ||
+    given.some((id) => typeof id !== "string")
+  ) {
+    throw new Error(`taskIds must hold 1 to ${MAX_PLAN_TASKS} task ids`);
+  }
+  const why = requiredString(args, "reason", MAX_STATEMENT_LENGTH);
+  const hidden = await hiddenTaskIds(repository);
+  const taskIds = (given as string[]).map((id, index) => (hidden.has(id) ? noTask(index) : id));
+  // Busy times are read again first; a slow calendar does not hold the answer for long.
+  await settleWithin(ensureFreshBusyTimes(repository), BUSY_WAIT_MS);
+  const settings = await repository.getSettings();
+  const refused = (reason: string, leftOver: string[] = []) => ({
+    mutated: false,
+    // Which tasks do not fit, never when you are taken: no section gives your calendar.
+    result: textResult({ status: "refused", reason, leftOver }),
+  });
+  if (settings.busyTimes.state === "connected" && day >= addDays(getTodayDate(), BUSY_DAYS)) {
+    return refused("busy times are not known that far ahead");
+  }
+  // Checked before it is written, with your priorities: a plan that cannot be held is refused.
+  const priorities = prioritiesFor(settings, day).filter((id) => !taskIds.includes(id));
+  const { plan } = await loadDayPlan(repository, day, new Date(), [...taskIds, ...priorities]);
+  if (!plan.workday) return refused("not a work day");
+  if (plan.over) return refused("the work hours of that day are over");
+  if (plan.leftOver.length > 0) {
+    return refused(
+      "these tasks do not fit, the user's priorities included",
+      plan.leftOver.map((item) => item.taskId).filter((id) => !hidden.has(id)),
+    );
+  }
+  const held =
+    [settings.dayPlanProposal, settings.upcomingDayPlan].find((plan) => plan.date === day) ?? null;
+  const replaced = `${day}:${held?.taskIds.join(",") ?? ""}`;
+  const outcome = await submitItems(repository, access, args, [
+    {
+      label: { date: day },
+      holds: () => replaced === `${day}:${taskIds.join(",")}`,
+      build: () => ({
+        key: `day-plan:${day}:${taskIds.join(",")}:${replaced}`,
+        request: { type: "set_day_plan", date: day, taskIds, note: why },
+        reason: why,
+      }),
+    },
+  ]);
+  return outcome;
 };
 
 const recordMetrics = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
@@ -548,6 +626,8 @@ export const callDayTool = (
   switch (name) {
     case "set_day_priorities":
       return setPriorities(repository, args, access);
+    case "propose_day_plan":
+      return proposeDayPlan(repository, args, access);
     case "record_metrics":
       return recordMetrics(repository, args, access);
     case "propose_notes":

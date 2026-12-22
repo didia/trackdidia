@@ -340,11 +340,16 @@ mod system {
         Err("launchd_failed".into())
     }
 
-    pub fn spawn_now(config: &LoopConfig, directory: &Path, path: &str) -> Result<(), String> {
+    pub fn spawn_now(
+        config: &LoopConfig,
+        directory: &Path,
+        path: &str,
+        mode: &str,
+    ) -> Result<(), String> {
         let mut child = Command::new(&config.node)
             .arg(directory.join("trackdidia-loop.mjs"))
             .arg(directory.join("config.json"))
-            .arg("--now")
+            .arg(mode)
             .env("PATH", path)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -511,9 +516,10 @@ pub async fn evening_loop_uninstall(app: AppHandle) -> Result<LoopStatus, String
     status(&app)
 }
 
-/// "Relancer": one run now, the same script outside its schedule.
+/// "Relancer", and the morning plan at the first opening of a day: one run now, the same script
+/// outside its schedule.
 #[tauri::command]
-pub fn evening_loop_run_now(app: AppHandle) -> Result<(), String> {
+pub fn evening_loop_run_now(app: AppHandle, morning: Option<bool>) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let directory = loop_directory(&app)?;
@@ -521,11 +527,16 @@ pub fn evening_loop_run_now(app: AppHandle) -> Result<(), String> {
             .filter(|_| plist_path(&app).is_ok_and(|plist| plist.exists()))
             .ok_or("not_installed")?;
         let path = search_path(&config.node, &config.claude);
-        system::spawn_now(&config, &directory, &path)
+        let mode = if morning == Some(true) {
+            "--morning"
+        } else {
+            "--now"
+        };
+        system::spawn_now(&config, &directory, &path, mode)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = app;
+        let _ = (app, morning);
         Err("unsupported".into())
     }
 }

@@ -134,7 +134,8 @@ only when the client has the sections it needs.
 | `evening_run { date?, runId? }` | tasks, metrics, changing tasks | The unattended [evening run](assistant.md#the-scheduled-evening-run): asks nothing in chat |
 | `weekly_run { weekStart?, runId? }` | reviews, tasks, metrics, day | The unattended [Sunday run](assistant.md#sunday-and-the-month-prepared): drafts the week that ended |
 | `monthly_run { month?, runId? }` | reviews, goals, metrics, day | The unattended [monthly run](assistant.md#sunday-and-the-month-prepared): drafts the month that ended |
-| `morning_plan` | tasks, metrics | At most three priorities for today |
+| `morning_plan` | tasks, metrics | At most three priorities for today, then an order for the day plan |
+| `morning_run { date?, runId? }` | tasks, day | The unattended morning plan: asks nothing in chat |
 | `weekly_loop` | reviews, tasks, metrics | Walks the week's review |
 | `monthly_loop` | goals | Month against the annual goals |
 | `clarify_inbox { limit? }` | tasks | Oldest captures, one decision each |
@@ -282,6 +283,7 @@ Listed with the `day` scope (`personal` profile only). Each item succeeds or fai
 |---|---|---|
 | `set_day_priorities` | `date?`, 1–3 `taskIds`, `reason` | today or later, active tasks; applied when nothing you picked would be replaced, otherwise proposed; needs `tasks` |
 | `record_metrics` | `date?`, `values: [{ metric, value }]` | chatting clients only, needs `metrics`; never a future day or a metric the app calculates |
+| `propose_day_plan` | `date?`, 1–12 `taskIds` in order, `reason` | today or later; needs `tasks`; refused when the day is not worked, is over, or the tasks do not fit the [day plan](daily-routines.md#day-plan) with the priorities; answers ids only, no clock time |
 | `propose_notes` | `notes: [{ review, field, text, date? \| weekStart? \| month? }]` | always proposed; morning intention, tomorrow's focus, weekly and monthly sections; never the night reflection |
 | `propose_review_items` | `items: [{ type, … }]` | always proposed; `weekly_objective`, `goal_evaluation` (needs `goals`; only the fields given are written), `memory` |
 | `ask_user` | `questions: [{ question, metric \| principle \| taskId, date? }]` | at most 3 open per run; needs the section of what it asks about; not about what is already filled, nor a metric or principle of a day to come |

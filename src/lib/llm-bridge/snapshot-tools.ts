@@ -142,6 +142,7 @@ const taskView =
     status: task.status,
     deadline: task.deadline,
     scheduledFor: task.scheduledFor,
+    ...(task.estimateMinutes ? { estimateMinutes: task.estimateMinutes } : {}),
     ...(task.waitingOn ? { waitingOn: task.waitingOn } : {}),
     ...(task.followUpOn ? { followUpOn: task.followUpOn } : {}),
     updatedAt: task.updatedAt,
@@ -191,6 +192,7 @@ const visibleRequest = (visibility: BridgeVisibility, visibleTaskIds: ReadonlySe
       case "cancel_task":
         return visibleTaskIds.has(request.taskId);
       case "set_priorities":
+      case "set_day_plan":
         return request.taskIds.every((id) => visibleTaskIds.has(id));
       case "ask_question":
         return request.about.kind !== "task" || visibleTaskIds.has(request.about.taskId);

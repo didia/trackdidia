@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// The scheduled runs (the evening, the Sunday and monthly reviews): asks TrackDidia for a run, then
+// The scheduled runs (the evening, the morning, the Sunday and monthly reviews): asks TrackDidia for a run, then
 // lets Claude Code work with TrackDidia's tools and nothing else. Started by the launchd job
 // TrackDidia installs, which only says "now": what is due is worked out here. No dependencies.
 //
-//   node trackdidia-loop.mjs <config.json> [--now]
+//   node trackdidia-loop.mjs <config.json> [--now | --morning]
 //
 // The client token is read from the macOS Keychain and handed over in an environment variable, never
 // as an argument. The log keeps the time, the status and the duration of a run, never its content.
@@ -25,6 +25,8 @@ const CATCH_UP_DAYS = 2;
 const SYSTEM_TIMEOUT_MS = 30_000;
 /** What each kind of run is allowed to call: what its prompt uses, whatever else the client may. */
 const ALLOWED_TOOLS = {
+  // Asked for by the app at the first opening of a day, never by the clock.
+  morning: ["get_assistant_context", "get_day", "list_tasks", "propose_day_plan", "finish_run"],
   evening: [
     "get_assistant_context",
     "get_day",
@@ -103,6 +105,7 @@ export const monthlyDue = (now, time) => {
 
 /** The prompt of each kind of run, and how it is told what it is about. */
 const JOBS = {
+  morning: (date, runId) => ({ name: "morning_run", arguments: { date, runId } }),
   evening: (date, runId) => ({ name: "evening_run", arguments: { date, runId } }),
   weekly: (weekStart, runId) => ({ name: "weekly_run", arguments: { weekStart, runId } }),
   monthly: (month, runId) => ({ name: "monthly_run", arguments: { month, runId } }),
@@ -258,7 +261,9 @@ export const runEvening = async (config, deps, forced = false) => {
 };
 
 /** What is due now, oldest ritual first. "Relancer" is about the evening only. */
-export const dueJobs = (now, config, forced = false) => {
+export const dueJobs = (now, config, forced = false, morning = false) => {
+  // The morning run is the app's ask: nothing else is due with it.
+  if (morning) return now.getHours() >= LAST_HOUR ? [["morning", localDate(now)]] : [];
   const reviewTime = config.weeklyTime ?? "08:00";
   return [
     ["monthly", forced ? null : monthlyDue(now, reviewTime)],
@@ -350,7 +355,8 @@ const FINE = ["ok", "already_done", "too_late"];
 export const main = async (argv, deps = systemDeps) => {
   const config = JSON.parse(readFileSync(argv[0], "utf8"));
   const forced = argv.includes("--now");
-  let jobs = dueJobs(deps.now(), config, forced);
+  const morning = argv.includes("--morning");
+  let jobs = dueJobs(deps.now(), config, forced, morning);
   if (jobs.length === 0) {
     // A Saturday morning fire that is not the month's: nothing was missed, so nothing is logged.
     const now = deps.now();
@@ -358,7 +364,7 @@ export const main = async (argv, deps = systemDeps) => {
       now.getDay() === 6 &&
       reached(now, config.weeklyTime ?? "08:00") &&
       !reached(now, config.time);
-    if (!reviewFire) {
+    if (!reviewFire && !morning) {
       const at = now.toISOString();
       appendLog(config.log, { at, kind: "evening", date: null, status: "too_late", seconds: 0 });
     }
@@ -373,13 +379,15 @@ export const main = async (argv, deps = systemDeps) => {
       tried.add(`${kind}:${date}`);
       const started = deps.now();
       const stillDue = () =>
-        dueJobs(deps.now(), config, forced).some(([due, about]) => due === kind && about === date);
+        dueJobs(deps.now(), config, forced, morning).some(
+          ([due, about]) => due === kind && about === date,
+        );
       const { status } = await runJob(config, deps, kind, date, stillDue);
       const seconds = Math.round((deps.now() - started) / 1000);
       appendLog(config.log, { at: started.toISOString(), kind, date, status, seconds });
       statuses.push(status);
     }
-    jobs = dueJobs(deps.now(), config, forced).filter(
+    jobs = dueJobs(deps.now(), config, forced, morning).filter(
       ([kind, date]) => !tried.has(`${kind}:${date}`),
     );
   }

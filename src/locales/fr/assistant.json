@@ -148,6 +148,7 @@
     "complete_task": "Terminer une tâche",
     "move_task": "Déplacer ou replanifier",
     "set_priorities": "Choisir les priorités",
+    "set_day_plan": "Proposer le plan du jour",
     "complete_recurring_task": "Terminer une tâche récurrente",
     "remove_task": "Retirer une tâche",
     "change_deadline": "Changer une échéance",
@@ -183,6 +184,7 @@
   },
   "day": {
     "priorities": "Priorités du {{date}}",
+    "plan": "Plan du {{date}}",
     "metric": "{{metric}}, {{date}}",
     "morningIntention": "Intention du matin, {{date}}",
     "tomorrowFocus": "Focus de demain, {{date}}",

@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Today plans the day into free time, keeps a quarter free and starts a Pomodoro in one tap; the assistant may propose the order | [daily-routines.md](../daily-routines.md#day-plan) | `day-plan.test.ts`, `use-morning-run.test.ts`, `day-tools.test.ts` |
 | 2026-12-22 | change | `daily-routines` | A 14-day trend beside every metric and principle field (`RecentTrend`) |
 | 2026-12-22 | The prepared evening suggests principle answers with their reason; one tap stores them | [daily-routines.md](../daily-routines.md#prepared-evening) | `principle-evidence.test.ts`, `EveningClosurePage.prepared.test.tsx` |
 | 2026-12-22 | change | `daily-routines` | Principles and metrics can be added, renamed, reordered and left untracked, one list per year (`definitions.ts`, `ListEditor`, `yearLists`) |

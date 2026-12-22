@@ -47,6 +47,8 @@ export const daySubject = (
   switch (request.type) {
     case "set_priorities":
       return t("day.priorities", { date: formatDateMedium(request.date) });
+    case "set_day_plan":
+      return t("day.plan", { date: formatDateMedium(request.date) });
     case "record_metric":
       return t("day.metric", {
         metric: metricLabel(request.metric),
@@ -89,6 +91,8 @@ export const dayContent = (
   switch (request.type) {
     case "set_priorities":
       return [taskTitles(t, data, request.taskIds)];
+    case "set_day_plan":
+      return [taskTitles(t, data, request.taskIds), request.note];
     case "record_metric":
       return [String(request.value)];
     case "draft_note":

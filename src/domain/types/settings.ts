@@ -1,4 +1,5 @@
 import type { BusyTimesSettings } from "../busy";
+import type { DayPlanProposal, WorkHours } from "../day-plan";
 import type { AutonomyGrants } from "../assistant/earned";
 import type { MetricKey, PrincipleKey } from "./daily";
 import type { AssistantAutonomyOverrides } from "../assistant/types";
@@ -132,6 +133,12 @@ export interface AppSettings {
   assistantEveningTime: string;
   /** When you are taken, from the optional Google free/busy connection. Device only. */
   busyTimes: BusyTimesSettings;
+  /** The hours a day plan may fill. */
+  workHours: WorkHours;
+  /** The order the assistant proposed for one day. */
+  dayPlanProposal: DayPlanProposal;
+  /** A plan agreed for a day to come, kept apart so that it does not replace today's. */
+  upcomingDayPlan: DayPlanProposal;
   assistantWeeklyTime: string;
   /** Local `HH:mm` the user means to wake by; empty when not set. */
   wakeTimeTarget: string;

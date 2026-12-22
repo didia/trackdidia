@@ -44,6 +44,7 @@ const TABLE: Record<AssistantActionType, [string, string, string, string]> = {
   complete_task: ["report", "propose", "denied", "denied"],
   move_task: ["report", "propose", "denied", "denied"],
   set_priorities: ["report", "report", "denied", "denied"],
+  set_day_plan: ["report", "report", "denied", "denied"],
   complete_recurring_task: ["propose", "propose", "denied", "denied"],
   remove_task: ["propose", "propose", "denied", "denied"],
   change_deadline: ["propose", "propose", "denied", "denied"],

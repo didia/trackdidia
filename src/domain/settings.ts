@@ -1,4 +1,10 @@
 import { defaultBusyTimes, normalizeBusyTimes } from "./busy";
+import {
+  defaultDayPlanProposal,
+  defaultWorkHours,
+  normalizeDayPlanProposal,
+  normalizeWorkHours,
+} from "./day-plan";
 import { normalizeAutonomyGrants } from "./assistant/earned";
 import type { AppSettings } from "./types";
 import { tList } from "../i18n";
@@ -138,6 +144,9 @@ export const defaultAppSettings = (): AppSettings => ({
   timeAllocationGitRepos: [],
   timeAllocationAiEnabled: false,
   busyTimes: defaultBusyTimes(),
+  workHours: defaultWorkHours(),
+  dayPlanProposal: defaultDayPlanProposal(),
+  upcomingDayPlan: defaultDayPlanProposal(),
 });
 
 const isClockTime = (value: unknown): value is string =>
@@ -174,6 +183,9 @@ export const normalizeAppSettings = (
     : defaults.relationshipDrawSpouseActivities,
   principles: { ...defaults.principles, ...settings.principles },
   busyTimes: normalizeBusyTimes(settings.busyTimes),
+  workHours: normalizeWorkHours(settings.workHours),
+  dayPlanProposal: normalizeDayPlanProposal(settings.dayPlanProposal),
+  upcomingDayPlan: normalizeDayPlanProposal(settings.upcomingDayPlan),
   yearLists: { ...settings.yearLists },
   goalProjectLinks:
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"

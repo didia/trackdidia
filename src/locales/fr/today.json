@@ -140,5 +140,23 @@
   },
   "quote": {
     "favorite": "Citation favorite"
+  },
+  "plan": {
+    "title": "Plan de la journée",
+    "subtitle": "{{planned}} min prévues sur {{free}} min libres",
+    "proposed": "Ordre proposé par l'assistant.",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "guessed_one": "environ {{count}} min",
+    "guessed_other": "environ {{count}} min",
+    "start": "Démarrer",
+    "startTask": "Démarrer un Pomodoro sur {{title}}",
+    "leftOver": "Ne tient pas aujourd'hui :",
+    "reason": {
+      "capacity_one": "{{count}} min, la journée est assez remplie",
+      "capacity_other": "{{count}} min, la journée est assez remplie",
+      "slot_one": "{{count}} min, aucune plage libre assez longue",
+      "slot_other": "{{count}} min, aucune plage libre assez longue"
+    }
   }
 }

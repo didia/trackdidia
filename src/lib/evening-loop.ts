@@ -91,3 +91,7 @@ export const uninstallEveningLoop = async (
 };
 
 export const runEveningLoopNow = (): Promise<void> => invoke("evening_loop_run_now");
+
+/** The same job, asked for the morning plan. */
+export const runMorningPlanNow = (): Promise<void> =>
+  invoke("evening_loop_run_now", { morning: true });

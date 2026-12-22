@@ -372,9 +372,55 @@ describe("preparing the day through the bridge", () => {
     expect(await pending()).toEqual([]);
   });
 
+  it("takes an order that fits the work day and refuses one that does not", async () => {
+    const monday = addDays(getWeekStartSunday(today), 8);
+    const long = async (title: string) =>
+      repository.saveTask({ ...(await task(title)), estimateMinutes: 240 });
+    const [first, second] = [await long("Un"), await long("Deux")];
+    // A day to come has its own slot: today's plan is not replaced.
+    const stored = async () => (await repository.getSettings()).upcomingDayPlan;
+
+    const refused = await call("propose_day_plan", {
+      date: monday,
+      taskIds: [first.id, second.id],
+      reason: "Ordre",
+    });
+    expect(refused).toMatchObject({ status: "refused", leftOver: [second.id] });
+    // No clock time and no free minutes: the calendar is not the client's to read.
+    expect(Object.keys(refused).sort()).toEqual(["leftOver", "reason", "status"]);
+    expect((await stored()).date).toBe("");
+
+    // A Saturday is not worked.
+    const saturday = await call("propose_day_plan", {
+      date: addDays(monday, 5),
+      taskIds: [first.id],
+      reason: "Ordre",
+    });
+    expect(saturday).toMatchObject({ status: "refused", reason: "not a work day" });
+
+    const [taken] = await outcomes("propose_day_plan", {
+      date: monday,
+      taskIds: [first.id],
+      reason: "Ordre",
+    });
+    expect(taken.status).toBe("applied");
+    expect(await stored()).toEqual({ date: monday, taskIds: [first.id], note: "Ordre" });
+
+    expect(taken).not.toHaveProperty("blocks");
+
+    await repository.undoAssistantActions([taken.actionId]);
+    expect((await stored()).taskIds).toEqual([]);
+  });
+
   it("refuses every day tool to a client without the day scope", () => {
     const names = toolsFor({ ...access, scopes: ["capture"] }).map((tool) => tool.name);
-    for (const name of ["set_day_priorities", "record_metrics", "propose_notes", "ask_user"]) {
+    for (const name of [
+      "set_day_priorities",
+      "propose_day_plan",
+      "record_metrics",
+      "propose_notes",
+      "ask_user",
+    ]) {
       expect(names).not.toContain(name);
     }
   });
