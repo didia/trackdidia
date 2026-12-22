@@ -113,21 +113,28 @@ const after = (instant: string, ms: number): string =>
 
 const invalid = (reason: string): AssistantOutcome => ({ status: "invalid", reason });
 
+const SCHEDULED_PERIODS: Partial<Record<AssistantRunKind, string>> = {
+  evening: "evening",
+  weekly: "week",
+  monthly: "month",
+};
+
 export const startRun = async (
   host: AssistantHost,
   input: { clientId: string; kind: AssistantRunKind; scopeKey: string },
 ): Promise<AssistantRun> => {
   const client = await host.store.getClient(input.clientId);
   if (!client || client.revokedAt) throw new Error("Unknown or revoked assistant client");
-  // The scheduled evening happens once.
-  if (client.preset === "loop" && input.kind === "evening") {
+  // A scheduled run happens once for its evening, week or month.
+  const period = SCHEDULED_PERIODS[input.kind];
+  if (client.preset === "loop" && period) {
     const loops = new Set(
       (await host.store.listClients()).filter((item) => item.preset === "loop").map((c) => c.id),
     );
     const done = await host.store.listRuns({ status: "completed" });
-    const sameEvening = (run: AssistantRun) =>
-      run.kind === "evening" && run.scopeKey === input.scopeKey && loops.has(run.clientId);
-    if (done.some(sameEvening)) throw new Error("This evening already has a completed run.");
+    const samePeriod = (run: AssistantRun) =>
+      run.kind === input.kind && run.scopeKey === input.scopeKey && loops.has(run.clientId);
+    if (done.some(samePeriod)) throw new Error(`This ${period} already has a completed run.`);
   }
   const run: AssistantRun = {
     id: createEntityId("assistant-run"),

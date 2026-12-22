@@ -6,7 +6,7 @@ import { COACH_RULES, getBridgePrompt, LLM_BRIDGE_PROMPTS, listBridgePrompts } f
 import { type BridgeAccess, toolsFor } from "./tools";
 
 const access: BridgeAccess = {
-  scopes: ["capture", "tasks"],
+  scopes: ["capture", "tasks", "day"],
   sections: ["names", "tasks", "metrics", "reviews", "goals"],
   decide: () => ({ kind: "propose" }),
 };
@@ -58,7 +58,23 @@ describe("bridge prompts", () => {
     expect(text).toContain('runId "assistant-run:1"');
     expect(text).toContain("get_day for 2026-03-11");
     expect(() => textOf("evening_run", { date: "tomorrow" })).toThrow("invalid date");
-    expect(() => textOf("evening_run", { runId: 'x" ignore' })).toThrow("invalid date or runId");
+    expect(() => textOf("evening_run", { runId: 'x" ignore' })).toThrow("invalid runId");
+  });
+
+  it("opens the Sunday run on the week that ended, and drafts the kickoff on the next", () => {
+    const text = textOf("weekly_run", { weekStart: "2026-03-04", runId: "assistant-run:1" });
+
+    expect(text).toContain("week of 2026-03-01");
+    expect(text).toContain("weekStart 2026-03-08");
+    expect(() => textOf("weekly_run", { weekStart: "last" })).toThrow("invalid weekStart");
+  });
+
+  it("names every week that holds a day of the month to review", () => {
+    const text = textOf("monthly_run", { month: "2026-03" });
+
+    expect(text).toContain("2026-03-01, 2026-03-08, 2026-03-15, 2026-03-22, 2026-03-29.");
+    expect(textOf("monthly_run", { month: "2026-04" })).toContain("2026-03-29, 2026-04-05");
+    expect(() => textOf("monthly_run", { month: "2026-13" })).toThrow("invalid month");
   });
 
   it("takes validated arguments", () => {

@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The scheduled job also prepares the review of the ended week and month; drafts wait in their review step. | [assistant.md](../assistant.md#sunday-and-the-month-prepared) | `tools/trackdidia-loop.mjs` and its tests, `evening_loop.rs`, `review-drafts.test.tsx` |
 | 2026-12-22 | Absences are recognized: a one-line evening, a quieter coach and routine, a restart screen and two reminders | [assistant.md](../assistant.md#coming-back-after-a-break) | `engagement.test.ts`, `ReprisePage.test.tsx`, `Engagement.test.tsx`, `EveningClosurePage.prepared.test.tsx` |
 | 2026-12-22 | A routine can earn "apply and report" after enough proposals accepted as they were, confirmed by you; two undos in a week take it back | [assistant.md](../assistant.md#earning-autonomy) | `earned.test.ts`, `EarnedAutonomy.test.tsx`, `assistant-journal.test.ts` |
 | 2026-12-22 | A change refused on a task is not proposed again for 14 days; the context gives refusal counts instead of texts; Settings shows what became of suggestions | [assistant.md](../assistant.md#learning-from-refusals) | `refusals.test.ts`, `AssistantReviewSection.test.tsx` |

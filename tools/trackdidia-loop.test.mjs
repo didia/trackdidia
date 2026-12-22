@@ -4,7 +4,15 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { claudeArguments, eveningDate, main, runEvening } from "./trackdidia-loop.mjs";
+import {
+  claudeArguments,
+  dueJobs,
+  eveningDate,
+  main,
+  monthlyDue,
+  runEvening,
+  weeklyDue,
+} from "./trackdidia-loop.mjs";
 
 const TOKEN = "test-token";
 const at = (hour, minute = 0, day = 10) => new Date(2026, 2, day, hour, minute);
@@ -105,6 +113,38 @@ describe("eveningDate", () => {
   });
 });
 
+// March 2026 starts on a Sunday: its first Saturday is the 7th.
+describe("review runs", () => {
+  it("prepares the ended week from Sunday morning, catching up until Tuesday", () => {
+    expect(weeklyDue(at(7, 59, 8), "08:00")).toBeNull();
+    expect(weeklyDue(at(8, 0, 8), "08:00")).toBe("2026-03-01");
+    expect(weeklyDue(at(1, 0, 10), "08:00")).toBe("2026-03-01");
+    expect(weeklyDue(at(20, 30, 11), "08:00")).toBeNull();
+    expect(weeklyDue(at(20, 30, 7), "08:00")).toBeNull();
+  });
+
+  it("prepares the month before from the first Saturday, catching up until Monday", () => {
+    expect(monthlyDue(at(7, 59, 7), "08:00")).toBeNull();
+    expect(monthlyDue(at(8, 0, 7), "08:00")).toBe("2026-02");
+    expect(monthlyDue(at(20, 30, 9), "08:00")).toBe("2026-02");
+    expect(monthlyDue(at(20, 30, 10), "08:00")).toBeNull();
+    expect(monthlyDue(at(8, 0, 14), "08:00")).toBeNull();
+    expect(monthlyDue(new Date(2026, 0, 3, 8), "08:00")).toBe("2025-12");
+  });
+
+  it("runs the reviews before the evening, and only the evening when asked by hand", () => {
+    const config = { time: "20:30", weeklyTime: "08:00" };
+
+    expect(dueJobs(at(8, 0, 15), config)).toEqual([["weekly", "2026-03-08"]]);
+    expect(dueJobs(at(20, 30, 8), config)).toEqual([
+      ["monthly", "2026-02"],
+      ["weekly", "2026-03-01"],
+      ["evening", "2026-03-08"],
+    ]);
+    expect(dueJobs(at(20, 30, 8), config, true)).toEqual([["evening", "2026-03-08"]]);
+  });
+});
+
 describe("runEvening", () => {
   it("runs Claude with the server's tools only and the token in the environment", async () => {
     const used = deps();
@@ -172,13 +212,27 @@ describe("runEvening", () => {
     const path = join(folder, "config.json");
     writeFileSync(path, JSON.stringify(config()));
 
-    await main([path], deps());
+    await main([path], deps({ now: () => at(20, 30, 12) }));
 
     expect(JSON.parse(readFileSync(join(folder, "loop.log"), "utf8"))).toEqual({
-      at: at(20, 30).toISOString(),
-      date: "2026-03-10",
+      at: at(20, 30, 12).toISOString(),
+      kind: "evening",
+      date: "2026-03-12",
       status: "ok",
       seconds: 0,
+    });
+  });
+
+  it("runs the weekly review on its own prompt and logs it apart", async () => {
+    const path = join(folder, "config.json");
+    writeFileSync(path, JSON.stringify(config()));
+
+    expect(await main([path], deps({ now: () => at(8, 0, 15) }))).toBe("ok");
+
+    expect(calls).toContain("prompts/get");
+    expect(JSON.parse(readFileSync(join(folder, "loop.log"), "utf8"))).toMatchObject({
+      kind: "weekly",
+      date: "2026-03-08",
     });
   });
 });

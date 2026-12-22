@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// The scheduled evening run: asks TrackDidia for a run, then lets Claude Code work with TrackDidia's
-// tools and nothing else. Started by the launchd job TrackDidia installs. No dependencies.
+// The scheduled runs (the evening, the Sunday and monthly reviews): asks TrackDidia for a run, then
+// lets Claude Code work with TrackDidia's tools and nothing else. Started by the launchd job
+// TrackDidia installs, which only says "now": what is due is worked out here. No dependencies.
 //
 //   node trackdidia-loop.mjs <config.json> [--now]
 //
@@ -18,6 +19,8 @@ const APP_WAIT_MS = 60_000;
 const APP_POLL_MS = 2_000;
 const CALL_TIMEOUT_MS = 40_000;
 const RUN_TIMEOUT_MS = 5 * 60_000;
+/** Days a review run can still be caught up after its own, when the Mac was off. */
+const CATCH_UP_DAYS = 2;
 
 const pad = (value) => String(value).padStart(2, "0");
 const localDate = (date) =>
@@ -35,8 +38,38 @@ export const eveningDate = (now, time, forced = false) => {
     yesterday.setDate(yesterday.getDate() - 1);
     return localDate(yesterday);
   }
+  return forced || reached(now, time) ? localDate(now) : null;
+};
+
+const reached = (now, time) => {
   const [hour, minute] = time.split(":").map(Number);
-  return forced || minutes >= hour * 60 + minute ? localDate(now) : null;
+  return now.getHours() * 60 + now.getMinutes() >= hour * 60 + minute;
+};
+
+/** The week that ended on the last Saturday: due from Sunday at `time` through Tuesday. */
+export const weeklyDue = (now, time) => {
+  const day = now.getDay();
+  if (day > CATCH_UP_DAYS || (day === 0 && !reached(now, time))) return null;
+  const start = new Date(now);
+  start.setDate(start.getDate() - day - 7);
+  return localDate(start);
+};
+
+/** The month before this one: due from the first Saturday at `time` through Monday. */
+export const monthlyDue = (now, time) => {
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const saturday = 1 + ((6 - first.getDay()) % 7);
+  const days = now.getDate() - saturday;
+  if (days < 0 || days > CATCH_UP_DAYS || (days === 0 && !reached(now, time))) return null;
+  const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return localDate(previous).slice(0, 7);
+};
+
+/** The prompt of each kind of run, and how it is told what it is about. */
+const JOBS = {
+  evening: (date, runId) => ({ name: "evening_run", arguments: { date, runId } }),
+  weekly: (weekStart, runId) => ({ name: "weekly_run", arguments: { weekStart, runId } }),
+  monthly: (month, runId) => ({ name: "monthly_run", arguments: { month, runId } }),
 };
 
 class LoopError extends Error {
@@ -119,10 +152,8 @@ export const claudeArguments = (config, prompt, tools) => [
   "--no-session-persistence",
 ];
 
-/** One evening run. Returns its status; never throws and never returns content. */
-export const runEvening = async (config, deps, forced = false) => {
-  const date = eveningDate(deps.now(), config.time, forced);
-  if (!date) return { status: "too_late", date: null };
+/** One run of a kind. Returns its status; never throws and never returns content. */
+export const runJob = async (config, deps, kind, date) => {
   let token = "";
   try {
     try {
@@ -132,11 +163,8 @@ export const runEvening = async (config, deps, forced = false) => {
     }
     await reachApp(config, token, deps);
 
-    // The app opens the run, so that it can refuse a second one for the same evening.
-    const started = await callTool(config.url, token, "start_run", {
-      kind: "evening",
-      scopeKey: date,
-    });
+    // The app opens the run, so that it can refuse a second one for the same period.
+    const started = await callTool(config.url, token, "start_run", { kind, scopeKey: date });
     if (!started.ok) {
       return { status: /already/i.test(started.text) ? "already_done" : "refused", date };
     }
@@ -146,10 +174,7 @@ export const runEvening = async (config, deps, forced = false) => {
 
     let outcome;
     try {
-      const prompt = await rpc(config.url, token, "prompts/get", {
-        name: "evening_run",
-        arguments: { date, runId },
-      });
+      const prompt = await rpc(config.url, token, "prompts/get", JOBS[kind](date, runId));
       const listed = await rpc(config.url, token, "tools/list", {});
       const tools = listed.tools.map((tool) => tool.name).filter((name) => name !== "start_run");
       writeFileSync(
@@ -181,6 +206,21 @@ export const runEvening = async (config, deps, forced = false) => {
   } catch (error) {
     return { status: error instanceof LoopError ? error.status : "failed", date };
   }
+};
+
+export const runEvening = async (config, deps, forced = false) => {
+  const date = eveningDate(deps.now(), config.time, forced);
+  return date ? runJob(config, deps, "evening", date) : { status: "too_late", date: null };
+};
+
+/** What is due now, oldest ritual first. "Relancer" is about the evening only. */
+export const dueJobs = (now, config, forced = false) => {
+  const reviewTime = config.weeklyTime ?? "08:00";
+  return [
+    ["monthly", forced ? null : monthlyDue(now, reviewTime)],
+    ["weekly", forced ? null : weeklyDue(now, reviewTime)],
+    ["evening", eveningDate(now, config.time, forced)],
+  ].filter(([, date]) => date !== null);
 };
 
 const readKeychain = (config) =>
@@ -240,16 +280,29 @@ export const appendLog = (path, entry) => {
   if (lines.length > LOG_LINES) writeFileSync(path, `${lines.slice(-LOG_LINES).join("\n")}\n`);
 };
 
+const FINE = ["ok", "already_done", "too_late"];
+
+/** Runs what is due, one log line each. Returns the first status that needs attention. */
 export const main = async (argv, deps = systemDeps) => {
   const config = JSON.parse(readFileSync(argv[0], "utf8"));
-  const started = deps.now();
-  const { status, date } = await runEvening(config, deps, argv.includes("--now"));
-  const seconds = Math.round((deps.now() - started) / 1000);
-  appendLog(config.log, { at: started.toISOString(), date, status, seconds });
-  return status;
+  const jobs = dueJobs(deps.now(), config, argv.includes("--now"));
+  if (jobs.length === 0) {
+    const at = deps.now().toISOString();
+    appendLog(config.log, { at, kind: "evening", date: null, status: "too_late", seconds: 0 });
+    return "too_late";
+  }
+  const statuses = [];
+  for (const [kind, date] of jobs) {
+    const started = deps.now();
+    const { status } = await runJob(config, deps, kind, date);
+    const seconds = Math.round((deps.now() - started) / 1000);
+    appendLog(config.log, { at: started.toISOString(), kind, date, status, seconds });
+    statuses.push(status);
+  }
+  return statuses.find((status) => !FINE.includes(status)) ?? statuses.at(-1);
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const status = await main(process.argv.slice(2));
-  process.exitCode = ["ok", "already_done", "too_late"].includes(status) ? 0 : 1;
+  process.exitCode = FINE.includes(status) ? 0 : 1;
 }

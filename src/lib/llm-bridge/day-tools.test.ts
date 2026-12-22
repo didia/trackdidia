@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createEmptyAnnualGoal, updateAnnualGoalEvaluation } from "../../domain/annual-goals";
+import { createEmptyWeeklyReview } from "../../domain/weekly-review";
 import { getTodayDate, addDays, getWeekStartSunday } from "../date";
 import { MemoryRepository } from "../storage/memory-repository";
 import { seedTestClient, TEST_CLIENT_ID } from "./test-client";
@@ -216,6 +217,34 @@ describe("preparing the day through the bridge", () => {
 
     await repository.undoAssistantActions([results[0].actionId]);
     expect((await repository.getDailyEntry(today))?.tomorrowFocus).toBe("");
+  });
+
+  it("leaves a section you wrote alone in a scheduled run", async () => {
+    const week = getWeekStartSunday(today);
+    const review = createEmptyWeeklyReview(week);
+    review.notes.bilan = "Déjà écrit";
+    await repository.saveWeeklyReview(review);
+    const note = { review: "weekly", weekStart: week, field: "bilan", text: "Brouillon" };
+
+    const run = await repository.startAssistantRun({
+      clientId: TEST_CLIENT_ID,
+      kind: "weekly",
+      scopeKey: week,
+    });
+    const [scheduled] = await outcomes(
+      "propose_notes",
+      { notes: [note], runId: run.id },
+      { ...access, requiresRun: true },
+    );
+    expect(scheduled).toMatchObject({
+      status: "invalid",
+      reason: "The user already wrote this section.",
+    });
+    expect(await pending()).toHaveLength(0);
+
+    // Asked in a conversation, a rewrite is still offered.
+    const [asked] = await outcomes("propose_notes", { notes: [note] });
+    expect(asked.status).toBe("proposed");
   });
 
   it("proposes review items and creates them once accepted", async () => {

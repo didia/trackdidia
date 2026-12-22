@@ -1,4 +1,4 @@
-//! Installs the launchd job of the scheduled evening run. The runner itself is
+//! Installs the launchd job of the scheduled runs (evening, Sunday and monthly reviews). The runner is
 //! `tools/trackdidia-loop.mjs`, written next to its configuration in the app data folder. The client
 //! token goes to the Keychain through `security -i`, so it is never a process argument, and nothing
 //! here logs it.
@@ -10,12 +10,39 @@ use tauri::{AppHandle, Manager};
 const RUNNER: &str = include_str!("../../tools/trackdidia-loop.mjs");
 const KEYCHAIN_ACCOUNT: &str = "loop-token";
 const DIRECTORY: &str = "loop";
+const SUNDAY: u8 = 0;
+const SATURDAY: u8 = 6;
+
+/// One time the job fires: every day, or on one weekday.
+struct Fire {
+    weekday: Option<u8>,
+    hour: u8,
+    minute: u8,
+}
+
+/// The evening every day, the weekly review on Sunday, and every Saturday for the monthly one (the
+/// runner keeps the first of the month).
+fn fires(evening: (u8, u8), review: (u8, u8)) -> [Fire; 3] {
+    let at = |weekday, (hour, minute)| Fire {
+        weekday,
+        hour,
+        minute,
+    };
+    [
+        at(None, evening),
+        at(Some(SUNDAY), review),
+        at(Some(SATURDAY), review),
+    ]
+}
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct LoopConfig {
     url: String,
     time: String,
+    /// Absent from a job installed before the reviews were prepared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    weekly_time: Option<String>,
     claude: String,
     node: String,
     keychain_service: String,
@@ -30,6 +57,9 @@ struct LoopConfig {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LastRun {
+    /// Absent from lines written before there were other kinds: those are evenings.
+    #[serde(default, skip_serializing)]
+    kind: Option<String>,
     at: String,
     date: Option<String>,
     status: String,
@@ -42,6 +72,7 @@ pub struct LoopStatus {
     supported: bool,
     installed: bool,
     time: Option<String>,
+    weekly_time: Option<String>,
     client_id: Option<String>,
     last: Option<LastRun>,
 }
@@ -84,7 +115,19 @@ fn escape_xml(value: &str) -> String {
         .replace('>', "&gt;")
 }
 
-fn render_plist(label: &str, program: &[&str], path: &str, hour: u8, minute: u8) -> String {
+fn render_interval(fire: &Fire) -> String {
+    let weekday = fire.weekday.map_or_else(String::new, |day| {
+        format!("      <key>Weekday</key>\n      <integer>{day}</integer>\n")
+    });
+    format!(
+        "    <dict>\n{weekday}      <key>Hour</key>\n      <integer>{}</integer>\n      \
+         <key>Minute</key>\n      <integer>{}</integer>\n    </dict>\n",
+        fire.hour, fire.minute
+    )
+}
+
+fn render_plist(label: &str, program: &[&str], path: &str, fires: &[Fire]) -> String {
+    let intervals: String = fires.iter().map(render_interval).collect();
     let arguments: String = program
         .iter()
         .map(|value| format!("    <string>{}</string>\n", escape_xml(value)))
@@ -105,12 +148,8 @@ fn render_plist(label: &str, program: &[&str], path: &str, hour: u8, minute: u8)
     <string>{path}</string>
   </dict>
   <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key>
-    <integer>{hour}</integer>
-    <key>Minute</key>
-    <integer>{minute}</integer>
-  </dict>
+  <array>
+{intervals}  </array>
   <key>StandardOutPath</key>
   <string>/dev/null</string>
   <key>StandardErrorPath</key>
@@ -128,9 +167,13 @@ fn read_config(directory: &Path) -> Option<LoopConfig> {
     serde_json::from_str(&text).ok()
 }
 
+/// The last evening run: the reviews have their own lines, which say nothing about tonight.
 fn last_run(directory: &Path) -> Option<LastRun> {
     let text = std::fs::read_to_string(directory.join("loop.log")).ok()?;
-    serde_json::from_str(text.lines().rev().find(|line| !line.trim().is_empty())?).ok()
+    text.lines()
+        .rev()
+        .filter_map(|line| serde_json::from_str::<LastRun>(line).ok())
+        .find(|run| run.kind.as_deref().is_none_or(|kind| kind == "evening"))
 }
 
 #[cfg(target_os = "macos")]
@@ -289,6 +332,7 @@ fn status(app: &AppHandle) -> Result<LoopStatus, String> {
         supported: cfg!(target_os = "macos"),
         installed,
         time: config.as_ref().map(|config| config.time.clone()),
+        weekly_time: config.as_ref().and_then(|config| config.weekly_time.clone()),
         client_id: config.map(|config| config.client_id),
         last: last_run(&directory),
     })
@@ -314,17 +358,19 @@ pub async fn evening_loop_check() -> Result<(), String> {
 pub async fn evening_loop_install(
     app: AppHandle,
     time: String,
+    weekly_time: String,
     port: u16,
     token: String,
     client_id: String,
 ) -> Result<LoopStatus, String> {
-    let (hour, minute) = parse_time(&time).ok_or("invalid_time")?;
+    let evening = parse_time(&time).ok_or("invalid_time")?;
+    let review = parse_time(&weekly_time).ok_or("invalid_time")?;
     if !is_token(&token) {
         return Err("invalid_token".into());
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (app, port, client_id, hour, minute);
+        let _ = (app, port, client_id, evening, review);
         Err("unsupported".into())
     }
     #[cfg(target_os = "macos")]
@@ -347,6 +393,7 @@ pub async fn evening_loop_install(
         let config = LoopConfig {
             url: format!("http://127.0.0.1:{port}/mcp"),
             time,
+            weekly_time: Some(weekly_time),
             claude: claude.clone(),
             node: node.clone(),
             keychain_service: label.clone(),
@@ -367,7 +414,12 @@ pub async fn evening_loop_install(
         system::unload(&home, &label)?;
         write(
             plist.clone(),
-            &render_plist(&label, &program, &search_path(&node, &claude), hour, minute),
+            &render_plist(
+                &label,
+                &program,
+                &search_path(&node, &claude),
+                &fires(evening, review),
+            ),
         )?;
         if let Err(error) = system::load(&home, &plist) {
             let _ = std::fs::remove_file(&plist);
@@ -439,12 +491,33 @@ mod tests {
             "com.example.evening-loop",
             &["/usr/local/bin/node", "/Users/a & b/loop.mjs"],
             "/usr/bin:/bin",
-            20,
-            5,
+            &fires((20, 5), (8, 0)),
         );
         assert!(plist.contains("<string>/Users/a &amp; b/loop.mjs</string>"));
         assert!(plist.contains("<integer>20</integer>"));
         assert!(plist.contains("<integer>5</integer>"));
         assert!(!plist.contains("RunAtLoad"));
+        // Every day once, and two weekdays for the reviews.
+        assert_eq!(plist.matches("<key>Hour</key>").count(), 3);
+        assert_eq!(plist.matches("<key>Weekday</key>").count(), 2);
+        assert!(plist.contains("<integer>6</integer>"));
+    }
+
+    #[test]
+    fn reports_the_last_evening_run() {
+        let directory = std::env::temp_dir().join(format!("trackdidia-loop-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(
+            directory.join("loop.log"),
+            concat!(
+                r#"{"at":"a","date":"2026-03-07","status":"ok","seconds":1}"#,
+                "\n",
+                r#"{"at":"b","kind":"weekly","date":"2026-03-01","status":"failed","seconds":1}"#,
+                "\n"
+            ),
+        )
+        .unwrap();
+        assert_eq!(last_run(&directory).map(|run| run.at), Some("a".into()));
+        std::fs::remove_dir_all(&directory).unwrap();
     }
 }

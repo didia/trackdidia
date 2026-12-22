@@ -350,14 +350,37 @@ const noteTarget = (item: Args): AssistantNoteTarget => {
   throw new Error("review must be daily, weekly or monthly");
 };
 
-const proposeNotes = async (repository: AppRepository, args: Args, access: BridgeAccess) =>
-  submitItems(
+/** Whether a review section already holds words. A target that cannot be read holds none. */
+const isWritten = async (repository: AppRepository, item: Args): Promise<boolean> => {
+  let target: AssistantNoteTarget;
+  try {
+    target = noteTarget(item);
+  } catch {
+    return false;
+  }
+  if (target.review === "daily") return false;
+  const review =
+    target.review === "weekly"
+      ? await repository.getWeeklyReview(target.weekStart)
+      : await repository.getMonthlyReview(target.monthKey);
+  const notes = review?.notes as Record<string, string> | undefined;
+  return Boolean(notes?.[target.section]?.trim());
+};
+
+const proposeNotes = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
+  const notes = readList(args, "notes", MAX_CHANGES_PER_CALL);
+  // A scheduled run prepares what is empty: what you wrote is not offered for replacement.
+  const written = await Promise.all(
+    notes.map((item) => (access.requiresRun ? isWritten(repository, item) : false)),
+  );
+  return submitItems(
     repository,
     access,
     args,
-    readList(args, "notes", MAX_CHANGES_PER_CALL).map((item) => ({
+    notes.map((item, index) => ({
       label: { review: item.review, field: item.field },
       build: () => {
+        if (written[index]) throw new Error("The user already wrote this section.");
         const target = noteTarget(item);
         const text = requiredString(item, "text", MAX_DRAFT_LENGTH);
         return {
@@ -368,6 +391,7 @@ const proposeNotes = async (repository: AppRepository, args: Args, access: Bridg
       },
     })),
   );
+};
 
 const reviewItem = (
   item: Args,

@@ -237,6 +237,23 @@ An hour after the planned time with no completed run, the [prepared evening](dai
 shows "L'assistant n'est pas passé" with the last attempt's result and **Relancer**, which runs the same
 script once with `--now`. There is no notification for a missed run.
 
+## Sunday and the month, prepared
+
+The same job prepares the reviews at `assistantWeeklyTime` (Settings → **Routine du soir**):
+
+- **Week:** on Sunday, for the week that ended on Saturday; caught up until Tuesday when the Mac was off.
+- **Month:** on the first Saturday, for the month before; caught up until Monday.
+
+Missed runs are caught up when the job fires again, at the latest with that day's evening run. The app
+refuses a second completed run by a routine for the same week or month. An installed job from before the
+reviews must be reinstalled; Settings says so.
+
+A run drafts notes ([`weekly_run`, `monthly_run`](llm-bridge.md#prompts)) and, for the week, at most
+three objectives. Everything waits for you: it appears in its step of the guided review, below your own
+notes, with the Sunday step holding what prepares the week to come. A scheduled run is refused a section
+you already wrote in, skips a closed review and never scores a goal. You close the review yourself. When
+you chat with the assistant instead (`weekly_loop`, `monthly_loop`), it may still propose a rewrite.
+
 ## Budget changes
 
 Only on the `personal` profile with finance turned on, from a client that reads transactions. A

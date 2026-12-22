@@ -33,6 +33,10 @@ import { RitualSectionList } from "../components/RitualSectionList";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import { SectionDraft } from "../components/SectionDraft";
+import { ReviewDrafts } from "../components/assistant/ReviewDrafts";
+import { subscribeAssistantChange } from "../app/assistant-change";
+import { useAssistantInbox } from "../app/use-assistant-inbox";
+import { monthlyStepProposals } from "../domain/assistant/review-drafts";
 import { TrendsCard } from "../components/TrendsCard";
 import { formatDateLong, getTodayDate, formatDateShort } from "../lib/date";
 import { formatDuration, formatPercent } from "../lib/format";
@@ -209,6 +213,31 @@ export const MonthlyReviewPage = () => {
   useEffect(() => {
     void loadMonth(selectedMonthKey);
   }, [loadMonth]);
+
+  const inbox = useAssistantInbox();
+  // A draft accepted in a step wrote the notes: read them again, without reloading the page.
+  useEffect(
+    () =>
+      subscribeAssistantChange(() => {
+        const month = latestReviewRef.current?.monthKey;
+        if (!month) return;
+        const refresh = async () => {
+          await reviewSaver.settled(month).catch(() => undefined);
+          const version = reviewSaver.version(month);
+          const stored = await repository.getMonthlyReview(month);
+          const moved =
+            latestReviewRef.current?.monthKey !== month ||
+            reviewSaver.version(month) !== version ||
+            reviewSaver.isDirty(month);
+          if (!stored || moved) return;
+          reviewSaver.hydrate(month, stored);
+          latestReviewRef.current = stored;
+          setReview(stored);
+        };
+        void refresh();
+      }),
+    [repository, reviewSaver],
+  );
 
   useEffect(() => {
     if (!summary || loading) {
@@ -550,13 +579,23 @@ export const MonthlyReviewPage = () => {
             return saveReview(updateMonthlyReviewNote(currentReview, sectionKey, value));
           }}
           renderAfterNotes={(section) => (
-            <SectionDraft
-              sectionKey={section.key}
-              surface="monthly"
-              proposals={synthesisResult?.proposals}
-              decisions={decisions}
-              message={synthesisResult?.message}
-            />
+            <>
+              <SectionDraft
+                sectionKey={section.key}
+                surface="monthly"
+                proposals={synthesisResult?.proposals}
+                decisions={decisions}
+                message={synthesisResult?.message}
+              />
+              <ReviewDrafts
+                actions={monthlyStepProposals(
+                  inbox.data?.actions ?? [],
+                  review.monthKey,
+                  section.key,
+                )}
+                inbox={inbox}
+              />
+            </>
           )}
         />
       </SectionCard>

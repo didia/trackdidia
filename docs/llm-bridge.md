@@ -132,6 +132,8 @@ only when the client has the sections it needs.
 |---|---|---|
 | `evening_loop` | tasks, metrics | Closes the day: done, late, missing values, tomorrow |
 | `evening_run { date?, runId? }` | tasks, metrics, changing tasks | The unattended [evening run](assistant.md#the-scheduled-evening-run): asks nothing in chat |
+| `weekly_run { weekStart?, runId? }` | reviews, tasks, metrics, day | The unattended [Sunday run](assistant.md#sunday-and-the-month-prepared): drafts the week that ended |
+| `monthly_run { month?, runId? }` | reviews, goals, metrics, day | The unattended [monthly run](assistant.md#sunday-and-the-month-prepared): drafts the month that ended |
 | `morning_plan` | tasks, metrics | At most three priorities for today |
 | `weekly_loop` | reviews, tasks, metrics | Walks the week's review |
 | `monthly_loop` | goals | Month against the annual goals |

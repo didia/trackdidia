@@ -57,7 +57,7 @@ describe("EveningLoopSection", () => {
     const [client] = await repository.listAssistantClients();
     expect(client).toMatchObject({ preset: "loop", name: "Routine du soir", revokedAt: null });
     const [, args] = host.calls.find(([command]) => command === "evening_loop_install") ?? [];
-    expect(args).toMatchObject({ time: "20:30", clientId: client.id });
+    expect(args).toMatchObject({ time: "20:30", weeklyTime: "08:00", clientId: client.id });
     expect((args as { token: string }).token).toMatch(/^[0-9a-f]{32,}$/);
 
     fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
@@ -87,6 +87,6 @@ describe("EveningLoopSection", () => {
     await render();
 
     expect(await screen.findByText(/arrêté après 5 minutes/)).toBeInTheDocument();
-    expect(screen.getByText(/L'heure a changé/)).toBeInTheDocument();
+    expect(screen.getByText(/Les heures ont changé/)).toBeInTheDocument();
   });
 });

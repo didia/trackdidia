@@ -74,12 +74,16 @@ export const EveningLoopSection = () => {
       installEveningLoop(repository, {
         name: t("loop.clientName"),
         time: settings.assistantEveningTime,
+        weeklyTime: settings.assistantWeeklyTime,
         port: settings.llmBridgePort,
       }),
     );
 
   const ready = loops && settings.llmBridgeEnabled;
-  const outdated = status.installed && status.time !== settings.assistantEveningTime;
+  const outdated =
+    status.installed &&
+    (status.time !== settings.assistantEveningTime ||
+      status.weeklyTime !== settings.assistantWeeklyTime);
 
   return (
     <SectionCard title={t("loop.title")} subtitle={t("loop.subtitle")}>
@@ -98,6 +102,18 @@ export const EveningLoopSection = () => {
               const assistantEveningTime = event.target.value;
               if (!assistantEveningTime) return;
               void updateSettings((current) => ({ ...current, assistantEveningTime }));
+            }}
+          />
+        </label>
+        <label>
+          <span>{t("loop.weeklyTime")}</span>
+          <input
+            type="time"
+            value={settings.assistantWeeklyTime}
+            onChange={(event) => {
+              const assistantWeeklyTime = event.target.value;
+              if (!assistantWeeklyTime) return;
+              void updateSettings((current) => ({ ...current, assistantWeeklyTime }));
             }}
           />
         </label>
