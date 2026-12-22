@@ -11,6 +11,7 @@ mod llm_bridge;
 mod oauth_loopback;
 mod pomodoro_alarm;
 mod provider_http;
+mod restore;
 mod storage_paths;
 mod sync_folder;
 mod vault;
@@ -78,6 +79,7 @@ fn main() {
             sync_folder::sync_list_peers,
             sync_folder::sync_read_bundle,
             db::db_connect,
+            restore::db_restore_backup,
             db::db_execute,
             db::db_select,
             vault::vault_check_availability,
@@ -99,6 +101,8 @@ fn main() {
             evening_loop::evening_loop_install,
             evening_loop::evening_loop_uninstall,
             evening_loop::evening_loop_run_now,
+            desktop_shell::desktop_report_startup,
+            desktop_shell::desktop_tray_exists,
             pomodoro_alarm::pomodoro_alarm_set,
             pomodoro_alarm::pomodoro_alarm_clear,
             llm_bridge::llm_bridge_configure,

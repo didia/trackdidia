@@ -42,6 +42,8 @@ const TASK_COLUMNS = [
   "source",
   "source_external_id",
   "source_url",
+  "waiting_on",
+  "follow_up_on",
   "created_at",
   "updated_at",
 ];
@@ -76,6 +78,8 @@ const row = (overrides: RawRow = {}): RawRow => ({
   source: "manual",
   source_external_id: null,
   source_url: null,
+  waiting_on: null,
+  follow_up_on: null,
   created_at: "2026-10-01T00:00:00.000Z",
   updated_at: "2026-10-01T00:00:00.000Z",
   ...overrides,

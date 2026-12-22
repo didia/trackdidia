@@ -44,7 +44,7 @@ export const EveningClosurePage = () => {
   const tomorrowFocusRef = useRef<PersistedTextareaHandle>(null);
   latestEntryRef.current = entry;
   const prepared = settings.assistantLoopsEnabled;
-  const prep = useEveningPrep(entry, prepared);
+  const { prep, reload: reloadPrep } = useEveningPrep(entry, prepared);
   // What was already answered when the page opened stays folded; frozen so an answer given now
   // does not make its row jump away.
   const answeredAtOpenRef = useRef<{
@@ -125,7 +125,7 @@ export const EveningClosurePage = () => {
         decisions={decisions}
       />
 
-      {prepared && prep ? (
+      {prepared ? (
         <>
           <KnownFacts
             prep={prep}
@@ -149,7 +149,7 @@ export const EveningClosurePage = () => {
 
       <AssistantDecisions date={entry.date} />
 
-      {prepared && prep ? <OpenWork prep={prep} /> : null}
+      {prepared && prep ? <OpenWork prep={prep} onChanged={reloadPrep} /> : null}
 
       {prepared ? null : (
         <>
@@ -216,9 +216,9 @@ export const EveningClosurePage = () => {
               type="button"
               className="button button--ghost"
               onClick={() => {
-                const text = suggestedFocus.task.title;
-                tomorrowFocusRef.current?.setDraft(text);
-                void save((current) => updateNote(current, "tomorrowFocus", text));
+                // Through the field's own save, so it follows later changes to the note.
+                tomorrowFocusRef.current?.setDraft(suggestedFocus.task.title);
+                tomorrowFocusRef.current?.flush();
               }}
             >
               {t(`prep.focus.${suggestedFocus.reason}`, { title: suggestedFocus.task.title })}
