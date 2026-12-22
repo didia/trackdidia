@@ -8169,5 +8169,38 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         notes: expect.objectContaining({ bilan: "Mine" }),
       });
     });
+
+    it("counts subscription tokens apart, so they are never priced", async () => {
+      const repository = await factory();
+      const save = (model: string, tokens: number) =>
+        repository.saveAiMessage({
+          id: `usage-${model}`,
+          surface: "coach_pulse",
+          scopeKey: `usage-${model}`,
+          stance: "open",
+          kind: "open",
+          inputHash: model,
+          promptVersion: "coach_pulse.v1",
+          model,
+          status: "ok",
+          bodyJson: null,
+          bodyText: null,
+          deltaClass: null,
+          notified: false,
+          tokensPrompt: tokens,
+          tokensCompletion: tokens,
+          latencyMs: null,
+          createdAt: new Date(2026, 7, 15, 12).toISOString(),
+        });
+      await save("vendor/model", 10);
+      await save("claude:claude-opus-5-6", 200);
+      await save("chatgpt:default", 3_000);
+
+      await expect(repository.computeAiUsageForMonth("2026-08")).resolves.toMatchObject({
+        callCount: 3,
+        tokensTotal: 6_420,
+        tokensInSubscription: 6_400,
+      });
+    });
   });
 };

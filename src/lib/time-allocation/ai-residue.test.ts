@@ -37,6 +37,7 @@ const reply = (suggestions: unknown) =>
     usage: { tokensPrompt: 1, tokensCompletion: 1 },
     finishReasons: [],
     model: "test-model",
+    tokenCap: null,
   }));
 
 describe("redaction", () => {
@@ -122,6 +123,7 @@ describe("AI residue", () => {
       usage: { tokensPrompt: 0, tokensCompletion: 0 },
       finishReasons: [],
       model: "test-model",
+      tokenCap: null,
     }));
     await expect(askAiResidue(allowed, proposal, PROJECTS, chat)).rejects.toThrow(
       "time_allocation_ai_invalid_response",

@@ -22,7 +22,7 @@ import {
 import { buildAiInputHash } from "./input-hash";
 import { parseFinanceCategorizationJson } from "./proposals/finance-categorization-validator";
 import type { AiProvider } from "./provider";
-import { isAiConfigured } from "./gateway";
+import { AiProviderError, aiModelLabel, aiPauseNotice, isAiConfigured } from "./gateway";
 
 export const FINANCE_CATEGORIZATION_PROMPT_VERSION = "finance_categorization.v1";
 
@@ -35,6 +35,8 @@ export interface FinanceCategorizationRunResult extends ApplyFinanceCategorizati
   /** Merchants actually sent to the provider (cache hits and unconfigured AI send nothing). */
   merchantsSent: number;
   warning?: string;
+  /** Why it failed, in words that can be shown: only set for a subscription tool's fixed errors. */
+  reason?: string;
 }
 
 const ZERO_OUTCOME: ApplyFinanceCategorizationResultsOutcome = {
@@ -58,7 +60,7 @@ export class FinanceCategorizationService {
   async classifyPending(
     repository: AppRepository,
     settings: AppSettings,
-    options: { bypassCache?: boolean } = {},
+    options: { bypassCache?: boolean; automatic?: boolean } = {},
   ): Promise<FinanceCategorizationRunResult> {
     if (!settings.financeAiCategorizationEnabled || settings.aiPayloadScope === "metrics") {
       return {
@@ -109,10 +111,14 @@ export class FinanceCategorizationService {
     let merchantsRequested = 0;
     let merchantsSent = 0;
     let warning: string | undefined;
+    let reason: string | undefined;
 
     for (const chunk of chunks) {
       merchantsRequested += chunk.snapshot.merchants.length;
-      const outcome = await this.runChunk(repository, settings, chunk, aiConfigured, bypassCache);
+      const outcome = await this.runChunk(repository, settings, chunk, aiConfigured, {
+        bypassCache,
+        automatic: options.automatic ?? false,
+      });
       suggestionsCreated += outcome.suggestionsCreated;
       autoApplied += outcome.autoApplied;
       suppressedDismissed += outcome.suppressedDismissed;
@@ -122,6 +128,8 @@ export class FinanceCategorizationService {
       if (outcome.warning) {
         warning = outcome.warning;
       }
+      // The first reason is the real one; later chunks only find the provider paused.
+      reason ??= outcome.reason;
     }
 
     return {
@@ -133,6 +141,7 @@ export class FinanceCategorizationService {
       autoApplied,
       suppressedDismissed,
       warning,
+      reason,
     };
   }
 
@@ -141,8 +150,14 @@ export class FinanceCategorizationService {
     settings: AppSettings,
     chunk: FinanceCategorizationSnapshotChunk,
     aiConfigured: boolean,
-    bypassCache: boolean,
-  ): Promise<ApplyFinanceCategorizationResultsOutcome & { warning?: string; sent?: boolean }> {
+    { bypassCache, automatic }: { bypassCache: boolean; automatic: boolean },
+  ): Promise<
+    ApplyFinanceCategorizationResultsOutcome & {
+      warning?: string;
+      reason?: string;
+      sent?: boolean;
+    }
+  > {
     const allowedCategoryIds = new Set(
       chunk.snapshot.allowedCategories.map((category) => category.id),
     );
@@ -214,7 +229,7 @@ export class FinanceCategorizationService {
       kind: "finance",
       inputHash,
       promptVersion: FINANCE_CATEGORIZATION_PROMPT_VERSION,
-      model: settings.aiSurfaceModels.finance_categorization ?? settings.aiModel,
+      model: aiModelLabel(settings, "finance_categorization"),
       status: "ok",
       bodyJson: JSON.stringify(emptyResponse),
       bodyText: null,
@@ -232,6 +247,12 @@ export class FinanceCategorizationService {
         [],
       );
       return ZERO_OUTCOME;
+    }
+
+    // Checked per chunk: a limit hit on one holds back the rest.
+    const pausedNotice = automatic ? aiPauseNotice(settings) : null;
+    if (pausedNotice) {
+      return { ...ZERO_OUTCOME, warning: "provider paused", reason: pausedNotice };
     }
 
     let sent = false;
@@ -313,6 +334,7 @@ export class FinanceCategorizationService {
         // Constant on purpose: provider/transport error text can embed request content and this
         // warning is logged by callers.
         warning: "provider request failed",
+        ...(error instanceof AiProviderError ? { reason: error.message } : {}),
       };
     }
   }

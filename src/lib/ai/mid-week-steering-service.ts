@@ -13,7 +13,7 @@ import { retrieveMemoriesForWeekly } from "./memory/retrieval";
 import { buildLocalMidWeekSteering } from "./proposals/mid-week-steering-fallback";
 import { parseMidWeekSteeringJson } from "./proposals/mid-week-steering-validator";
 import type { AiProvider } from "./provider";
-import { isAiConfigured } from "./gateway";
+import { aiModelLabel, aiPauseNotice, isAiConfigured } from "./gateway";
 
 export const MID_WEEK_STEERING_PROMPT_VERSION = "mid_week_steering.v1";
 
@@ -138,7 +138,7 @@ export class MidWeekSteeringService {
       kind: "weekly",
       inputHash,
       promptVersion: MID_WEEK_STEERING_PROMPT_VERSION,
-      model: settings.aiSurfaceModels.mid_week_steering ?? settings.aiModel,
+      model: aiModelLabel(settings, "mid_week_steering"),
       status: "ok",
       bodyJson: JSON.stringify(localSteering),
       bodyText: steeringToBodyText(localSteering),
@@ -156,6 +156,17 @@ export class MidWeekSteeringService {
         { ...baseMessage(), status: "skipped", model: "local" },
         localSteering,
       );
+    }
+
+    const pausedNotice = request.trigger === "auto" ? aiPauseNotice(settings) : null;
+    if (pausedNotice) {
+      // Shown, not stored: the week can still get its AI reading once the pause is over.
+      return {
+        message: { ...baseMessage(), status: "skipped", model: "local" },
+        steering: localSteering,
+        source: "local",
+        warning: pausedNotice,
+      };
     }
 
     try {

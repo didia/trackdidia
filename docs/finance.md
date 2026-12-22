@@ -766,7 +766,7 @@ the previous starting point, it does not accumulate.
    competing balances.
 3. **AI reading, reconciled with the parser** (`src/lib/ai/finance-statement-extraction.ts`,
    `src/lib/finance/statement-reconcile.ts`). Available only when `aiEnabled`, an API
-   key is set and `aiPayloadScope` is not `metrics`. Two ways to run it:
+   provider is ready and `aiPayloadScope` is not `metrics`. Two ways to run it:
    - **Opt-in automatic** (`financeAiStatementEnabled`, Settings → Finances, off by
      default): choosing a PDF runs the local parser first (the form fills immediately),
      then the AI reads a masked, bounded excerpt and the two readings are reconciled.
@@ -1140,8 +1140,8 @@ created — useful right after creating or editing a rule on `/finances/rules`.
 
 "Classer les en attente (IA)" calls `FinanceCategorizationService.classifyPending`
 (see "AI categorization (Phase 8)" below) and is disabled — not hidden — unless
-all three flags are on (`settings.aiEnabled`, a non-empty
-`settings.aiApiKey`, and `settings.financeAiCategorizationEnabled`; the
+`settings.aiEnabled` and `settings.financeAiCategorizationEnabled` are on and a
+[provider is ready](ai-settings-and-privacy.md#who-answers) (the
 service itself only checks `financeAiCategorizationEnabled` and
 `aiPayloadScope !== "metrics"` and records a `skipped` run when AI is
 unconfigured), with a helper line explaining the dependency and a `title`
@@ -1462,7 +1462,7 @@ repository parity and the migration. `TodayPage.test.tsx` and
 
 A sixth classification stage, run out-of-band from `classifyTransaction` (see
 "Classification pipeline" above): `src/lib/ai/finance-categorization-service.ts`
-sends **merchants**, not transactions, to the configured OpenRouter model and
+sends **merchants**, not transactions, to the [chosen provider](ai-settings-and-privacy.md#who-answers) and
 applies the answer back to every matching row. See
 [docs/ai-settings-and-privacy.md](ai-settings-and-privacy.md#finance-categorization-finance_categorization)
 for exactly what is and is not sent and the gating flags.
@@ -1473,7 +1473,8 @@ All three must be true, checked both by the service and by the
 `/finances/review` button's `disabled` state:
 
 - `settings.aiEnabled`
-- a non-empty `settings.aiApiKey`
+- a [provider that is ready](ai-settings-and-privacy.md#who-answers) (a key for OpenRouter, the desktop
+  app for Claude)
 - `settings.financeAiCategorizationEnabled`
 
 `settings.aiPayloadScope === "metrics"` additionally disables the stage

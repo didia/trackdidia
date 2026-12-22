@@ -38,6 +38,7 @@ import {
   periodDates,
   todayInAccountZone,
 } from "../lib/time-allocation/service";
+import { AiProviderError } from "../lib/ai/gateway";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -349,7 +350,12 @@ export const TimeAllocationPage = () => {
         "AI suggestion failed",
         error instanceof Error ? error.name : "unknown",
       );
-      updateDay(day.date, (current) => ({ ...current, busy: "", error: t("errors.ai") }));
+      const reason = error instanceof AiProviderError ? ` ${error.message}` : "";
+      updateDay(day.date, (current) => ({
+        ...current,
+        busy: "",
+        error: `${t("errors.ai")}${reason}`,
+      }));
     }
   };
 

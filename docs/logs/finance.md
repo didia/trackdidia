@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [finance.md](../finance.
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Finance AI uses the provider chosen in Settings; a failed subscription call says why, and the categorization after an import pauses after a plan limit | [finance.md](../finance.md#gating) | `pause.services.test.ts` |
 | 2026-12-22 | The prepared evening and the review steps show budget figures. | [assistant.md](../assistant.md#money-in-the-evening-and-the-reviews) | `src/components/finance/` |
 | 2026-12-22 | change | `finance` | Transactions are listed in a table, secondary actions under "Plus" (`FinanceTransactionsPage`) |
 | 2026-12-22 | Statement extraction and invoice split call the AI gateway instead of the OpenRouter client; requests are unchanged | [finance.md](../finance.md) | `src/lib/ai/gateway/openrouter-requests.test.ts` |

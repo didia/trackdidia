@@ -441,7 +441,9 @@ export const FinanceImportPage = () => {
       }
       if (settings.financeAiCategorizationEnabled) {
         try {
-          const aiResult = await categorizationService.classifyPending(repository, settings);
+          const aiResult = await categorizationService.classifyPending(repository, settings, {
+            automatic: true,
+          });
           if (aiResult.ran && aiResult.merchantsRequested > 0) {
             setAiRun({
               merchantsRequested: aiResult.merchantsRequested,
@@ -456,7 +458,9 @@ export const FinanceImportPage = () => {
               "Avertissement de categorisation IA post-import",
               aiResult.warning,
             );
-            setAiWarning(t("import.aiCategorizationWarning"));
+            setAiWarning(
+              [t("import.aiCategorizationWarning"), aiResult.reason].filter(Boolean).join(" "),
+            );
           }
         } catch (aiError) {
           logDebug("warn", "finance.import", "Echec de la categorisation IA post-import", aiError);

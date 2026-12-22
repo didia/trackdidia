@@ -163,6 +163,8 @@ export interface AiUsageTotals {
   tokensPrompt: number;
   tokensCompletion: number;
   tokensTotal: number;
+  /** Part of the total answered by a subscription (Claude, ChatGPT), so not billed per token. */
+  tokensInSubscription: number;
 }
 
 export interface AiUsageSummary extends AiUsageTotals {

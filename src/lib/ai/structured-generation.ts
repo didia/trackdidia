@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { createEntityId } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
 import type { AiProvider, AiStructuredRequest, AiUsage } from "./provider";
-import { isAiConfigured } from "./gateway";
+import { aiModelLabel, aiPauseNotice, isAiConfigured } from "./gateway";
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 export type SurfaceSource = "ai" | "cache" | "fallback" | "local";
@@ -58,6 +58,8 @@ interface StructuredSurfaceOptions<T> {
   cachePolicy?: "configured" | "ok-only" | "none";
   reuseMessageId?: boolean;
   shouldCallProvider?: boolean;
+  /** Nobody clicked: the call waits while the provider is paused after a plan limit. */
+  automatic?: boolean;
   localStatus?: "skipped" | "local";
   persistLocal?: boolean;
   persistFallback?: boolean;
@@ -126,7 +128,7 @@ export async function runStructuredSurface<T>(
     kind: options.kind,
     inputHash,
     promptVersion: options.promptVersion,
-    model: options.model ?? settings.aiSurfaceModels[surface] ?? settings.aiModel,
+    model: options.model ?? aiModelLabel(settings, surface),
     status: "ok",
     bodyJson: JSON.stringify(localFallback),
     bodyText: toBodyText(localFallback),
@@ -150,11 +152,19 @@ export async function runStructuredSurface<T>(
       source: sourceFromStatus(message.status),
     };
   };
-  if (!(options.shouldCallProvider ?? aiConfigured)) {
+  const wouldCall = options.shouldCallProvider ?? aiConfigured;
+  const pausedNotice = wouldCall && options.automatic ? aiPauseNotice(settings) : null;
+  if (!wouldCall || pausedNotice) {
     const message = { ...baseMessage(), status: options.localStatus ?? "skipped", model: "local" };
-    if (options.persistLocal === false)
-      return { message, response: localFallback, proposals: [], source: "local" };
-    return persist(message, localFallback);
+    // A stored local answer can be shown again for its whole period (the verse of the day), so one
+    // written during a pause would outlive it. Coach pulses ("ok-only") keep theirs: a scheduled
+    // slot is only done once it has a row.
+    const ephemeral =
+      options.persistLocal === false || (pausedNotice !== null && cachePolicy !== "ok-only");
+    const result: StructuredSurfaceResult<T> = ephemeral
+      ? { message, response: localFallback, proposals: [], source: "local" }
+      : await persist(message, localFallback);
+    return pausedNotice ? { ...result, warning: pausedNotice } : result;
   }
 
   try {

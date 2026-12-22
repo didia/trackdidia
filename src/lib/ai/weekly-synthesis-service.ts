@@ -1,4 +1,5 @@
 import { decodeProposal, isWeeklySectionKey } from "./proposals/payloads";
+import { aiModelLabel } from "./gateway";
 import { runStructuredSurface, sourceFromStatus } from "./structured-generation";
 import type {
   AiMessage,
@@ -220,7 +221,7 @@ export class WeeklySynthesisService {
     });
 
     const localFallback = buildLocalWeeklySynthesis(snapshot);
-    const model = settings.aiSurfaceModels.weekly_synthesis ?? settings.aiModel;
+    const model = aiModelLabel(settings, "weekly_synthesis");
 
     const result = await runStructuredSurface({
       repository,
@@ -233,6 +234,7 @@ export class WeeklySynthesisService {
       inputHash,
       createdAt,
       bypassCache,
+      automatic: request.trigger === "auto",
       reuseMessageId: false,
       persistFallback: false,
       localFallback,
@@ -259,6 +261,12 @@ export class WeeklySynthesisService {
         return cached ? { response: cached.synthesis, proposals: cached.proposals } : null;
       },
     });
+
+    // "local" with a warning is an automatic call held back after a plan limit.
+    if (result.source === "local" && result.warning) {
+      const lastGood = await lastGoodResult(repository, scopeKey);
+      if (lastGood) return { ...lastGood, warning: result.warning };
+    }
 
     if (result.source === "fallback" && result.warning) {
       const lastGood = await lastGoodResult(repository, scopeKey);

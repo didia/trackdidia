@@ -37,6 +37,7 @@ import {
 import { logDebug } from "../../lib/debug";
 import type { AppRepository } from "../../lib/storage/repository";
 import { SectionCard } from "../SectionCard";
+import { AiProviderError } from "../../lib/ai/gateway";
 
 const readFileAsArrayBuffer = (file: File): Promise<ArrayBuffer> =>
   new Promise((resolve, reject) => {
@@ -284,9 +285,13 @@ export const FinanceStatementImport = ({
               : t("statement.ai.applied"),
         );
       }
-    } catch {
+    } catch (error) {
       if (generation === generationRef.current) {
-        setAiNote(t("statement.ai.failed"));
+        setAiNote(
+          error instanceof AiProviderError
+            ? `${t("statement.ai.failed")} ${error.message}`
+            : t("statement.ai.failed"),
+        );
         setAiFailed(true);
       }
     } finally {

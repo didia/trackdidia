@@ -1,3 +1,4 @@
+- 2026-12-22: Settings chooses who answers, OpenRouter or a Claude subscription, with a test button; failed subscription calls explain themselves, automatic calls pause after a plan limit, and subscription tokens are left out of the cost estimate. See [who answers](../ai-settings-and-privacy.md#who-answers).
 - 2026-12-22: Added the subscription tool runner (`claude`, `codex`), not used by any screen yet.
 - 2026-12-22: Every model call and readiness check goes through `src/lib/ai/gateway/` (requests to OpenRouter unchanged); corrected the transport and retry description of the non-coach callers.
 - 2026-12-22: Coach suggestions expire (`expireStaleAiProposals`), at most three show per surface with "Voir plus", and an automatic expiry never raises a sync conflict against a user decision.

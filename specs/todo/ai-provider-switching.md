@@ -214,8 +214,8 @@ Each slice is one pull request and leaves the app working.
 | Slice | State |
 |---|---|
 | 1. One gateway | Shipped. Fence removal moves to slice 3, so this slice changes no behaviour |
-| 2. Native runner | Built, waiting for the independent review of the closed setup. No screen uses it yet |
-| 3. Claude and the switch | Not started |
+| 2. Native runner | Shipped. The closed setup passed its independent review |
+| 3. Claude and the switch | Built. Waiting for review and for the check in the installed app |
 | 4. ChatGPT | Not started |
 | 5. Switch from the cards | Not started |
 
@@ -262,6 +262,13 @@ makes no call; a switch mid-request does not mix providers; each failure shows i
 work profile.
 **Done when** the coach, the reviews, finance (including an invoice image) and time allocation work with
 Claude in the installed app.
+
+Choices made while building it:
+
+- The usage card already leaves subscription tokens out of the cost estimate, so it is never wrong between
+  this slice and slice 5, which adds usage per provider.
+- The pause after a limit is kept in memory.
+- The ChatGPT choice and its model list are not shown until slice 4.
 
 ### 4. ChatGPT (M)
 
