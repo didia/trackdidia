@@ -1175,3 +1175,7 @@
   border: 1px solid rgba(0, 0, 0, 0.15);
   border-radius: 8px;
 }
+
+.finance-row__late {
+  color: #a42a22;
+}

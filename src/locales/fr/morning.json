@@ -8,7 +8,8 @@
     "title": "Intention du jour",
     "subtitle": "Une phrase suffit. Cherche le ton juste, pas la perfection.",
     "label": "Intention",
-    "placeholder": "Quelle posture veux-tu garder aujourd'hui ?"
+    "placeholder": "Quelle posture veux-tu garder aujourd'hui ?",
+    "fromYesterday": "Hier soir, tu as écrit : « {{text}} »"
   },
   "metrics": {
     "title": "Chiffres du matin",

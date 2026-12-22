@@ -25,6 +25,7 @@ export const MorningRoutinePage = () => {
   const { t } = useTranslation("morning");
   const navigate = useNavigate();
   const { entry, loading, save, taskStats } = useDailyEntry(getTodayDate());
+  const { entry: yesterday } = useDailyEntry(addDays(getTodayDate(), -1));
   const latestEntryRef = useRef(entry);
   const intentionRef = useRef<PersistedTextareaHandle>(null);
   latestEntryRef.current = entry;
@@ -48,6 +49,11 @@ export const MorningRoutinePage = () => {
       <EntrySummaryStrip entry={entry} />
 
       <SectionCard title={t("intention.title")} subtitle={t("intention.subtitle")}>
+        {yesterday?.tomorrowFocus.trim() ? (
+          <p className="quote-line">
+            {t("intention.fromYesterday", { text: yesterday.tomorrowFocus.trim() })}
+          </p>
+        ) : null}
         <label className="note-field">
           <span className="note-field__label">{t("intention.label")}</span>
           <PersistedTextarea

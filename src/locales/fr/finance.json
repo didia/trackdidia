@@ -50,7 +50,8 @@
     "recurringNextDate": "Prochaine échéance : {{date}}",
     "recurringConfirm": "Confirmer",
     "recurringPause": "Mettre en pause",
-    "recurringEnd": "Terminer"
+    "recurringEnd": "Terminer",
+    "recurringLate": "En retard"
   },
   "accounts": {
     "hero": {

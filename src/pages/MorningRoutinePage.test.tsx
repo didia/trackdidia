@@ -119,4 +119,18 @@ describe("MorningRoutinePage", () => {
       "Tenir le premier bloc",
     );
   });
+
+  it("shows what last evening asked of this morning", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const yesterday = createEmptyDailyEntry(addDays(getTodayDate(), -1));
+    yesterday.tomorrowFocus = "Finir la présentation";
+    await repository.saveDailyEntry(yesterday);
+
+    await renderWithApp(<MorningRoutinePage />, { repository });
+
+    expect(
+      await screen.findByText("Hier soir, tu as écrit : « Finir la présentation »"),
+    ).toBeInTheDocument();
+  });
 });

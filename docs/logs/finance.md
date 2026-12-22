@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [finance.md](../finance.
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Upcoming bills whose date has passed are marked "En retard" | `docs/finance.md` | `FinanceOverviewPage.tsx` |
 | 2026-12-21 | An envelope spent to the dollar with nothing more expected is `on_track`, not a critical "exhausted" alert | `docs/finance.md` | `forecast.ts`, `forecast.test.ts` |
 | 2026-11-02 | CSV import now skips rows posted before the account's opening balance date (`balance_as_of`, the balance at the start of that day), reporting them as skipped with a per-account warning; new `deleteFinanceTransactionsBeforeOpeningDate` plus an accounts-screen banner with a two-step confirmed delete clear rows imported earlier so the derived balance matches. Per-row delete shared with import undo; the cleanup keeps a surviving transfer leg a transfer (partner link detached, not demoted), and statement-anchored accounts are exempt from the date rule. No migration | `docs/finance.md` | `opening-date.ts`, `finance-sqlite-store.ts`, `finance-memory-store.ts`, `repository.ts`, `FinanceAccountsPage.tsx`, `finance.json`, `repository.contract.ts`, `opening-date.test.ts`, `FinanceAccountsPage.test.tsx` |
 | 2026-11-02 | The `/finances` overview account rows get the same "Marquer à jour" button, shown only on rows flagged `À mettre à jour` (fresh accounts have none) | `docs/finance.md` | `FinanceOverviewPage.tsx`, `styles-finance.css`, `FinanceOverviewPage.test.tsx` |
