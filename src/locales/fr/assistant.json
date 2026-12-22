@@ -100,7 +100,8 @@
     "ruleExists": "une règle le fait déjà",
     "billExists": "cette facture récurrente existe déjà",
     "alreadyTransfer": "c'est déjà un virement",
-    "alreadySplit": "la transaction est déjà ventilée"
+    "alreadySplit": "la transaction est déjà ventilée",
+    "amountChanged": "le montant à déplacer a changé. Vérifie-le puis accepte à nouveau"
   },
   "notice": {
     "stale": "Cette tâche a changé depuis la proposition. Vérifie les valeurs avant d'accepter.",
@@ -154,7 +155,7 @@
     "judge_day": "Jugement de la journée",
     "change_commitment": "Changer un engagement",
     "categorize_transaction": "Catégoriser une transaction",
-    "recategorize_user_transaction": "Changer une catégorie choisie",
+    "recategorize_user_transaction": "Changer une catégorie déjà décidée",
     "assign_budget": "Affecter un budget",
     "change_finance_structure": "Règle ou structure de finances",
     "manage_finance_accounts": "Comptes de finances",
@@ -207,7 +208,7 @@
     "rule": "Règle pour « {{merchant}} »",
     "category": "Catégorie : {{category}}",
     "assigned": "Montant assigné : {{amount}}",
-    "cover": "Couvrir avec l'enveloppe {{category}}",
+    "cover": "Prendre {{amount}} dans {{category}}",
     "split": "{{category}} : {{amount}}",
     "transfer": "Virement avec {{other}}",
     "cadence": {

@@ -22,7 +22,7 @@ export const RECURRING_CADENCES: readonly FinanceRecurringCadence[] = [
 const KEYS: Record<AssistantFinanceRequest["type"], readonly string[]> = {
   categorize_transaction: ["type", "transactionId", "categoryId"],
   assign_budget: ["type", "monthKey", "categoryId", "assignedMinor"],
-  cover_overspending: ["type", "monthKey", "fromCategoryId", "toCategoryId"],
+  cover_overspending: ["type", "monthKey", "fromCategoryId", "toCategoryId", "quotedMinor"],
   add_finance_rule: ["type", "merchant", "categoryId"],
   split_transaction: ["type", "transactionId", "splits"],
   link_transfer: ["type", "transactionId", "otherTransactionId"],
@@ -65,6 +65,9 @@ export const financeRequestError = (request: AssistantFinanceRequest): string | 
     case "cover_overspending":
       if (!isMonth(request.monthKey)) return "invalid month";
       if (!isId(request.fromCategoryId) || !isId(request.toCategoryId)) return "invalid envelope";
+      if (request.quotedMinor !== undefined && !Number.isSafeInteger(request.quotedMinor)) {
+        return "invalid amount";
+      }
       return request.fromCategoryId === request.toCategoryId ? "two different envelopes" : null;
     case "add_finance_rule": {
       const text = typeof request.merchant === "string" ? request.merchant.trim() : "";
@@ -99,7 +102,8 @@ export const financeRequestAction = (
 ): AssistantActionType => {
   switch (request.type) {
     case "categorize_transaction":
-      return current?.categorySource === "user"
+      // What you chose, or what a rule or a learned merchant of yours chose.
+      return ["user", "rule", "memory"].includes(current?.categorySource ?? "")
         ? "recategorize_user_transaction"
         : "categorize_transaction";
     case "assign_budget":

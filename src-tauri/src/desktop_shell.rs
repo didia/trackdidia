@@ -4,8 +4,13 @@ use std::time::Duration;
 use tauri::menu::{IsMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 const TRAY_ID: &str = "desktop-tray";
+/// Opens quick capture from any app, while the menu-bar icon is enabled.
+const CAPTURE_SHORTCUT: &str = "CmdOrCtrl+Shift+K";
+const CAPTURE_EVENT: &str = "desktop-capture";
+const FOCUS_EVENT: &str = "desktop-open-focus";
 /// The argument the launch-at-login entry passes: start in the tray, window hidden.
 pub const HIDDEN_ARG: &str = "--hidden";
 /// Emitted to the webview for a tray entry it has to carry out.
@@ -53,6 +58,16 @@ pub fn show_main_window(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+}
+
+/// Brings the window forward and asks the webview to open something.
+fn open_from_menu(app: &AppHandle, event: &str) {
+    show_main_window(app);
+    let _ = app.emit(event, ());
+}
+
+pub fn open_capture(app: &AppHandle) {
+    open_from_menu(app, CAPTURE_EVENT);
 }
 
 /// Exits the app from the main thread (the tray menu already runs there; the timer thread does not).
@@ -107,6 +122,8 @@ fn build_menu(app: &AppHandle) -> Result<Menu<Wry>, String> {
         };
         items.push(item("toggle-pause", label, true)?);
     }
+    items.push(item("capture", "Capture rapide", true)?);
+    items.push(item("focus", "Pomodoro", true)?);
     items.push(item("show", "Afficher", true)?);
     items.push(item("quit", "Quitter", true)?);
     let refs: Vec<&dyn IsMenuItem<Wry>> = items
@@ -132,6 +149,8 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main_window(app),
+            "capture" => open_capture(app),
+            "focus" => open_from_menu(app, FOCUS_EVENT),
             "quit" => request_quit(app),
             "evening" => {
                 show_main_window(app);
@@ -188,7 +207,12 @@ pub fn desktop_set_run_in_tray(
             .run_in_tray
             .lock()
             .map_err(|_| "Etat bureau verrouille".to_string())? = true;
+        // Another app may hold the shortcut; the menu item still works without it.
+        if !app.global_shortcut().is_registered(CAPTURE_SHORTCUT) {
+            let _ = app.global_shortcut().register(CAPTURE_SHORTCUT);
+        }
     } else {
+        let _ = app.global_shortcut().unregister(CAPTURE_SHORTCUT);
         *state
             .run_in_tray
             .lock()
@@ -203,6 +227,17 @@ pub fn desktop_set_run_in_tray(
         }
     }
     Ok(())
+}
+
+/// Text beside the menu-bar icon (the running countdown); empty clears it.
+#[tauri::command]
+pub fn desktop_set_tray_title(app: AppHandle, title: String) -> Result<(), String> {
+    match app.tray_by_id(TRAY_ID) {
+        Some(tray) => tray
+            .set_title(Some(title))
+            .map_err(|error| format!("Impossible de modifier la barre systeme: {error}")),
+        None => Ok(()),
+    }
 }
 
 /// What the tray menu shows about the assistant.

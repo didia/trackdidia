@@ -45,6 +45,8 @@ import {
   hasBudgetEntryMetadata,
   computeCoverOverspending,
   computeFinanceBudgetState,
+  withBudgetPreview,
+  type FinanceBudgetPreview,
   type CoverOverspendingResult,
   type FinanceBudgetComputationInput,
   type FinanceBudgetState,
@@ -1869,8 +1871,13 @@ export class FinanceMemoryStore {
     };
   }
 
-  computeBudgetState(monthKey: string, baseCurrency: string): FinanceBudgetState {
-    return computeFinanceBudgetState(this.buildBudgetComputationInput(monthKey, baseCurrency));
+  computeBudgetState(
+    monthKey: string,
+    baseCurrency: string,
+    preview?: FinanceBudgetPreview,
+  ): FinanceBudgetState {
+    const input = this.buildBudgetComputationInput(monthKey, baseCurrency);
+    return computeFinanceBudgetState(preview ? withBudgetPreview(input, preview) : input);
   }
 
   /** Moves the cover amount between both rows in one synchronous step. */

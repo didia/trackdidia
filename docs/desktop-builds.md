@@ -121,6 +121,7 @@ The Rust host registers:
 - `tauri-plugin-opener` (system browser for the Google Calendar OAuth consent and task source links);
 - `tauri-plugin-autostart` (optional launch-at-login, Settings → Application de bureau; the LaunchAgent
   passes `--hidden`, see [Keeping the app running](llm-bridge.md#keeping-the-app-running));
+- a global shortcut plugin (⌘⇧K, registered only while the tray is on)
 - system tray (`tray-icon` feature) for the optional hide-on-close tray, so the [LLM bridge](llm-bridge.md#keeping-the-app-running) keeps answering;
 - the custom `resolve_storage_paths` command;
 - the custom `ensure_backup_dir` and `prune_backups` commands, and the `sync_*` folder commands
@@ -143,7 +144,9 @@ The default main-window capability grants:
 The tray icon is created at runtime when **Réduire dans la barre système à la fermeture** is enabled;
 closing the main window hides it until **Afficher** in the tray menu (or a click on the Dock icon), or
 **Quitter**. The menu also carries the assistant's state and two entries
-([Keeping the app running](llm-bridge.md#keeping-the-app-running)). **Quitter** exits the
+([Keeping the app running](llm-bridge.md#keeping-the-app-running)), **Capture rapide** and **Pomodoro**;
+the running countdown shows beside the icon (`desktop_set_tray_title`), and ⌘⇧K opens capture from any
+app. Another app holding that shortcut only disables the shortcut. **Quitter** exits the
 process at once, unless multi-device sync automation is on: then the host asks the webview to publish first
 (`desktop-quit-requested` event, answered by the `desktop_exit` command) and exits after at most 4 s whatever
 happens ([Automatic triggers](multi-device-sync.md#automatic-triggers)). `desktop_set_exit_handshake` and

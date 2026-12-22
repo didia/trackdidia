@@ -37,10 +37,19 @@ const EVENING_HOUR = 17;
 export const TodayPage = () => {
   const { t } = useTranslation("today");
   const today = getTodayDate();
-  const quoteOfTheDay = getQuoteOfTheDay();
   const { entry, loading, save, applyProposal } = useDailyEntry(today);
   const { repository, settings, updateSettings, browserPreview, pomodoro, pulseRevision } =
     useAppContext();
+  // The star changes how often a quote returns, not today's line.
+  const [quoteOfTheDay] = useState(() => getQuoteOfTheDay(new Date(), settings.favoriteQuotes));
+  const liked = settings.favoriteQuotes.includes(quoteOfTheDay.quote);
+  const toggleQuote = () =>
+    void updateSettings((current) => ({
+      ...current,
+      favoriteQuotes: current.favoriteQuotes.includes(quoteOfTheDay.quote)
+        ? current.favoriteQuotes.filter((text) => text !== quoteOfTheDay.quote)
+        : [...current.favoriteQuotes, quoteOfTheDay.quote],
+    }));
   const pastorVerse = usePastorVerse(today, settings, repository, updateSettings);
   const {
     result: coachResult,
@@ -143,6 +152,15 @@ export const TodayPage = () => {
 
       <p className="quote-line">
         « {quoteOfTheDay.quote} » <small>{quoteOfTheDay.author}</small>
+        <button
+          type="button"
+          className="quote-star"
+          aria-label={t("quote.favorite")}
+          aria-pressed={liked}
+          onClick={toggleQuote}
+        >
+          {liked ? "★" : "☆"}
+        </button>
       </p>
 
       {browserPreview ? <div className="banner">{t("banner.browserPreview")}</div> : null}

@@ -6,7 +6,7 @@ import type {
 } from "../../domain/assistant/types";
 import type { FinanceAccount, FinanceCategory, FinanceTransaction } from "../../domain/finance";
 import { createNodeSqliteDatabase } from "../../test/mocks/node-sqlite-database";
-import { getTodayDate } from "../date";
+import { addMonths, getTodayDate } from "../date";
 import { MemoryRepository } from "./memory-repository";
 import type { AppRepository } from "./repository";
 import { TauriSqliteRepository } from "./tauri-sqlite-repository";
@@ -148,7 +148,7 @@ describe.each(fixtures)("$name assistant budget changes", ({ create }) => {
       lastUsedAt: null,
       revokedAt: null,
     });
-    const run = await repository.startAssistantRun({
+    let run = await repository.startAssistantRun({
       clientId: "client:a",
       kind: "adhoc",
       scopeKey: today,
@@ -174,7 +174,15 @@ describe.each(fixtures)("$name assistant budget changes", ({ create }) => {
         fun: state.categories.find((item) => item.categoryId === "cat:fun")?.assignedMinor ?? 0,
       };
     };
-    return { repository, failJournal, submit, txn, assigned, save };
+    const newRun = async () => {
+      await repository.finishAssistantRun(run.id, "completed", "");
+      run = await repository.startAssistantRun({
+        clientId: "client:a",
+        kind: "adhoc",
+        scopeKey: today,
+      });
+    };
+    return { repository, failJournal, submit, txn, assigned, save, newRun };
   };
 
   const actionId = (outcome: AssistantOutcome): string => {
@@ -277,6 +285,141 @@ describe.each(fixtures)("$name assistant budget changes", ({ create }) => {
 
     expect(statuses.slice(0, 50)).toEqual(Array(50).fill("applied"));
     expect(statuses[50]).toBe("proposed");
+  });
+
+  it("holds the merchant limit over the day, whatever the run", async () => {
+    const { submit, save, newRun } = await setup();
+    for (let index = 0; index < 50; index += 1) {
+      await save(transaction(`txn:n${index}`, -100 - index));
+      await submit(categorize(`txn:n${index}`));
+    }
+    await save(transaction("txn:more", -900));
+    await newRun();
+
+    expect((await submit(categorize("txn:more"))).status).toBe("proposed");
+  });
+
+  it("proposes a category that would leave less than nothing to assign", async () => {
+    const { submit, txn, save } = await setup();
+    await save(
+      transaction("txn:in", 2_000_000, { categoryId: "cat:pay", merchantKey: "AUTRE PAIE" }),
+    );
+    await submit(assign(2_500_000));
+
+    expect((await submit(categorize("txn:in"))).status).toBe("proposed");
+    expect((await txn("txn:in")).categoryId).toBe("cat:pay");
+  });
+
+  it("proposes an assignment in a past month that the current one cannot bear", async () => {
+    const { repository, submit, save } = await setup();
+    const earlier = addMonths(month, -1);
+    await save(
+      transaction("txn:old", 10_000, {
+        categoryId: "cat:pay",
+        merchantKey: "PAIE",
+        postedDate: `${earlier}-02`,
+      }),
+    );
+    await repository.setFinanceBudgetAssignment(month, "cat:fun", 1_000_000);
+
+    const outcome = await submit({
+      type: "assign_budget",
+      monthKey: earlier,
+      categoryId: "cat:food",
+      assignedMinor: 15_000,
+    });
+
+    expect(outcome.status).toBe("proposed");
+  });
+
+  it("keeps a category a rule chose unless you accept another", async () => {
+    const { submit, txn, save } = await setup();
+    await save(transaction("txn:r", -700, { categoryId: "cat:fun", categorySource: "rule" }));
+
+    expect((await submit(categorize("txn:r"))).status).toBe("proposed");
+    expect((await txn("txn:r")).categoryId).toBe("cat:fun");
+  });
+
+  it("asks again when the amount a cover would move has changed", async () => {
+    const { repository, submit, assigned, save } = await setup("loop");
+    await repository.setFinanceBudgetAssignment(month, "cat:fun", 5_000);
+    await save(transaction("txn:food", -1_200, { categoryId: "cat:food" }));
+    const request: AssistantFinanceRequest = {
+      type: "cover_overspending",
+      monthKey: month,
+      fromCategoryId: "cat:fun",
+      toCategoryId: "cat:food",
+    };
+    const proposed = await submit(request, "cover");
+    expect(proposed.status).toBe("proposed");
+    expect((await submit(request, "cover")).status).toBe("duplicate");
+    await save(transaction("txn:food2", -300, { categoryId: "cat:food" }));
+
+    expect(await repository.decideAssistantAction(actionId(proposed), "accept")).toEqual({
+      status: "invalid",
+      reason: "the amount changed",
+    });
+    expect((await assigned()).food).toBe(0);
+    expect((await repository.listAssistantActions())[0].request).toMatchObject({
+      quotedMinor: 1_500,
+    });
+    expect((await repository.decideAssistantAction(actionId(proposed), "accept")).status).toBe(
+      "applied",
+    );
+    expect((await assigned()).food).toBe(1_500);
+  });
+
+  it("undoes one of two accepted categories of a merchant, leaving what was learned", async () => {
+    const { repository, submit, txn, save } = await setup("loop");
+    await save(transaction("txn:b", -900));
+    const ids = [
+      actionId(await submit(categorize("txn:a"))),
+      actionId(await submit(categorize("txn:b"))),
+    ];
+    for (const id of ids) await repository.decideAssistantAction(id, "accept");
+    const memory = await repository.listFinanceMerchantMemory();
+
+    expect(await repository.undoAssistantActions([ids[0]])).toMatchObject([{ status: "undone" }]);
+    expect((await txn("txn:a")).categoryId).toBe("fincat:non-categorise");
+    expect(await repository.listFinanceMerchantMemory()).toEqual(memory);
+  });
+
+  it("does not put back a category you archived since", async () => {
+    const { repository, submit, txn, save } = await setup();
+    await save(transaction("txn:o", -700, { categoryId: "cat:fun" }));
+    const applied = await submit(categorize("txn:o"));
+    await repository.saveFinanceCategory({ ...category("cat:fun"), archived: true });
+
+    expect(await repository.undoAssistantActions([actionId(applied)])).toMatchObject([
+      { status: "conflict" },
+    ]);
+    expect((await txn("txn:o")).categoryId).toBe("cat:food");
+  });
+
+  it("does not hold a refusal that only said you had done it", async () => {
+    const { repository, submit, save } = await setup("loop");
+    await save(transaction("txn:b", -900));
+    const first = await submit(categorize("txn:a"));
+    await repository.decideAssistantAction(actionId(first), "dismiss", {
+      decisionReason: "already_done",
+    });
+
+    expect((await submit(categorize("txn:b"))).status).toBe("proposed");
+  });
+
+  it("says nothing about what was refused in a hidden account", async () => {
+    const { repository, submit } = await setup("loop");
+    const first = await submit(categorize("txn:a"));
+    await repository.decideAssistantAction(actionId(first), "dismiss");
+    await repository.updateSettings((current) => ({
+      ...current,
+      assistantHiddenFinanceAccountIds: ["account:a"],
+    }));
+
+    expect(await submit(categorize("txn:a"))).toEqual({
+      status: "invalid",
+      reason: "transaction not found",
+    });
   });
 
   it("leaves a hidden account alone", async () => {

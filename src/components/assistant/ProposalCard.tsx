@@ -33,6 +33,7 @@ const REFUSAL_KEYS = {
   "transaction not found": "transactionNotFound",
   "already in this category": "alreadyCategorized",
   "this month is closed": "monthClosed",
+  "the amount changed": "amountChanged",
   "finance is turned off": "financeOff",
   "nothing to cover from this envelope": "nothingToCover",
   "a rule already does this": "ruleExists",

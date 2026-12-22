@@ -204,18 +204,26 @@ Only on the `personal` profile with finance turned on, from a client that reads 
 transaction of a hidden account does not exist for it.
 
 - **A category applied on its own is stored with source `ai`, never `user`.** It locks nothing and
-  teaches the merchant memory nothing. A category you chose is only ever proposed over.
+  teaches the merchant memory nothing. A category you chose, or that a rule or a learned merchant
+  chose, is only ever proposed over.
 - **Accepting a category** saves it as your choice through the screens' path, which teaches the
   merchant memory. Applying or accepting closes a suggestion waiting on the finance review screen.
 - A merchant and category pair you refused in the last 90 days, there or here, is not proposed again.
+  "Not now" and "already done" are not refusals of the pair, and refusals in a hidden account are
+  ignored.
 - **Assigning** states the full new amount, so a retry never adds it twice. Income categories and
-  closed months are refused. Covering an overspent envelope changes both envelopes at once.
-- Transactions of one merchant given the same category count as one change. Beyond 50 of them, or
-  when an assignment would leave less than zero to assign, the change is proposed.
+  closed months are refused. Covering an overspent envelope changes both envelopes at once; a waiting
+  cover shows the amount it would move, and accepting asks again if that amount changed.
+- Up to 50 transactions of one merchant given the same category count as one change. The 50 hold over
+  the client's whole day, not one run; beyond them the change is proposed. A day holds at most 500
+  applied and 100 proposed categorizations.
+- A category or an assignment is proposed when it would leave less than zero to assign, and less than
+  before, in its own month, the next one or the current one.
 - **Rules, splits, transfer links and recurring bills** are always proposed. An accepted rule comes
   after yours and applies as rules do; it rewrites no past transaction by itself.
-- **Undo** puts back what the change caused: the category, the merchant memory, both envelopes, or
-  removes the rule, split, link or bill. It is refused when one of them changed since, or once the
-  month is closed.
+- **Undo** puts back what the change caused: the category, both envelopes, or removes the rule,
+  split, link or bill. It is refused when one of them changed since, once the month is closed, or when
+  the category to restore is archived. The merchant memory is put back only while it still holds what
+  the change taught it.
 - No amount or merchant is written to logs or notifications.
 
