@@ -25,6 +25,7 @@ export const DayPlanCard = ({ date }: { date: string }) => {
     settings.workHours,
     settings.busyTimes.ranges,
     settings.dayPlanProposal,
+    settings.upcomingDayPlan,
     settings.todayPriorities,
     settings.upcomingPriorities,
   ]);
@@ -60,7 +61,8 @@ export const DayPlanCard = ({ date }: { date: string }) => {
     };
   }, [repository, date, inputs, revision, pomodoro.state.activeSession?.activeTaskId]);
 
-  if (!view?.plan.workday) return null;
+  // Once the work hours are over there is nothing to plan, and nothing that "does not fit".
+  if (!view?.plan.workday || view.plan.over) return null;
   const { plan, tasks } = view;
   if (plan.blocks.length === 0 && plan.leftOver.length === 0) return null;
   const title = (id: string) => tasks.get(id)?.title ?? "";

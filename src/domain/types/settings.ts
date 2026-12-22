@@ -137,6 +137,8 @@ export interface AppSettings {
   workHours: WorkHours;
   /** The order the assistant proposed for one day. */
   dayPlanProposal: DayPlanProposal;
+  /** A plan agreed for a day to come, kept apart so that it does not replace today's. */
+  upcomingDayPlan: DayPlanProposal;
   assistantWeeklyTime: string;
   /** Local `HH:mm` the user means to wake by; empty when not set. */
   wakeTimeTarget: string;

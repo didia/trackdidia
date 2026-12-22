@@ -12,21 +12,55 @@ export const MORNING_RUN_KEY = "trackdidia.assistant.morning-run";
 /** Looked at before this hour it is still last night; from the afternoon the day is under way. */
 const FROM_HOUR = 4;
 const UNTIL_HOUR = 14;
+/** A run that could not start (the app not reached yet, no network) is asked again, once. */
+const MAX_TRIES = 2;
+const RETRY_AFTER_MS = 15 * 60_000;
+
+/** What was asked today, or nothing. */
+const asked = (today: string): { count: number; at: number } => {
+  try {
+    const stored = JSON.parse(localStorage.getItem(MORNING_RUN_KEY) ?? "null");
+    if (stored?.date === today) return stored;
+  } catch {
+    // An unreadable mark counts as none.
+  }
+  return { count: 0, at: 0 };
+};
+
+const mayAsk = (today: string): boolean => {
+  const { count, at } = asked(today);
+  return count < MAX_TRIES && Date.now() - at >= RETRY_AFTER_MS;
+};
 
 const askOnce = async (repository: AppRepository): Promise<void> => {
   const today = getTodayDate();
   const hour = new Date().getHours();
   if (hour < FROM_HOUR || hour >= UNTIL_HOUR) return;
   if (document.visibilityState !== "visible") return;
-  if (localStorage.getItem(MORNING_RUN_KEY) === today) return;
+  if (!mayAsk(today)) return;
+  const settings = await repository.getSettings();
+  // Nothing can be planned on a day off, and a plan you already agreed on stays.
+  if (!settings.workHours.days.includes(new Date().getDay())) return;
+  if ([settings.dayPlanProposal, settings.upcomingDayPlan].some((plan) => plan.date === today)) {
+    return;
+  }
   const job = await readEveningLoop();
   // An older script would take the ask for an evening one.
   if (!job.installed || job.stale) return;
   const runs = await repository.listAssistantRuns();
-  if (runs.some((run) => run.kind === "morning" && run.scopeKey === today)) return;
+  const done = runs.some(
+    (run) =>
+      run.kind === "morning" &&
+      run.scopeKey === today &&
+      (run.status === "completed" || run.status === "running"),
+  );
+  if (done) return;
   // Marked before the ask, and read again: two signals at once must not start two runs.
-  if (localStorage.getItem(MORNING_RUN_KEY) === today) return;
-  localStorage.setItem(MORNING_RUN_KEY, today);
+  if (!mayAsk(today)) return;
+  localStorage.setItem(
+    MORNING_RUN_KEY,
+    JSON.stringify({ date: today, count: asked(today).count + 1, at: Date.now() }),
+  );
   await runMorningPlanNow();
 };
 

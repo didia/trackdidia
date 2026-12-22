@@ -149,18 +149,6 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
       settings.syncProfile === "personal",
   });
 
-  useMorningRun({
-    repository,
-    allowed:
-      !browserPreview &&
-      !loading &&
-      !startupError &&
-      !profileChoice &&
-      settings.assistantLoopsEnabled &&
-      settings.llmBridgeEnabled &&
-      settings.syncProfile === "personal",
-  });
-
   const getSettings = useCallback(() => settingsRef.current, []);
 
   const getFocusSessionActive = useCallback(() => {
@@ -266,6 +254,20 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     port: settings.llmBridgePort,
     // Not forced: a source read in the last half hour is fresh enough.
     beforeEveningRun: () => health.trigger({ force: false }),
+  });
+
+  useMorningRun({
+    repository,
+    allowed:
+      !browserPreview &&
+      !loading &&
+      !startupError &&
+      !profileChoice &&
+      settings.assistantLoopsEnabled &&
+      settings.llmBridgeEnabled &&
+      settings.syncProfile === "personal" &&
+      // The run talks to the app: asked before the bridge listens, it would fail.
+      llmBridgeStatus.state === "running",
   });
 
   useTimeEvidenceRetention(repository, settings, {

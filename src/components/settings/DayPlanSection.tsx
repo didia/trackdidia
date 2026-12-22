@@ -57,6 +57,11 @@ export const DayPlanSection = () => {
           </label>
         ))}
       </div>
+      {hours.end <= hours.start ? (
+        <p className="field-card__helper" role="alert">
+          {t("dayPlan.invalid")}
+        </p>
+      ) : null}
     </SectionCard>
   );
 };

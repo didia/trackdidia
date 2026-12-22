@@ -66,6 +66,7 @@ import {
   dayDataError,
   executeDay,
   readDayFields,
+  replacesDayPlan,
   replacesPickedPriorities,
   writeAnswer,
   writeDayFields,
@@ -690,7 +691,9 @@ const submitFor = async (
     overrides: await standingOverrides(host, settings, now),
     existingTasksTouched: Math.max(input.existingTasksInCall ?? 0, taskId ? 1 : 0),
     run: await runCounters(host, earlier, group),
-    replacesYourChoice: replacesPickedPriorities(request, settings),
+    replacesYourChoice:
+      replacesPickedPriorities(request, settings) ||
+      replacesDayPlan(request, settings, client.preset),
     ...(isFinanceRequest(request)
       ? {
           // The merchant limit holds over the day, so that more runs give no more room.

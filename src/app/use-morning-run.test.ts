@@ -39,7 +39,40 @@ describe("useMorningRun", () => {
     window.dispatchEvent(new Event("focus"));
     await settle();
     expect(job.run).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem(MORNING_RUN_KEY)).toBe("2026-03-10");
+    expect(JSON.parse(localStorage.getItem(MORNING_RUN_KEY) ?? "null")).toMatchObject({
+      date: "2026-03-10",
+      count: 1,
+    });
+  });
+
+  it("asks again after a run that could not start, twice at most", async () => {
+    at(8);
+    renderHook(() => useMorningRun({ repository, allowed: true }));
+    await waitFor(() => expect(job.run).toHaveBeenCalledTimes(1));
+
+    at(9);
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(job.run).toHaveBeenCalledTimes(2));
+
+    at(10);
+    window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(job.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask on a day off, nor over a plan already agreed", async () => {
+    vi.setSystemTime(new Date(2026, 2, 14, 8, 0)); // a Saturday
+    renderHook(() => useMorningRun({ repository, allowed: true }));
+    await settle();
+    at(8);
+    await repository.updateSettings((current) => ({
+      ...current,
+      dayPlanProposal: { date: "2026-03-10", taskIds: ["a"], note: "" },
+    }));
+    renderHook(() => useMorningRun({ repository, allowed: true }));
+    await settle();
+
+    expect(job.run).not.toHaveBeenCalled();
   });
 
   it("does not ask in the afternoon, when off, or with an older script", async () => {

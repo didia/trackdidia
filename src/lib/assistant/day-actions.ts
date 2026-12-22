@@ -66,11 +66,30 @@ export interface DayHost {
     slot: "todayPriorities" | "upcomingPriorities",
     priorities: AppSettings["todayPriorities"],
   ): Promise<void>;
-  saveDayPlan(proposal: AppSettings["dayPlanProposal"]): Promise<void>;
+  saveDayPlan(slot: DayPlanSlot, proposal: AppSettings["dayPlanProposal"]): Promise<void>;
   settings(): Promise<AppSettings>;
 }
 
 type Fields = Record<string, unknown>;
+
+type DayPlanSlot = "dayPlanProposal" | "upcomingDayPlan";
+const isPlanSlot = (id: string): id is DayPlanSlot =>
+  id === "dayPlanProposal" || id === "upcomingDayPlan";
+
+/**
+ * A scheduled run does not write over a day plan you already have: it proposes. In a chat you asked
+ * for the change yourself.
+ */
+export const replacesDayPlan = (
+  request: AssistantRequest,
+  settings: AppSettings,
+  preset: string,
+): boolean =>
+  request.type === "set_day_plan" &&
+  preset === "loop" &&
+  [settings.dayPlanProposal, settings.upcomingDayPlan].some(
+    (plan) => plan.date === request.date && plan.taskIds.length > 0,
+  );
 
 /** Priorities you picked for today or a day to come are your choice: replacing them is proposed. */
 export const replacesPickedPriorities = (
@@ -177,8 +196,8 @@ export const readDayFields = async (
 ): Promise<Fields | null> => {
   switch (table) {
     case "app_settings":
-      return id === "dayPlanProposal"
-        ? { ...(await host.settings()).dayPlanProposal }
+      return isPlanSlot(id)
+        ? { ...(await host.settings())[id] }
         : { ...(await host.settings())[prioritySlot(id)] };
     case "annual_goals": {
       const goal = await host.getAnnualGoal(id);
@@ -230,8 +249,8 @@ export const writeDayFields = async (
   id: string,
   fields: Fields,
 ): Promise<void> => {
-  if (table === "app_settings" && id === "dayPlanProposal") {
-    await host.saveDayPlan(fields as unknown as AppSettings["dayPlanProposal"]);
+  if (table === "app_settings" && isPlanSlot(id)) {
+    await host.saveDayPlan(id, fields as unknown as AppSettings["dayPlanProposal"]);
   } else if (table === "app_settings") {
     await host.savePriorities(prioritySlot(id), fields as AppSettings["todayPriorities"]);
   } else if (table === "annual_goals") {
@@ -307,12 +326,17 @@ export const executeDay = async (
       }
       return writeRecorded(host, table, "upcomingPriorities", picks);
     }
-    case "set_day_plan":
-      return writeRecorded(host, table, id, {
-        date: request.date,
-        taskIds: request.taskIds,
-        note: request.note,
-      });
+    case "set_day_plan": {
+      const plan = { date: request.date, taskIds: request.taskIds, note: request.note };
+      const today = getTodayDate();
+      if (request.date <= today) return writeRecorded(host, table, id, plan);
+      // As for priorities: a plan made ahead for today moves to today's slot first.
+      const { dayPlanProposal, upcomingDayPlan } = await host.settings();
+      if (upcomingDayPlan.date === today && dayPlanProposal.date !== today) {
+        await host.saveDayPlan("dayPlanProposal", upcomingDayPlan);
+      }
+      return writeRecorded(host, table, "upcomingDayPlan", plan);
+    }
     case "record_metric":
       return writeRecorded(host, table, id, { [`metrics.${request.metric}`]: request.value });
     case "draft_note": {

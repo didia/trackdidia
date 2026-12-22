@@ -377,14 +377,17 @@ describe("preparing the day through the bridge", () => {
     const long = async (title: string) =>
       repository.saveTask({ ...(await task(title)), estimateMinutes: 240 });
     const [first, second] = [await long("Un"), await long("Deux")];
-    const stored = async () => (await repository.getSettings()).dayPlanProposal;
+    // A day to come has its own slot: today's plan is not replaced.
+    const stored = async () => (await repository.getSettings()).upcomingDayPlan;
 
     const refused = await call("propose_day_plan", {
       date: monday,
       taskIds: [first.id, second.id],
       reason: "Ordre",
     });
-    expect(refused).toMatchObject({ status: "refused", leftOver: [{ taskId: second.id }] });
+    expect(refused).toMatchObject({ status: "refused", leftOver: [second.id] });
+    // No clock time and no free minutes: the calendar is not the client's to read.
+    expect(Object.keys(refused).sort()).toEqual(["leftOver", "reason", "status"]);
     expect((await stored()).date).toBe("");
 
     // A Saturday is not worked.
@@ -402,6 +405,8 @@ describe("preparing the day through the bridge", () => {
     });
     expect(taken.status).toBe("applied");
     expect(await stored()).toEqual({ date: monday, taskIds: [first.id], note: "Ordre" });
+
+    expect(taken).not.toHaveProperty("blocks");
 
     await repository.undoAssistantActions([taken.actionId]);
     expect((await stored()).taskIds).toEqual([]);

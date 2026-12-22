@@ -725,6 +725,7 @@
     "days": "Jours travaillés",
     "start": "Début",
     "end": "Fin",
+    "invalid": "La fin doit être après le début : sans cela, aucun plan n'est fait.",
     "weekday": {
       "0": "Dim",
       "1": "Lun",

@@ -146,6 +146,7 @@ export const defaultAppSettings = (): AppSettings => ({
   busyTimes: defaultBusyTimes(),
   workHours: defaultWorkHours(),
   dayPlanProposal: defaultDayPlanProposal(),
+  upcomingDayPlan: defaultDayPlanProposal(),
 });
 
 const isClockTime = (value: unknown): value is string =>
@@ -184,6 +185,7 @@ export const normalizeAppSettings = (
   busyTimes: normalizeBusyTimes(settings.busyTimes),
   workHours: normalizeWorkHours(settings.workHours),
   dayPlanProposal: normalizeDayPlanProposal(settings.dayPlanProposal),
+  upcomingDayPlan: normalizeDayPlanProposal(settings.upcomingDayPlan),
   yearLists: { ...settings.yearLists },
   goalProjectLinks:
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"

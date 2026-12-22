@@ -82,6 +82,8 @@ export interface DayPlanLeftOver {
 export interface DayPlan {
   /** False on a day you do not work. */
   workday: boolean;
+  /** Nothing of the work hours is left that day (or they are not valid): nothing can be placed. */
+  over: boolean;
   blocks: DayPlanBlock[];
   leftOver: DayPlanLeftOver[];
   freeMinutes: number;
@@ -167,5 +169,6 @@ export const buildDayPlan = ({ date, now, workHours, busy, tasks }: DayPlanInput
     plannedMinutes += minutes;
   }
   blocks.sort((left, right) => left.start.localeCompare(right.start));
-  return { workday, blocks, leftOver, freeMinutes, capacityMinutes, plannedMinutes };
+  const over = window.to <= window.from;
+  return { workday, over, blocks, leftOver, freeMinutes, capacityMinutes, plannedMinutes };
 };

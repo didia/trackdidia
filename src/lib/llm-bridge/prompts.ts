@@ -231,7 +231,7 @@ ${UNATTENDED_RULES}${money.budget ? `\n${MONEY_RULE}` : ""}`;
     name: "morning_run",
     description: "The unattended morning run: order the day's work, nobody is there to answer.",
     requires: ["tasks"],
-    scope: "tasks",
+    scope: "day",
     arguments: [
       optional("date", "The day to plan, YYYY-MM-DD, today by default."),
       optional("runId", "The run already opened for it."),
