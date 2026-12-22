@@ -18,6 +18,7 @@ import {
 } from "../domain/journal-feed";
 import type { DailyEntry, MonthlyReviewSectionKey, WeeklyRitualSectionKey } from "../domain/types";
 import { atLocalNoon, formatDateLong } from "../lib/date";
+import { PageLoading } from "../components/PageLoading";
 
 const formatMonthYear = (date: string): string =>
   new Intl.DateTimeFormat("fr-CA", {
@@ -168,11 +169,7 @@ export const JournalPage = () => {
   };
 
   if (loading && !hasLoaded) {
-    return (
-      <div className="page">
-        <p>{t("loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("loading")} />;
   }
 
   return (
@@ -265,7 +262,7 @@ export const JournalPage = () => {
 
       <SectionCard title={t("list.title")} subtitle={t("list.subtitle", { count: shown.length })}>
         {loading ? (
-          <p>{t("loading")}</p>
+          <PageLoading inline label={t("loading")} />
         ) : shown.length === 0 ? (
           <p className="empty-copy">
             {searching

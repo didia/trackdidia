@@ -12,6 +12,7 @@ import { ContextFilterChips } from "../ContextFilterChips";
 import { SectionCard } from "../SectionCard";
 import { ClarifyInbox } from "./ClarifyInbox";
 import { GtdTaskList } from "./GtdTaskList";
+import { PageLoading } from "../PageLoading";
 
 type BucketI18nPrefix = "waiting" | "someday" | "references" | "inbox";
 
@@ -216,7 +217,7 @@ export const BucketTaskListPage = ({
         />
 
         {loading ? (
-          <p>{t(labels.loading)}</p>
+          <PageLoading inline label={t(labels.loading)} />
         ) : bucketTasks.length === 0 ? (
           <p className="empty-copy">{t(labels.empty)}</p>
         ) : (

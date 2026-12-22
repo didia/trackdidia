@@ -82,7 +82,8 @@
     "goalDeleted": "Objectif supprimé : {{title}}",
     "objectiveDeleted": "Objectif permanent supprimé : {{title}}",
     "seriesStopped": "Série arrêtée : {{title}}",
-    "failed": "Non enregistré : {{message}}"
+    "failed": "Non enregistré : {{message}}",
+    "moved": "Déplacée vers {{bucket}} : {{title}}"
   },
   "month": {
     "previous": "Mois précédent",

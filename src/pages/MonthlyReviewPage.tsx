@@ -42,6 +42,7 @@ import { MonthlySynthesisService } from "../lib/ai/monthly-synthesis-service";
 import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
 import { applyCoachProposal } from "../lib/ai/proposals/apply-proposal";
 import { diffMonthlyReview } from "../domain/field-patch";
+import { PageLoading } from "../components/PageLoading";
 
 interface MonthlySynthesisRunOptions {
   monthKey: string;
@@ -293,11 +294,7 @@ export const MonthlyReviewPage = () => {
   );
 
   if (loading || !review || !summary) {
-    return (
-      <div className="page">
-        <p>{t("monthly.loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("monthly.loading")} />;
   }
 
   return (
@@ -384,33 +381,6 @@ export const MonthlyReviewPage = () => {
             <strong>{formatPercent(summary.weeklyScoreAverage)}</strong>
           </article>
         </div>
-      </SectionCard>
-
-      <SectionCard title={t("monthly.coach.title")} subtitle={t("monthly.coach.subtitle")}>
-        <MonthlySynthesisPanel
-          goalTitles={goalTitles}
-          result={synthesisResult}
-          loading={synthesisLoading}
-          notice={synthesisNotice}
-          settings={settings}
-          onRequestCoach={() => {
-            if (!summary) {
-              return;
-            }
-            void runSynthesis({ monthKey: summary.monthKey, trigger: "explicit" });
-          }}
-          onRegenerate={() => {
-            if (!summary) {
-              return;
-            }
-            void runSynthesis({
-              monthKey: summary.monthKey,
-              trigger: "explicit",
-              bypassCache: true,
-            });
-          }}
-          decisions={decisions}
-        />
       </SectionCard>
 
       <SectionCard title={t("monthly.weeks.title")} subtitle={t("monthly.weeks.subtitle")}>
@@ -578,6 +548,33 @@ export const MonthlyReviewPage = () => {
             }
             return saveReview(updateMonthlyReviewNote(currentReview, sectionKey, value));
           }}
+        />
+      </SectionCard>
+
+      <SectionCard title={t("monthly.coach.title")} subtitle={t("monthly.coach.subtitle")}>
+        <MonthlySynthesisPanel
+          goalTitles={goalTitles}
+          result={synthesisResult}
+          loading={synthesisLoading}
+          notice={synthesisNotice}
+          settings={settings}
+          onRequestCoach={() => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({ monthKey: summary.monthKey, trigger: "explicit" });
+          }}
+          onRegenerate={() => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({
+              monthKey: summary.monthKey,
+              trigger: "explicit",
+              bypassCache: true,
+            });
+          }}
+          decisions={decisions}
         />
       </SectionCard>
 

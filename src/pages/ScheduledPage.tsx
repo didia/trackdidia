@@ -20,6 +20,7 @@ import {
 } from "../lib/date";
 import { isTaskScheduledForDate } from "../lib/gtd/shared";
 import { addDays, getWeekStartSunday } from "../lib/date";
+import { PageLoading } from "../components/PageLoading";
 
 const UPCOMING_DAYS = 30;
 
@@ -338,7 +339,7 @@ export const ScheduledPage = () => {
         )}
 
         {loading ? (
-          <p>{t("scheduled.loading")}</p>
+          <PageLoading inline label={t("scheduled.loading")} />
         ) : displayedTasks.length === 0 &&
           (viewMode === "upcoming"
             ? upcomingGroups.every((group) => previewForDate(group.date).length === 0)

@@ -3208,6 +3208,66 @@ button.tag-chip:active:not(:disabled) {
   cursor: pointer;
 }
 
+.scorecard {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.scorecard th,
+.scorecard td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(55, 42, 28, 0.12);
+  text-align: right;
+}
+
+.scorecard th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.scorecard__change--up {
+  color: var(--success);
+}
+
+.scorecard__change--down {
+  color: var(--accent-deep);
+}
+
+.skeleton {
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton__block {
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(55, 42, 28, 0.08);
+  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.skeleton__block--header {
+  height: 96px;
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton__block {
+    animation: none;
+  }
+}
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
 /* Assistant */
 .assistant-card {
   border: 1px solid var(--line);
@@ -3282,4 +3342,10 @@ button.tag-chip:active:not(:disabled) {
   flex-wrap: wrap;
   gap: 0.75rem;
   justify-content: space-between;
+}
+
+.unsaved-mark {
+  align-self: center;
+  color: var(--accent-deep);
+  font-size: 0.85rem;
 }
