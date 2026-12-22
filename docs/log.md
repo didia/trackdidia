@@ -20,6 +20,7 @@ is only the catalog and write rules — day-to-day work should not edit it.
 | [logs/calendar-sync.md](logs/calendar-sync.md) | [calendar-sync.md](calendar-sync.md) |
 | [logs/finance.md](logs/finance.md) | [finance.md](finance.md) |
 | [logs/llm-bridge.md](logs/llm-bridge.md) | [llm-bridge.md](llm-bridge.md) |
+| [logs/assistant.md](logs/assistant.md) | [assistant.md](assistant.md) |
 | [logs/multi-device-sync.md](logs/multi-device-sync.md) | [multi-device-sync.md](multi-device-sync.md) |
 | [logs/health-sources.md](logs/health-sources.md) | [health-sources.md](health-sources.md) |
 | [logs/time-allocation.md](logs/time-allocation.md) | [time-allocation.md](time-allocation.md) |

@@ -29,6 +29,7 @@ Quick reference:
 | AI coach, settings, relationship draws, debug mode | [docs/ai-settings-and-privacy.md](docs/ai-settings-and-privacy.md) |
 | Calendar sync (disabled by default) | [docs/calendar-sync.md](docs/calendar-sync.md) |
 | LLM bridge: local MCP endpoint so an LLM client can add tasks/projects, including from email (off by default) | [docs/llm-bridge.md](docs/llm-bridge.md) |
+| Assistant: what outside clients may do, autonomy rules, limits and settings | [docs/assistant.md](docs/assistant.md) |
 | Household finance (off by default; accounts/import/transactions/budget/reports/review/rules screens behind `financeEnabled`, with optional AI merchant categorization) | [docs/finance.md](docs/finance.md) |
 | Health sources: Oura + Google Health daily records, per-metric source precedence and merge engine, device-local (off by default until connected) | [docs/health-sources.md](docs/health-sources.md) |
 | Multi-device sync (opt-in desktop folder sync, personal/work profiles, conflicts, setup and limits) | [docs/multi-device-sync.md](docs/multi-device-sync.md) |
