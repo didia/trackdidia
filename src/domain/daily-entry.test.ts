@@ -225,3 +225,18 @@ describe("computeAnsweredDisciplineScore", () => {
     expect(computeAnsweredDisciplineScore(entry)).toBe(0.5);
   });
 });
+
+describe("updateNote and the daily retrospective", () => {
+  it("ticks it when a reflection is written, never over an answer", () => {
+    const blank = createEmptyDailyEntry("2026-12-22");
+    const written = updateNote(blank, "nightReflection", "Bonne journée.");
+    expect(written.principleChecks.retroJournalier).toBe(true);
+    expect(blank.principleChecks.retroJournalier).toBeNull();
+
+    const refused = updatePrinciple(blank, "retroJournalier", false);
+    expect(updateNote(refused, "nightReflection", "Note").principleChecks.retroJournalier).toBe(
+      false,
+    );
+    expect(updateNote(blank, "morningIntention", "x").principleChecks.retroJournalier).toBeNull();
+  });
+});
