@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Today folds the off-hour note to one line and merges the Pomodoro and GTD cards | `docs/daily-routines.md` | `TodayPage.tsx` |
 | 2026-12-21 | "Finaliser hier" waits until the app holds a day up to yesterday, so first launch starts on today | `docs/daily-routines.md` | `PreviousDayReviewCard.tsx` |
 | 2026-12-22 | Closing the day shows a recap | `docs/daily-routines.md` | `DayRecap.tsx`, `EveningClosurePage.tsx` |
 | 2026-12-22 | History is a calendar coloured by discipline | `docs/daily-routines.md` | `HistoryCalendar.tsx` |

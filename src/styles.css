@@ -3009,6 +3009,25 @@ button.tag-chip:active:not(:disabled) {
   width: auto;
 }
 
+.note-fold > summary {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+
+.note-fold__preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.6;
+}
+
+.note-fold[open] .note-fold__preview {
+  display: none;
+}
+
 .field-card__fact {
   font-size: 1.4rem;
 }
