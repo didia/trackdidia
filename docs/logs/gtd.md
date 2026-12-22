@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Lifecycle events can be voided (`event_voided`); counts and views read the effective ledger | `docs/gtd.md` | `engine.ts`, `void-events.test.ts` |
 | 2026-12-22 | Quick capture reads `#projet`, `@contexte` and a trailing French date | `docs/gtd.md` | `capture-syntax.ts`, `QuickCapture.tsx` |
 | 2026-12-22 | The ⌘K window also searches pages, projects and open tasks | `docs/gtd.md` | `search.ts`, `QuickCapture.tsx` |
 | 2026-12-21 | Projects sort by recent activity and flag active ones left 30 days | `docs/gtd.md` | `project-activity.ts`, `ProjectsPage.tsx` |

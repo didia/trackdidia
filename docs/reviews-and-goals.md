@@ -19,6 +19,10 @@ section's note stays folded behind "Ajouter une note (optionnel)" until it has c
 user opens it; the note field stays mounted so coach drafts can still be applied. Nothing
 blocks closing a review on an empty Bilan: the requirement is visual guidance only.
 
+Weekly and monthly review saves are field-level, like the day's
+([daily-routines.md](daily-routines.md#creation-and-persistence)): `patchWeeklyReview` and
+`patchMonthlyReview` write only the changed sections, checklist steps and status.
+
 ## Weekly review (`/semaine`)
 
 ### Calendar model

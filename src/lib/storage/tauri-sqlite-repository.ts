@@ -16,6 +16,14 @@ import * as pomodoroSegmentsRows from "./sqlite/rows/pomodoroSegments";
 import * as aiMessagesRows from "./sqlite/rows/aiMessages";
 import * as aiProposalsRows from "./sqlite/rows/aiProposals";
 import * as aiMemoriesRows from "./sqlite/rows/aiMemories";
+import {
+  applyDailyEntryPatch,
+  applyMonthlyReviewPatch,
+  applyWeeklyReviewPatch,
+  type DailyEntryPatch,
+  type MonthlyReviewPatch,
+  type WeeklyReviewPatch,
+} from "../../domain/field-patch";
 import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
   defaultAppSettings,
@@ -58,6 +66,7 @@ import { createEmptyDailyEntry } from "../../domain/daily-entry";
 import {
   buildMonthlyReviewSummary,
   cloneMonthlyReview,
+  createEmptyMonthlyReview,
   getMonthKey,
   listWeekStartsForMonth,
 } from "../../domain/monthly-review";
@@ -103,6 +112,7 @@ import {
   buildWeekDates,
   buildWeeklyReviewSummary,
   cloneWeeklyReview,
+  createEmptyWeeklyReview,
   listWeekDates,
   relocateDimancheNotesToNextWeek,
 } from "../../domain/weekly-review";
@@ -126,6 +136,10 @@ import {
   createTaskFromInput,
   filterProjects,
   filterTasks,
+  effectiveTaskEvents,
+  freeDedupeKey,
+  type ReconcileProjectsResult,
+  type TaskWriteResult,
 } from "../gtd/engine";
 import {
   hasContext,
@@ -518,6 +532,25 @@ export class TauriSqliteRepository implements AppRepository {
   async saveDailyEntry(entry: DailyEntry): Promise<void> {
     return this.writeTransaction((tx) => this.saveDailyEntryInternal(tx, entry));
   }
+  async patchDailyEntry(date: string, patch: DailyEntryPatch): Promise<DailyEntry> {
+    return this.writeTransaction((tx) => this.patchDailyEntryInternal(tx, date, patch));
+  }
+
+  private async patchDailyEntryInternal(
+    tx: TxContext,
+    date: string,
+    patch: DailyEntryPatch,
+  ): Promise<DailyEntry> {
+    const rows = await transactionDb(tx).select<dailyEntriesRows.DailyEntryRow[]>(
+      `SELECT ${dailyEntriesRows.COLUMNS} FROM daily_entries WHERE date = $1`,
+      [date],
+    );
+    const current = rows[0] ? dailyEntriesRows.fromRow(rows[0]) : createEmptyDailyEntry(date);
+    const next = applyDailyEntryPatch(current, patch);
+    await this.saveDailyEntryInternal(tx, next);
+    return next;
+  }
+
   private async saveDailyEntryInternal(tx: TxContext, entry: DailyEntry): Promise<void> {
     const db = transactionDb(tx);
 
@@ -616,6 +649,28 @@ export class TauriSqliteRepository implements AppRepository {
     );
   }
 
+  async patchWeeklyReview(weekStartDate: string, patch: WeeklyReviewPatch): Promise<WeeklyReview> {
+    return this.writeTransaction((tx) => this.patchWeeklyReviewInternal(tx, weekStartDate, patch));
+  }
+
+  private async patchWeeklyReviewInternal(
+    tx: TxContext,
+    weekStartDate: string,
+    patch: WeeklyReviewPatch,
+  ): Promise<WeeklyReview> {
+    const normalized = buildWeekDates(weekStartDate);
+    const rows = await transactionDb(tx).select<weeklyReviewsRows.WeeklyReviewRow[]>(
+      `SELECT ${weeklyReviewsRows.COLUMNS} FROM weekly_reviews WHERE week_start_date = $1`,
+      [normalized],
+    );
+    const current = rows[0]
+      ? weeklyReviewsRows.fromRow(rows[0])
+      : createEmptyWeeklyReview(normalized);
+    const next = applyWeeklyReviewPatch(current, patch);
+    await this.saveWeeklyReviewInternal(tx, next);
+    return next;
+  }
+
   async listWeeklyReviews(limit = 12): Promise<WeeklyReview[]> {
     const db = await this.getDb();
     const rows = await db.select<weeklyReviewsRows.WeeklyReviewRow[]>(
@@ -682,6 +737,28 @@ export class TauriSqliteRepository implements AppRepository {
       updated_at = excluded.updated_at`,
       monthlyReviewsRows.toParams(nextReview),
     );
+  }
+
+  async patchMonthlyReview(monthKey: string, patch: MonthlyReviewPatch): Promise<MonthlyReview> {
+    return this.writeTransaction((tx) => this.patchMonthlyReviewInternal(tx, monthKey, patch));
+  }
+
+  private async patchMonthlyReviewInternal(
+    tx: TxContext,
+    monthKey: string,
+    patch: MonthlyReviewPatch,
+  ): Promise<MonthlyReview> {
+    const normalized = getMonthKey(`${monthKey}-01`);
+    const rows = await transactionDb(tx).select<monthlyReviewsRows.MonthlyReviewRow[]>(
+      `SELECT ${monthlyReviewsRows.COLUMNS} FROM monthly_reviews WHERE month_key = $1`,
+      [normalized],
+    );
+    const current = rows[0]
+      ? monthlyReviewsRows.fromRow(rows[0])
+      : createEmptyMonthlyReview(normalized);
+    const next = applyMonthlyReviewPatch(current, patch);
+    await this.saveMonthlyReviewInternal(tx, next);
+    return next;
   }
 
   async listMonthlyReviews(limit = 12): Promise<MonthlyReview[]> {
@@ -1524,16 +1601,18 @@ export class TauriSqliteRepository implements AppRepository {
           appliedEntityId = (await this.saveWeeklyObjectiveInternal(tx, effect.objective)).id;
           break;
         case "weeklyReview":
-          await this.saveWeeklyReviewInternal(tx, effect.review);
-          appliedEntityId = effect.review.weekStartDate;
+          appliedEntityId = (
+            await this.patchWeeklyReviewInternal(tx, effect.weekStartDate, effect.patch)
+          ).weekStartDate;
           break;
         case "monthlyReview":
-          await this.saveMonthlyReviewInternal(tx, effect.review);
-          appliedEntityId = effect.review.monthKey;
+          appliedEntityId = (
+            await this.patchMonthlyReviewInternal(tx, effect.monthKey, effect.patch)
+          ).monthKey;
           break;
         case "dailyEntry":
-          await this.saveDailyEntryInternal(tx, effect.entry);
-          appliedEntityId = effect.entry.date;
+          await this.patchDailyEntryInternal(tx, effect.date, effect.patch);
+          appliedEntityId = effect.date;
           break;
         case "goalEvaluation": {
           const rows = await db.select<annualGoalsRows.AnnualGoalRow[]>(
@@ -2036,7 +2115,7 @@ export class TauriSqliteRepository implements AppRepository {
   }
 
   async listTaskEvents(filters: TaskEventFilters = {}): Promise<TaskEvent[]> {
-    const events = await this.getAllEvents();
+    const events = filters.includeVoided ? await this.getRawEvents() : await this.getAllEvents();
     const types = filters.types;
     return types ? events.filter((event) => types.includes(event.type)) : events;
   }
@@ -2267,9 +2346,7 @@ export class TauriSqliteRepository implements AppRepository {
     return this.writeTransaction(async (tx) => {
       transactionDb(tx);
 
-      const nextTask = await this.saveTaskInternal(tx, task);
-
-      return nextTask;
+      return (await this.saveTaskInternal(tx, task)).task;
     });
   }
 
@@ -2279,7 +2356,7 @@ export class TauriSqliteRepository implements AppRepository {
    * an active transaction context (via `writeTransaction`) and must not re-enter
    * the writer or open a nested transaction from here.
    */
-  private async saveTaskInternal(tx: TxContext, task: Task): Promise<Task> {
+  private async saveTaskInternal(tx: TxContext, task: Task): Promise<TaskWriteResult> {
     transactionDb(tx);
 
     const previous = await this.getTaskById(task.id);
@@ -2294,11 +2371,18 @@ export class TauriSqliteRepository implements AppRepository {
     await this.assertPlannedProjectExists(tx, nextTask);
 
     await this.persistTask(nextTask);
-    await this.persistEvents(buildLifecycleEvents(previous, nextTask));
-    await this.reconcileProjectsInternal(tx, [previous?.projectId, nextTask.projectId]);
+    const eventIds = await this.persistEvents(buildLifecycleEvents(previous, nextTask));
+    const reconciled = await this.reconcileProjectsInternal(tx, [
+      previous?.projectId,
+      nextTask.projectId,
+    ]);
 
     const stored = await this.getTaskById(nextTask.id);
-    return cloneTask(stored ?? nextTask);
+    return {
+      task: cloneTask(stored ?? nextTask),
+      eventIds: [...eventIds, ...reconciled.eventIds],
+      sideEffects: reconciled.changes.filter((change) => change.after.id !== nextTask.id),
+    };
   }
 
   /**
@@ -2351,9 +2435,7 @@ export class TauriSqliteRepository implements AppRepository {
       const task = assertPlannedTaskActionable(taskId, await this.getTaskById(taskId));
       assertPlannedProjectActive(await this.getProjectById(task.projectId));
 
-      const nextTask = await this.saveTaskInternal(tx, { ...task, bucket: "next_action" });
-
-      return nextTask;
+      return (await this.saveTaskInternal(tx, { ...task, bucket: "next_action" })).task;
     });
   }
 
@@ -2389,13 +2471,17 @@ export class TauriSqliteRepository implements AppRepository {
   private async reconcileProjectsInternal(
     tx: TxContext,
     projectIds: Array<string | null | undefined>,
-  ): Promise<void> {
+  ): Promise<ReconcileProjectsResult> {
     transactionDb(tx);
 
     const uniqueIds = [...new Set(projectIds.filter((id): id is string => Boolean(id)))];
+    const result: ReconcileProjectsResult = { eventIds: [], changes: [] };
     for (const projectId of uniqueIds) {
-      await this.reconcileProjectNextActionInternal(tx, projectId);
+      const outcome = await this.reconcileProjectNextActionInternal(tx, projectId);
+      result.eventIds.push(...outcome.eventIds);
+      result.changes.push(...outcome.changes);
     }
+    return result;
   }
 
   /**
@@ -2405,35 +2491,41 @@ export class TauriSqliteRepository implements AppRepository {
   private async reconcileProjectNextActionInternal(
     tx: TxContext,
     projectId: string,
-  ): Promise<void> {
+  ): Promise<ReconcileProjectsResult> {
     transactionDb(tx);
 
     const project = await this.getProjectById(projectId);
     const tasksSnapshot = await this.getAllTasks();
     const outcome = reconcileProjectPlannedTasks(tasksSnapshot, project, nowIso());
 
+    const result: ReconcileProjectsResult = { eventIds: [], changes: [] };
     if (outcome.updatedTasks.length === 0) {
-      return;
+      return result;
     }
 
     const previousById = new Map(tasksSnapshot.map((task) => [task.id, task] as const));
 
     for (const updated of outcome.updatedTasks) {
       await this.persistTask(updated);
+      const before = previousById.get(updated.id);
+      if (before) result.changes.push({ before, after: updated });
 
       if (updated.id === outcome.promotedTaskId) {
         const previous = previousById.get(updated.id) ?? null;
         // Auto-promotion lifecycle events must use the local calendar date, never a UTC
         // slice of the instant timestamp: near local midnight those diverge by a day.
         const localEventDate = toLocalDateString(updated.updatedAt);
-        await this.persistEvents(
-          buildLifecycleEvents(previous, updated).map((event) => ({
-            ...event,
-            eventDate: localEventDate,
-          })),
+        result.eventIds.push(
+          ...(await this.persistEvents(
+            buildLifecycleEvents(previous, updated).map((event) => ({
+              ...event,
+              eventDate: localEventDate,
+            })),
+          )),
         );
       }
     }
+    return result;
   }
 
   async completeTask(taskId: string, completedAt = nowIso()): Promise<Task> {
@@ -2441,7 +2533,7 @@ export class TauriSqliteRepository implements AppRepository {
       transactionDb(tx);
 
       const current = await this.requireTask(taskId);
-      const nextTask = await this.saveTaskInternal(tx, {
+      const { task: nextTask } = await this.saveTaskInternal(tx, {
         ...current,
         status: "completed",
         completedAt,
@@ -2463,7 +2555,7 @@ export class TauriSqliteRepository implements AppRepository {
       transactionDb(tx);
 
       const current = await this.requireTask(taskId);
-      const nextTask = await this.saveTaskInternal(tx, {
+      const { task: nextTask } = await this.saveTaskInternal(tx, {
         ...current,
         status: "cancelled",
         completedAt: null,
@@ -2517,7 +2609,8 @@ export class TauriSqliteRepository implements AppRepository {
 
   async applyWeeklyCarryover(weekStartDate: string): Promise<number> {
     return this.writeExclusive(async () => {
-      const [tasks, events] = await Promise.all([this.getAllTasks(), this.getAllEvents()]);
+      // The raw ledger: a voided carryover keeps its dedupe key, so it is not written again.
+      const [tasks, events] = await Promise.all([this.getAllTasks(), this.getRawEvents()]);
       const nextEvents = buildCarryoverEvents(tasks, events, weekStartDate);
       await this.persistEvents(nextEvents);
       return nextEvents.length;
@@ -2762,7 +2855,12 @@ export class TauriSqliteRepository implements AppRepository {
     return rows.map((row) => tasksRows.fromRow(row));
   }
 
+  /** The effective ledger: what every count and view reads. */
   private async getAllEvents(): Promise<TaskEvent[]> {
+    return effectiveTaskEvents(await this.getRawEvents());
+  }
+
+  private async getRawEvents(): Promise<TaskEvent[]> {
     const db = await this.getDb();
     // Parity with `MemoryRepository.listTaskEvents`: order chronologically by `eventAt` rather
     // than leaving callers to depend on incidental table (insertion) order.
@@ -2978,24 +3076,45 @@ export class TauriSqliteRepository implements AppRepository {
     }
   }
 
-  private async persistEvents(events: TaskEvent[]): Promise<void> {
+  /** Returns the ids actually inserted (a dedupe key or id already present is skipped). */
+  private async persistEvents(events: TaskEvent[]): Promise<string[]> {
     const db = await this.getDb();
+    const inserted: string[] = [];
 
     for (const event of events) {
       if (event.dedupeKey) {
-        await db.execute(
+        const result = await db.execute(
           `INSERT INTO gtd_task_events (${taskEventsRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
           ON CONFLICT(dedupe_key) DO NOTHING`,
           taskEventsRows.toParams(event),
         );
+        if (result.rowsAffected > 0) {
+          inserted.push(event.id);
+          continue;
+        }
+        // The key is taken. If its holder was voided, the same thing done again takes another one.
+        const rows = await db.select<taskEventsRows.TaskEventRow[]>(
+          `SELECT ${taskEventsRows.COLUMNS} FROM gtd_task_events WHERE task_id = $1`,
+          [event.taskId],
+        );
+        const dedupeKey = freeDedupeKey(event, rows.map(taskEventsRows.fromRow));
+        if (dedupeKey === null || dedupeKey === event.dedupeKey) continue;
+        const redone = await db.execute(
+          `INSERT INTO gtd_task_events (${taskEventsRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          ON CONFLICT(dedupe_key) DO NOTHING`,
+          taskEventsRows.toParams({ ...event, dedupeKey }),
+        );
+        if (redone.rowsAffected > 0) inserted.push(event.id);
         continue;
       }
 
-      await db.execute(
+      const result = await db.execute(
         `INSERT OR IGNORE INTO gtd_task_events (${taskEventsRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         taskEventsRows.toParams(event),
       );
+      if (result.rowsAffected > 0) inserted.push(event.id);
     }
+    return inserted;
   }
 
   private async ensureContextsExist(contextIds: string[]): Promise<void> {

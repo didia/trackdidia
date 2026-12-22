@@ -1,6 +1,11 @@
 import type { AcceptEffect, AiProposalAcceptResult } from "../ai/proposals/accept-effect";
 import type { ReconcileDayResult } from "../gtd/reconcile";
 import type {
+  DailyEntryPatch,
+  MonthlyReviewPatch,
+  WeeklyReviewPatch,
+} from "../../domain/field-patch";
+import type {
   SyncBackfillContinueOptions,
   SyncBackfillOptions,
   SyncBackfillOutcome,
@@ -179,11 +184,18 @@ export interface AppRepository {
    */
   getDailyEntry(date: string): Promise<DailyEntry | null>;
   saveDailyEntry(entry: DailyEntry): Promise<void>;
+  /**
+   * Reads, merges and writes only the fields of `patch` in one writer slot (an absent day starts
+   * empty). Resolves the stored row, without suggested metrics. See `domain/field-patch.ts`.
+   */
+  patchDailyEntry(date: string, patch: DailyEntryPatch): Promise<DailyEntry>;
   listDailyEntries(limit?: number): Promise<DailyEntry[]>;
   listDailyEntriesOnOrBefore(endDate: string, limit?: number): Promise<DailyEntry[]>;
   listDailyEntriesInRange(startDate: string, endDate: string): Promise<DailyEntry[]>;
   getWeeklyReview(weekStartDate: string): Promise<WeeklyReview | null>;
   saveWeeklyReview(review: WeeklyReview): Promise<void>;
+  /** Field-level save of one weekly review, like `patchDailyEntry`. */
+  patchWeeklyReview(weekStartDate: string, patch: WeeklyReviewPatch): Promise<WeeklyReview>;
   listWeeklyReviews(limit?: number): Promise<WeeklyReview[]>;
   listWeeklyReviewsOverlapping(startDate: string, endDate: string): Promise<WeeklyReview[]>;
   computeWeeklyReviewSummary(weekStartDate: string): Promise<WeeklyReviewSummary>;
@@ -222,6 +234,8 @@ export interface AppRepository {
   }): Promise<void>;
   getMonthlyReview(monthKey: string): Promise<MonthlyReview | null>;
   saveMonthlyReview(review: MonthlyReview): Promise<void>;
+  /** Field-level save of one monthly review, like `patchDailyEntry`. */
+  patchMonthlyReview(monthKey: string, patch: MonthlyReviewPatch): Promise<MonthlyReview>;
   listMonthlyReviews(limit?: number): Promise<MonthlyReview[]>;
   listMonthlyReviewsOverlapping(startDate: string, endDate: string): Promise<MonthlyReview[]>;
   computeMonthlyReviewSummary(monthKey: string): Promise<MonthlyReviewSummary>;
@@ -298,6 +312,10 @@ export interface AppRepository {
   listProjects(filters?: ProjectFilters): Promise<Project[]>;
   saveProject(project: Project): Promise<Project>;
   listTasks(filters?: TaskFilters): Promise<Task[]>;
+  /**
+   * The effective ledger (voided events and their markers removed) unless `includeVoided`.
+   * Parity: chronological by `eventAt`.
+   */
   listTaskEvents(filters?: TaskEventFilters): Promise<TaskEvent[]>;
   createTask(input: CreateTaskInput): Promise<Task>;
   saveTask(task: Task): Promise<Task>;

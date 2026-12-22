@@ -82,7 +82,7 @@ describe("EveningClosurePage coach proposals", () => {
     } as unknown as CoachPulseService;
 
     await repository.saveAiProposal(proposal);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
     const acceptAiProposal = vi.spyOn(repository, "acceptAiProposal");
 
     const user = userEvent.setup();
@@ -116,7 +116,7 @@ describe("EveningClosurePage coach proposals", () => {
     } as unknown as CoachPulseService;
 
     await repository.saveAiProposal(proposal);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
     const decideAiProposal = vi.spyOn(repository, "decideAiProposal");
 
     const user = userEvent.setup();
@@ -219,7 +219,7 @@ describe("EveningClosurePage coach proposals", () => {
     const stored = buildCoachResult(proposal);
     await repository.saveAiMessage(stored.message);
     await repository.saveAiProposal(proposal);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
 
     const coachService = {
       resultFromMessage: vi.fn(async () => stored),
@@ -256,7 +256,7 @@ describe("EveningClosurePage coach proposals", () => {
     const stored = buildCoachResult(proposal);
     await repository.saveAiMessage(stored.message);
     await repository.saveAiProposal(proposal);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
 
     const coachService = {
       resultFromMessage: vi.fn(async () => stored),
