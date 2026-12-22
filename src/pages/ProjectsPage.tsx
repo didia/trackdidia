@@ -248,7 +248,7 @@ export const ProjectsPage = () => {
         copy={t("projects.hero.copy")}
       />
 
-      <SectionCard title={t("projects.create.title")} subtitle={t("projects.create.subtitle")}>
+      <div className="filter-strip">
         <QuickAddForm
           value={title}
           onChange={setTitle}
@@ -271,9 +271,9 @@ export const ProjectsPage = () => {
             setTitle("");
           }}
         />
-      </SectionCard>
+      </div>
 
-      <SectionCard title={t("projects.filters.title")} subtitle={t("projects.filters.subtitle")}>
+      <search className="filter-strip filter-strip--row" aria-label={t("projects.filters.title")}>
         <label className="stacked-field">
           <span>{t("projects.filters.searchLabel")}</span>
           <input
@@ -304,7 +304,7 @@ export const ProjectsPage = () => {
             allLabel={t("projects.filters.contextAll")}
           />
         </div>
-      </SectionCard>
+      </search>
 
       <SectionCard
         title={t("projects.list.title")}

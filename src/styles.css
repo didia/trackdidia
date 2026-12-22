@@ -3536,6 +3536,27 @@ button.tag-chip:active:not(:disabled) {
   font-size: 1rem;
 }
 
+/* One compact strip above a list, in place of a card per control. */
+.filter-strip {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.filter-strip--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.filter-strip--row > label:first-child {
+  flex: 1 1 220px;
+}
+
+.filter-strip--row > .filter-more {
+  flex: 1 0 auto;
+}
+
 .txn-table {
   width: 100%;
   border-collapse: collapse;
