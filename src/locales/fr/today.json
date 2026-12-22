@@ -79,15 +79,15 @@
     "panelCount_other": "{{count}} tâches dans cette vue.",
     "panelClose": "Fermer",
     "panelEmpty": "Aucune tâche pour ce compteur aujourd'hui.",
-    "openNextActions": "Voir les next actions"
+    "openNextActions": "Voir les prochaines actions"
   },
   "buckets": {
     "inbox": "Inbox",
-    "nextAction": "Next Action",
-    "scheduled": "Scheduled",
-    "waitingFor": "Waiting For",
-    "somedayMaybe": "Someday / Maybe",
-    "reference": "References",
+    "nextAction": "Prochaine action",
+    "scheduled": "Planifié",
+    "waitingFor": "En attente",
+    "somedayMaybe": "Un jour peut-être",
+    "reference": "Références",
     "planned": "Planifiée (projet)"
   },
   "previousDay": {

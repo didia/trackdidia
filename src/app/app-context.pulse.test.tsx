@@ -130,7 +130,7 @@ describe("work profile runtime", () => {
   });
 });
 
-it("work Next Actions stays free of relationship draws on load and day change", async () => {
+it("work Prochaines actions stays free of relationship draws on load and day change", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 8, 14, 23, 59));
   const repository = new MemoryRepository();
@@ -146,7 +146,7 @@ it("work Next Actions stays free of relationship draws on load and day change", 
       </AppProvider>
     </MemoryRouter>,
   );
-  await screen.findByRole("heading", { name: "Next Actions" });
+  await screen.findByRole("heading", { name: "Prochaines actions" });
   await waitFor(() => expect(reconcile).toHaveBeenCalled());
   const initial = reconcile.mock.calls.length;
   vi.setSystemTime(new Date(2026, 8, 15, 0, 1));
