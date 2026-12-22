@@ -1,3 +1,11 @@
+import {
+  applyDailyEntryPatch,
+  applyMonthlyReviewPatch,
+  applyWeeklyReviewPatch,
+  type DailyEntryPatch,
+  type MonthlyReviewPatch,
+  type WeeklyReviewPatch,
+} from "../../domain/field-patch";
 import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
   defaultAppSettings,
@@ -39,6 +47,7 @@ import { journalPeriodOverlaps } from "../../domain/journal-feed";
 import {
   buildMonthlyReviewSummary,
   cloneMonthlyReview,
+  createEmptyMonthlyReview,
   getMonthKey,
   listWeekStartsForMonth,
 } from "../../domain/monthly-review";
@@ -88,6 +97,7 @@ import {
   buildWeekDates,
   buildWeeklyReviewSummary,
   cloneWeeklyReview,
+  createEmptyWeeklyReview,
   listWeekDates,
 } from "../../domain/weekly-review";
 import { monthKeyToLocalRange } from "../ai/analytics/month-range";
@@ -399,6 +409,16 @@ export class MemoryRepository implements AppRepository {
     this.saveDailyEntryInternal(entry);
   }
 
+  async patchDailyEntry(date: string, patch: DailyEntryPatch): Promise<DailyEntry> {
+    return cloneEntry(this.patchDailyEntryInternal(date, patch));
+  }
+
+  private patchDailyEntryInternal(date: string, patch: DailyEntryPatch): DailyEntry {
+    const next = applyDailyEntryPatch(this.entries.get(date) ?? createEmptyDailyEntry(date), patch);
+    this.saveDailyEntryInternal(next);
+    return next;
+  }
+
   private saveDailyEntryInternal(entry: DailyEntry): void {
     this.entries.set(entry.date, cloneEntry(entry));
   }
@@ -436,6 +456,20 @@ export class MemoryRepository implements AppRepository {
 
   async saveWeeklyReview(review: WeeklyReview): Promise<void> {
     return this.saveWeeklyReviewInternal(review);
+  }
+
+  async patchWeeklyReview(weekStartDate: string, patch: WeeklyReviewPatch): Promise<WeeklyReview> {
+    return cloneWeeklyReview(this.patchWeeklyReviewInternal(weekStartDate, patch));
+  }
+
+  private patchWeeklyReviewInternal(weekStartDate: string, patch: WeeklyReviewPatch): WeeklyReview {
+    const normalized = buildWeekDates(weekStartDate);
+    const next = applyWeeklyReviewPatch(
+      this.weeklyReviews.get(normalized) ?? createEmptyWeeklyReview(normalized),
+      patch,
+    );
+    this.saveWeeklyReviewInternal(next);
+    return next;
   }
 
   private saveWeeklyReviewInternal(review: WeeklyReview): void {
@@ -634,6 +668,20 @@ export class MemoryRepository implements AppRepository {
 
   async saveMonthlyReview(review: MonthlyReview): Promise<void> {
     return this.saveMonthlyReviewInternal(review);
+  }
+
+  async patchMonthlyReview(monthKey: string, patch: MonthlyReviewPatch): Promise<MonthlyReview> {
+    return cloneMonthlyReview(this.patchMonthlyReviewInternal(monthKey, patch));
+  }
+
+  private patchMonthlyReviewInternal(monthKey: string, patch: MonthlyReviewPatch): MonthlyReview {
+    const normalized = getMonthKey(`${monthKey}-01`);
+    const next = applyMonthlyReviewPatch(
+      this.monthlyReviews.get(normalized) ?? createEmptyMonthlyReview(normalized),
+      patch,
+    );
+    this.saveMonthlyReviewInternal(next);
+    return next;
   }
 
   private saveMonthlyReviewInternal(review: MonthlyReview): void {
@@ -1034,16 +1082,17 @@ export class MemoryRepository implements AppRepository {
           appliedEntityId = this.saveWeeklyObjectiveInternal(effect.objective).id;
           break;
         case "weeklyReview":
-          this.saveWeeklyReviewInternal(effect.review);
-          appliedEntityId = effect.review.weekStartDate;
+          appliedEntityId = this.patchWeeklyReviewInternal(
+            effect.weekStartDate,
+            effect.patch,
+          ).weekStartDate;
           break;
         case "monthlyReview":
-          this.saveMonthlyReviewInternal(effect.review);
-          appliedEntityId = effect.review.monthKey;
+          appliedEntityId = this.patchMonthlyReviewInternal(effect.monthKey, effect.patch).monthKey;
           break;
         case "dailyEntry":
-          this.saveDailyEntryInternal(effect.entry);
-          appliedEntityId = effect.entry.date;
+          this.patchDailyEntryInternal(effect.date, effect.patch);
+          appliedEntityId = effect.date;
           break;
         case "goalEvaluation": {
           const goal = this.annualGoals.get(effect.goalId);

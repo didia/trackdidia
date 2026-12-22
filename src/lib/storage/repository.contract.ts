@@ -2321,12 +2321,13 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
           weekly.notes.bilan = "Coach draft";
           const monthly = createEmptyMonthlyReview("2026-10");
           monthly.notes.bilan = "Coach draft";
+          const patch = { notes: { bilan: "Coach draft" } };
           const effect: AcceptEffect =
             kind === "dailyEntry"
-              ? { kind, entry: daily }
+              ? { kind, date: daily.date, patch: { morningIntention: "Coach draft" } }
               : kind === "weeklyReview"
-                ? { kind, review: weekly }
-                : { kind, review: monthly };
+                ? { kind, weekStartDate: weekly.weekStartDate, patch }
+                : { kind, monthKey: monthly.monthKey, patch };
           const proposal = {
             id: "ai-proposal:repeat-draft",
             messageId: "ai-message:repeat-draft",
@@ -2395,46 +2396,14 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
           createdAt: "2026-08-29T08:00:00.000Z",
         };
         await repository.saveAiProposal(proposal);
-        const review = {
+        const effect: AcceptEffect = {
+          kind: "monthlyReview",
           monthKey: "2026-04",
-          monthStartDate: "2026-04-01",
-          monthEndDate: "2026-04-30",
-          status: "draft" as const,
-          notes: {
-            bilan: "Note mensuelle",
-            journaux: "",
-            finances: "",
-            temps: "",
-            progressionObjectifs: "",
-            missionObjectifs: "",
-            nettoyageListes: "",
-            calendrier: "",
-            grosProjets: "",
-            developpement: "",
-          },
-          ritualChecklist: {
-            bilan: false,
-            journaux: false,
-            finances: false,
-            temps: false,
-            progressionObjectifs: false,
-            missionObjectifs: false,
-            nettoyageListes: false,
-            calendrier: false,
-            grosProjets: false,
-            developpement: false,
-          },
-          updatedAt: "2026-08-29T08:00:00.000Z",
+          patch: { notes: { bilan: "Note mensuelle" } },
         };
 
-        const first = await repository.acceptAiProposal(proposal.id, {
-          kind: "monthlyReview",
-          review: review,
-        });
-        const second = await repository.acceptAiProposal(proposal.id, {
-          kind: "monthlyReview",
-          review: review,
-        });
+        const first = await repository.acceptAiProposal(proposal.id, effect);
+        const second = await repository.acceptAiProposal(proposal.id, effect);
 
         expect(first.effectApplied).toBe(true);
         expect(second.effectApplied).toBe(false);
@@ -8090,6 +8059,42 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         await expect(repository.getDailyEntry("2026-03-31")).resolves.toMatchObject({
           morningIntention: "Rien ne change",
         });
+      });
+    });
+  });
+
+  describe("field-level saves", () => {
+    it("writes only the given fields of a day, starting it empty when it has no row", async () => {
+      const repository = await factory();
+      await repository.patchDailyEntry("2026-10-03", { morningIntention: "Focus" });
+      await repository.patchDailyEntry("2026-10-03", { metrics: { pushups: 20 } });
+      await repository.patchDailyEntry("2026-10-03", {
+        metrics: { qualiteSommeil: 80 },
+        nightReflection: "Calm",
+      });
+      await repository.patchDailyEntry("2026-10-03", { metrics: { pushups: null } });
+
+      const stored = await repository.getDailyEntry("2026-10-03");
+      expect(stored).toMatchObject({ morningIntention: "Focus", nightReflection: "Calm" });
+      expect(stored?.metrics).toMatchObject({ qualiteSommeil: 80, pushups: null });
+    });
+
+    it("keeps both of two concurrent patches of one review", async () => {
+      const repository = await factory();
+      await Promise.all([
+        repository.patchWeeklyReview("2026-09-27", { notes: { bilan: "Mine" } }),
+        repository.patchWeeklyReview("2026-09-27", { ritualChecklist: { bilan: true } }),
+        repository.patchMonthlyReview("2026-10", { notes: { bilan: "Mine" } }),
+        repository.patchMonthlyReview("2026-10", { status: "closed" }),
+      ]);
+
+      await expect(repository.getWeeklyReview("2026-09-27")).resolves.toMatchObject({
+        notes: expect.objectContaining({ bilan: "Mine" }),
+        ritualChecklist: expect.objectContaining({ bilan: true }),
+      });
+      await expect(repository.getMonthlyReview("2026-10")).resolves.toMatchObject({
+        status: "closed",
+        notes: expect.objectContaining({ bilan: "Mine" }),
       });
     });
   });

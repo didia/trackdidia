@@ -20,7 +20,7 @@ describe("latest value saver", () => {
     saver.hydrate("week", "stored");
     expect(saver.isDirty("week")).toBe(false);
     const first = saver.set("week", "first");
-    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("first"));
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("first", "stored"));
     let finished = false;
     const settled = saver.settled("week").then(() => {
       finished = true;
@@ -30,7 +30,7 @@ describe("latest value saver", () => {
     expect(saver.get("week")).toBe("latest");
     firstGate.resolve();
     await first;
-    await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith("latest"));
+    await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith("latest", "first"));
     expect(finished).toBe(false);
     expect(saver.isDirty("week")).toBe(true);
     latestGate.resolve();
@@ -53,7 +53,7 @@ describe("latest value saver", () => {
     expect(saver.isDirty("new")).toBe(false);
     gate.resolve();
     await oldSave;
-    expect(save.mock.calls).toEqual([["old date"], ["new date"]]);
+    expect(save.mock.calls.map(([value]) => value)).toEqual(["old date", "new date"]);
   });
 
   it("retains a failed draft and permits a subsequent save and settlement", async () => {
@@ -66,6 +66,21 @@ describe("latest value saver", () => {
     await saver.set("day", "retry");
     await saver.settled("day");
     expect(saver.isDirty("day")).toBe(false);
+  });
+
+  it("keeps the base on a failed save, and flush writes what it left behind", async () => {
+    const save = vi.fn().mockRejectedValueOnce(new Error("disk full")).mockResolvedValue(undefined);
+    const saver = createLatestValueSaver<string, string>(save);
+    saver.hydrate("day", "shown", "stored");
+    await expect(saver.set("day", "draft")).rejects.toThrow("disk full");
+    await saver.run("day", () => saver.flush("day"));
+    expect(save).toHaveBeenLastCalledWith("draft", "stored");
+    expect(saver.isDirty("day")).toBe(false);
+    await saver.run("day", () => saver.flush("day"));
+    expect(save).toHaveBeenCalledTimes(2);
+    saver.rebase("day", (base) => `${base}+accepted`);
+    await saver.set("day", "next");
+    expect(save).toHaveBeenLastCalledWith("next", "draft+accepted");
   });
 
   it("does not mark an edit after an externally accepted snapshot as saved", () => {
@@ -96,7 +111,7 @@ it("queues atomic actions with saves and lets failed actions be retried without 
   await rejection;
   await saving;
   await saver.settled("day");
-  expect(save).toHaveBeenCalledWith("manual edit");
+  expect(save).toHaveBeenCalledWith("manual edit", "stored");
   expect(saver.isDirty("day")).toBe(false);
   await expect(
     saver.run("day", async () => {

@@ -16,6 +16,14 @@ import * as pomodoroSegmentsRows from "./sqlite/rows/pomodoroSegments";
 import * as aiMessagesRows from "./sqlite/rows/aiMessages";
 import * as aiProposalsRows from "./sqlite/rows/aiProposals";
 import * as aiMemoriesRows from "./sqlite/rows/aiMemories";
+import {
+  applyDailyEntryPatch,
+  applyMonthlyReviewPatch,
+  applyWeeklyReviewPatch,
+  type DailyEntryPatch,
+  type MonthlyReviewPatch,
+  type WeeklyReviewPatch,
+} from "../../domain/field-patch";
 import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
   defaultAppSettings,
@@ -58,6 +66,7 @@ import { createEmptyDailyEntry } from "../../domain/daily-entry";
 import {
   buildMonthlyReviewSummary,
   cloneMonthlyReview,
+  createEmptyMonthlyReview,
   getMonthKey,
   listWeekStartsForMonth,
 } from "../../domain/monthly-review";
@@ -103,6 +112,7 @@ import {
   buildWeekDates,
   buildWeeklyReviewSummary,
   cloneWeeklyReview,
+  createEmptyWeeklyReview,
   listWeekDates,
   relocateDimancheNotesToNextWeek,
 } from "../../domain/weekly-review";
@@ -522,6 +532,25 @@ export class TauriSqliteRepository implements AppRepository {
   async saveDailyEntry(entry: DailyEntry): Promise<void> {
     return this.writeTransaction((tx) => this.saveDailyEntryInternal(tx, entry));
   }
+  async patchDailyEntry(date: string, patch: DailyEntryPatch): Promise<DailyEntry> {
+    return this.writeTransaction((tx) => this.patchDailyEntryInternal(tx, date, patch));
+  }
+
+  private async patchDailyEntryInternal(
+    tx: TxContext,
+    date: string,
+    patch: DailyEntryPatch,
+  ): Promise<DailyEntry> {
+    const rows = await transactionDb(tx).select<dailyEntriesRows.DailyEntryRow[]>(
+      `SELECT ${dailyEntriesRows.COLUMNS} FROM daily_entries WHERE date = $1`,
+      [date],
+    );
+    const current = rows[0] ? dailyEntriesRows.fromRow(rows[0]) : createEmptyDailyEntry(date);
+    const next = applyDailyEntryPatch(current, patch);
+    await this.saveDailyEntryInternal(tx, next);
+    return next;
+  }
+
   private async saveDailyEntryInternal(tx: TxContext, entry: DailyEntry): Promise<void> {
     const db = transactionDb(tx);
 
@@ -620,6 +649,28 @@ export class TauriSqliteRepository implements AppRepository {
     );
   }
 
+  async patchWeeklyReview(weekStartDate: string, patch: WeeklyReviewPatch): Promise<WeeklyReview> {
+    return this.writeTransaction((tx) => this.patchWeeklyReviewInternal(tx, weekStartDate, patch));
+  }
+
+  private async patchWeeklyReviewInternal(
+    tx: TxContext,
+    weekStartDate: string,
+    patch: WeeklyReviewPatch,
+  ): Promise<WeeklyReview> {
+    const normalized = buildWeekDates(weekStartDate);
+    const rows = await transactionDb(tx).select<weeklyReviewsRows.WeeklyReviewRow[]>(
+      `SELECT ${weeklyReviewsRows.COLUMNS} FROM weekly_reviews WHERE week_start_date = $1`,
+      [normalized],
+    );
+    const current = rows[0]
+      ? weeklyReviewsRows.fromRow(rows[0])
+      : createEmptyWeeklyReview(normalized);
+    const next = applyWeeklyReviewPatch(current, patch);
+    await this.saveWeeklyReviewInternal(tx, next);
+    return next;
+  }
+
   async listWeeklyReviews(limit = 12): Promise<WeeklyReview[]> {
     const db = await this.getDb();
     const rows = await db.select<weeklyReviewsRows.WeeklyReviewRow[]>(
@@ -686,6 +737,28 @@ export class TauriSqliteRepository implements AppRepository {
       updated_at = excluded.updated_at`,
       monthlyReviewsRows.toParams(nextReview),
     );
+  }
+
+  async patchMonthlyReview(monthKey: string, patch: MonthlyReviewPatch): Promise<MonthlyReview> {
+    return this.writeTransaction((tx) => this.patchMonthlyReviewInternal(tx, monthKey, patch));
+  }
+
+  private async patchMonthlyReviewInternal(
+    tx: TxContext,
+    monthKey: string,
+    patch: MonthlyReviewPatch,
+  ): Promise<MonthlyReview> {
+    const normalized = getMonthKey(`${monthKey}-01`);
+    const rows = await transactionDb(tx).select<monthlyReviewsRows.MonthlyReviewRow[]>(
+      `SELECT ${monthlyReviewsRows.COLUMNS} FROM monthly_reviews WHERE month_key = $1`,
+      [normalized],
+    );
+    const current = rows[0]
+      ? monthlyReviewsRows.fromRow(rows[0])
+      : createEmptyMonthlyReview(normalized);
+    const next = applyMonthlyReviewPatch(current, patch);
+    await this.saveMonthlyReviewInternal(tx, next);
+    return next;
   }
 
   async listMonthlyReviews(limit = 12): Promise<MonthlyReview[]> {
@@ -1528,16 +1601,18 @@ export class TauriSqliteRepository implements AppRepository {
           appliedEntityId = (await this.saveWeeklyObjectiveInternal(tx, effect.objective)).id;
           break;
         case "weeklyReview":
-          await this.saveWeeklyReviewInternal(tx, effect.review);
-          appliedEntityId = effect.review.weekStartDate;
+          appliedEntityId = (
+            await this.patchWeeklyReviewInternal(tx, effect.weekStartDate, effect.patch)
+          ).weekStartDate;
           break;
         case "monthlyReview":
-          await this.saveMonthlyReviewInternal(tx, effect.review);
-          appliedEntityId = effect.review.monthKey;
+          appliedEntityId = (
+            await this.patchMonthlyReviewInternal(tx, effect.monthKey, effect.patch)
+          ).monthKey;
           break;
         case "dailyEntry":
-          await this.saveDailyEntryInternal(tx, effect.entry);
-          appliedEntityId = effect.entry.date;
+          await this.patchDailyEntryInternal(tx, effect.date, effect.patch);
+          appliedEntityId = effect.date;
           break;
         case "goalEvaluation": {
           const rows = await db.select<annualGoalsRows.AnnualGoalRow[]>(

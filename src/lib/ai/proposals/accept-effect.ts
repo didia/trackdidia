@@ -1,13 +1,15 @@
 import { decodeProposal } from "./payloads";
 import type {
+  DailyEntryPatch,
+  MonthlyReviewPatch,
+  WeeklyReviewPatch,
+} from "../../../domain/field-patch";
+import type {
   AiMemory,
-  DailyEntry,
   AnnualGoalEvaluation,
   AiProposal,
-  MonthlyReview,
   Task,
   WeeklyObjective,
-  WeeklyReview,
 } from "../../../domain/types";
 import { applyScheduleChange } from "../../gtd/schedule";
 import { cloneTask } from "../../gtd/shared";
@@ -17,9 +19,10 @@ export type GtdProposalAction = "schedule" | "defer" | "delegate" | "drop";
 export type AcceptEffect =
   | { kind: "memory"; memory: AiMemory }
   | { kind: "weeklyObjective"; objective: WeeklyObjective }
-  | { kind: "weeklyReview"; review: WeeklyReview }
-  | { kind: "monthlyReview"; review: MonthlyReview }
-  | { kind: "dailyEntry"; entry: DailyEntry }
+  // Review and day effects patch only the accepted field (`domain/field-patch.ts`).
+  | { kind: "weeklyReview"; weekStartDate: string; patch: WeeklyReviewPatch }
+  | { kind: "monthlyReview"; monthKey: string; patch: MonthlyReviewPatch }
+  | { kind: "dailyEntry"; date: string; patch: DailyEntryPatch }
   | {
       kind: "goalEvaluation";
       goalId: string;

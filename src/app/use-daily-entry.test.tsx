@@ -69,16 +69,88 @@ const wrapRepository = (repository: MemoryRepository) => {
 };
 
 describe("useDailyEntry", () => {
+  it("still sends an undo after the refresh that follows a save failed", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const date = addDays(getTodayDate(), -2);
+    await repository.saveDailyEntry(createEmptyDailyEntry(date));
+    const { result } = renderHook(() => useDailyEntry(date), {
+      wrapper: wrapRepository(repository),
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    vi.spyOn(repository, "computeDailyTaskStats").mockRejectedValueOnce(new Error("busy"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await act(async () => {
+      await result.current.save((current) => updateNote(current, "tomorrowFocus", "Draft"));
+    });
+    await act(async () => {
+      await result.current.save((current) => updateNote(current, "tomorrowFocus", ""));
+    });
+
+    expect((await repository.getDailyEntry(date))?.tomorrowFocus).toBe("");
+    warn.mockRestore();
+  });
+
+  it("does not let an untouched carried-forward intention replace one written meanwhile", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const today = getTodayDate();
+    await repository.saveDailyEntry(
+      updateNote(createEmptyDailyEntry(addDays(today, -1)), "tomorrowFocus", "Carried"),
+    );
+    const { result } = renderHook(() => useDailyEntry(today), {
+      wrapper: wrapRepository(repository),
+    });
+    await waitFor(() => expect(result.current.entry?.morningIntention).toBe("Carried"));
+    await repository.patchDailyEntry(today, { morningIntention: "Written elsewhere" });
+
+    await act(async () => {
+      await result.current.save((current) => updateNote(current, "nightReflection", "Evening"));
+    });
+
+    expect((await repository.getDailyEntry(today))?.morningIntention).toBe("Written elsewhere");
+  });
+
+  it("keeps a value written elsewhere in another field, and keeps yours in the same field", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const date = addDays(getTodayDate(), -2);
+    await repository.saveDailyEntry(createEmptyDailyEntry(date));
+    const { result } = renderHook(() => useDailyEntry(date), {
+      wrapper: wrapRepository(repository),
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // Written while the page is open, without the screen reloading.
+    await repository.patchDailyEntry(date, {
+      tomorrowFocus: "Written elsewhere",
+      morningIntention: "Written elsewhere",
+    });
+    await act(async () => {
+      await result.current.save((current) => updateNote(current, "morningIntention", "Typed"));
+    });
+    await act(async () => {
+      await result.current.save((current) => updateNote(current, "nightReflection", "Evening"));
+    });
+
+    expect(await repository.getDailyEntry(date)).toMatchObject({
+      morningIntention: "Typed",
+      nightReflection: "Evening",
+      tomorrowFocus: "Written elsewhere",
+    });
+  });
+
   it("composes overlapping note updates so the first field is not overwritten", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     const today = getTodayDate();
-    const originalSave = repository.saveDailyEntry.bind(repository);
-    vi.spyOn(repository, "saveDailyEntry").mockImplementation(async (entry) => {
+    const originalPatch = repository.patchDailyEntry.bind(repository);
+    vi.spyOn(repository, "patchDailyEntry").mockImplementation(async (...args) => {
       await new Promise((resolve) => {
         window.setTimeout(resolve, 80);
       });
-      return originalSave(entry);
+      return originalPatch(...args);
     });
 
     const { result } = renderHook(() => useDailyEntry(today), {
@@ -139,15 +211,17 @@ describe("useDailyEntry", () => {
     await repository.initialize();
     const oldDate = addDays(getTodayDate(), -2);
     const newDate = addDays(oldDate, 1);
-    const originalSave = repository.saveDailyEntry.bind(repository);
+    const originalPatch = repository.patchDailyEntry.bind(repository);
     let releaseFirst!: () => void;
     const gate = new Promise<void>((resolve) => {
       releaseFirst = resolve;
     });
-    const saveSpy = vi.spyOn(repository, "saveDailyEntry").mockImplementationOnce(async (entry) => {
-      await gate;
-      return originalSave(entry);
-    });
+    const saveSpy = vi
+      .spyOn(repository, "patchDailyEntry")
+      .mockImplementationOnce(async (...args) => {
+        await gate;
+        return originalPatch(...args);
+      });
     const { result, rerender } = renderHook(({ date }) => useDailyEntry(date), {
       initialProps: { date: oldDate },
       wrapper: wrapRepository(repository),
@@ -199,8 +273,9 @@ describe("useDailyEntry", () => {
       const gate = new Promise<void>((_, reject) => {
         rejectSave = reject;
       });
-      const saveSpy = vi.spyOn(repository, "saveDailyEntry").mockImplementationOnce(async () => {
+      const saveSpy = vi.spyOn(repository, "patchDailyEntry").mockImplementationOnce(async () => {
         await gate;
+        throw new Error("the gate only rejects");
       });
       const { result, rerender } = renderHook(({ date }) => useDailyEntry(date), {
         initialProps: { date: oldDate },
@@ -263,7 +338,7 @@ describe("useDailyEntry", () => {
         "Tenir le premier bloc",
       ),
     );
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
 
     const { result } = renderHook(() => useDailyEntry(today), {
       wrapper: wrapRepository(repository),

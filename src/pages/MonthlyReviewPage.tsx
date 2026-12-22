@@ -40,6 +40,7 @@ import { loadLatestMonthlySynthesis } from "../lib/ai/monthly-synthesis-loader";
 import { MonthlySynthesisService } from "../lib/ai/monthly-synthesis-service";
 import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
 import { applyCoachProposal } from "../lib/ai/proposals/apply-proposal";
+import { diffMonthlyReview } from "../domain/field-patch";
 
 interface MonthlySynthesisRunOptions {
   monthKey: string;
@@ -79,8 +80,12 @@ export const MonthlyReviewPage = () => {
   const [synthesisNotice, setSynthesisNotice] = useState<string | null>(null);
   const latestReviewRef = useRef<MonthlyReview | null>(null);
   const persistReview = useCallback(
-    async (value: MonthlyReview) => {
-      await repository.saveMonthlyReview(value);
+    async (value: MonthlyReview, base?: MonthlyReview) => {
+      if (base) {
+        await repository.patchMonthlyReview(value.monthKey, diffMonthlyReview(base, value));
+      } else {
+        await repository.saveMonthlyReview(value);
+      }
     },
     [repository],
   );
@@ -223,6 +228,7 @@ export const MonthlyReviewPage = () => {
             if (!reviewSaver.get(monthKey)) reviewSaver.hydrate(monthKey, current);
             return reviewSaver.run(monthKey, async (snapshot) => {
               const beforeVersion = reviewSaver.version(monthKey);
+              await reviewSaver.flush(monthKey);
               const outcome = await work(snapshot);
               if (!outcome.monthlyReview) return outcome;
               const latest = reviewSaver.get(monthKey) ?? snapshot;
@@ -236,6 +242,10 @@ export const MonthlyReviewPage = () => {
                     )
                   : latest;
               reviewSaver.remember(monthKey, next);
+              const accepted = outcome.monthlyReview.notes[sectionKey];
+              reviewSaver.rebase(monthKey, (base) =>
+                updateMonthlyReviewNote(base, sectionKey, accepted),
+              );
               if (unchanged) reviewSaver.markSaved(monthKey, reviewSaver.version(monthKey));
               if (latestReviewRef.current?.monthKey === monthKey) {
                 latestReviewRef.current = next;

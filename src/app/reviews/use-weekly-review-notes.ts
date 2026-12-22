@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { diffWeeklyReview } from "../../domain/field-patch";
 import type { WeeklyReview, WeeklyRitualSectionKey } from "../../domain/types";
 import {
   buildWeekDates,
@@ -28,8 +29,12 @@ export const useWeeklyReviewNotes = (calendarDay: string) => {
   const latestDimancheReviewRef = useRef<WeeklyReview | null>(null);
 
   const persistReview = useCallback(
-    async (value: WeeklyReview) => {
-      await repository.saveWeeklyReview(value);
+    async (value: WeeklyReview, base?: WeeklyReview) => {
+      if (base) {
+        await repository.patchWeeklyReview(value.weekStartDate, diffWeeklyReview(base, value));
+      } else {
+        await repository.saveWeeklyReview(value);
+      }
     },
     [repository],
   );
@@ -179,6 +184,7 @@ export const useWeeklyReviewNotes = (calendarDay: string) => {
       if (!saver.get(scope)) saver.hydrate(scope, current);
       return saver.run(scope, async (snapshot) => {
         const beforeVersion = saver.version(scope);
+        await saver.flush(scope);
         const outcome = await work(snapshot);
         if (!outcome.weeklyReview) return outcome;
         const latest = saver.get(scope) ?? snapshot;
@@ -188,6 +194,8 @@ export const useWeeklyReviewNotes = (calendarDay: string) => {
             ? updateWeeklyReviewNote(latest, sectionKey, outcome.weeklyReview.notes[sectionKey])
             : latest;
         saver.remember(scope, next);
+        const accepted = outcome.weeklyReview.notes[sectionKey];
+        saver.rebase(scope, (base) => updateWeeklyReviewNote(base, sectionKey, accepted));
         if (unchanged) saver.markSaved(scope, saver.version(scope));
         if (latestReviewRef.current?.weekStartDate === weekStartDate) {
           if (nextSunday) {

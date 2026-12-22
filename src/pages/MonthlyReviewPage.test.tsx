@@ -82,7 +82,7 @@ describe("MonthlyReviewPage", () => {
       await repository.saveMonthlyReview(
         updateMonthlyReviewNote(createEmptyMonthlyReview("2026-03"), "bilan", "Stored notes"),
       );
-      const originalSave = repository.saveMonthlyReview.bind(repository);
+      const originalPatch = repository.patchMonthlyReview.bind(repository);
       let releaseSave!: () => void;
       const gate = new Promise<void>((resolve) => {
         releaseSave = resolve;
@@ -90,14 +90,14 @@ describe("MonthlyReviewPage", () => {
       let failWrites = true;
       let failedWrites = 0;
       const saveSpy = vi
-        .spyOn(repository, "saveMonthlyReview")
-        .mockImplementation(async (review) => {
+        .spyOn(repository, "patchMonthlyReview")
+        .mockImplementation(async (...args) => {
           if (failWrites) {
             await gate;
             failedWrites += 1;
             throw new Error("disk full");
           }
-          return originalSave(review);
+          return originalPatch(...args);
         });
       await renderWithApp(<MonthlyReviewPage />, { repository, route: "/mois?month=2026-03" });
       const notes = await screen.findByLabelText(/notes bilan/i);
@@ -355,11 +355,8 @@ describe("MonthlyReviewPage", () => {
       // The displayed pending proposal can be stale by the time its accept runs.
       await repository.acceptAiProposal(proposal.id, {
         kind: "monthlyReview",
-        review: updateMonthlyReviewNote(
-          createEmptyMonthlyReview("2026-04"),
-          "bilan",
-          "Brouillon coach mensuel",
-        ),
+        monthKey: "2026-04",
+        patch: { notes: { bilan: "Brouillon coach mensuel" } },
       });
       const notes = screen.getByLabelText(/notes bilan/i);
       fireEvent.change(notes, { target: { value: expectedText } });
