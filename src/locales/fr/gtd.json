@@ -1,19 +1,19 @@
 {
   "buckets": {
     "inbox": "Inbox",
-    "nextAction": "Next Action",
-    "nextActions": "Next Actions",
-    "scheduled": "Scheduled",
-    "waitingFor": "Waiting For",
-    "somedayMaybe": "Someday / Maybe",
-    "reference": "References",
+    "nextAction": "Prochaine action",
+    "nextActions": "Prochaines actions",
+    "scheduled": "Planifié",
+    "waitingFor": "En attente",
+    "somedayMaybe": "Un jour peut-être",
+    "reference": "Références",
     "planned": "Planifiée (projet)"
   },
   "inbox": {
     "hero": {
       "eyebrow": "Tâches",
       "title": "Inbox",
-      "copy": "Le matin, vide ce bucket et transforme chaque entrée en next action, attente, someday ou tâche planifiée."
+      "copy": "Le matin, vide cette liste et transforme chaque entrée en prochaine action, attente, idée pour un jour ou tâche planifiée."
     },
     "capture": {
       "placeholder": "Ajouter une nouvelle entrée à l'inbox",
@@ -21,8 +21,8 @@
     },
     "clarify": {
       "title": "Clarification du matin",
-      "subtitle_one": "{{count}} élément dans l'inbox. Utilise la carte pour décider du bon bucket GTD.",
-      "subtitle_other": "{{count}} éléments dans l'inbox. Utilise la carte pour décider du bon bucket GTD."
+      "subtitle_one": "{{count}} élément dans l'Inbox. Utilise la carte pour choisir la bonne liste.",
+      "subtitle_other": "{{count}} éléments dans l'Inbox. Utilise la carte pour choisir la bonne liste."
     },
     "loading": "Chargement de l'inbox...",
     "empty": "Inbox vide. Tu peux ouvrir la journée avec un vrai zéro mental.",
@@ -31,30 +31,30 @@
   "nextActions": {
     "hero": {
       "eyebrow": "Tâches",
-      "title": "Next Actions",
+      "title": "Prochaines actions",
       "copy": "Ici, tu gardes uniquement les prochaines actions réelles, filtrables par contexte."
     },
     "add": {
-      "placeholder": "Nouvelle next action",
+      "placeholder": "Nouvelle prochaine action",
       "button": "Ajouter"
     },
     "contextFilter": {
       "all": "Tous"
     },
     "deadlines": {
-      "filterLabel": "Filtre deadline",
+      "filterLabel": "Filtre d'échéance",
       "filter": {
         "all": "Toutes",
-        "with": "Avec deadline",
-        "without": "Sans deadline",
-        "today": "Deadline aujourd'hui",
-        "overdue": "Deadline dépassée"
+        "with": "Avec échéance",
+        "without": "Sans échéance",
+        "today": "Échéance aujourd'hui",
+        "overdue": "Échéance dépassée"
       },
       "sortLabel": "Trier par",
       "sort": {
         "created": "Date d'ajout (plus ancien d'abord)",
-        "asc": "Deadline (proche d'abord)",
-        "desc": "Deadline (loin d'abord)",
+        "asc": "Échéance (proche d'abord)",
+        "desc": "Échéance (loin d'abord)",
         "updated": "Dernière mise à jour"
       }
     },
@@ -63,8 +63,8 @@
       "subtitle_one": "{{count}} action visible dans cette vue.",
       "subtitle_other": "{{count}} actions visibles dans cette vue."
     },
-    "loading": "Chargement des next actions...",
-    "empty": "Aucune next action pour ce filtre.",
+    "loading": "Chargement des prochaines actions...",
+    "empty": "Aucune prochaine action pour ce filtre.",
     "groups": {
       "urgent": "En retard et aujourd'hui",
       "rest": "Le reste"
@@ -79,7 +79,7 @@
     },
     "hero": {
       "eyebrow": "Tâches",
-      "title": "Projects",
+      "title": "Projets",
       "copy": "Ici, un projet se pilote comme une tâche multi-steps : il peut être actif, en pause, terminé ou retiré."
     },
     "create": {
@@ -90,7 +90,7 @@
     },
     "filters": {
       "title": "Filtrer les projets",
-      "subtitle": "Comme dans Next Actions, tu peux rapidement resserrer la vue.",
+      "subtitle": "Comme dans Prochaines actions, tu peux rapidement resserrer la vue.",
       "searchLabel": "Recherche",
       "searchPlaceholder": "Rechercher un projet, une note ou une action liée",
       "statusLabel": "Statut",
@@ -148,7 +148,7 @@
   "scheduled": {
     "hero": {
       "eyebrow": "Tâches",
-      "title": "Scheduled",
+      "title": "Planifié",
       "copy": "Cette vue remplace la planification Google Calendar pour V1, avec une date et une heure locales."
     },
     "range": {
@@ -165,7 +165,7 @@
     },
     "include": {
       "planned": "Planifiées",
-      "deadlines": "Deadlines"
+      "deadlines": "Échéances"
     },
     "list": {
       "title": {
@@ -173,10 +173,10 @@
         "day": "Tâches planifiées",
         "week": "Semaine planifiée"
       },
-      "subtitleDay_one": "{{count}} tâche visible ({{planned}} planifiée(s), {{deadlines}} deadline(s)) et {{previews}} preview(s) sur {{date}}.",
-      "subtitleDay_other": "{{count}} tâches visibles ({{planned}} planifiée(s), {{deadlines}} deadline(s)) et {{previews}} preview(s) sur {{date}}.",
-      "subtitleWeek_one": "{{count}} tâche et {{previews}} preview(s) entre {{start}} et {{end}}.",
-      "subtitleWeek_other": "{{count}} tâches et {{previews}} preview(s) entre {{start}} et {{end}}.",
+      "subtitleDay_one": "{{count}} tâche visible (planifiées : {{planned}}, échéances : {{deadlines}}) et aperçus : {{previews}}, le {{date}}.",
+      "subtitleDay_other": "{{count}} tâches visibles (planifiées : {{planned}}, échéances : {{deadlines}}) et aperçus : {{previews}}, le {{date}}.",
+      "subtitleWeek_one": "{{count}} tâche (aperçus : {{previews}}) entre {{start}} et {{end}}.",
+      "subtitleWeek_other": "{{count}} tâches (aperçus : {{previews}}) entre {{start}} et {{end}}.",
       "subtitleUpcoming_one": "{{count}} tâche et {{previews}} récurrence(s) à venir dans les {{days}} prochains jours.",
       "subtitleUpcoming_other": "{{count}} tâches et {{previews}} récurrence(s) à venir dans les {{days}} prochains jours."
     },
@@ -184,18 +184,18 @@
     "empty": {
       "day": "Aucune tâche pour cette date avec les filtres sélectionnés.",
       "week": "Aucune tâche pour cette semaine avec les filtres sélectionnés.",
-      "upcoming": "Rien de prévu dans les {{days}} prochains jours. Ce qui est daté d'aujourd'hui est déjà dans Next Actions."
+      "upcoming": "Rien de prévu dans les {{days}} prochains jours. Ce qui est daté d'aujourd'hui est déjà dans Prochaines actions."
     },
     "section": {
       "planned": "Planifiées",
       "plannedEmpty": "Aucune tâche planifiée.",
-      "deadlines": "Deadlines",
-      "deadlinesEmpty": "Aucune deadline."
+      "deadlines": "Échéances",
+      "deadlinesEmpty": "Aucune échéance."
     },
     "preview": {
-      "badge": "Preview",
-      "toNextActions": "Vers Next Actions",
-      "toScheduled": "Vers Scheduled"
+      "badge": "Aperçu",
+      "toNextActions": "Vers Prochaines actions",
+      "toScheduled": "Vers Planifié"
     },
     "weekDay": {
       "count_one": "{{count}} tâche",
@@ -207,8 +207,8 @@
   "waiting": {
     "hero": {
       "eyebrow": "Tâches",
-      "title": "Waiting For",
-      "copy": "Cette vue garde visibles les engagements en attente sans les mélanger aux next actions."
+      "title": "En attente",
+      "copy": "Cette vue garde visibles les engagements en attente sans les mélanger aux prochaines actions."
     },
     "add": {
       "placeholder": "Nouvelle tâche en attente",
@@ -228,11 +228,11 @@
   "someday": {
     "hero": {
       "eyebrow": "Tâches",
-      "title": "Someday / Maybe",
+      "title": "Un jour peut-être",
       "copy": "Cette vue garde les idées, envies et paris non engagés sans encombrer l'exécution du moment."
     },
     "add": {
-      "placeholder": "Nouvelle piste someday / maybe",
+      "placeholder": "Nouvelle idée pour un jour",
       "button": "Ajouter"
     },
     "filters": {
@@ -244,12 +244,12 @@
       "subtitle_other": "{{count}} éléments visibles dans cette vue."
     },
     "loading": "Chargement de la réserve...",
-    "empty": "Aucune tâche someday / maybe pour ce filtre."
+    "empty": "Aucune idée pour un jour avec ce filtre."
   },
   "references": {
     "hero": {
       "eyebrow": "Tâches",
-      "title": "References",
+      "title": "Références",
       "copy": "Toutes les tâches de lecture ont été déplacées ici pour séparer les références des actions exécutables."
     },
     "list": {
@@ -263,7 +263,7 @@
   "task": {
     "selectAria": "Sélectionner {{title}}",
     "noContext": "Sans contexte",
-    "deadlinePrefix": "Deadline : {{date}}",
+    "deadlinePrefix": "Échéance : {{date}}",
     "pendingPastRecurrences_one": "{{count}} récurrence passée",
     "pendingPastRecurrences_other": "{{count}} récurrences passées",
     "recurring": "Récurrente",
@@ -278,11 +278,11 @@
     "notesPlaceholder": "Décision, prochain pas, contexte...",
     "openSource": "Source",
     "openSourceAria": "Ouvrir la source de {{title}}",
-    "bucket": "Bucket GTD",
+    "bucket": "Liste",
     "project": "Projet",
     "noProject": "Sans projet",
     "scheduledDate": "Date planifiée",
-    "deadline": "Deadline (date limite)",
+    "deadline": "Échéance (date limite)",
     "newContextPlaceholder": "Nouveau contexte",
     "addContext": "Ajouter le contexte",
     "closeContextEditor": "Refermer l'édition des contextes",
@@ -294,8 +294,8 @@
     "clearPast": "Marquer les récurrences passées comme complétées",
     "saving": "Enregistrement...",
     "save": "Enregistrer",
-    "promote": "Promouvoir en next action",
-    "promoteAria": "Promouvoir {{title}} en next action",
+    "promote": "Promouvoir en prochaine action",
+    "promoteAria": "Promouvoir {{title}} en prochaine action",
     "moveUp": "Monter",
     "moveDown": "Descendre",
     "moveUpAria": "Monter {{title}} dans la file planifiée",
@@ -346,7 +346,7 @@
     "empty": "Rien à montrer pour l'instant.",
     "redo": "Refaire",
     "redoAria": "Refaire {{title}}",
-    "redone": "« {{title}} » est de retour dans Next Actions.",
+    "redone": "« {{title}} » est de retour dans Prochaines actions.",
     "more": "Voir plus"
   },
   "clarify": {

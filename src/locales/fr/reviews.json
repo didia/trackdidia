@@ -164,14 +164,14 @@
       "calendrier": {
         "title": "Calendrier",
         "subtitle": "Revue du passé récent et du calendrier à venir.",
-        "prompt": "Y a-t-il des suivis oubliés, deadlines ou préparations à lancer ?",
+        "prompt": "Y a-t-il des suivis oubliés, des échéances ou des préparations à lancer ?",
         "link": "Voir le calendrier"
       },
       "gtd": {
         "title": "GTD",
-        "subtitle": "Listes d'actions, waiting-for et projets.",
+        "subtitle": "Listes d'actions, attentes et projets.",
         "prompt": "Chaque projet a-t-il un prochain pas clair ?",
-        "link": "Voir les next actions"
+        "link": "Voir les prochaines actions"
       },
       "alignement": {
         "title": "Alignement",
@@ -350,19 +350,19 @@
         "title": "Nettoyage des listes",
         "subtitle": "Nettoyer et mettre à jour les listes GTD.",
         "prompt": "Quelles listes doivent être nettoyées, fermées ou relancées ?",
-        "link": "Voir Projects"
+        "link": "Voir les projets"
       },
       "calendrier": {
         "title": "Calendrier",
         "subtitle": "Relire le mois passé et préparer le suivant.",
-        "prompt": "Quels loose ends, deadlines ou engagements dois-tu absorber maintenant ?",
-        "link": "Ouvrir Scheduled"
+        "prompt": "Quels points en suspens, échéances ou engagements dois-tu absorber maintenant ?",
+        "link": "Ouvrir Planifié"
       },
       "grosProjets": {
         "title": "Gros projets",
         "subtitle": "Planifier les gros projets.",
         "prompt": "Quels gros chantiers doivent être décomposés ou bloqués au calendrier ?",
-        "link": "Voir Next Actions"
+        "link": "Voir les prochaines actions"
       },
       "developpement": {
         "title": "Développement personnel",
@@ -507,7 +507,7 @@
       "title": "Aller plus loin",
       "weekly": "Revue de la semaine",
       "journal": "Journal",
-      "nextActions": "Next Actions",
+      "nextActions": "Prochaines actions",
       "annualGoals": "Objectifs annuels",
       "history": "Historique"
     },
@@ -516,5 +516,16 @@
       "none": "—",
       "percent": "{{value}} %"
     }
+  },
+  "trends": {
+    "title": "Tendances",
+    "subtitle": "Les 8 dernières semaines (celle en cours est partielle). Survole un point pour sa valeur.",
+    "sleep": "Sommeil (moyenne)",
+    "screen": "Écran par jour",
+    "focus": "Pomodoris par semaine",
+    "discipline": "Principes tenus",
+    "week": "Semaine du",
+    "point": "Semaine du {{date}} : {{value}}",
+    "none": "—"
   }
 }

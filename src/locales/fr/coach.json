@@ -93,7 +93,7 @@
     "sectionAxesWatch": "Axes à surveiller : {{axes}}.",
     "sectionRescueTimeGoalsWatch": "Objectif RescueTime « {{title}} » atteint à {{percent}}% ({{actual}}h / {{target}}h).",
     "sectionSunday": "Clôturer la semaine passée et poser le ton pour celle qui arrive.",
-    "staleDeferReason": "Next action stale — clarifier, planifier ou déléguer.",
+    "staleDeferReason": "Prochaine action qui stagne — clarifier, planifier ou déléguer.",
     "axisDiscipline": "Discipline",
     "axisTasksCompletion": "Complétion tâches",
     "axisScreenTime": "Temps d'écran",

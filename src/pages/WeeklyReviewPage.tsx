@@ -23,6 +23,7 @@ import { PageHeader } from "../components/PageHeader";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
 import { SectionCard } from "../components/SectionCard";
+import { TrendsCard } from "../components/TrendsCard";
 import { WeeklySynthesisPanel } from "../components/WeeklySynthesisPanel";
 import { deriveStatusLabel } from "../domain/daily-entry";
 import {
@@ -975,6 +976,8 @@ export const WeeklyReviewPage = () => {
           </article>
         </div>
       </SectionCard>
+
+      <TrendsCard endDate={summary.weekEndDate} />
 
       <SectionCard title={t("weekly.days.title")} subtitle={t("weekly.days.subtitle")}>
         {/* Days that have not happened yet stay blank instead of reading as failures. */}
