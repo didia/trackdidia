@@ -10,6 +10,7 @@ import { PageHeader } from "../PageHeader";
 import { QuickAddForm } from "../QuickAddForm";
 import { ContextFilterChips } from "../ContextFilterChips";
 import { SectionCard } from "../SectionCard";
+import { ClarifyInbox } from "./ClarifyInbox";
 import { GtdTaskList } from "./GtdTaskList";
 
 type BucketI18nPrefix = "waiting" | "someday" | "references" | "inbox";
@@ -117,6 +118,7 @@ export const BucketTaskListPage = ({
   } = workspace;
   const [selectedContextId, setSelectedContextId] = useState("all");
   const [title, setTitle] = useState("");
+  const [clarifying, setClarifying] = useState(false);
   const [visibleCount, setVisibleCount] = useState(pageSize ?? 0);
 
   const bucketTasks = useMemo(() => {
@@ -141,6 +143,26 @@ export const BucketTaskListPage = ({
         title={t(labels.hero.title)}
         copy={t(labels.hero.copy)}
       />
+
+      {bucket === "inbox" && clarifying ? (
+        <SectionCard title={t("clarify.start")}>
+          <ClarifyInbox
+            tasks={bucketTasks}
+            workspace={workspace}
+            onClose={() => setClarifying(false)}
+          />
+        </SectionCard>
+      ) : bucket === "inbox" && bucketTasks.length > 0 ? (
+        <div className="form-actions">
+          <button
+            className="button button--primary"
+            type="button"
+            onClick={() => setClarifying(true)}
+          >
+            {t("clarify.start")}
+          </button>
+        </div>
+      ) : null}
 
       {(quickAdd && labels.add) || (contextFilter && labels.filters) ? (
         <div className="list-toolbar">

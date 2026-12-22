@@ -345,5 +345,21 @@
     "redoAria": "Refaire {{title}}",
     "redone": "« {{title}} » est de retour dans Next Actions.",
     "more": "Voir plus"
+  },
+  "clarify": {
+    "start": "Clarifier un à un",
+    "progress": "{{current}} sur {{total}}",
+    "question": "Quel est le prochain pas ?",
+    "next_action": "Prochaine action",
+    "waiting_for": "En attente",
+    "someday_maybe": "Un jour",
+    "reference": "Référence",
+    "doneNow": "Fait",
+    "drop": "Laisser aller",
+    "project": "Projet",
+    "date": "Date",
+    "schedule": "Planifier",
+    "close": "Terminer la clarification",
+    "done": "Inbox vide"
   }
 }
