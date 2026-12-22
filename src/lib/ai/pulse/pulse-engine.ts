@@ -28,6 +28,7 @@ export interface PulseEngineContext {
   nowIso?: string;
   appOpenIntervals: AppOpenInterval[];
   focusSessionActive: boolean;
+  otherNotificationsToday?: number;
   isAuthorized?: () => Promise<boolean>;
 }
 
@@ -268,6 +269,7 @@ export const runPulseEngine = async (context: PulseEngineContext): Promise<Pulse
     dayOfWeek,
     todayMessages: messagesForNotification,
     focusSessionActive: context.focusSessionActive,
+    otherNotificationsToday: context.otherNotificationsToday,
   });
 
   if (notification.shouldNotify) {
