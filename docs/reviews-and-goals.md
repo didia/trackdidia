@@ -543,6 +543,8 @@ content (`ReturnToReviewBar`).
 In January the page reviews the year just ended, the rest of the time the current one. It
 shows days tracked and closed, tasks completed, pomodoros, running time and the share of
 answered principles that were kept (`buildYearSummary` in `src/domain/year-review.ts`).
+Below the figures, "L'année en une image" draws one square per day, darker when more
+principles were kept; a recorded day opens in the history (`YearGrid`).
 Each annual goal gets a status (keep, achieved, paused, let go), saved immediately. One
 intention for the following year is stored in `AppSettings.yearIntentions`, keyed by that
 year, and follows the personal profile across devices.
