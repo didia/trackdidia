@@ -5,6 +5,9 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | `get_task` and `get_project` give full notes and links; lists carry `updatedAt` | `docs/llm-bridge.md` | `lib/llm-bridge/detail-tools.ts`, `detail-tools.test.ts` |
+| 2026-12-22 | Week reads need `principles` for principle-based scores; reasons stay with their author; scores are percentages; size cap covers long texts | `docs/llm-bridge.md` | `lib/llm-bridge/snapshot-tools.ts`, `snapshots/` |
+| 2026-12-22 | `get_day`, `get_week`, `get_goals`, `get_assistant_context`, by section | `docs/llm-bridge.md` | `lib/llm-bridge/snapshot-tools.ts`, `snapshots/`, `snapshot-tools.test.ts` |
 | 2026-12-22 | Coaching reads (health, Pomodoro, activity), richer `list_tasks`, hidden contexts | `docs/llm-bridge.md` | `lib/llm-bridge/coach-tools.ts`, `visibility.ts`, `coach-tools.test.ts` |
 | 2026-12-22 | One token per client, stored as a hash, with a preset, tool groups and read sections; `tools/list` and every call are filtered; the old token becomes a `legacy` client; client list, pause, renew and revoke in Settings | `docs/llm-bridge.md`, `docs/assistant.md` | `src-tauri/src/llm_bridge.rs`, `src/lib/llm-bridge/*`, `src/lib/assistant/clients.ts`, `src/domain/assistant/rights.ts`, `AssistantClientsPanel.tsx` |
 | 2026-10-12 | `add_tasks` accepts `sourceUrl` (http(s) only), stored in `gtd_tasks.source_url`, returned by `list_tasks` and shown as a Source button on the task card; documented the email workflow (`sourceUrl` + message-based `clientId`) that replaces the removed email triage. Tray and launch-at-login moved to Settings → Application de bureau (settings JSON, `desktop_set_run_in_tray`) so the app can stay alive for the bridge | `docs/llm-bridge.md` | `src/lib/llm-bridge/tools.ts`, `src/lib/desktop-shell.ts`, `src/components/settings/DesktopShellSection.tsx`, `src-tauri/src/desktop_shell.rs` |

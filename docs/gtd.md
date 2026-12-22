@@ -108,6 +108,9 @@ resolve one, so Planned is effectively project-card-only for now. The skip and
 Each project has its own page (`/projects/:projectId`, "Page du projet"): the project card alone,
 opened, with its notes, tasks and planned queue.
 
+**Waiting For** rows show how long ago each item was noted. There is no separate person or
+follow-up field: the title carries the person and the deadline the follow-up date.
+
 **Someday / Maybe** offers "Faire le tri": one idea at a time, keep, activate (to Next Actions) or
 drop. **References** show the first lines of each note on the row.
 

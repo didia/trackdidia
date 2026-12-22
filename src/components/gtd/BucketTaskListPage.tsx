@@ -1,3 +1,5 @@
+import { getTodayDate, toLocalDateString } from "../../lib/date";
+import { daysBetweenLocalDates } from "../../lib/gtd/next-action-age";
 import { useMemo, useState } from "react";
 import type { ParseKeys } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -138,6 +140,19 @@ export const BucketTaskListPage = ({
   const visibleTasks = pageSize ? bucketTasks.slice(0, visibleCount) : bucketTasks;
   const selection = useTaskSelection(visibleTasks.map((task) => task.id));
   const labels = LABELS[i18nPrefix];
+  // How long each item has been waited for, counted from the day it was noted.
+  const ages = useMemo(
+    () =>
+      bucket === "waiting_for"
+        ? new Map(
+            bucketTasks.map((task) => [
+              task.id,
+              daysBetweenLocalDates(toLocalDateString(task.createdAt), getTodayDate()),
+            ]),
+          )
+        : undefined,
+    [bucket, bucketTasks],
+  );
 
   return (
     <div className="page">
@@ -246,6 +261,7 @@ export const BucketTaskListPage = ({
             selection={selection}
             showBucket={false}
             showNotes={bucket === "reference"}
+            nextActionAgeDays={ages}
           />
         )}
 

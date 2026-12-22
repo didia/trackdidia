@@ -121,5 +121,14 @@
   "moments": {
     "title": "Un moment à partager",
     "subtitle": "Une invitation, pas une corvée."
+  },
+  "setup": {
+    "title": "Bien démarrer",
+    "subtitle": "Trois réglages, une fois.",
+    "principles": "Relire mes principes",
+    "backup": "Choisir un dossier de sauvegarde",
+    "features": "Activer les options : IA, finances, activités en famille",
+    "done": "Fait",
+    "dismiss": "Ne plus afficher"
   }
 }

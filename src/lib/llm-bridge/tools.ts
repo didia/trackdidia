@@ -20,6 +20,8 @@ import {
   textResult,
   UNAUTHORIZED,
 } from "./common";
+import { callDetailTool, DETAIL_TOOLS } from "./detail-tools";
+import { callSnapshotTool, SNAPSHOT_TOOLS } from "./snapshot-tools";
 import { loadVisibility } from "./visibility";
 
 export { type BridgeAccess, BridgeRpcError, type BridgeTool };
@@ -48,11 +50,14 @@ export const toolsFor = (
   access: BridgeAccess,
   tools: readonly BridgeTool[] = LLM_BRIDGE_TOOLS,
 ): BridgeTool[] =>
-  tools.filter((tool) =>
-    "section" in tool.requires
-      ? access.sections.includes(tool.requires.section)
-      : access.scopes.includes(tool.requires.scope),
-  );
+  tools.filter((tool) => {
+    const { requires } = tool;
+    if ("section" in requires) return access.sections.includes(requires.section);
+    if ("anySection" in requires) {
+      return requires.anySection.some((section) => access.sections.includes(section));
+    }
+    return access.scopes.includes(requires.scope);
+  });
 
 const taskInputSchema = {
   type: "object",
@@ -198,6 +203,8 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
     },
   },
   ...COACH_TOOLS,
+  ...SNAPSHOT_TOOLS,
+  ...DETAIL_TOOLS,
 ];
 
 const asRecord = (value: unknown, label: string): Args => {
@@ -268,6 +275,7 @@ const taskSummary = (task: Task, notesLimit = NOTES_PREVIEW_LENGTH) => ({
   deadline: task.deadline,
   scheduledFor: task.scheduledFor,
   sourceUrl: task.sourceUrl,
+  updatedAt: task.updatedAt,
   notes: task.notes.length > notesLimit ? `${task.notes.slice(0, notesLimit)}…` : task.notes,
 });
 
@@ -681,7 +689,10 @@ export const callBridgeTool = async (
         return { result, mutated: created };
       }
       default: {
-        const read = callCoachTool(repository, name, args, access);
+        const read =
+          callCoachTool(repository, name, args, access) ??
+          callSnapshotTool(repository, name, args, access) ??
+          callDetailTool(repository, name, args, access);
         if (read === null) {
           throw new BridgeRpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
         }

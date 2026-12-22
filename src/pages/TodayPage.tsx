@@ -13,6 +13,7 @@ import { CoachPulsePanel } from "../components/CoachPulsePanel";
 import { DailyTruthLine } from "../components/DailyTruthLine";
 import { FamilyMomentsCard } from "../components/FamilyMomentsCard";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
+import { GettingStartedCard } from "../components/GettingStartedCard";
 import { FinanceAlertsCard } from "../components/FinanceAlertsCard";
 import { PastorVerseCard } from "../components/PastorVerseCard";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
@@ -144,6 +145,8 @@ export const TodayPage = () => {
       </p>
 
       {browserPreview ? <div className="banner">{t("banner.browserPreview")}</div> : null}
+
+      <GettingStartedCard />
 
       <EntrySummaryStrip entry={entry} />
 

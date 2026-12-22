@@ -214,7 +214,7 @@
     "hero": {
       "eyebrow": "Tâches",
       "title": "En attente",
-      "copy": "Cette vue garde visibles les engagements en attente sans les mélanger aux prochaines actions."
+      "copy": "Cette vue garde visibles les engagements en attente sans les mélanger aux prochaines actions. Mets la personne au début du titre et la date de relance en échéance."
     },
     "add": {
       "placeholder": "Nouvelle tâche en attente",
