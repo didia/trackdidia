@@ -37,7 +37,8 @@ export interface BusyTimesDeps {
 
 const systemDeps = (): BusyTimesDeps => ({
   http: createTauriHttpClient(),
-  loadSecret: () => loadCalendarVaultSecret(VAULT_KIND),
+  // A locked vault is a failed read, not a lost connection.
+  loadSecret: () => loadCalendarVaultSecret(VAULT_KIND, { throwOnError: true }),
   storeSecret: (secret) => storeCalendarVaultSecret(VAULT_KIND, secret),
   deleteSecret: () => deleteCalendarVaultSecret(VAULT_KIND),
   authorize: runLoopbackAuthorization,
@@ -73,6 +74,24 @@ const accessToken = async (clientId: string, deps: BusyTimesDeps): Promise<strin
   }
 };
 
+/** One query, tried again with a fresh token when the kept one is refused. */
+const query = async (
+  clientId: string,
+  request: Parameters<typeof queryFreeBusy>[2],
+  deps: BusyTimesDeps,
+) => {
+  try {
+    return await queryFreeBusy(deps.http, await accessToken(clientId, deps), request);
+  } catch (error) {
+    if (!(error instanceof FreeBusyError) || error.code !== "unauthorized") throw error;
+    clearCachedAccessToken(TOKEN_CACHE_KEY);
+    return queryFreeBusy(deps.http, await accessToken(clientId, deps), request);
+  }
+};
+
+const sameList = (left: readonly string[], right: readonly string[]): boolean =>
+  JSON.stringify(left) === JSON.stringify(right);
+
 /** Reads the next 14 days. Never throws: what failed is kept in settings, the old ranges with it. */
 export const refreshBusyTimes = async (
   repository: AppRepository,
@@ -88,15 +107,19 @@ export const refreshBusyTimes = async (
   // The sync's own calendar holds your tasks: they would be counted twice.
   const own = (await repository.getCalendarSyncSettings()).calendarId;
   const calendarIds = [...new Set(["primary", ...busy.calendarIds])].filter((id) => id !== own);
+  // Nothing is written if the connection or the list changed while Google was answering.
+  const stillAsked = (current: BusyTimesSettings) =>
+    current.state === "connected" &&
+    current.connectedAt === busy.connectedAt &&
+    sameList(current.calendarIds, busy.calendarIds);
   try {
-    const answer = await queryFreeBusy(deps.http, await accessToken(busy.clientId, deps), {
-      timeMin: from.toISOString(),
-      timeMax: to.toISOString(),
-      calendarIds,
-    });
-    // Nothing is written if the connection was removed while Google was answering.
+    const answer = await query(
+      busy.clientId,
+      { timeMin: from.toISOString(), timeMax: to.toISOString(), calendarIds },
+      deps,
+    );
     await write(repository, (current) =>
-      current.state === "connected"
+      stillAsked(current)
         ? {
             ranges: answer.ranges,
             fetchedAt: deps.now().toISOString(),
@@ -105,10 +128,12 @@ export const refreshBusyTimes = async (
         : {},
     );
   } catch (error) {
-    const code = error instanceof FreeBusyError ? error.code : "request_failed";
+    const raw = error instanceof FreeBusyError ? error.code : "request_failed";
+    // Refused twice, the second time with a token just made: the permission is gone.
+    const code = raw === "unauthorized" ? "reconnect_required" : raw;
     if (code === "reconnect_required") clearCachedAccessToken(TOKEN_CACHE_KEY);
     await write(repository, (current) =>
-      current.state === "connected"
+      stillAsked(current)
         ? { error: code, ...(code === "reconnect_required" ? { state: code } : {}) }
         : {},
     );
@@ -168,6 +193,7 @@ export const connectBusyTimes = async (
   }
   await write(repository, () => ({
     state: "connected",
+    connectedAt: deps.now().toISOString(),
     clientId,
     ranges: [],
     fetchedAt: "",
@@ -180,9 +206,16 @@ export const connectBusyTimes = async (
 export const disconnectBusyTimes = async (
   repository: AppRepository,
   deps: BusyTimesDeps = systemDeps(),
-): Promise<void> => {
+): Promise<{ ok: boolean; error?: string }> => {
   // Settings first: a read in progress then writes nothing back.
   await write(repository, () => ({ state: "off", ranges: [], fetchedAt: "", error: "" }));
   clearCachedAccessToken(TOKEN_CACHE_KEY);
-  await deps.deleteSecret();
+  try {
+    await deps.deleteSecret();
+  } catch {
+    // The token is still in the vault: the connection stays shown, so it can be removed again.
+    await write(repository, () => ({ state: "reconnect_required", error: "disconnect_failed" }));
+    return { ok: false, error: "disconnect_failed" };
+  }
+  return { ok: true };
 };

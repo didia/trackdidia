@@ -13,6 +13,7 @@ const busy = { start: "2026-03-02T14:00:00.000Z", end: "2026-03-02T15:00:00.000Z
 const setup = () => {
   let secret: string | null = null;
   const answer = { status: 200, body: "" };
+  const asked: { scope: string | null } = { scope: null };
   answer.body = JSON.stringify({ calendars: { primary: { busy: [busy] } } });
   const request = vi.fn(async ({ url }: { url: string }) =>
     url.includes("freeBusy")
@@ -38,11 +39,20 @@ const setup = () => {
     deleteSecret: async () => {
       secret = null;
     },
-    authorize: async () => ({ code: "code", redirectUri: "http://127.0.0.1", codeVerifier: "v" }),
+    authorize: async ({ buildAuthorizeUrl }) => {
+      const url = buildAuthorizeUrl({
+        redirectUri: "http://127.0.0.1",
+        state: "s",
+        codeChallenge: "c",
+      });
+      asked.scope = new URL(url).searchParams.get("scope");
+      return { code: "code", redirectUri: "http://127.0.0.1", codeVerifier: "v" };
+    },
     now: () => new Date(now),
   };
   return {
     deps,
+    asked,
     answer,
     request,
     later: (minutes: number) => {
@@ -95,8 +105,77 @@ describe("busy times connection", () => {
       error: "request_failed",
     });
 
+    // A rate limit is not a lost permission.
     answer.status = 403;
+    answer.body = JSON.stringify({ error: { errors: [{ reason: "rateLimitExceeded" }] } });
     await ensureFreshBusyTimes(repository, deps);
+    expect((await repository.getSettings()).busyTimes.state).toBe("connected");
+
+    answer.status = 401;
+    await ensureFreshBusyTimes(repository, deps);
+    expect((await repository.getSettings()).busyTimes.state).toBe("reconnect_required");
+  });
+
+  it("asks for the free/busy permission only, and never reads the sync's own calendar", async () => {
+    const { deps, asked, request } = setup();
+    await repository.saveCalendarSyncSettings({
+      ...(await repository.getCalendarSyncSettings()),
+      calendarId: "own@example.com",
+    });
+    await repository.updateSettings((current) => ({
+      ...current,
+      busyTimes: {
+        ...current.busyTimes,
+        calendarIds: ["own@example.com", "team@example.com"],
+      },
+    }));
+
+    await connectBusyTimes(repository, "client", deps);
+
+    expect(asked.scope).toBe("https://www.googleapis.com/auth/calendar.freebusy");
+    const sent = request.mock.calls.find(([input]) => input.url.includes("freeBusy"))?.[0];
+    expect(JSON.parse(String((sent as { body?: string }).body)).items).toEqual([
+      { id: "primary" },
+      { id: "team@example.com" },
+    ]);
+  });
+
+  it("keeps the last ranges when your own calendar is missing from the answer", async () => {
+    const { deps, answer, later } = setup();
+    await connectBusyTimes(repository, "client", deps);
+
+    answer.body = JSON.stringify({ calendars: { "team@example.com": { busy: [] } } });
+    later(60);
+    await ensureFreshBusyTimes(repository, deps);
+
+    expect((await repository.getSettings()).busyTimes).toMatchObject({
+      ranges: [busy],
+      error: "request_failed",
+    });
+  });
+
+  it("reads nothing on a work profile", async () => {
+    const { deps, request } = setup();
+    await repository.updateSettings((current) => ({ ...current, syncProfile: "work" }));
+
+    await connectBusyTimes(repository, "client", deps);
+
+    expect(queries(request)).toBe(0);
+  });
+
+  it("keeps a way to remove the token when the vault refuses", async () => {
+    const { deps, secret } = setup();
+    await connectBusyTimes(repository, "client", deps);
+
+    const result = await disconnectBusyTimes(repository, {
+      ...deps,
+      deleteSecret: async () => {
+        throw new Error("locked");
+      },
+    });
+
+    expect(result).toEqual({ ok: false, error: "disconnect_failed" });
+    expect(secret()).not.toBeNull();
     expect((await repository.getSettings()).busyTimes.state).toBe("reconnect_required");
   });
 

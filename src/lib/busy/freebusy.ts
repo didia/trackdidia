@@ -36,7 +36,8 @@ export interface FreeBusyAnswer {
 }
 
 export class FreeBusyError extends Error {
-  constructor(readonly code: "reconnect_required" | "request_failed") {
+  /** `unauthorized`: this access token was refused; a fresh one may still be accepted. */
+  constructor(readonly code: "reconnect_required" | "request_failed" | "unauthorized") {
     super(code);
   }
 }
@@ -59,7 +60,9 @@ export const queryFreeBusy = async (
       items: query.calendarIds.map((id) => ({ id })),
     }),
   });
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) throw new FreeBusyError("unauthorized");
+  // Only a missing permission calls for a new consent: a 403 is also a rate limit or a disabled API.
+  if (response.status === 403 && /insufficient/i.test(response.body)) {
     throw new FreeBusyError("reconnect_required");
   }
   if (response.status !== 200) throw new FreeBusyError("request_failed");
@@ -67,14 +70,16 @@ export const queryFreeBusy = async (
   const body = JSON.parse(response.body) as {
     calendars?: Record<string, { busy?: BusyRange[]; errors?: unknown[] }>;
   };
-  const calendars = Object.entries(body.calendars ?? {});
-  const unreadable = calendars.filter(([, value]) => value.errors?.length).map(([id]) => id);
-  // An answer that read nothing is a failure: taking it for a free fortnight would be wrong.
-  if (calendars.length === 0 || unreadable.length === calendars.length) {
+  const calendars = body.calendars ?? {};
+  const unreadable = query.calendarIds.filter(
+    (id) => !calendars[id] || calendars[id].errors?.length,
+  );
+  // Without your own calendar, or with none at all, a busy day would read as a free one.
+  if (unreadable.includes("primary") || unreadable.length === query.calendarIds.length) {
     throw new FreeBusyError("request_failed");
   }
   return {
-    ranges: mergeBusyRanges(calendars.flatMap(([, value]) => value.busy ?? [])),
+    ranges: mergeBusyRanges(Object.values(calendars).flatMap((value) => value.busy ?? [])),
     unreadable,
   };
 };

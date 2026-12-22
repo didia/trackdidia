@@ -94,7 +94,8 @@ for settings, links, and identity generations.
 OAuth uses PKCE and a loopback callback, requesting `calendar.app.created` and the
 non-sensitive `email` scope to identify the account through Google's userinfo endpoint.
 The refresh token lives only in the OS vault's `calendar_credentials` entry (the vault also
-holds the separate health-source kinds, see [health-sources.md](health-sources.md)); access tokens
+holds the separate health-source kinds, see [health-sources.md](health-sources.md), and
+`calendar_freebusy`, see [busy times](calendar-sync.md#busy-times-reading)); access tokens
 are cached in memory. The shared OAuth lease remains held through profile lookup, calendar
 creation, and the vault/settings commit, preventing a second calendar OAuth flow
 from interleaving it.

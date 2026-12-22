@@ -715,7 +715,8 @@
       "reconnect_required": "La connexion a expiré : reconnecte-toi.",
       "request_failed": "Google n'a pas répondu. Les dernières heures lues sont gardées.",
       "unreadable_calendar": "Un des agendas n'a pas pu être lu : vérifie son identifiant.",
-      "connect_failed": "La connexion a échoué."
+      "connect_failed": "La connexion a échoué.",
+      "disconnect_failed": "Le jeton n'a pas pu être retiré du coffre. Déconnecte de nouveau."
     }
   }
 }

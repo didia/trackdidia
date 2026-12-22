@@ -9,6 +9,8 @@ export type BusyTimesState = "off" | "connected" | "reconnect_required";
 
 export interface BusyTimesSettings {
   state: BusyTimesState;
+  /** ISO, when this connection was made: an answer asked for by an earlier one is dropped. */
+  connectedAt: string;
   /** The OAuth client the refresh token was issued to. */
   clientId: string;
   /** Calendars read besides the primary one. */
@@ -27,6 +29,7 @@ export const BUSY_FRESH_MINUTES = 30;
 
 export const defaultBusyTimes = (): BusyTimesSettings => ({
   state: "off",
+  connectedAt: "",
   clientId: "",
   calendarIds: [],
   ranges: [],
@@ -49,6 +52,7 @@ export const normalizeBusyTimes = (value: unknown): BusyTimesSettings => {
   return {
     state:
       input.state === "connected" || input.state === "reconnect_required" ? input.state : "off",
+    connectedAt: typeof input.connectedAt === "string" ? input.connectedAt : defaults.connectedAt,
     clientId: typeof input.clientId === "string" ? input.clientId : defaults.clientId,
     calendarIds: Array.isArray(input.calendarIds)
       ? input.calendarIds.filter((id): id is string => typeof id === "string" && id !== "")
