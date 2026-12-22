@@ -3126,3 +3126,15 @@ button.tag-chip:active:not(:disabled) {
   font-size: 0.9rem;
   color: var(--success);
 }
+
+.back-button {
+  justify-self: start;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}

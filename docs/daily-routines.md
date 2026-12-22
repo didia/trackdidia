@@ -282,6 +282,11 @@ Notes save when their field loses focus. Metric, principle and status edits save
 left, so switching days cannot drop them. The explicit save action flushes at once. A
 `?date=YYYY-MM-DD` query opens that day on load.
 
+## Retrospective tick
+
+Writing a night reflection sets "Rétro journalier" to Oui when it has no answer yet
+(`updateNote`). An answer already given, Non included, is kept.
+
 ## Journal
 
 The Journal screen (`/journal`) is a read-only timeline of authored notes across
