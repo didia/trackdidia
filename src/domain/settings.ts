@@ -94,6 +94,7 @@ export const defaultAppSettings = (): AppSettings => ({
   pomodoroMinutes: { focus: 25, short_break: 5, long_break: 25 },
   upcomingPriorities: { date: "", taskIds: [] },
   goalProjectLinks: {},
+  principles: { names: {}, order: [], hidden: [] },
   financeEnabled: false,
   financeBaseCurrency: "CAD",
   financeAiCategorizationEnabled: false,
@@ -162,6 +163,7 @@ export const normalizeAppSettings = (
   relationshipDrawSpouseActivities: Array.isArray(settings.relationshipDrawSpouseActivities)
     ? settings.relationshipDrawSpouseActivities
     : defaults.relationshipDrawSpouseActivities,
+  principles: { ...defaults.principles, ...settings.principles },
   goalProjectLinks:
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
       ? settings.goalProjectLinks

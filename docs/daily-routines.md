@@ -299,6 +299,14 @@ left, so switching days cannot drop them. The explicit save action flushes at on
 Writing a night reflection sets "Rétro journalier" to Oui when it has no answer yet
 (`updateNote`). An answer already given, Non included, is kept.
 
+## Editing the principles
+
+`/principes` ("Modifier la liste") renames, reorders and stops tracking principles (`principles`,
+synced; at least one stays). Keys and past answers never change. A principle that is not tracked
+leaves the checklists, trends and discipline score, so past percentages are recalculated with the
+current list. There is one list, not one per year, and principles cannot be added. Metrics are
+fixed: several formulas depend on them.
+
 ## Journal
 
 Tabs at the top of `/journal` ("Lecture") and `/historique` ("Jour par jour") move between the
