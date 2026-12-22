@@ -11,6 +11,7 @@
 //! request carrying an `Origin` header (a browser) is refused. The webview is told which client
 //! sent each request. Tokens, hashes and request bodies are never logged.
 
+use crate::app_nap::ActivityGuard;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -455,6 +456,8 @@ struct RunningServer {
 #[derive(Default)]
 pub struct LlmBridgeState {
     server: tokio::sync::Mutex<Option<RunningServer>>,
+    /// Held while the listener runs, so that a hidden app still answers in time.
+    awake: std::sync::Mutex<Option<ActivityGuard>>,
     pending: PendingMap,
     next_request_id: Arc<AtomicU64>,
 }
@@ -516,6 +519,9 @@ pub async fn llm_bridge_configure(
     if let Ok(mut map) = state.pending.lock() {
         map.clear();
     }
+    if let Ok(mut awake) = state.awake.lock() {
+        *awake = None;
+    }
     if !enabled {
         return Ok(LlmBridgeStatus {
             running: false,
@@ -541,6 +547,9 @@ pub async fn llm_bridge_configure(
     });
     let task = tauri::async_runtime::spawn(accept_loop(listener, config));
     *server = Some(RunningServer { task });
+    if let Ok(mut awake) = state.awake.lock() {
+        *awake = Some(ActivityGuard::begin("Le pont MCP attend ses clients"));
+    }
     Ok(LlmBridgeStatus {
         running: true,
         port: Some(port),

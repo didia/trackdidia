@@ -5,6 +5,7 @@ import { describeAction } from "../../domain/assistant/describe";
 import type { AssistantAction, AssistantDecisionReason } from "../../domain/assistant/types";
 import { formatTimestamp } from "../../lib/format";
 import { ChangeLines } from "./ChangeLines";
+import { actionContent, actionSubject } from "./day-text";
 import { canEditRequest, ProposalEditor } from "./ProposalEditor";
 
 const DECISION_REASONS: AssistantDecisionReason[] = [
@@ -28,6 +29,19 @@ const REFUSAL_KEYS = {
   "a planned task needs a project": "plannedNeedsProject",
   "a scheduled task needs a date": "scheduledNeedsDate",
   "unknown context": "unknownContext",
+  "goal not found": "goalNotFound",
+  "transaction not found": "transactionNotFound",
+  "already in this category": "alreadyCategorized",
+  "this month is closed": "monthClosed",
+  "the amount changed": "amountChanged",
+  "finance is turned off": "financeOff",
+  "nothing to cover from this envelope": "nothingToCover",
+  "a rule already does this": "ruleExists",
+  "this is already a recurring bill": "billExists",
+  "already a transfer": "alreadyTransfer",
+  "this transaction is already split": "alreadySplit",
+  "already answered": "alreadyAnswered",
+  "the app already has this value": "calculated",
 } as const;
 
 export const ProposalCard = ({
@@ -55,7 +69,9 @@ export const ProposalCard = ({
 
   const taskId = "taskId" in action.request ? action.request.taskId : null;
   const current = taskId ? (data.tasks.get(taskId) ?? null) : null;
-  const { subject, lines } = describeAction(action, current);
+  const { lines } = describeAction(action, current);
+  const subject = actionSubject(t, data, action);
+  const replaced = data.replacedNotes.get(action.id);
   const client = data.clients.find((candidate) => candidate.id === action.clientId);
   const notice = inbox.notices[action.id];
   const busy = inbox.isBusy(action.id);
@@ -106,6 +122,12 @@ export const ProposalCard = ({
     >
       <p className="assistant-card__subject">{subject || t("value.unknownTask")}</p>
       <ChangeLines lines={lines} data={data} />
+      {actionContent(t, data, action).map((line) => (
+        <p className="assistant-card__content" key={line}>
+          {line}
+        </p>
+      ))}
+      {replaced ? <p className="muted-copy">{t("coach.replaces", { text: replaced })}</p> : null}
       {action.reason ? <p className="assistant-card__reason">{action.reason}</p> : null}
       <p className="muted-copy">
         {t("from", {

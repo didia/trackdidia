@@ -131,6 +131,7 @@ only when the client has the sections it needs.
 | Prompt | Needs | Does |
 |---|---|---|
 | `evening_loop` | tasks, metrics | Closes the day: done, late, missing values, tomorrow |
+| `evening_run { date?, runId? }` | tasks, metrics, changing tasks | The unattended [evening run](assistant.md#the-scheduled-evening-run): asks nothing in chat |
 | `morning_plan` | tasks, metrics | At most three priorities for today |
 | `weekly_loop` | reviews, tasks, metrics | Walks the week's review |
 | `monthly_loop` | goals | Month against the annual goals |
@@ -269,6 +270,27 @@ date. An `idempotencyKey` names one change for as long as the journal keeps it: 
 task or another change, it is refused. A project made then undone, closed or renamed can be made
 again the same day in a conversation.
 
+### Preparing the day and the week
+
+Listed with the `day` scope (`personal` profile only). Each item succeeds or fails alone and answers
+`applied`, `proposed`, `duplicate`, `suppressed`, `denied` or `invalid`. All take an optional
+`runId`, required from a scheduled client.
+
+| Tool | Input | Notes |
+|---|---|---|
+| `set_day_priorities` | `date?`, 1–3 `taskIds`, `reason` | today or later, active tasks; applied when nothing you picked would be replaced, otherwise proposed; needs `tasks` |
+| `record_metrics` | `date?`, `values: [{ metric, value }]` | chatting clients only, needs `metrics`; never a future day or a metric the app calculates |
+| `propose_notes` | `notes: [{ review, field, text, date? \| weekStart? \| month? }]` | always proposed; morning intention, tomorrow's focus, weekly and monthly sections; never the night reflection |
+| `propose_review_items` | `items: [{ type, … }]` | always proposed; `weekly_objective`, `goal_evaluation` (needs `goals`; only the fields given are written), `memory` |
+| `ask_user` | `questions: [{ question, metric \| principle \| taskId, date? }]` | at most 3 open per run; needs the section of what it asks about; not about what is already filled, nor a metric or principle of a day to come |
+
+`get_day` returns `questions`: the caller's own questions for that date with their status and, when
+the section of the subject is ticked, your answer.
+
+A chatting client that asks again for what you undid, or for a value or priorities you cleared, gets
+a new change; a scheduled client gets `duplicate`. A newer proposal for the same priorities, note or
+goal evaluation withdraws that client's older waiting one.
+
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),
 `project` (id or exact title of an **active** project), `contexts` (existing names or
 ids), `deadline` (`YYYY-MM-DD`), `scheduledDate` + `scheduledTime` (local; time
@@ -300,6 +322,25 @@ defaults to `09:00`), `sourceUrl`, `clientId`. Rules:
   `clientId` returns `duplicate` with the existing task instead of creating another,
   so retries are safe.
 
+### Changing finances
+
+`change_finance { runId, changes: [{ idempotencyKey, reason, change }] }`, 1 to 20 changes. Listed
+with the `finance` scope for a client that reads `finance_transactions` (`personal` profile, finance
+turned on). Each change succeeds or fails alone; answers carry a status and ids, never an amount or a
+merchant. Amounts are sent as whole minor units.
+
+| `change.type` | Fields | Notes |
+|---|---|---|
+| `categorize` | `transactionId`, `categoryId` | not a transfer or a split |
+| `assign_budget` | `month`, `categoryId`, `assignedMinor` | the full new amount; expense envelopes, open months |
+| `cover_overspending` | `month`, `fromCategoryId`, `toCategoryId` | moves what `from` can give to the overspent one |
+| `propose_rule` | `merchant`, `categoryId` | at least 3 characters matching a known merchant |
+| `propose_split` | `transactionId`, `splits: [{ amountMinor, categoryId }]` | 2 to 10 parts adding up to the amount |
+| `propose_transfer` | `transactionId`, `otherTransactionId` | two accounts, opposite amounts |
+| `propose_recurring` | `transactionId`, `cadence` | the bill is read from the transaction |
+
+What applies and what waits is in [assistant.md](assistant.md#budget-changes).
+
 ## Triaging email through the bridge
 
 Register the bridge in a client that also has a mail connector, then ask it to go through
@@ -329,6 +370,32 @@ JSON (`runInTray`, `launchAtLogin`; both default `false`):
   ([Automatic triggers](multi-device-sync.md#automatic-triggers));
 - **Launch at login**: enables or disables `tauri-plugin-autostart` (macOS LaunchAgent).
 
+**Started at login, hidden.** The LaunchAgent passes `--hidden`: the app starts without showing its
+window and builds the tray at once. If the saved settings then say the tray is off, the window is
+shown, so a hidden app is never left without a way in. A login item written by an earlier version
+carries no `--hidden` until the preference is applied again, which the startup re-apply below does.
+
+**Staying awake enough to answer.** While the bridge listens, the host holds an App Nap guard
+(`app_nap.rs`), and the webview is created with background throttling disabled. Neither keeps the Mac
+from sleeping: nothing is answered while it sleeps. The throttling option is honoured on macOS 14 and
+later only (it is ignored on older macOS, Windows and Linux): there a hidden window can be suspended and
+a call times out until the window is opened.
+
+A start in the tray still shows the window when startup needs you (the in-memory fallback, the first-run
+profile choice), or when the page has not reported in after 60 seconds.
+
+**Tray menu.** When the bridge is on, a first line says what the assistant is doing (listening, not
+listening, suspended) and an entry suspends or resumes it (the same `assistantPaused` setting as the
+[assistant screen](assistant.md)). On the personal profile, **Préparer ma soirée** opens the evening
+closure. The menu's **Capture rapide** and **Pomodoro** entries are described in
+[desktop-builds.md](desktop-builds.md#native-plugins-and-permissions). `DesktopTray` sends this state with `desktop_set_presence` and carries out what is chosen
+(`desktop-tray-action` event).
+
+**Settings → Présence** (personal profile) answers "will a call be answered?": resident in the tray,
+starting at login (the saved preference and what the system holds), bridge listening, last client
+call, and last successful routine (a completed run of a scheduled client, not the run of a single
+call). Each of the first three has a button that fixes it.
+
 After startup settles, `useDesktopShell` re-applies the saved values once (the native host
 starts with the tray off); changes made in Settings apply on save and report tray or
 autostart failures independently. Browser preview applies nothing. These preferences used to
@@ -342,12 +409,14 @@ Settings after upgrading.
 | HTTP/MCP transport, auth, `llm_bridge_configure`/`llm_bridge_respond` | `src-tauri/src/llm_bridge.rs` |
 | Tool definitions and implementations | `src/lib/llm-bridge/tools.ts`, `handler.ts` |
 | Tray / launch-at-login (native, hook, Settings) | `src-tauri/src/desktop_shell.rs`, `src/lib/desktop-shell.ts`, `src/app/use-desktop-shell.ts`, `src/components/settings/DesktopShellSection.tsx` |
+| Tray state and actions, Présence | `src/components/DesktopTray.tsx`, `src/components/settings/PresenceSection.tsx` |
 | Source link button | `src/components/GtdTaskCard.tsx`, `src/lib/open-external.ts` |
 | Webview listener, status, start/stop sequencing | `src/app/use-llm-bridge.ts` |
 | Reload signal for mounted GTD views | `src/app/gtd-external-change.ts`, `src/app/use-gtd.ts` |
 | Token/endpoint/command helpers | `src/lib/llm-bridge/connection.ts` |
 | Clients (create, renew, revoke, old token) | `src/lib/assistant/clients.ts`, `src/components/settings/AssistantClientsPanel.tsx` |
 | Sections and tool groups | `src/domain/assistant/rights.ts` |
+| Budget changes | `src/lib/llm-bridge/finance-change-tools.ts`, `src/lib/assistant/finance-actions.ts` |
 | Coaching reads, hidden contexts | `src/lib/llm-bridge/coach-tools.ts`, `visibility.ts` |
 | Day, week, goals, context | `src/lib/llm-bridge/snapshot-tools.ts`, `snapshots/` |
 | One task or project | `src/lib/llm-bridge/detail-tools.ts` |

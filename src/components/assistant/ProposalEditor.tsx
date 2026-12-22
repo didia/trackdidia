@@ -10,11 +10,31 @@ import {
 } from "../../lib/date";
 import { allTaskBuckets, bucketLabelKeys } from "../../lib/gtd/labels";
 
-/** Only a new or edited task and a new project have anything to adjust. */
+/** The one text of a draft, an objective or a memory. */
+const textOf = (request: AssistantRequest): string | null =>
+  request.type === "draft_note"
+    ? request.text
+    : request.type === "add_weekly_objective"
+      ? request.title
+      : request.type === "add_memory"
+        ? request.statement
+        : null;
+
+const withText = (request: AssistantRequest, text: string): AssistantRequest =>
+  request.type === "draft_note"
+    ? { ...request, text }
+    : request.type === "add_weekly_objective"
+      ? { ...request, title: text }
+      : request.type === "add_memory"
+        ? { ...request, statement: text }
+        : request;
+
+/** A new or edited task, a new project and a proposed text have something to adjust. */
 export const canEditRequest = (request: AssistantRequest): boolean =>
   request.type === "add_task" ||
   request.type === "update_task" ||
-  request.type === "create_project";
+  request.type === "create_project" ||
+  textOf(request) !== null;
 
 interface ProposalEditorProps {
   request: AssistantRequest;
@@ -25,14 +45,43 @@ interface ProposalEditorProps {
   onCancel: () => void;
 }
 
+const TextEditor = ({ request, busy, onSubmit, onCancel }: ProposalEditorProps) => {
+  const { t } = useTranslation("assistant");
+  const [text, setText] = useState(textOf(request) ?? "");
+  return (
+    <form
+      className="assistant-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(withText(request, text.trim()), undefined);
+      }}
+    >
+      <label>
+        <span>{t("field.text")}</span>
+        <textarea
+          value={text}
+          rows={4}
+          required
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+      <div className="form-actions">
+        <button className="button button--primary" type="submit" disabled={busy}>
+          {t("editor.accept")}
+        </button>
+        <button className="button" type="button" onClick={onCancel}>
+          {t("editor.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+};
+
 /** "Modifier": the same kind of change, with your values. */
-export const ProposalEditor = ({
-  request,
-  current,
-  busy,
-  onSubmit,
-  onCancel,
-}: ProposalEditorProps) => {
+export const ProposalEditor = (props: ProposalEditorProps) =>
+  textOf(props.request) === null ? <TaskEditor {...props} /> : <TextEditor {...props} />;
+
+const TaskEditor = ({ request, current, busy, onSubmit, onCancel }: ProposalEditorProps) => {
   const { t } = useTranslation("assistant");
   const { t: tGtd } = useTranslation("gtd");
   // Frozen at opening: a reload under the form must not make untouched fields look edited.

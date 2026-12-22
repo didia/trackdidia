@@ -1375,6 +1375,18 @@ describe("TodayPage time allocation", () => {
     );
   });
 
+  it("marks the quote of the day as a favourite", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+
+    await renderWithApp(<TodayPage />, { repository });
+    await user.click(await screen.findByRole("button", { name: "Citation favorite" }));
+
+    await waitFor(async () => {
+      expect((await repository.getSettings()).favoriteQuotes).toHaveLength(1);
+    });
+  });
+
   it("shows the quote of the day as one quiet line under the date", async () => {
     await renderWithApp(<TodayPage />);
 

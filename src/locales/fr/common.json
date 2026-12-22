@@ -56,7 +56,7 @@
   "quoteFallback": "Une journée bien tenue à la fois.",
   "startup": {
     "bootstrap": "Démarrage du bootstrap",
-    "createRepository": "Création du repository",
+    "createRepository": "Ouverture de tes données",
     "loadSettings": "Chargement des paramètres",
     "importGtd": "Import initial des tâches GTD",
     "syncPull": "Synchronisation avec les autres ordinateurs",
@@ -71,7 +71,7 @@
     "splashTitle": "Préparation de ton espace quotidien...",
     "splashBody": "Initialisation du stockage local et des routines.",
     "stageLabel": "Étape :",
-    "sqliteFallback": "Échec du stockage SQLite au démarrage. L'application utilise un mode temporaire non persistant.",
+    "sqliteFallback": "Tes données n'ont pas pu s'ouvrir. Rien de ce que tu saisis maintenant ne sera conservé.",
     "detail": "Détail :"
   },
   "aiGenerationFailed": "L'IA n'a pas pu repondre.",

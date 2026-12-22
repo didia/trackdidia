@@ -1,3 +1,4 @@
+import { RestoreBackup } from "../components/settings/RestoreBackup";
 import { UnsavedMark } from "../components/settings/UnsavedMark";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,6 +14,8 @@ import { RichTextarea } from "../components/RichTextarea";
 import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
 import { DesktopShellSection } from "../components/settings/DesktopShellSection";
+import { EveningLoopSection } from "../components/settings/EveningLoopSection";
+import { PresenceSection } from "../components/settings/PresenceSection";
 import { HealthSourcesSection } from "../components/settings/HealthSourcesSection";
 import { LlmBridgeSection } from "../components/settings/LlmBridgeSection";
 import { SyncJoinSection } from "../components/settings/SyncJoinSection";
@@ -150,6 +153,11 @@ export const SettingsPage = () => {
   const savePreferences = (draft: AppSettings, keys: (keyof AppSettings)[]) => {
     const patch = settingsDraftPatch(draft, baselineRef.current, keys);
     return updateSettings((current) => ({ ...current, ...patch }));
+  };
+  // Switches apply as soon as they are flipped; typed fields wait for their section's button.
+  const saveSwitch = (key: keyof AppSettings, value: boolean) => {
+    setDraftSettings((current) => ({ ...current, [key]: value }));
+    void updateSettings((current) => ({ ...current, [key]: value }));
   };
   const relationshipSave = useSectionSave(async () => {
     await savePreferences(draftSettings, relationshipPreferenceKeys);
@@ -508,12 +516,7 @@ export const SettingsPage = () => {
                 <input
                   type="checkbox"
                   checked={draftSettings.aiEnabled}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiEnabled: event.target.checked,
-                    }))
-                  }
+                  onChange={(event) => saveSwitch("aiEnabled", event.target.checked)}
                 />
                 <span>{t("ai.enable")}</span>
               </label>
@@ -595,12 +598,7 @@ export const SettingsPage = () => {
                 <input
                   type="checkbox"
                   checked={draftSettings.aiMemoryEnabled}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiMemoryEnabled: event.target.checked,
-                    }))
-                  }
+                  onChange={(event) => saveSwitch("aiMemoryEnabled", event.target.checked)}
                 />
                 <span>{t("ai.memory")}</span>
               </label>
@@ -609,12 +607,7 @@ export const SettingsPage = () => {
                 <input
                   type="checkbox"
                   checked={draftSettings.aiPulseEnabled}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiPulseEnabled: event.target.checked,
-                    }))
-                  }
+                  onChange={(event) => saveSwitch("aiPulseEnabled", event.target.checked)}
                 />
                 <span>{t("ai.pulse")}</span>
               </label>
@@ -623,12 +616,7 @@ export const SettingsPage = () => {
                 <input
                   type="checkbox"
                   checked={draftSettings.aiPastorEnabled}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiPastorEnabled: event.target.checked,
-                    }))
-                  }
+                  onChange={(event) => saveSwitch("aiPastorEnabled", event.target.checked)}
                 />
                 <span>{t("ai.pastor")}</span>
               </label>
@@ -638,12 +626,7 @@ export const SettingsPage = () => {
                 <input
                   type="checkbox"
                   checked={draftSettings.aiPulseNotifyEnabled}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiPulseNotifyEnabled: event.target.checked,
-                    }))
-                  }
+                  onChange={(event) => saveSwitch("aiPulseNotifyEnabled", event.target.checked)}
                 />
                 <span>{t("ai.pulseNotify")}</span>
               </label>
@@ -713,7 +696,11 @@ export const SettingsPage = () => {
               </label>
 
               <div className="form-actions">
-                <button className="button button--primary" type="submit" disabled={savingSettings}>
+                <button
+                  className={`button${aiUnsaved ? " button--primary" : ""}`}
+                  type="submit"
+                  disabled={savingSettings}
+                >
                   {savingSettings ? t("ai.saving") : t("ai.save")}
                 </button>
                 <UnsavedMark when={aiUnsaved} />
@@ -781,7 +768,7 @@ export const SettingsPage = () => {
 
               <div className="form-actions">
                 <button
-                  className="button button--primary"
+                  className={`button${differs(["rescuetimeApiKey"]) ? " button--primary" : ""}`}
                   type="submit"
                   disabled={savingRescuetimeSettings}
                 >
@@ -833,12 +820,7 @@ export const SettingsPage = () => {
                 <input
                   type="checkbox"
                   checked={draftSettings.relationshipDrawsEnabled}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      relationshipDrawsEnabled: event.target.checked,
-                    }))
-                  }
+                  onChange={(event) => saveSwitch("relationshipDrawsEnabled", event.target.checked)}
                 />
                 <span>{t("relationship.enable")}</span>
               </label>
@@ -876,7 +858,7 @@ export const SettingsPage = () => {
 
             <div className="form-actions">
               <button
-                className="button button--primary"
+                className={`button${differs(relationshipPreferenceKeys) ? " button--primary" : ""}`}
                 type="button"
                 disabled={relationshipSave.saving}
                 onClick={() =>
@@ -893,6 +875,9 @@ export const SettingsPage = () => {
       <LlmBridgeSection />
 
       {deviceProfile === "personal" && <DesktopShellSection />}
+
+      {deviceProfile === "personal" && <PresenceSection />}
+      {deviceProfile === "personal" && <EveningLoopSection />}
 
       {deviceProfile === "personal" && (
         <SectionCard title={t("finance.title")} subtitle={t("finance.subtitle")}>
@@ -932,12 +917,7 @@ export const SettingsPage = () => {
               <input
                 type="checkbox"
                 checked={draftSettings.financeAlertsOnToday}
-                onChange={(event) =>
-                  setDraftSettings((current) => ({
-                    ...current,
-                    financeAlertsOnToday: event.target.checked,
-                  }))
-                }
+                onChange={(event) => saveSwitch("financeAlertsOnToday", event.target.checked)}
               />
               <span>{t("finance.alertsOnToday")}</span>
             </label>
@@ -946,12 +926,7 @@ export const SettingsPage = () => {
               <input
                 type="checkbox"
                 checked={draftSettings.financeNotifyRunout}
-                onChange={(event) =>
-                  setDraftSettings((current) => ({
-                    ...current,
-                    financeNotifyRunout: event.target.checked,
-                  }))
-                }
+                onChange={(event) => saveSwitch("financeNotifyRunout", event.target.checked)}
               />
               <span>{t("finance.notifyRunout")}</span>
             </label>
@@ -972,10 +947,7 @@ export const SettingsPage = () => {
                 disabled={!draftSettings.aiEnabled}
                 checked={draftSettings.financeAiCategorizationEnabled}
                 onChange={(event) =>
-                  setDraftSettings((current) => ({
-                    ...current,
-                    financeAiCategorizationEnabled: event.target.checked,
-                  }))
+                  saveSwitch("financeAiCategorizationEnabled", event.target.checked)
                 }
               />
               <span>{t("finance.aiCategorizationEnabled")}</span>
@@ -987,12 +959,7 @@ export const SettingsPage = () => {
                 type="checkbox"
                 disabled={!draftSettings.aiEnabled}
                 checked={draftSettings.financeAiStatementEnabled}
-                onChange={(event) =>
-                  setDraftSettings((current) => ({
-                    ...current,
-                    financeAiStatementEnabled: event.target.checked,
-                  }))
-                }
+                onChange={(event) => saveSwitch("financeAiStatementEnabled", event.target.checked)}
               />
               <span>{t("finance.aiStatementEnabled")}</span>
             </label>
@@ -1003,12 +970,7 @@ export const SettingsPage = () => {
                 type="checkbox"
                 disabled={!draftSettings.aiEnabled}
                 checked={draftSettings.financeAiAutoApplyEnabled}
-                onChange={(event) =>
-                  setDraftSettings((current) => ({
-                    ...current,
-                    financeAiAutoApplyEnabled: event.target.checked,
-                  }))
-                }
+                onChange={(event) => saveSwitch("financeAiAutoApplyEnabled", event.target.checked)}
               />
               <span>{t("finance.aiAutoApplyEnabled")}</span>
             </label>
@@ -1030,7 +992,7 @@ export const SettingsPage = () => {
 
           <div className="form-actions">
             <button
-              className="button button--primary"
+              className={`button${financeUnsaved ? " button--primary" : ""}`}
               type="button"
               disabled={financeSave.saving}
               onClick={() => void financeSave.run(t("finance.saved"), t("finance.saveError"))}
@@ -1091,7 +1053,7 @@ export const SettingsPage = () => {
 
             <div className="form-actions">
               <button
-                className="button button--primary"
+                className="button"
                 type="button"
                 disabled={calendarBusy}
                 onClick={() => void handleSaveCalendarSyncSettings()}
@@ -1164,7 +1126,7 @@ export const SettingsPage = () => {
                     : t("calendar.needsConfirmation.bodyUnknown")}
                 </p>
                 <button
-                  className="button button--primary"
+                  className="button"
                   type="button"
                   disabled={
                     calendarSyncRunning ||
@@ -1289,12 +1251,7 @@ export const SettingsPage = () => {
             <input
               type="checkbox"
               checked={draftSettings.autoBackupEnabled}
-              onChange={(event) =>
-                setDraftSettings((current) => ({
-                  ...current,
-                  autoBackupEnabled: event.target.checked,
-                }))
-              }
+              onChange={(event) => saveSwitch("autoBackupEnabled", event.target.checked)}
             />
             <span>{t("backup.autoEnable")}</span>
           </label>
@@ -1386,7 +1343,7 @@ export const SettingsPage = () => {
             when={differs(["autoBackupEnabled", "autoBackupIntervalHours", "backupDestinationDir"])}
           />
           <button
-            className="button button--primary"
+            className="button"
             type="button"
             disabled={
               creatingBackup ||
@@ -1415,6 +1372,7 @@ export const SettingsPage = () => {
             {creatingBackup ? t("backup.exporting") : t("backup.export")}
           </button>
         </div>
+        <RestoreBackup disabled={browserPreview} />
       </SectionCard>
 
       <MultiDeviceSyncSection />

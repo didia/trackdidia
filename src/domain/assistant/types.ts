@@ -1,5 +1,15 @@
 /** The assistant: what outside clients may do. See docs/assistant.md. */
-import type { Project, Task, TaskBucket } from "../types";
+import type { FinanceRecurringCadence } from "../finance";
+import type {
+  MemoryKind,
+  MetricKey,
+  MonthlyReviewSectionKey,
+  PrincipleKey,
+  Project,
+  Task,
+  TaskBucket,
+  WeeklyRitualSectionKey,
+} from "../types";
 import type { AssistantScope, AssistantSection } from "./rights";
 
 export const ASSISTANT_PRESETS = ["interactive", "loop", "capture", "legacy"] as const;
@@ -98,8 +108,45 @@ export interface AssistantTaskFields {
   deadline: string | null;
 }
 
-/** A validated change an assistant asks for. Stored as is while it waits for a decision. */
-export type AssistantRequest =
+/** Where a proposed note goes. The night reflection is never one of them. */
+export type AssistantNoteTarget =
+  | { review: "daily"; date: string; field: "morningIntention" | "tomorrowFocus" }
+  | { review: "weekly"; weekStart: string; section: WeeklyRitualSectionKey }
+  | { review: "monthly"; monthKey: string; section: MonthlyReviewSectionKey };
+
+export type AssistantQuestionSubject =
+  | { kind: "metric"; key: MetricKey }
+  | { kind: "principle"; key: PrincipleKey }
+  | { kind: "task"; taskId: string };
+
+export type AssistantAnswer = string | number | boolean;
+
+/** Changes to the day, the reviews and what you are asked. */
+export type AssistantDayRequest =
+  | { type: "set_priorities"; date: string; taskIds: string[] }
+  | { type: "record_metric"; date: string; metric: MetricKey; value: number }
+  | { type: "draft_note"; target: AssistantNoteTarget; text: string }
+  | { type: "add_weekly_objective"; weekStart: string; title: string }
+  | {
+      type: "evaluate_goal";
+      goalId: string;
+      monthKey: string;
+      /** Only what is given is written; the rest of the month's evaluation stays. */
+      score?: number;
+      notes?: string;
+      blockers?: string;
+    }
+  | { type: "add_memory"; kind: MemoryKind; statement: string }
+  | {
+      type: "ask_question";
+      date: string;
+      about: AssistantQuestionSubject;
+      question: string;
+      /** Yours, once given: the model never sets it. */
+      answer?: AssistantAnswer;
+    };
+
+export type AssistantTaskRequest =
   | {
       type: "add_task";
       task: Partial<AssistantTaskFields> & {
@@ -121,7 +168,49 @@ export type AssistantRequest =
   | { type: "complete_task"; taskId: string; expectedUpdatedAt: string }
   | { type: "cancel_task"; taskId: string; expectedUpdatedAt: string };
 
-export type AssistantEntityTable = "gtd_tasks" | "gtd_projects";
+/** Changes to the household budget. Amounts are minor units, as the finance tools give them. */
+export type AssistantFinanceRequest =
+  | { type: "categorize_transaction"; transactionId: string; categoryId: string }
+  /** The full new amount, never a difference: a retry cannot add it twice. */
+  | { type: "assign_budget"; monthKey: string; categoryId: string; assignedMinor: number }
+  | {
+      type: "cover_overspending";
+      monthKey: string;
+      /** The envelope that gives. */
+      fromCategoryId: string;
+      /** The overspent envelope. */
+      toCategoryId: string;
+      /** Set by the app on a waiting proposal: the amount its card shows. */
+      quotedMinor?: number;
+    }
+  | { type: "add_finance_rule"; merchant: string; categoryId: string }
+  | {
+      type: "split_transaction";
+      transactionId: string;
+      splits: Array<{ amountMinor: number; categoryId: string }>;
+    }
+  | { type: "link_transfer"; transactionId: string; otherTransactionId: string }
+  | { type: "add_recurring_bill"; transactionId: string; cadence: FinanceRecurringCadence };
+
+/** A validated change an assistant asks for. Stored as is while it waits for a decision. */
+export type AssistantRequest = AssistantTaskRequest | AssistantDayRequest | AssistantFinanceRequest;
+
+export type AssistantEntityTable =
+  | "gtd_tasks"
+  | "gtd_projects"
+  | "app_settings"
+  | "daily_entries"
+  | "weekly_reviews"
+  | "monthly_reviews"
+  | "weekly_objectives"
+  | "annual_goals"
+  | "ai_memories"
+  | "finance_transactions"
+  | "finance_transaction_splits"
+  | "finance_merchant_memory"
+  | "finance_budget_entries"
+  | "finance_rules"
+  | "finance_recurring_series";
 
 export interface AssistantEntity {
   table: AssistantEntityTable;

@@ -481,6 +481,8 @@ hook) starts automatic runs and never takes part in bootstrap:
 | Startup | One run `HEALTH_SYNC_STARTUP_DELAY_MS` = 5 s after startup has settled (`allowStart`: bootstrap finished without falling back). |
 | Local-day boundary | A timer at the next local midnight (+1 s), and a change of the reconciled `calendarDay`; the first run of a new day bypasses the throttle. |
 | Focus / visibility | Window `focus` and `visibilitychange` to visible; throttled to one run per source per 30 minutes. |
+| Prepared evening | Opening the Evening page while **Préparer mes soirées** is on runs a sync with the same 30-minute throttle; the page does not wait for it and re-reads through `healthRevision`. |
+| Evening run | A `start_run` of kind `evening` through the [LLM bridge](llm-bridge.md), from a client that may open a run, syncs first (same throttle) and waits at most 10 seconds (`EVENING_SYNC_LIMIT_MS`, `src/lib/health-sync/before-evening.ts`); other requests are not held, and a slow or failing provider never holds the run back. |
 
 It is a complete no-op in the browser preview, under the in-memory startup fallback (no
 `allowStart`), without a repository, and on the work profile (health data is personal).
@@ -552,6 +554,16 @@ merged sleep duration, steps and total calories from `mergeHealthRange`, each wi
 the chosen source. Where the engine flags a [disagreement](#merge-rules), the cell says "Écart entre
 sources" and shows the other source's value. It reloads when `healthRevision` changes, after a
 finished sync and on a new day. It is read-only.
+
+### Latest values
+
+**Dernières valeurs** (`src/components/settings/health/HealthLatestValues.tsx`) shows, per metric,
+the last merged value of the past 30 days, its age in days and the source it came from
+(`latestHealthValues`, `src/domain/health-latest.ts`), so a source that stopped answering is visible
+even while the card still says connected. When enabled sources need reconnecting it says which, with
+a single **Reconnecter** button that runs their consent flows one after the other, stops at the first
+failure and shows the same warnings as a card. A source you turned off is left alone, and the button
+is locked while a card's consent flow is open.
 
 ## Daily-entry integration
 

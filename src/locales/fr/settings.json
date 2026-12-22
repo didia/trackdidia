@@ -18,7 +18,7 @@
     "modelPlaceholder": "moonshotai/kimi-k2.6",
     "apiKey": "Clé API OpenRouter",
     "apiKeyPlaceholder": "sk-or-...",
-    "payloadScopeLabel": "Portée du payload envoyé à l'IA",
+    "payloadScopeLabel": "Ce que l'IA reçoit",
     "payloadScope": {
       "metrics": "metrics",
       "metrics_and_structure": "metrics_and_structure",
@@ -44,10 +44,10 @@
     "reset": "Réinitialiser"
   },
   "payloadPreview": {
-    "title": "Aperçu du payload IA (debug)",
-    "subtitle": "Rendu exact du snapshot envoyé à l'IA pour chaque portée (quotidien, hebdomadaire ou mensuel), construit à partir des données réelles.",
+    "title": "Aperçu des données envoyées à l'IA",
+    "subtitle": "Exactement ce qui part vers l'IA, calculé avec tes données.",
     "surface": "Surface",
-    "surfaceAria": "Surface aperçu payload IA",
+    "surfaceAria": "Type d'aperçu",
     "surfaceOption": {
       "daily": "Quotidien (coach_pulse)",
       "weekly": "Hebdomadaire (weekly_synthesis)",
@@ -64,17 +64,17 @@
       "pastor": "Date",
       "midweek": "Date (semaine en cours)"
     },
-    "dateAria": "Date aperçu payload IA",
+    "dateAria": "Date de l'aperçu",
     "pulseWarningWeekly": "Pulse RescueTime indisponible pour cet aperçu ({{error}}). L'aperçu affichera \"pas de donnée\" à la place.",
     "goalsWarning": "Goals RescueTime indisponibles pour cet aperçu ({{error}}). L'aperçu affichera \"pas de donnée\" à la place.",
     "pulseWarningDaily": "Pulse RescueTime indisponible pour cet aperçu ({{error}}). L'aperçu ci-dessous affichera \"pas de donnée\" à la place.",
-    "error": "Échec du calcul de l'aperçu du payload IA.",
+    "error": "L'aperçu n'a pas pu être calculé.",
     "computing": "Calcul en cours...",
     "compute": "Calculer l'aperçu pour les 3 portées"
   },
   "rescuetime": {
     "title": "RescueTime",
-    "subtitle": "Clé API stockée localement dans SQLite. Utilise-la pour charger tes goals RescueTime dans la revue hebdomadaire — modifiable à tout moment, y compris dans l'app bundlée.",
+    "subtitle": "La clé reste sur cet ordinateur. Elle sert à charger tes objectifs RescueTime dans la revue hebdomadaire.",
     "saved": "Clé RescueTime enregistrée.",
     "saveError": "Échec de l'enregistrement RescueTime.",
     "apiKey": "Clé API RescueTime",
@@ -176,7 +176,7 @@
     "title": "Application de bureau",
     "subtitle": "Garde TrackDidia disponible en arrière-plan pour que la connexion LLM (MCP) puisse ajouter des tâches même quand la fenêtre est fermée.",
     "browserPreview": "Disponible uniquement dans l'application de bureau.",
-    "runInTray": "Réduire dans la barre système à la fermeture",
+    "runInTray": "Réduire dans la barre système à la fermeture (icône avec minuteur, capture par ⌘⇧K)",
     "launchAtLogin": "Lancer TrackDidia à l'ouverture de session",
     "save": "Enregistrer l'application de bureau",
     "saving": "Enregistrement…",
@@ -187,7 +187,7 @@
   },
   "backup": {
     "title": "Sauvegarde",
-    "subtitle": "Écrit les snapshots SQLite dans un dossier Google Drive (Drive pour ordinateur). Seuls les {{n}} plus récents sont conservés. Les copies déjà présentes dans Application Support ne sont ni déplacées ni supprimées.",
+    "subtitle": "Écrit des copies de ta base dans un dossier Google Drive (Drive pour ordinateur). Seuls les {{n}} plus récents sont conservés. Les copies déjà présentes dans Application Support ne sont ni déplacées ni supprimées.",
     "env": {
       "label": "Environnement",
       "development": "Développement",
@@ -223,7 +223,13 @@
     "created": "Sauvegarde créée avec succès : {{path}}",
     "createError": "Échec de la sauvegarde manuelle.",
     "exporting": "Export en cours...",
-    "export": "Exporter une sauvegarde maintenant"
+    "export": "Exporter une sauvegarde maintenant",
+    "restore": {
+      "choose": "Restaurer une sauvegarde…",
+      "confirm": "Remplacer tes données par « {{file}} » ? La base actuelle est mise de côté, l'application redémarre et la synchronisation multi-appareils est désactivée.",
+      "go": "Restaurer et redémarrer",
+      "cancel": "Annuler"
+    }
   },
   "gtdImport": {
     "title": "État GTD",
@@ -559,6 +565,25 @@
       "disagreement": "Écart entre sources",
       "alsoReported": "aussi : {{source}} {{value}}",
       "loadError": "Impossible de charger les dernières données."
+    },
+    "latest": {
+      "title": "Dernières valeurs",
+      "expired": "La connexion a expiré : {{sources}}.",
+      "reconnect": "Reconnecter",
+      "none": "Aucune depuis 30 jours",
+      "age_one": "il y a {{count}} jour",
+      "age_other": "il y a {{count}} jours",
+      "age_zero": "aujourd'hui",
+      "metrics": {
+        "sleepDuration": "Sommeil",
+        "sleepScore": "Score de sommeil",
+        "readinessScore": "Score de préparation",
+        "hrv": "Variabilité cardiaque (ms)",
+        "restingHeartRate": "Fréquence au repos",
+        "steps": "Pas",
+        "activeCalories": "Calories actives",
+        "totalCalories": "Calories totales"
+      }
     }
   },
   "timeAllocation": {
@@ -587,5 +612,64 @@
     "saved": "Réglages du suivi du temps enregistrés.",
     "saveError": "Impossible d'enregistrer les réglages."
   },
-  "unsaved": "Non enregistré"
+  "unsaved": "Non enregistré",
+  "presence": {
+    "title": "Présence",
+    "subtitle": "Ce qu'il faut pour que TrackDidia réponde à l'assistant, même fenêtre fermée.",
+    "resident": "Reste dans la barre système",
+    "login": "Démarre à l'ouverture de session",
+    "bridge": "Pont à l'écoute",
+    "lastCall": "Dernier appel d'un client",
+    "lastLoop": "Dernière routine réussie",
+    "yes": "Oui",
+    "no": "Non",
+    "never": "Aucune",
+    "stayInTray": "Rester dans la barre",
+    "startAtLogin": "Démarrer à la connexion",
+    "enableBridge": "Activer le pont",
+    "retry": "Réessayer",
+    "failed": "Le changement n'a pas pu être appliqué.",
+    "tray": {
+      "paused": "Assistant suspendu",
+      "listening": "Assistant prêt",
+      "notListening": "Assistant injoignable",
+      "pauseFailed": "La suspension de l'assistant n'a pas été enregistrée. Réessaie depuis Réglages."
+    },
+    "loops": "Préparer mes soirées (page du soir préparée, routines de l'assistant)"
+  },
+  "loop": {
+    "title": "Routine du soir",
+    "subtitle": "À l'heure choisie, Claude Code prépare ta soirée avec les seuls outils de TrackDidia. Ce qui touche à tes tâches existantes attend ton accord. Ce que le client « Routine du soir » peut lire se règle dans « Connexion LLM ».",
+    "clientName": "Routine du soir",
+    "time": "Heure",
+    "needs": "Active le pont, « Rester dans la barre » et « Préparer mes soirées » pour installer la routine.",
+    "notInstalled": "La routine n'est pas installée.",
+    "installed": "Installée : tous les jours à {{time}}. Si le Mac dort, elle part au réveil, jusqu'à 3 h.",
+    "outdated": "L'heure, le port ou l'application ont changé : réinstalle la routine.",
+    "last": "Dernier passage : {{when}}, {{result}}.",
+    "install": "Installer",
+    "reinstall": "Réinstaller",
+    "remove": "Retirer",
+    "result": {
+      "ok": "réussi",
+      "already_done": "la soirée était déjà préparée",
+      "too_late": "trop tard pour la soirée, rien fait",
+      "app_unreachable": "l'application ne répondait pas",
+      "wrong_token": "le jeton a été refusé, réinstalle la routine",
+      "no_token": "le jeton est introuvable dans le Trousseau, réinstalle la routine",
+      "claude_missing": "Claude Code est introuvable, réinstalle la routine",
+      "claude_failed": "Claude Code s'est arrêté avec une erreur",
+      "timeout": "arrêté après 5 minutes",
+      "incomplete": "terminé sans clore la préparation",
+      "refused": "refusé par l'application",
+      "failed": "échec"
+    },
+    "error": {
+      "node_missing": "Node.js est introuvable sur ce Mac.",
+      "claude_missing": "Claude Code (la commande claude) est introuvable sur ce Mac.",
+      "keychain_failed": "Le Trousseau a refusé d'enregistrer le jeton.",
+      "launchd_failed": "macOS a refusé d'installer la tâche planifiée.",
+      "other": "La routine n'a pas pu être modifiée."
+    }
+  }
 }

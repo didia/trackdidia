@@ -5,6 +5,12 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | New `evening_run` prompt for the unattended evening run. | [llm-bridge.md](../llm-bridge.md#prompts) | `src/lib/llm-bridge/prompts.ts`, `prompts.test.ts` |
+| 2026-12-22 | A hidden start shows the window when startup needs the user; Présence reads the real tray; other settings sections no longer undo its fixes | [llm-bridge.md](../llm-bridge.md#keeping-the-app-running) | `use-startup-report.test.tsx`, `DesktopTray.test.tsx`, `PresenceSection.test.tsx`, `desktop_shell.rs` |
+| 2026-12-22 | The app stays resident: App Nap guard while the bridge listens, hidden start at login, tray state and pause, Settings → Présence. | [llm-bridge.md](../llm-bridge.md) | `src-tauri/src/llm_bridge.rs`, `src/components/DesktopTray.tsx`, `PresenceSection.tsx` and their tests |
+| 2026-12-22 | `change_finance`: categories, envelopes and proposals of rules, splits, transfers and bills | `docs/llm-bridge.md` | `finance-actions.ts`, `assistant-finance.test.ts`, `finance-change-tools.test.ts` |
+| 2026-12-22 | Review fixes: asking again after an undo is a new change, `get_day` questions without the tasks section, no question about a day to come | `docs/llm-bridge.md` | `lib/assistant/day-actions.ts`, `day-tools.test.ts` |
+| 2026-12-22 | Day and week tools: priorities, recorded values, drafts, review items, questions | `docs/llm-bridge.md`, `docs/assistant.md` | `lib/llm-bridge/day-tools.ts`, `day-tools.test.ts` |
 | 2026-12-22 | Changes dated today settle inside the journaled change; reused keys refused; dates only on dated lists; a `work` loop client can still capture | `docs/llm-bridge.md`, `docs/assistant.md` | `lib/assistant/journal.ts`, `change-tools.test.ts` |
 | 2026-12-22 | Runs and `change_tasks`; `add_tasks` and `create_project` go through the journal | `docs/llm-bridge.md` | `lib/llm-bridge/change-tools.ts`, `runs.ts` |
 | 2026-12-22 | `get_finance`, `list_finance_transactions`, hidden accounts | `docs/llm-bridge.md` | `lib/llm-bridge/finance-tools.ts`, `finance-tools.test.ts` |

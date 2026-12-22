@@ -1,12 +1,15 @@
 import { useProposalDecisions } from "../app/use-proposal-decisions";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { useCoachPulse } from "../app/use-coach-pulse";
 import { useDailyEntry } from "../app/use-daily-entry";
+import { useEveningPrep } from "../app/use-evening-prep";
 import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
 import { DayRecap } from "../components/DayRecap";
+import { MissedRun } from "../components/evening/MissedRun";
+import { KnownFacts, MissingFacts, OpenWork } from "../components/evening/PreparedSections";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { MetricGrid } from "../components/MetricGrid";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
@@ -16,19 +19,20 @@ import { SectionCard } from "../components/SectionCard";
 import {
   applyRoutineTransition,
   autoSuggestedMetricKeys,
+  resolveMetricValue,
   updateMetric,
   updateNote,
   updatePrinciple,
 } from "../domain/daily-entry";
-import { principleDefinitions } from "../domain/definitions";
-import type { PrincipleKey } from "../domain/types";
+import { metricDefinitions, principleDefinitions } from "../domain/definitions";
+import type { MetricKey, PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
 import { PageLoading } from "../components/PageLoading";
 
 export const EveningClosurePage = () => {
   const { t } = useTranslation("evening");
   const [recap, setRecap] = useState(false);
-  const { settings } = useAppContext();
+  const { settings, triggerHealthSync } = useAppContext();
   const { entry, loading, save, applyProposal } = useDailyEntry(getTodayDate());
   const {
     result: coachResult,
@@ -40,14 +44,28 @@ export const EveningClosurePage = () => {
   const nightReflectionRef = useRef<PersistedTextareaHandle>(null);
   const tomorrowFocusRef = useRef<PersistedTextareaHandle>(null);
   latestEntryRef.current = entry;
+  const prepared = settings.assistantLoopsEnabled;
+  const { prep, reload: reloadPrep } = useEveningPrep(entry, prepared);
+  // Health read again as the prepared evening opens. The page does not wait for it: what arrives
+  // later updates through the health revision.
+  useEffect(() => {
+    if (prepared) void triggerHealthSync({ force: false });
+  }, [prepared, triggerHealthSync]);
   // What was already answered when the page opened stays folded; frozen so an answer given now
   // does not make its row jump away.
-  const answeredAtOpenRef = useRef<{ date: string; keys: PrincipleKey[] } | null>(null);
+  const answeredAtOpenRef = useRef<{
+    date: string;
+    keys: PrincipleKey[];
+    metrics: MetricKey[];
+  } | null>(null);
   if (entry && answeredAtOpenRef.current?.date !== entry.date) {
     answeredAtOpenRef.current = {
       date: entry.date,
       keys: principleDefinitions
         .filter(({ key }) => entry.principleChecks[key] !== null)
+        .map(({ key }) => key),
+      metrics: metricDefinitions
+        .filter(({ key }) => resolveMetricValue(entry, key) !== null)
         .map(({ key }) => key),
     };
   }
@@ -77,6 +95,13 @@ export const EveningClosurePage = () => {
     .map(({ key }) => key)
     .filter((key) => !foldedKeys.includes(key));
 
+  const setMetric = (key: MetricKey, value: number | null) =>
+    void save((current) => updateMetric(current, key, value));
+  const setPrinciple = (key: PrincipleKey, value: boolean | null) =>
+    void save((current) => updatePrinciple(current, key, value));
+  const knownMetrics = answeredAtOpenRef.current?.metrics ?? [];
+  const suggestedFocus = prep?.defaultFocus;
+
   if (recap) {
     return (
       <div className="page">
@@ -96,6 +121,8 @@ export const EveningClosurePage = () => {
 
       <EntrySummaryStrip entry={entry} />
 
+      {prepared ? <MissedRun date={entry.date} /> : null}
+
       <CoachPulsePanel
         title={t("coachTitle")}
         result={coachResult}
@@ -106,47 +133,65 @@ export const EveningClosurePage = () => {
         decisions={decisions}
       />
 
+      {prepared ? (
+        <>
+          <KnownFacts
+            prep={prep}
+            entry={entry}
+            metricKeys={knownMetrics}
+            principleKeys={foldedKeys}
+            onMetric={setMetric}
+            onPrinciple={setPrinciple}
+          />
+          <MissingFacts
+            entry={entry}
+            metricKeys={metricDefinitions
+              .map(({ key }) => key)
+              .filter((key) => !knownMetrics.includes(key))}
+            principleKeys={openKeys}
+            onMetric={setMetric}
+            onPrinciple={setPrinciple}
+          />
+        </>
+      ) : null}
+
       <AssistantDecisions date={entry.date} />
 
-      <SectionCard title={t("metrics.title")} subtitle={t("metrics.subtitle")}>
-        <MetricGrid
-          entry={entry}
-          suggestionKeys={[...autoSuggestedMetricKeys]}
-          suggestedValues={entry.suggestedMetrics}
-          onChange={(key, value) => void save((current) => updateMetric(current, key, value))}
-        />
-      </SectionCard>
+      {prepared && prep ? <OpenWork prep={prep} onChanged={reloadPrep} /> : null}
 
-      <SectionCard
-        title={t("principles.title")}
-        subtitle={t("principles.progress", {
-          count: principleDefinitions.filter(({ key }) => entry.principleChecks[key] !== null)
-            .length,
-          total: principleDefinitions.length,
-        })}
-      >
-        {openKeys.length === 0 ? (
-          <p className="empty-copy">{t("principles.allAnswered")}</p>
-        ) : (
-          <PrincipleChecklist
-            entry={entry}
-            keys={openKeys}
-            onChange={(key, value) => void save((current) => updatePrinciple(current, key, value))}
-          />
-        )}
-        {foldedKeys.length > 0 ? (
-          <details className="answered-principles">
-            <summary>{t("principles.answered", { count: foldedKeys.length })}</summary>
-            <PrincipleChecklist
+      {prepared ? null : (
+        <>
+          <SectionCard title={t("metrics.title")} subtitle={t("metrics.subtitle")}>
+            <MetricGrid
               entry={entry}
-              keys={foldedKeys}
-              onChange={(key, value) =>
-                void save((current) => updatePrinciple(current, key, value))
-              }
+              suggestionKeys={[...autoSuggestedMetricKeys]}
+              suggestedValues={entry.suggestedMetrics}
+              onChange={setMetric}
             />
-          </details>
-        ) : null}
-      </SectionCard>
+          </SectionCard>
+
+          <SectionCard
+            title={t("principles.title")}
+            subtitle={t("principles.progress", {
+              count: principleDefinitions.filter(({ key }) => entry.principleChecks[key] !== null)
+                .length,
+              total: principleDefinitions.length,
+            })}
+          >
+            {openKeys.length === 0 ? (
+              <p className="empty-copy">{t("principles.allAnswered")}</p>
+            ) : (
+              <PrincipleChecklist entry={entry} keys={openKeys} onChange={setPrinciple} />
+            )}
+            {foldedKeys.length > 0 ? (
+              <details className="answered-principles">
+                <summary>{t("principles.answered", { count: foldedKeys.length })}</summary>
+                <PrincipleChecklist entry={entry} keys={foldedKeys} onChange={setPrinciple} />
+              </details>
+            ) : null}
+          </SectionCard>
+        </>
+      )}
 
       <SectionCard title={t("closure.title")} subtitle={t("closure.subtitle")}>
         <div className="note-stack">
@@ -174,6 +219,19 @@ export const EveningClosurePage = () => {
               placeholder={t("closure.tomorrowPlaceholder")}
             />
           </label>
+          {suggestedFocus && !entry.tomorrowFocus.trim() ? (
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => {
+                // Through the field's own save, so it follows later changes to the note.
+                tomorrowFocusRef.current?.setDraft(suggestedFocus.task.title);
+                tomorrowFocusRef.current?.flush();
+              }}
+            >
+              {t(`prep.focus.${suggestedFocus.reason}`, { title: suggestedFocus.task.title })}
+            </button>
+          ) : null}
         </div>
       </SectionCard>
 

@@ -23,7 +23,6 @@ const paths = {
   annualGoals: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   principles:
     "M8 2l1.800 3.800 4.200.6-3 2.900.7 4.200L8 11.500l-3.700 2 .7-4.200-3-2.900 4.200-.6z",
-  dailyHistory: "M5 4h9M5 8h9M5 12h9M2 4h.01M2 8h.01M2 12h.01",
   journal: "M3 2h10v12H3zM6 2v12M8 6h3",
   finances: "M2 4h12v8H2zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
   sync: "M3 7a5 5 0 0 1 9-1.500M13 9a5 5 0 0 1-9 1.500M12 2v4H8M4 14v-4h4",

@@ -27,7 +27,9 @@ synchronously against an isolated snapshot. An error leaves stored settings inta
 The context publishes the persisted result after success. Pulse first-open times,
 backup metadata, review completion, relationship draw dates and startup markers
 merge only their changed fields. The Settings screen submits only edited fields
-in the saved section and retains unsaved edits when background settings refresh.
+in the saved section and retains unsaved edits when background settings refresh. On/off switches
+for AI, relationship draws, finance alerts and finance AI, and automatic backups save as soon as
+they are flipped; turning finance or calendar sync on still goes through its save button.
 `saveSettings` remains a compatibility full-row replacement API for explicit
 initialization, rather than the application's normal update path.
 

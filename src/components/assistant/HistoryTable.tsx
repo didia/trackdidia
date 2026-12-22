@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssistantData } from "../../app/use-assistant-inbox";
-import { describeAction } from "../../domain/assistant/describe";
 import { formatTimestamp } from "../../lib/format";
+import { actionSubject } from "./day-text";
 
 /** The journal keeps months of actions: the table shows the latest ones. */
 const HISTORY_ROWS = 200;
@@ -45,8 +45,7 @@ export const HistoryTable = ({ data }: { data: AssistantData }) => {
             </thead>
             <tbody>
               {shown.map((action) => {
-                const taskId = action.entityType === "gtd_tasks" ? action.entityId : "";
-                const { subject } = describeAction(action, data.tasks.get(taskId) ?? null);
+                const subject = actionSubject(t, data, action);
                 return (
                   <tr key={action.id}>
                     <td>{formatTimestamp(action.createdAt)}</td>

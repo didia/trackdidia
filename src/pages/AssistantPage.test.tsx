@@ -24,6 +24,7 @@ const seed = async () => {
   const repository = new MemoryRepository();
   await repository.initialize();
   await repository.saveAssistantClient(client("loop"));
+  await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
   const run = await repository.startAssistantRun({
     clientId: "assistant-client:test",
     kind: "evening",
@@ -260,6 +261,125 @@ describe("AssistantPage", () => {
 
     expect(await card(/: Ranger/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Tout voir" })).toBeTruthy();
+  });
+
+  it("shows a drafted note with what it replaces, and applies your edited text", async () => {
+    const { repository, submit } = await seed();
+    const date = getTodayDate();
+    await repository.patchDailyEntry(date, { tomorrowFocus: "Ancien focus" });
+    await submit("focus", {
+      type: "draft_note",
+      target: { review: "daily", date, field: "tomorrowFocus" },
+      text: "Nouveau focus",
+    });
+    await renderWithApp(<AssistantPage />, { repository });
+
+    const proposal = await card(/: Focus de demain/);
+    expect(within(proposal).getByText("Nouveau focus")).toBeTruthy();
+    expect(within(proposal).getByText("Remplacera : « Ancien focus »")).toBeTruthy();
+    fireEvent.click(within(proposal).getByRole("button", { name: "Modifier" }));
+    fireEvent.change(within(proposal).getByLabelText("Texte"), { target: { value: "Le mien" } });
+    fireEvent.click(
+      within(proposal).getByRole("button", { name: "Accepter avec mes changements" }),
+    );
+
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(date))?.tomorrowFocus).toBe("Le mien");
+    });
+  });
+
+  it("saves the answers you give to its questions", async () => {
+    const { repository, submit } = await seed();
+    const date = getTodayDate();
+    await submit("wrote", {
+      type: "ask_question",
+      date,
+      about: { kind: "principle", key: "ecriture" },
+      question: "As-tu écrit ?",
+    });
+    await submit("pushups", {
+      type: "ask_question",
+      date,
+      about: { kind: "metric", key: "pushups" },
+      question: "Combien de pompes ?",
+    });
+    await renderWithApp(<AssistantPage />, { repository });
+
+    const principle = (await screen.findByText("As-tu écrit ?")).closest("article") as HTMLElement;
+    fireEvent.click(within(principle).getByRole("button", { name: "Oui" }));
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(date))?.principleChecks.ecriture).toBe(true);
+    });
+
+    const metric = (await screen.findByText("Combien de pompes ?")).closest(
+      "article",
+    ) as HTMLElement;
+    fireEvent.change(within(metric).getByRole("spinbutton"), { target: { value: "25" } });
+    fireEvent.click(within(metric).getByRole("button", { name: "Répondre" }));
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(date))?.metrics.pushups).toBe(25);
+    });
+  });
+
+  it("shows a budget change by its transaction and applies it once accepted", async () => {
+    const { repository, submit } = await seed();
+    await repository.updateSettings((current) => ({ ...current, financeEnabled: true }));
+    const stamp = new Date().toISOString();
+    await repository.saveFinanceCategory({
+      id: "cat:food",
+      name: "Épicerie",
+      parentId: null,
+      kind: "expense",
+      archived: false,
+      isSystem: false,
+      defersToNextMonth: false,
+      sortOrder: 0,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    await repository.saveFinanceTransaction({
+      id: "txn:a",
+      accountId: "account:a",
+      postedDate: getTodayDate(),
+      amountMinor: -2_500,
+      currency: "CAD",
+      descriptionRaw: "raw",
+      descriptionOriginal: null,
+      merchantKey: "MARCHE TEST",
+      merchantDisplay: "Marché test",
+      categoryId: "fincat:non-categorise",
+      categorySource: "default",
+      categoryConfidence: null,
+      categorizedAt: null,
+      personId: null,
+      notes: null,
+      labelsJson: null,
+      pending: false,
+      isTransfer: false,
+      transferGroupId: null,
+      excludedFromBudget: false,
+      excludedFromReports: false,
+      hasSplits: false,
+      importBatchId: null,
+      dedupeHash: "hash",
+      sourceRowJson: "{}",
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    await submit("categorize", {
+      type: "categorize_transaction",
+      transactionId: "txn:a",
+      categoryId: "cat:food",
+    });
+    await renderWithApp(<AssistantPage />, { repository });
+
+    const proposal = await card(/Marché test/);
+    expect(within(proposal).getByText("Catégorie : Épicerie")).toBeTruthy();
+    fireEvent.click(within(proposal).getByRole("button", { name: /Accepter/ }));
+
+    await waitFor(async () => {
+      expect((await repository.getFinanceTransaction("txn:a"))?.categoryId).toBe("cat:food");
+    });
   });
 
   it("suspends the assistant", async () => {

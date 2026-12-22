@@ -379,3 +379,38 @@ describe("HealthSourcesSection forget saved client", () => {
     expect(card("Oura Ring").queryByRole("button", { name: forgetName })).toBeNull();
   });
 });
+
+describe("HealthSourcesSection latest values", () => {
+  it("shows each value with its age and reconnects every expired source at once", async () => {
+    const repository = new MemoryRepository();
+    await connectSource(repository, "oura", { needsReconnect: true });
+    await connectSource(repository, "google_health");
+    await repository.upsertHealthDailyRecords([
+      makeRecord("oura", getTodayDate(), { steps: 4200 }),
+    ]);
+
+    const { oura, google } = await renderSection({ repository });
+    const connectOura = vi.fn(oura.connectImpl);
+    const connectGoogle = vi.fn(google.connectImpl);
+    oura.connectImpl = connectOura;
+    google.connectImpl = connectGoogle;
+
+    const latest = within(await screen.findByRole("region", { name: "Dernières valeurs" }));
+    expect(latest.getByText("4 200")).toBeInTheDocument();
+    expect(latest.getAllByText(/aujourd'hui · Oura/)).not.toHaveLength(0);
+    expect(latest.getByRole("status")).toHaveTextContent(/La connexion a expiré : Oura/);
+    fireEvent.click(latest.getByRole("button", { name: "Reconnecter" }));
+    await waitFor(() => expect(connectOura).toHaveBeenCalledTimes(1));
+    expect(connectGoogle).not.toHaveBeenCalled();
+  });
+
+  it("leaves a source that was turned off alone", async () => {
+    const repository = new MemoryRepository();
+    await connectSource(repository, "oura", { enabled: false, needsReconnect: true });
+
+    await renderSection({ repository });
+
+    const latest = within(await screen.findByRole("region", { name: "Dernières valeurs" }));
+    expect(latest.queryByRole("button", { name: "Reconnecter" })).toBeNull();
+  });
+});

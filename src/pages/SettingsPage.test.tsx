@@ -15,7 +15,7 @@ describe("SettingsPage AI payload preview", () => {
   it("hides the debug payload preview when debug mode is off", async () => {
     await renderWithApp(<SettingsPage />, { contextOverrides: { debugEnabled: false } });
 
-    expect(screen.queryByText("Aperçu du payload IA (debug)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Aperçu des données envoyées à l'IA")).not.toBeInTheDocument();
   });
 
   it("shows validation feedback for invalid pulse slot hours on blur", async () => {
@@ -36,7 +36,7 @@ describe("SettingsPage AI payload preview", () => {
     const user = userEvent.setup();
     await renderWithApp(<SettingsPage />, { contextOverrides: { debugEnabled: true } });
 
-    expect(screen.getByText("Aperçu du payload IA (debug)")).toBeInTheDocument();
+    expect(screen.getByText("Aperçu des données envoyées à l'IA")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Calculer l'aperçu pour les 3 portées" }));
 
@@ -92,8 +92,8 @@ describe("SettingsPage AI pastor toggle", () => {
     });
     expect(checkbox).not.toBeChecked();
 
+    // A switch needs no save button.
     await user.click(checkbox);
-    await user.click(screen.getByRole("button", { name: "Enregistrer les paramètres" }));
 
     await waitFor(() => {
       expect(updateSettings.mock.calls[0][0](defaultAppSettings())).toMatchObject({
@@ -374,7 +374,7 @@ describe("work profile settings", () => {
     });
     expect(screen.queryByLabelText("Clé API OpenRouter")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Clé API RescueTime")).not.toBeInTheDocument();
-    expect(screen.queryByText("Aperçu du payload IA (debug)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Aperçu des données envoyées à l'IA")).not.toBeInTheDocument();
     expect(screen.getByText("Sauvegarde")).toBeInTheDocument();
     expect(screen.getByText("Connexion LLM (MCP)")).toBeInTheDocument();
     expect(screen.getByText(/Profil travail : seules/)).toBeInTheDocument();

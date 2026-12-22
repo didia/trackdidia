@@ -65,7 +65,8 @@ While data loads, pages render `PageLoading` (placeholders that keep the layout,
 loading text for screen readers) instead of a line of text.
 
 On Settings, a section whose fields differ from the stored values shows "Non enregistré"
-(`UnsavedMark`) beside its save button.
+(`UnsavedMark`) beside its save button. That button is the primary one only while there is something to save. Plain on/off switches skip the button and save at once
+(`saveSwitch`).
 
 Removals that cannot be reversed afterwards (completing or removing a task, stopping a
 recurrence series, deleting a goal or a standing objective) use `useToast().undoable`

@@ -26,15 +26,19 @@ import {
   setDebugEnabled as persistDebugEnabled,
 } from "../lib/debug";
 import { rescueTimeCredentialFingerprint } from "../lib/rescuetime/credential-fingerprint";
+import { applyPrincipleSettings } from "../domain/definitions";
+import { setPomodoroMinutes } from "../lib/pomodoro/engine";
 import { createSerialQueue } from "../lib/serial-queue";
 import { syncAutomationKeyFor } from "../lib/sync/gate";
 import { isTauriRuntime } from "../lib/storage/factory";
 import type { AppRepository } from "../lib/storage/repository";
 import { useAutoBackupScheduler } from "./use-auto-backup-scheduler";
 import { useBootstrap } from "./use-bootstrap";
+import { subscribeAssistantChange } from "./assistant-change";
 import { notifyGtdExternalChange } from "./gtd-external-change";
 import { useCalendarSync } from "./use-calendar-sync";
 import { useDesktopShell } from "./use-desktop-shell";
+import { useStartupReport } from "./use-startup-report";
 import {
   useHealthSync,
   type HealthSyncState,
@@ -42,6 +46,7 @@ import {
 } from "./use-health-sync";
 import { useTimeEvidenceRetention } from "./use-time-evidence-retention";
 import { useLlmBridge, type LlmBridgeStatus } from "./use-llm-bridge";
+import { useEveningLoopGuard } from "./use-evening-loop-guard";
 import { useLocalDayReconciliation } from "./use-local-day-reconciliation";
 import { type MultiDeviceSyncController, useMultiDeviceSync } from "./use-multi-device-sync";
 import { usePomodoroController, type PomodoroControllerValue } from "./use-pomodoro-controller";
@@ -114,6 +119,9 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   const [startupWorkQueue] = useState(createSerialQueue);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // Assigned during render so the timer screens never draw with the previous lengths.
+  setPomodoroMinutes(settings.pomodoroMinutes);
+  applyPrincipleSettings(settings.principles);
   const calendarDay = useLocalDayReconciliation(
     repository,
     settings.syncProfile === "personal" && settings.financeEnabled,
@@ -124,12 +132,17 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   pomodoroRef.current = pomodoro;
   const browserPreview = !isTauriRuntime();
   useDesktopShell({ browserPreview, allowStart: !loading && !startupError, settings });
-
-  const { status: llmBridgeStatus, retry: retryLlmBridge } = useLlmBridge(repository, {
-    browserPreview,
-    allowStart: !loading && !startupError,
-    enabled: settings.llmBridgeEnabled,
-    port: settings.llmBridgePort,
+  useStartupReport({
+    needsAttention: Boolean(startupError || profileChoice),
+    ready: !loading,
+  });
+  useEveningLoopGuard({
+    repository,
+    ready: !browserPreview && !loading && !startupError && !profileChoice,
+    allowed:
+      settings.assistantLoopsEnabled &&
+      settings.llmBridgeEnabled &&
+      settings.syncProfile === "personal",
   });
 
   const getSettings = useCallback(() => settingsRef.current, []);
@@ -176,6 +189,20 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     [repository, publishSettings],
   );
 
+  // The assistant writes a setting too (today's priorities): screens read it from here. Only that
+  // key is taken, so a change of yours being saved is never read back over.
+  useEffect(() => {
+    if (!repository) return;
+    return subscribeAssistantChange(() => {
+      void repository
+        .getSettings()
+        .then(({ todayPriorities, upcomingPriorities }) =>
+          publishSettings({ ...settingsRef.current, todayPriorities, upcomingPriorities }),
+        )
+        .catch(() => undefined);
+    });
+  }, [repository, publishSettings]);
+
   // Data merged from another laptop reaches the screens that are already open: GTD, Today and Daily
   // through the external-change channel, the Pomodoro views through their reload key. (The calendar
   // day does not change within a day, so the day-boundary republish alone would not reach them.)
@@ -214,6 +241,15 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     allowStart: !loading && !startupError,
     enabled: settings.syncProfile === "personal",
     calendarDay,
+  });
+
+  const { status: llmBridgeStatus, retry: retryLlmBridge } = useLlmBridge(repository, {
+    browserPreview,
+    allowStart: !loading && !startupError,
+    enabled: settings.llmBridgeEnabled,
+    port: settings.llmBridgePort,
+    // Not forced: a source read in the last half hour is fresh enough.
+    beforeEveningRun: () => health.trigger({ force: false }),
   });
 
   useTimeEvidenceRetention(repository, settings, {

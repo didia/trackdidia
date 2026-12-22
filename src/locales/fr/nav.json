@@ -6,7 +6,6 @@
   "midWeek": "Mi-semaine",
   "month": "Mois",
   "annualGoals": "Objectifs annuels",
-  "dailyHistory": "Historique quotidien",
   "journal": "Journal",
   "gtdInbox": "Inbox GTD",
   "nextActions": "Prochaines actions",
@@ -41,7 +40,9 @@
     "kind": {
       "page": "Page",
       "project": "Projet",
-      "task": "Tâche"
+      "task": "Tâche",
+      "done": "Terminée",
+      "journal": "Journal"
     },
     "scheduled": "planifié {{date}}",
     "project": "projet {{name}}"

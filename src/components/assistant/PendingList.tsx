@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { AssistantInbox } from "../../app/use-assistant-inbox";
 import type { AssistantAction } from "../../domain/assistant/types";
 import { ProposalCard } from "./ProposalCard";
+import { QuestionCard } from "./QuestionCard";
 
 /** Waiting proposals, grouped by kind. "Tout accepter" never crosses a group. */
 export const PendingList = ({
@@ -41,7 +42,7 @@ export const PendingList = ({
             <h3>
               {t(`actionType.${actionType}`)} ({group.length})
             </h3>
-            {group.length > 1 ? (
+            {group.length > 1 && actionType !== "ask_question" ? (
               <button
                 className="button"
                 type="button"
@@ -52,9 +53,13 @@ export const PendingList = ({
               </button>
             ) : null}
           </header>
-          {group.map((action) => (
-            <ProposalCard key={action.id} action={action} inbox={inbox} />
-          ))}
+          {group.map((action) =>
+            action.request.type === "ask_question" ? (
+              <QuestionCard key={action.id} action={action} inbox={inbox} />
+            ) : (
+              <ProposalCard key={action.id} action={action} inbox={inbox} />
+            ),
+          )}
         </section>
       ))}
     </>

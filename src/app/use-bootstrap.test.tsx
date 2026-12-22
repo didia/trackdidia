@@ -95,7 +95,7 @@ describe("useBootstrap", () => {
 
     expect(result.current.loading).toBe(false);
     expect(result.current.repository).toBeInstanceOf(MemoryRepository);
-    expect(result.current.startupError).toContain("Création du repository");
+    expect(result.current.startupError).toContain("Ouverture de tes données");
   });
 
   it("replaces the timeout fallback when repository startup later succeeds", async () => {

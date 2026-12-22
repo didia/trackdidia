@@ -4,10 +4,14 @@ import { describeAction } from "../../domain/assistant/describe";
 import type { AssistantAction, AssistantRun } from "../../domain/assistant/types";
 import { formatTimestamp } from "../../lib/format";
 import { ChangeLines } from "./ChangeLines";
+import { actionContent, actionSubject } from "./day-text";
 import { formatValue } from "./format";
 
 export const isDone = (action: AssistantAction): boolean =>
-  action.status === "applied" || action.status === "accepted" || action.status === "undone";
+  action.status === "applied" ||
+  action.status === "accepted" ||
+  action.status === "answered" ||
+  action.status === "undone";
 
 /** What was done, run by run, with undo for one change or for the whole run. */
 export const RunList = ({
@@ -64,7 +68,8 @@ export const RunList = ({
             {run.summary ? <p className="assistant-card__reason">{run.summary}</p> : null}
             {done.map((action) => {
               const taskId = action.entityType === "gtd_tasks" ? action.entityId : "";
-              const { subject, lines } = describeAction(action, data.tasks.get(taskId) ?? null);
+              const { lines } = describeAction(action, data.tasks.get(taskId) ?? null);
+              const subject = actionSubject(t, data, action);
               const notice = inbox.notices[action.id];
               return (
                 <article className="assistant-card" key={action.id} aria-label={subject}>
@@ -72,6 +77,11 @@ export const RunList = ({
                     {t(`actionType.${action.actionType}`)} : {subject}
                   </p>
                   <ChangeLines lines={lines} data={data} />
+                  {actionContent(t, data, action).map((line) => (
+                    <p className="assistant-card__content" key={line}>
+                      {line}
+                    </p>
+                  ))}
                   {notice?.kind === "conflict" ? (
                     <div className="banner" role="status">
                       <p>{t("notice.conflict")}</p>

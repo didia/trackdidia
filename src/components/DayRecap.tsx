@@ -1,15 +1,30 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { resolveMetricValue } from "../domain/daily-entry";
 import { principleDefinitions } from "../domain/definitions";
-import type { DailyEntry } from "../domain/types";
+import { prioritiesFor } from "../domain/priorities";
+import type { DailyEntry, Task } from "../domain/types";
 import { SectionCard } from "./SectionCard";
 
 /** A calm end of day: what was done, then what was said. */
 export const DayRecap = ({ entry, onEdit }: { entry: DailyEntry; onEdit: () => void }) => {
   const { t } = useTranslation("evening");
-  const { pomodoro } = useAppContext();
+  const { pomodoro, repository, settings } = useAppContext();
+  const [priorities, setPriorities] = useState<Task[]>([]);
+  const priorityIds = prioritiesFor(settings, entry.date);
+  const priorityKey = priorityIds.join("|");
+
+  useEffect(() => {
+    if (!priorityKey) {
+      return;
+    }
+    const ids = priorityKey.split("|");
+    void repository
+      .listTasks({ includeCompleted: true })
+      .then((tasks) => setPriorities(ids.flatMap((id) => tasks.filter((task) => task.id === id))));
+  }, [priorityKey, repository]);
   const focus = pomodoro.sessions.filter(
     (session) => session.kind === "focus" && session.status === "completed",
   ).length;
@@ -30,6 +45,18 @@ export const DayRecap = ({ entry, onEdit }: { entry: DailyEntry; onEdit: () => v
           </article>
         ))}
       </div>
+      {priorities.length > 0 ? (
+        <ul className="focus-lines" aria-label={t("recap.priorities")}>
+          {priorities.map((task) => (
+            <li key={task.id}>
+              <span>{task.title}</span>
+              <span>
+                {task.status === "completed" ? t("recap.priorityDone") : t("recap.priorityOpen")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {entry.nightReflection.trim() ? (
         <p className="quote-line">« {entry.nightReflection.trim().split("\n")[0]} »</p>
       ) : null}

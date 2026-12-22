@@ -27,7 +27,8 @@ export interface BridgeTool {
     | { section: AssistantSection }
     /** Listed when one of these is ticked; each part of the answer then checks its own. */
     | { anySection: readonly AssistantSection[] }
-    | { scope: AssistantScope };
+    /** `section`: also what it must read. `chatting`: never for a scheduled client. */
+    | { scope: AssistantScope; section?: AssistantSection; chatting?: boolean };
 }
 
 /** What the calling client may do, read again for every request. */

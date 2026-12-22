@@ -67,7 +67,8 @@
     "deadline": "Échéance",
     "notes": "Notes",
     "completedAt": "Terminée le",
-    "plannedOrder": "Position"
+    "plannedOrder": "Position",
+    "text": "Texte"
   },
   "value": {
     "none": "aucun",
@@ -87,7 +88,20 @@
     "plannedNeedsProject": "une tâche prévue a besoin d'un projet",
     "scheduledNeedsDate": "une tâche planifiée a besoin d'une date",
     "unknownContext": "un contexte n'existe plus",
-    "other": "les valeurs ne sont plus valides"
+    "other": "les valeurs ne sont plus valides",
+    "alreadyAnswered": "la valeur a été saisie depuis",
+    "calculated": "l'application calcule déjà cette valeur",
+    "goalNotFound": "l'objectif n'existe plus",
+    "transactionNotFound": "la transaction n'existe plus",
+    "alreadyCategorized": "la transaction a déjà cette catégorie",
+    "monthClosed": "le mois est fermé",
+    "financeOff": "les finances sont désactivées",
+    "nothingToCover": "il n'y a plus rien à couvrir",
+    "ruleExists": "une règle le fait déjà",
+    "billExists": "cette facture récurrente existe déjà",
+    "alreadyTransfer": "c'est déjà un virement",
+    "alreadySplit": "la transaction est déjà ventilée",
+    "amountChanged": "le montant à déplacer a changé. Vérifie-le puis accepte à nouveau"
   },
   "notice": {
     "stale": "Cette tâche a changé depuis la proposition. Vérifie les valeurs avant d'accepter.",
@@ -141,7 +155,7 @@
     "judge_day": "Jugement de la journée",
     "change_commitment": "Changer un engagement",
     "categorize_transaction": "Catégoriser une transaction",
-    "recategorize_user_transaction": "Changer une catégorie choisie",
+    "recategorize_user_transaction": "Changer une catégorie déjà décidée",
     "assign_budget": "Affecter un budget",
     "change_finance_structure": "Règle ou structure de finances",
     "manage_finance_accounts": "Comptes de finances",
@@ -161,6 +175,49 @@
       "weekly_objective": "Objectif de la semaine",
       "gtd_action": "Action sur une tâche",
       "goal_evaluation": "Évaluation d'objectif"
+    }
+  },
+  "day": {
+    "priorities": "Priorités du {{date}}",
+    "metric": "{{metric}}, {{date}}",
+    "morningIntention": "Intention du matin, {{date}}",
+    "tomorrowFocus": "Focus de demain, {{date}}",
+    "weeklyNote": "Semaine du {{date}} · {{section}}",
+    "monthlyNote": "Mois {{month}} · {{section}}",
+    "objective": "Objectif de la semaine du {{date}}",
+    "evaluation": "Évaluation {{month}} · {{goal}}",
+    "memory": "Mémoire",
+    "question": "{{topic}}, {{date}}",
+    "score": "Score : {{score}} / 100",
+    "answer": "Ta réponse : {{answer}}",
+    "unknownGoal": "objectif supprimé"
+  },
+  "question": {
+    "label": "Ta réponse",
+    "submit": "Répondre",
+    "skip": "Passer",
+    "yes": "Oui",
+    "no": "Non",
+    "invalid": "Cette réponse n'a pas pu être enregistrée."
+  },
+  "finance": {
+    "transaction": "{{merchant}}, {{amount}}, {{date}}",
+    "unknownTransaction": "transaction introuvable",
+    "unknownCategory": "catégorie supprimée",
+    "envelope": "Enveloppe {{category}}, {{month}}",
+    "rule": "Règle pour « {{merchant}} »",
+    "category": "Catégorie : {{category}}",
+    "assigned": "Montant assigné : {{amount}}",
+    "cover": "Prendre {{amount}} dans {{category}}",
+    "split": "{{category}} : {{amount}}",
+    "transfer": "Virement avec {{other}}",
+    "cadence": {
+      "weekly": "Facture chaque semaine",
+      "biweekly": "Facture aux deux semaines",
+      "semimonthly": "Facture deux fois par mois",
+      "monthly": "Facture chaque mois",
+      "quarterly": "Facture chaque trimestre",
+      "annual": "Facture chaque année"
     }
   }
 }

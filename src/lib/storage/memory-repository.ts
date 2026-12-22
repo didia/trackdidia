@@ -1,7 +1,9 @@
+import { isPickedFrom } from "../../domain/priorities";
 import { AssistantMemoryStore } from "./assistant-memory-store";
 import { createSerialQueue } from "../serial-queue";
 import {
   type AssistantHost,
+  answerQuestion,
   decideAction,
   finishRun,
   startRun,
@@ -14,6 +16,7 @@ import { createProjectDraft } from "../assistant/project-draft";
 import type {
   AssistantAction,
   AssistantActionFilters,
+  AssistantAnswer,
   AssistantClient,
   AssistantClientPatch,
   AssistantDecisionInput,
@@ -1746,6 +1749,10 @@ export class MemoryRepository implements AppRepository {
     return this.assistantTransaction((host) => decideAction(host, id, decision, snapshot));
   }
 
+  async answerAssistantQuestion(id: string, answer: AssistantAnswer) {
+    return this.assistantTransaction((host) => answerQuestion(host, id, answer));
+  }
+
   async undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]> {
     const wanted = new Set(ids);
     const ordered = undoOrder(
@@ -1786,7 +1793,15 @@ export class MemoryRepository implements AppRepository {
       const events = new Map(this.events);
       const contexts = new Map(this.contexts);
       const templates = new Map(this.recurringTemplates);
+      const entries = new Map(this.entries);
+      const weeklyReviews = new Map(this.weeklyReviews);
+      const monthlyReviews = new Map(this.monthlyReviews);
+      const weeklyObjectives = new Map(this.weeklyObjectives);
+      const annualGoals = new Map(this.annualGoals);
+      const memories = new Map(this.aiMemories);
+      const settings = this.settings;
       const restoreJournal = this.assistantStore.snapshot();
+      const restoreFinance = this.finance.snapshot();
       try {
         return await work(this.assistantHost());
       } catch (error) {
@@ -1795,7 +1810,15 @@ export class MemoryRepository implements AppRepository {
         this.events = events;
         this.contexts = contexts;
         this.recurringTemplates = templates;
+        this.entries = entries;
+        this.weeklyReviews = weeklyReviews;
+        this.monthlyReviews = monthlyReviews;
+        this.weeklyObjectives = weeklyObjectives;
+        this.annualGoals = annualGoals;
+        this.aiMemories = memories;
+        this.settings = settings;
         restoreJournal();
+        restoreFinance();
         throw error;
       }
     });
@@ -1804,7 +1827,35 @@ export class MemoryRepository implements AppRepository {
   private assistantHost(): AssistantHost {
     return {
       store: this.assistantStore,
+      finance: this.finance,
       settings: () => this.getSettings(),
+      getDailyEntry: async (date) => (await this.listDailyEntryViews([date]))[0],
+      patchDailyEntry: async (date, patch) => {
+        this.patchDailyEntryInternal(date, patch);
+      },
+      getWeeklyReview: (weekStart) => this.getWeeklyReview(weekStart),
+      patchWeeklyNotes: async (weekStart, notes) => {
+        this.patchWeeklyReviewInternal(weekStart, { notes });
+      },
+      getMonthlyReview: (monthKey) => this.getMonthlyReview(monthKey),
+      patchMonthlyNotes: async (monthKey, notes) => {
+        this.patchMonthlyReviewInternal(monthKey, { notes });
+      },
+      countWeeklyObjectives: async () => this.weeklyObjectives.size,
+      saveWeeklyObjective: async (objective) => this.saveWeeklyObjectiveInternal(objective),
+      getAnnualGoal: async (id) => {
+        const goal = this.annualGoals.get(id);
+        return goal ? cloneAnnualGoal(goal) : null;
+      },
+      saveAnnualGoal: async (goal) => {
+        this.saveAnnualGoalInternal(goal);
+      },
+      saveMemory: async (memory) => {
+        this.saveAiMemoryInternal(memory);
+      },
+      savePriorities: async (slot, priorities) => {
+        await this.updateSettings((current) => ({ ...current, [slot]: priorities }));
+      },
       getTask: async (id) => {
         const task = this.tasks.get(id);
         return task ? cloneTask(task) : null;
@@ -1827,12 +1878,12 @@ export class MemoryRepository implements AppRepository {
             tracked.some((entry) => entry.projectId === id)
           );
         }
-        const { todayPriorities } = await this.getSettings();
+        const settings = await this.getSettings();
         return (
           [...this.tasks.values()].some((task) => task.parentTaskId === id) ||
           [...this.pomodoroSegments.values()].some((segment) => segment.taskId === id) ||
           tracked.some((entry) => entry.taskId === id) ||
-          (todayPriorities.date === getTodayDate() && todayPriorities.taskIds.includes(id))
+          isPickedFrom(settings, id, getTodayDate())
         );
       },
       createTask: async (input) => this.createTaskInternal(input),
