@@ -615,6 +615,7 @@
       "listening": "Assistant prêt",
       "notListening": "Assistant injoignable",
       "pauseFailed": "La suspension de l'assistant n'a pas été enregistrée. Réessaie depuis Réglages."
-    }
+    },
+    "loops": "Préparer mes soirées (page du soir préparée, routines de l'assistant)"
   }
 }

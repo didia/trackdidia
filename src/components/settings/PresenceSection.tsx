@@ -149,6 +149,19 @@ export const PresenceSection = () => {
           {t("presence.failed")}
         </div>
       ) : null}
+      <label className="switch-row">
+        <input
+          type="checkbox"
+          checked={settings.assistantLoopsEnabled}
+          onChange={(event) => {
+            const assistantLoopsEnabled = event.target.checked;
+            void updateSettings((current) => ({ ...current, assistantLoopsEnabled })).catch(() =>
+              setFailed(true),
+            );
+          }}
+        />
+        <span>{t("presence.loops")}</span>
+      </label>
       <dl className="presence-list">
         {rows.map((row) => (
           <div key={row.key}>
