@@ -69,6 +69,8 @@ or when the shell unmounts. A failed write restores the item and shows the failu
 outside the shell (and tests) have no host, so the write is immediate. Pending actions are
 lost only if the process is killed inside the window.
 
+User-facing French addresses the person with "tu", never "vous".
+
 One-line "add" fields use `QuickAddForm` (`src/components/QuickAddForm.tsx`): Enter or
 the button adds, the field keeps focus for the next item, a blank value is ignored and
 a failed add shows its message under the field instead of being swallowed. Inbox, the

@@ -323,7 +323,7 @@ describe("SettingsPage calendar sync card", () => {
     expect(
       await within(section).findByText(
         error === "access_denied"
-          ? "Connexion annulée. Vous pouvez réessayer."
+          ? "Connexion annulée. Tu peux réessayer."
           : "La connexion au calendrier Google a échoué.",
       ),
     ).toBeInTheDocument();
@@ -377,11 +377,11 @@ describe("SettingsPage calendar sync card", () => {
   });
 
   it.each([
-    ["disabled", "La synchronisation est désactivée. Activez-la puis enregistrez les paramètres."],
+    ["disabled", "La synchronisation est désactivée. Active-la puis enregistre les paramètres."],
     ["missing_client_id", "Identifiant client OAuth manquant."],
     [
       "gated",
-      "La synchronisation est suspendue. Vérifiez la connexion et les confirmations en attente.",
+      "La synchronisation est suspendue. Vérifie la connexion et les confirmations en attente.",
     ],
     [
       "calendar_sync_rate_limited",
@@ -450,7 +450,7 @@ describe("SettingsPage calendar sync card", () => {
       .click(await screen.findByRole("button", { name: "Confirmer la suppression" }));
     expect(
       await screen.findByText(
-        "La synchronisation est suspendue. Vérifiez la connexion et les confirmations en attente.",
+        "La synchronisation est suspendue. Vérifie la connexion et les confirmations en attente.",
       ),
     ).toBeInTheDocument();
   });

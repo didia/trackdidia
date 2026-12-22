@@ -401,7 +401,7 @@ describe("FinanceTransactionsPage", () => {
 
     it("explains how to enable it instead of offering an upload while AI is off", async () => {
       await openEditor(aiSettings({ aiEnabled: false }));
-      expect(await screen.findByText(/activez l'IA dans Paramètres/)).toBeInTheDocument();
+      expect(await screen.findByText(/active l'IA dans Paramètres/)).toBeInTheDocument();
       expect(document.querySelector('input[type="file"]')).toBeNull();
     });
 

@@ -155,7 +155,7 @@ describe("FinanceStatementImport with AI reading", () => {
     await user.type(balance, "42.00");
     release(aiReading({ closingBalanceMinor: 999_999, statementDate: "2026-09-20" }));
 
-    expect(await screen.findByText(/vos valeurs sont conservées/)).toBeInTheDocument();
+    expect(await screen.findByText(/tes valeurs sont conservées/)).toBeInTheDocument();
     expect(screen.getByDisplayValue("42.00")).toBeInTheDocument();
   });
 

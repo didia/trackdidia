@@ -282,7 +282,7 @@ describe("FinanceReviewPage", () => {
     expect(screen.getByText("Classer les en attente (IA)")).toBeDisabled();
     expect(
       screen.getByText(
-        "Activez l'IA et la catégorisation IA des finances dans les paramètres pour utiliser cette action.",
+        "Active l'IA et la catégorisation IA des finances dans les paramètres pour utiliser cette action.",
       ),
     ).toBeInTheDocument();
   });
@@ -336,7 +336,7 @@ describe("FinanceReviewPage", () => {
 
     await user.click(screen.getByText("Classer les en attente (IA)"));
 
-    const message = await screen.findByText("Échec de la classification IA. Réessayez plus tard.");
+    const message = await screen.findByText("Échec de la classification IA. Réessaie plus tard.");
     expect(message).toBeInTheDocument();
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
   });
@@ -368,7 +368,7 @@ describe("FinanceReviewPage", () => {
     await user.click(screen.getByText("Classer les en attente (IA)"));
 
     const message = await screen.findByText(
-      "La classification IA a échoué pour au moins un lot de marchands ; aucune suggestion n'a été créée pour ce lot. Réessayez plus tard.",
+      "La classification IA a échoué pour au moins un lot de marchands ; aucune suggestion n'a été créée pour ce lot. Réessaie plus tard.",
     );
     expect(message).toBeInTheDocument();
     expect(screen.queryByText(/network down/)).not.toBeInTheDocument();
