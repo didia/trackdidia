@@ -110,6 +110,8 @@ const HealthSourcesContent = ({
         )}
         connections={data.connections}
         providers={providers}
+        locked={connectingSource !== null}
+        onConnectingChange={setConnectingSource}
         onChanged={reload}
       />
       <HealthPrecedenceEditor preferences={data.preferences} onSaved={reload} />
