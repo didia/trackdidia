@@ -141,7 +141,7 @@ pub struct Tool {
     pub path: PathBuf,
     pub env: Vec<(String, String)>,
     pub registry: &'static Registry,
-    /// An administrator's configuration: when one of these exists, nothing is run.
+    /// An administrator's configuration: when one of these exists, no request is sent to a model.
     pub managed: Vec<PathBuf>,
 }
 
@@ -276,6 +276,10 @@ fn drive(
                 output.push_str(&line);
                 if answered.is_some_and(|answered| answered(line.trim_end())) {
                     stop(child);
+                    // An answer that arrives late is a timeout, like any other.
+                    if Instant::now() >= deadline {
+                        return Err(AiCliError::Timeout);
+                    }
                     return Ok(Finished {
                         success: true,
                         stdout: output,

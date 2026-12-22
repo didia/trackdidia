@@ -519,6 +519,31 @@ fn a_tool_that_leaves_a_child_holding_its_output_still_returns() {
 
 #[cfg(unix)]
 #[test]
+fn an_answer_read_after_the_deadline_is_a_timeout() {
+    let _spawning = spawning();
+    let fake = Fake::new("echo answer\nsleep 30");
+    let scratch = Scratch::new(fake.tool.registry).unwrap();
+    let cwd = scratch.cwd();
+    let invocation = Invocation {
+        args: Vec::new(),
+        cwd: &cwd,
+        stdin: Vec::new(),
+        timeout: Duration::from_secs(1),
+        max_output: 1024,
+        answered: Some(|line| line == "answer"),
+    };
+
+    // Reading the line takes longer than the call is allowed.
+    let result = process::run(&fake.tool, invocation, |_| {
+        std::thread::sleep(Duration::from_millis(1_200));
+        Ok(())
+    });
+
+    assert_eq!(result.unwrap_err(), AiCliError::Timeout);
+}
+
+#[cfg(unix)]
+#[test]
 fn oversized_output_stops_the_tool() {
     let _spawning = spawning();
     let fake = Fake::new("while :; do echo 0123456789012345678901234567890123456789; done");
