@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Week reads need `principles` for principle-based scores; reasons stay with their author; scores are percentages; size cap covers long texts | `docs/llm-bridge.md` | `lib/llm-bridge/snapshot-tools.ts`, `snapshots/` |
 | 2026-12-22 | `get_day`, `get_week`, `get_goals`, `get_assistant_context`, by section | `docs/llm-bridge.md` | `lib/llm-bridge/snapshot-tools.ts`, `snapshots/`, `snapshot-tools.test.ts` |
 | 2026-12-22 | Coaching reads (health, Pomodoro, activity), richer `list_tasks`, hidden contexts | `docs/llm-bridge.md` | `lib/llm-bridge/coach-tools.ts`, `visibility.ts`, `coach-tools.test.ts` |
 | 2026-12-22 | One token per client, stored as a hash, with a preset, tool groups and read sections; `tools/list` and every call are filtered; the old token becomes a `legacy` client; client list, pause, renew and revoke in Settings | `docs/llm-bridge.md`, `docs/assistant.md` | `src-tauri/src/llm_bridge.rs`, `src/lib/llm-bridge/*`, `src/lib/assistant/clients.ts`, `src/domain/assistant/rights.ts`, `AssistantClientsPanel.tsx` |

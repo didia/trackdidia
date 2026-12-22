@@ -21,17 +21,33 @@ const metricSource = (entry: DailyEntry, key: MetricKey): MetricSource => {
   return entry.healthSuggestions?.[key]?.source ?? "missing";
 };
 
-/** Every metric with its value and where it comes from. A missing one is `null`, never 0. */
-export const buildDayMetrics = (entry: DailyEntry) => ({
-  metrics: metricDefinitions.map(({ key, label, unit }) => ({
-    key,
-    label,
-    unit,
-    value: resolveMetricValue(entry, key),
-    source: metricSource(entry, key),
-  })),
-  taskCompletionPercent: computeTaskCompletionPercent(entry),
-});
+/** Nothing to do is not 0 % done. */
+const completionPercent = (entry: DailyEntry): number | null => {
+  const atStart = resolveMetricValue(entry, "tachesDebut") ?? 0;
+  const added = resolveMetricValue(entry, "tachesAjoutes") ?? 0;
+  return atStart + added > 0 ? Math.round(computeTaskCompletionPercent(entry) * 100) : null;
+};
+
+/**
+ * Every metric with its value and where it comes from. A missing one is `null`, never 0, and a day
+ * to come has only what was typed in: the counts derived from nothing yet are not values.
+ */
+export const buildDayMetrics = (entry: DailyEntry, today: string) => {
+  const upcoming = entry.date > today;
+  return {
+    metrics: metricDefinitions.map(({ key, label, unit }) => {
+      const derived = upcoming && entry.metrics[key] === null;
+      return {
+        key,
+        label,
+        unit,
+        value: derived ? null : resolveMetricValue(entry, key),
+        source: derived ? ("missing" as const) : metricSource(entry, key),
+      };
+    }),
+    taskCompletionPercent: upcoming ? null : completionPercent(entry),
+  };
+};
 
 export const buildDayPrinciples = (entry: DailyEntry) => {
   const unanswered = findUnansweredPrincipleKeys(entry);

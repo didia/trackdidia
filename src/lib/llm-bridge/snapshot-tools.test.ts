@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyDailyEntry } from "../../domain/daily-entry";
 import { ASSISTANT_SECTIONS } from "../../domain/assistant/rights";
+import type { AssistantAction } from "../../domain/assistant/types";
 import { addDays, getTodayDate, getWeekStartSunday } from "../date";
 import { MemoryRepository } from "../storage/memory-repository";
 import type { AppRepository } from "../storage/repository";
@@ -24,6 +25,7 @@ const ALLOWED = new Set([
   "listContexts",
   "listTaskEvents",
   "listDailyEntryViews",
+  "listDailyEntriesInRange",
   "computeWeeklyReviewSummary",
   "getRescueTimeSnapshotCache",
   "getWeeklyReview",
@@ -141,9 +143,9 @@ describe("day, week, goals and context reads", () => {
     const summary = await repository.computeWeeklyReviewSummary(getWeekStartSunday(today));
 
     expect(week.days).toHaveLength(7);
-    expect(week.scores.weeklyScore).toBe(summary.weeklyScore);
-    expect(week.scores.sleepQuality).toBeNull();
-    expect(week.review).toBeNull();
+    expect(week.scores.weeklyScorePercent).toBe(Math.round(summary.weeklyScore * 100));
+    expect(week.scores.sleepQualityPercent).toBeNull();
+    expect(week.review.status).toBeNull();
   });
 
   it("tells the client what it may do, without personal memories it may not read", async () => {
@@ -188,5 +190,105 @@ describe("day, week, goals and context reads", () => {
     expect(JSON.stringify(answer, null, 2).length).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
     expect(answer.cut).toEqual(["tasks.late"]);
     expect(answer.short).toEqual([1, 2]);
+  });
+
+  it("says nothing about principles without their section", async () => {
+    const entry = createEmptyDailyEntry(today);
+    await repository.saveDailyEntry({
+      ...entry,
+      principleChecks: { ...entry.principleChecks, respectTrc: true },
+    });
+
+    const week = await call("get_week", {}, { ...access, sections: ["metrics"] });
+
+    expect(text(week)).not.toMatch(/trc|principleDays|discipline|weeklyScore|localAxes/i);
+    expect(parse(week).withheld).toContain("principles");
+  });
+
+  it("leaves a day to come blank, with no version for a day never stored", async () => {
+    const tomorrow = addDays(today, 1);
+
+    const day = parse(await call("get_day", { date: tomorrow }));
+
+    expect(day.metrics.every((metric: { value: unknown }) => metric.value === null)).toBe(true);
+    expect(day.taskCompletionPercent).toBeNull();
+    expect(day.updatedAt).toBeNull();
+    expect(parse(await call("get_day")).updatedAt).not.toBeNull();
+  });
+
+  it("gives a reason only to its author, and nothing about a hidden task", async () => {
+    await repository.saveContext({
+      id: "context:personal",
+      name: "Personal",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    const task = await repository.createTask({ title: "shown", bucket: "next_action" });
+    const hidden = await repository.createTask({
+      title: "kept",
+      bucket: "next_action",
+      contextIds: ["context:personal"],
+    });
+    const propose = (id: string, clientId: string, taskId: string, reason: string) =>
+      ({
+        id,
+        idempotencyKey: id,
+        runId: null,
+        clientId,
+        actionType: "complete_task" as const,
+        request: { type: "complete_task" as const, taskId, expectedUpdatedAt: task.updatedAt },
+        reason,
+        status: "proposed" as const,
+        decisionReason: null,
+        targetTable: null,
+        targetId: null,
+        before: null,
+        after: null,
+        createdAt: new Date().toISOString(),
+        decidedAt: null,
+        appliedAt: null,
+        expiresAt: null,
+      }) as unknown as AssistantAction;
+    vi.spyOn(repository, "listAssistantActions").mockImplementation(async (filter) =>
+      filter?.status?.includes("dismissed")
+        ? [propose("refused", access.clientId as string, hidden.id, "SENTINEL-refused")]
+        : [
+            propose("other", "assistant-client:other", task.id, "SENTINEL-other"),
+            propose("own", access.clientId as string, task.id, "mine"),
+            propose("hidden", access.clientId as string, hidden.id, "SENTINEL-hidden"),
+          ],
+    );
+    await repository.updateSettings((current) => ({
+      ...current,
+      llmBridgeExcludedContextIds: ["context:personal"],
+    }));
+
+    const day = await call("get_day");
+    const context = await call("get_assistant_context");
+
+    expect(parse(day).openProposals.map((proposal: { id: string }) => proposal.id)).toEqual([
+      "other",
+      "own",
+    ]);
+    expect(parse(day).openProposals[1].reason).toBe("mine");
+    expect(text(day)).not.toMatch(/SENTINEL-(other|hidden|refused)/);
+    expect(text(context)).not.toContain("SENTINEL");
+  });
+
+  it("ends and stays under the cap when what is large is text", () => {
+    const answer = capAnswer({
+      a: [1, 2, 3],
+      b: [1, 2, 3],
+      notes: { morning: "x".repeat(70_000) },
+      withheld: ["journal", "tasks"],
+    });
+
+    expect(JSON.stringify(answer, null, 2).length).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
+    expect(answer.cut).toEqual(["notes.morning"]);
+    expect(answer.a).toEqual([1, 2, 3]);
+    expect(answer.withheld).toEqual(["journal", "tasks"]);
+
+    const many = capAnswer({ notes: Array.from({ length: 2 }, () => "y".repeat(100_000)) });
+    expect(JSON.stringify(many, null, 2).length).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
   });
 });
