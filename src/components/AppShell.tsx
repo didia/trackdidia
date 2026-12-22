@@ -32,6 +32,7 @@ const navigation = [
   { to: "/semaine", labelKey: "week", group: "reviews" },
   { to: "/mi-semaine", labelKey: "midWeek", group: "reviews" },
   { to: "/mois", labelKey: "month", group: "reviews" },
+  { to: "/annee", labelKey: "year", group: "reviews" },
   { to: "/objectifs-annuels", labelKey: "annualGoals", group: "life" },
   { to: "/principes", labelKey: "principles", group: "life" },
   { to: "/historique", labelKey: "dailyHistory", group: "life" },
