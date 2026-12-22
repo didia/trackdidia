@@ -21,6 +21,7 @@ import {
   UNAUTHORIZED,
 } from "./common";
 import { callDetailTool, DETAIL_TOOLS } from "./detail-tools";
+import { callFinanceTool, FINANCE_TOOLS } from "./finance-tools";
 import { callSnapshotTool, SNAPSHOT_TOOLS } from "./snapshot-tools";
 import { loadVisibility } from "./visibility";
 
@@ -205,6 +206,7 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
   ...COACH_TOOLS,
   ...SNAPSHOT_TOOLS,
   ...DETAIL_TOOLS,
+  ...FINANCE_TOOLS,
 ];
 
 const asRecord = (value: unknown, label: string): Args => {
@@ -692,7 +694,8 @@ export const callBridgeTool = async (
         const read =
           callCoachTool(repository, name, args, access) ??
           callSnapshotTool(repository, name, args, access) ??
-          callDetailTool(repository, name, args, access);
+          callDetailTool(repository, name, args, access) ??
+          callFinanceTool(repository, name, args, access);
         if (read === null) {
           throw new BridgeRpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
         }

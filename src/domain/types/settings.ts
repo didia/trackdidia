@@ -80,6 +80,8 @@ export interface AppSettings {
   llmBridgeToken: string;
   /** Contexts whose tasks and projects no bridge client may see. Per computer. */
   llmBridgeExcludedContextIds: string[];
+  /** Finance accounts no assistant client is told about. Per computer. */
+  assistantHiddenFinanceAccountIds: string[];
   /** Refuses every assistant write at once. */
   assistantPaused: boolean;
   /** Autonomy levels the user changed; see `domain/assistant/policy.ts`. */

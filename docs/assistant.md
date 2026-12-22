@@ -21,8 +21,9 @@ answers. Defaults:
 | Finance summary, finance transactions | on | off | never | never |
 | Older journal | off | off | never | never |
 
-Finance has no tool yet ([bridge tools](llm-bridge.md#tools)). Only the first two sections exist on
-the `work` profile. Turning on a private section for an `interactive` client shows a
+Each section has its [bridge tools](llm-bridge.md#tools); the finance ones also need finance turned
+on, and accounts can be [hidden one by one](llm-bridge.md#budget-and-transactions). Only the first two
+sections exist on the `work` profile. Turning on a private section for an `interactive` client shows a
 warning, since that client may also have web or mail tools.
 
 Writing tools come in groups (`capture`, `organize`, `tasks`, `day`, `finance`), set by the preset.

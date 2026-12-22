@@ -106,6 +106,7 @@ export const defaultAppSettings = (): AppSettings => ({
   llmBridgePort: DEFAULT_LLM_BRIDGE_PORT,
   llmBridgeToken: "",
   llmBridgeExcludedContextIds: [],
+  assistantHiddenFinanceAccountIds: [],
   assistantPaused: false,
   assistantAutonomy: {},
   assistantLoopsEnabled: false,
@@ -128,6 +129,11 @@ export const defaultAppSettings = (): AppSettings => ({
 
 const isClockTime = (value: unknown): value is string =>
   typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+const uniqueIds = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? [...new Set(value.filter((id): id is string => typeof id === "string" && id !== ""))]
+    : [];
 
 export const normalizeAppSettings = (
   settings: Partial<AppSettings>,
@@ -193,15 +199,8 @@ export const normalizeAppSettings = (
     : defaults.llmBridgePort,
   assistantPaused: settings.assistantPaused === true,
   assistantAutonomy: normalizeAutonomyOverrides(settings.assistantAutonomy),
-  llmBridgeExcludedContextIds: Array.isArray(settings.llmBridgeExcludedContextIds)
-    ? [
-        ...new Set(
-          settings.llmBridgeExcludedContextIds.filter(
-            (id): id is string => typeof id === "string" && id !== "",
-          ),
-        ),
-      ]
-    : [],
+  llmBridgeExcludedContextIds: uniqueIds(settings.llmBridgeExcludedContextIds),
+  assistantHiddenFinanceAccountIds: uniqueIds(settings.assistantHiddenFinanceAccountIds),
   assistantLoopsEnabled: settings.assistantLoopsEnabled === true,
   assistantEveningTime: isClockTime(settings.assistantEveningTime)
     ? settings.assistantEveningTime

@@ -165,6 +165,7 @@ sections exist.
 | `list_projects`, `list_contexts` | section `names`; project notes also need `tasks`, otherwise the answer names it under `withheld` |
 | `list_tasks` | section `tasks` |
 | `get_gtd_health`, `get_pomodoro_stats`, `list_pomodoro_sessions`, `get_task_activity` | section `tasks`; project titles and context names also need `names` |
+| `get_finance`, `list_finance_transactions` | section `finance_summary`, `finance_transactions`, [below](#budget-and-transactions) |
 | `get_task`, `get_project` | section `tasks`; project titles and context names also need `names` |
 | `get_day`, `get_week`, `get_goals`, `get_assistant_context` | their sections, [below](#day-week-goals-and-context) |
 | `add_tasks` | scope `capture`; a list other than the Inbox, or a date, needs a client allowed to sort |
@@ -225,6 +226,24 @@ task's link. A project also lists its open tasks with previews, at most 100 (`ta
 some are left out, which the 60 KB cap can also cause); `hasNextAction` and the counts cover only
 the tasks the client may see. Titles of projects and
 context names need `names`. A hidden task or project answers like one that does not exist.
+
+### Budget and transactions
+
+Read-only, `personal` profile only, and nothing exists while finance is off.
+
+| Tool | Listed with | Answer |
+|---|---|---|
+| `get_finance { month? }` | `finance_summary` | ready to assign, envelopes, forecast alerts (current month), cash flow and its change, active bills with `late`, net worth, how old each account's data is |
+| `list_finance_transactions { from?, to?, categoryId?, merchant?, toCategorize?, offset?, limit? }` | `finance_transactions` | at most 200 per page, newest first, with category ids; `merchant` matches the merchant name only |
+
+The figures come from the same calculations as the finance screens; each amount is sent as minor
+units with its currency and as text. Recurring bills are read as last detected, a read detects nothing.
+Accounts ticked under *Settings → LLM bridge → hidden accounts* (per computer) are never named, and
+their transactions, bills and balances are left out; totals still count them and say so. Digit runs in
+names are replaced, and no account number, import key or source row is sent. A merchant is the name you
+or a rule chose; without one it is the bank description with its identifiers stripped, which can still
+hold words such as a counterparty's name. A transfer without a chosen name has none. Rows left out of
+the budget or reports say so.
 
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),
 `project` (id or exact title of an **active** project), `contexts` (existing names or
@@ -308,6 +327,7 @@ Settings after upgrading.
 | Coaching reads, hidden contexts | `src/lib/llm-bridge/coach-tools.ts`, `visibility.ts` |
 | Day, week, goals, context | `src/lib/llm-bridge/snapshot-tools.ts`, `snapshots/` |
 | One task or project | `src/lib/llm-bridge/detail-tools.ts` |
+| Budget, transactions | `src/lib/llm-bridge/finance-tools.ts` |
 | Prompts | `src/lib/llm-bridge/prompts.ts` |
 | Settings UI | `src/components/settings/LlmBridgeSection.tsx` |
 | stdio adapter | `tools/trackdidia-mcp-stdio.mjs` |
