@@ -101,9 +101,6 @@ export const useAppContext = (): AppContextValue => {
   return value;
 };
 
-/** For a part of a shared component that can do without the app, such as a suggestion. */
-export const useOptionalAppContext = (): AppContextValue | null => useContext(AppContext);
-
 export const AppProvider = ({ children }: PropsWithChildren) => {
   const { t: tCommon } = useTranslation("common");
   const { t: tSettings } = useTranslation("settings");
