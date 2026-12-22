@@ -2782,3 +2782,39 @@ button.tag-chip:active:not(:disabled) {
 .goal-details[open] > * + * {
   margin-top: 14px;
 }
+
+.principle-history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.principle-history li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.principle-history__dots {
+  display: grid;
+  grid-template-columns: repeat(28, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.principle-history__dots i {
+  height: 16px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+.principle-history__dots i[data-mark="kept"] {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.principle-history__dots i[data-mark="missed"] {
+  background: rgba(45, 106, 79, 0.22);
+}

@@ -30,5 +30,12 @@
     "save": "Enregistrer les modifications",
     "reopen": "Réouvrir",
     "close": "Marquer comme clôturée"
+  },
+  "principlesPage": {
+    "eyebrow": "Vie",
+    "title": "Principes",
+    "window": "Les {{days}} derniers jours",
+    "kept": "{{kept}} sur {{answered}} jours répondus",
+    "legend": "Plein : tenu. Clair : manqué. Vide : sans réponse."
   }
 }

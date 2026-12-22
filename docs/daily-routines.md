@@ -358,3 +358,8 @@ key.
 - [GTD](gtd.md)
 - [Recurrences and Pomodoro](recurrences-and-pomodoro.md)
 - [AI, settings, and privacy](ai-settings-and-privacy.md)
+
+## Principles (`/principes`)
+
+Each principle over the last 28 days as one square per day (kept, missed, unanswered) with
+"n sur m jours répondus". Read-only; personal profile.
