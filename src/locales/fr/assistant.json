@@ -67,7 +67,8 @@
     "deadline": "Échéance",
     "notes": "Notes",
     "completedAt": "Terminée le",
-    "plannedOrder": "Position"
+    "plannedOrder": "Position",
+    "text": "Texte"
   },
   "value": {
     "none": "aucun",
@@ -87,7 +88,8 @@
     "plannedNeedsProject": "une tâche prévue a besoin d'un projet",
     "scheduledNeedsDate": "une tâche planifiée a besoin d'une date",
     "unknownContext": "un contexte n'existe plus",
-    "other": "les valeurs ne sont plus valides"
+    "other": "les valeurs ne sont plus valides",
+    "goalNotFound": "l'objectif n'existe plus"
   },
   "notice": {
     "stale": "Cette tâche a changé depuis la proposition. Vérifie les valeurs avant d'accepter.",
@@ -162,5 +164,28 @@
       "gtd_action": "Action sur une tâche",
       "goal_evaluation": "Évaluation d'objectif"
     }
+  },
+  "day": {
+    "priorities": "Priorités du {{date}}",
+    "metric": "{{metric}}, {{date}}",
+    "morningIntention": "Intention du matin, {{date}}",
+    "tomorrowFocus": "Focus de demain, {{date}}",
+    "weeklyNote": "Semaine du {{date}} · {{section}}",
+    "monthlyNote": "Mois {{month}} · {{section}}",
+    "objective": "Objectif de la semaine du {{date}}",
+    "evaluation": "Évaluation {{month}} · {{goal}}",
+    "memory": "Mémoire",
+    "question": "{{topic}}, {{date}}",
+    "score": "Score : {{score}} / 100",
+    "answer": "Ta réponse : {{answer}}",
+    "unknownGoal": "objectif supprimé"
+  },
+  "question": {
+    "label": "Ta réponse",
+    "submit": "Répondre",
+    "skip": "Passer",
+    "yes": "Oui",
+    "no": "Non",
+    "invalid": "Cette réponse n'a pas pu être enregistrée."
   }
 }

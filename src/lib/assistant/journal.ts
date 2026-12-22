@@ -12,6 +12,11 @@ import {
   RUN_IDLE_MINUTES,
   UNDO_RETENTION_DAYS,
 } from "../../domain/assistant/limits";
+import {
+  dayRequestEntity,
+  dayRequestTarget,
+  isDayRequest,
+} from "../../domain/assistant/day-requests";
 import { decideAutonomy } from "../../domain/assistant/policy";
 import {
   applyTaskChanges,
@@ -22,6 +27,7 @@ import {
 } from "../../domain/assistant/requests";
 import type {
   AssistantAction,
+  AssistantAnswer,
   AssistantChange,
   AssistantClient,
   AssistantDecisionInput,
@@ -36,15 +42,21 @@ import type {
   AssistantUndoConflict,
   AssistantUndoResult,
 } from "../../domain/assistant/types";
-import type { AppSettings, CreateTaskInput, Project, Task } from "../../domain/types";
+import type { CreateTaskInput, Project, Task } from "../../domain/types";
 import { createEntityId, nowIso } from "../gtd/shared";
 import type { TaskChange, TaskWriteResult } from "../gtd/engine";
-import type { AssistantStore } from "../storage/assistant-store";
+import {
+  type DayHost,
+  dayDataError,
+  executeDay,
+  readDayFields,
+  replacesPickedPriorities,
+  writeAnswer,
+  writeDayFields,
+} from "./day-actions";
 
 /** What the journal needs from a repository, all inside the current transaction. */
-export interface AssistantHost {
-  store: AssistantStore;
-  settings(): Promise<AppSettings>;
+export interface AssistantHost extends DayHost {
   getTask(id: string): Promise<Task | null>;
   getProject(id: string): Promise<Project | null>;
   contextIds(): Promise<string[]>;
@@ -55,7 +67,6 @@ export interface AssistantHost {
   isInUse(table: AssistantEntityTable, id: string): Promise<boolean>;
   /** The writers the interface uses, so lifecycle events and Planned promotion stay right. */
   createTask(input: CreateTaskInput): Promise<TaskWriteResult>;
-  saveTask(task: Task): Promise<TaskWriteResult>;
   closeTask(task: Task, status: "completed" | "cancelled"): Promise<TaskWriteResult>;
   createProject(input: { title: string; notes: string; contextIds: string[] }): Promise<Project>;
   /** A scheduled task due by today moves to Next Actions, as the daily reconciliation would. */
@@ -125,10 +136,14 @@ const isIdle = async (host: AssistantHost, run: AssistantRun, now: string): Prom
 /** Undone actions still count: undoing does not give a run more room. */
 const runCounters = async (host: AssistantHost, runId: string) => {
   const actions = await host.store.listActions({ runId });
-  const applied = actions.filter(
+  const changes = actions.filter((action) => action.actionType !== "ask_question");
+  const applied = changes.filter(
     (action) => action.status === "applied" || (action.status === "undone" && !action.decidedAt),
   ).length;
-  return { applied, proposed: actions.length - applied, openQuestions: 0 };
+  const openQuestions = actions.filter(
+    (action) => action.actionType === "ask_question" && action.status === "proposed",
+  ).length;
+  return { applied, proposed: changes.length - applied, openQuestions };
 };
 
 /** Whether the day's room is used up, whatever the run. A capture in the Inbox never is. */
@@ -158,11 +173,16 @@ const taskEntity = (task: Task): AssistantEntity => ({
   value: task,
 });
 
+const isTaskTable = (table: AssistantEntityTable): boolean =>
+  table === "gtd_tasks" || table === "gtd_projects";
+
 const loadEntity = async (
   host: AssistantHost,
   table: AssistantEntityTable,
   id: string,
 ): Promise<AssistantEntity | null> => {
+  // Your day and reviews are never handed back: only where the change went.
+  if (!isTaskTable(table)) return { table, id, updatedAt: "", value: null };
   const value = table === "gtd_tasks" ? await host.getTask(id) : await host.getProject(id);
   return value ? { table, id, updatedAt: value.updatedAt, value } : null;
 };
@@ -197,6 +217,9 @@ const stable = (value: unknown): string =>
 /** A key names one change. An addition is named by its key alone: that is how a retry is found. */
 const isOtherChange = (stored: AssistantAction, request: AssistantRequest): boolean => {
   if (stored.request.type !== request?.type) return true;
+  if (isDayRequest(request) && isDayRequest(stored.request)) {
+    return dayRequestTarget(request) !== dayRequestTarget(stored.request);
+  }
   if (requestTaskId(request) === null) return false;
   if (requestTaskId(stored.request) !== requestTaskId(request)) return true;
   // What you edited before accepting replaced the original: nothing left to compare.
@@ -210,6 +233,7 @@ const dataError = async (
   request: AssistantRequest,
   current: Task | null,
 ): Promise<string | null> => {
+  if (isDayRequest(request)) return dayDataError(host, request);
   const contextIds =
     request.type === "add_task"
       ? request.task.contextIds
@@ -305,6 +329,12 @@ const execute = async (
   request: AssistantRequest,
   current: Task | null,
 ): Promise<Executed> => {
+  if (isDayRequest(request)) {
+    // A question is answered, never applied.
+    if (request.type === "ask_question") throw new Error("A question has nothing to apply");
+    return executeDay(host, request);
+  }
+
   if (request.type === "create_project") {
     const project = await host.createProject({
       title: request.project.title,
@@ -436,13 +466,18 @@ const submitFor = async (
     overrides: settings.assistantAutonomy,
     existingTasksTouched: Math.max(input.existingTasksInCall ?? 0, taskId ? 1 : 0),
     run: await runCounters(host, run.id),
+    replacesYourChoice: replacesPickedPriorities(request, settings),
   });
   if (decision.kind === "suppressed") return { status: "suppressed", reason: decision.reason };
   if (decision.kind === "denied") return { status: "denied", reason: decision.reason };
-  if (decision.kind === "question")
+  const question = request.type === "ask_question";
+  if (decision.kind === "question" && !question) {
     return { status: "denied", reason: "only a question is allowed" };
+  }
+  // A question waits for you like a proposal does.
+  const waits = question || decision.kind === "propose";
 
-  if (await dayIsFull(host, clientId, actions[0], decision.kind, now)) {
+  if (await dayIsFull(host, clientId, actions[0], waits ? "propose" : "apply", now)) {
     return { status: "suppressed", reason: "day_limit" };
   }
 
@@ -456,14 +491,21 @@ const submitFor = async (
     return { status: "stale", current: taskEntity(current) };
   }
 
+  const entity = isDayRequest(request)
+    ? dayRequestEntity(request)
+    : {
+        table:
+          request.type === "create_project" ? ("gtd_projects" as const) : ("gtd_tasks" as const),
+        id: taskId ?? "",
+      };
   const action: AssistantAction = {
     id: createEntityId("assistant-action"),
     runId: run.id,
     clientId,
     idempotencyKey,
     actionType: actions[0],
-    entityType: request.type === "create_project" ? "gtd_projects" : "gtd_tasks",
-    entityId: taskId ?? "",
+    entityType: entity.table,
+    entityId: entity.id,
     status: "proposed",
     reason: input.reason.trim().slice(0, MAX_REASON_LENGTH),
     request,
@@ -476,21 +518,26 @@ const submitFor = async (
     expiresAt: null,
   };
 
-  if (decision.kind === "propose") {
+  if (waits) {
     const expiresAt = after(now, PROPOSAL_DAYS * DAY_MS);
     await host.store.saveAction({ ...action, expiresAt });
     return { status: "proposed", actionId: action.id, expiresAt };
   }
 
-  const { entity, changes, eventIds } = await execute(host, request, current);
+  const executed = await execute(host, request, current);
   await host.store.saveAction({
     ...action,
     status: "applied",
-    entityId: entity.id,
-    changes,
-    eventIds,
+    entityId: executed.entity.id,
+    changes: executed.changes,
+    eventIds: executed.eventIds,
   });
-  return { status: "applied", actionId: action.id, entity, updatedAt: entity.updatedAt };
+  return {
+    status: "applied",
+    actionId: action.id,
+    entity: executed.entity,
+    updatedAt: executed.entity.updatedAt,
+  };
 };
 
 /** Your answer to a proposal. Accepting applies it now, if the task is still what the card showed. */
@@ -518,11 +565,13 @@ export const decideAction = async (
     return { status: "dismissed", actionId: id };
   }
 
+  if (action.request.type === "ask_question") return invalid("answer the question instead");
   const request = input.request ?? action.request;
-  if (
-    request.type !== action.request.type ||
-    requestTaskId(request) !== requestTaskId(action.request)
-  ) {
+  const sameTarget =
+    isDayRequest(request) && isDayRequest(action.request)
+      ? dayRequestTarget(request) === dayRequestTarget(action.request)
+      : requestTaskId(request) === requestTaskId(action.request);
+  if (request.type !== action.request.type || !sameTarget) {
     return invalid("a modified proposal keeps its kind and its task");
   }
   const malformed = requestError(request);
@@ -549,12 +598,48 @@ export const decideAction = async (
   return { status: "applied", actionId: id, entity, updatedAt: entity.updatedAt };
 };
 
+/** Your answer to a question: saved as your own entry, with no model call. */
+export const answerQuestion = async (
+  host: AssistantHost,
+  id: string,
+  answer: AssistantAnswer,
+): Promise<AssistantOutcome> => {
+  const action = await host.store.getAction(id);
+  if (action?.request.type !== "ask_question") return invalid("unknown question");
+  if (action.status !== "proposed") return storedOutcome(host, action);
+  const now = nowIso();
+  if (action.expiresAt && action.expiresAt <= now) {
+    await host.store.saveAction({ ...action, status: "expired", decidedAt: now });
+    return { status: "expired", actionId: id };
+  }
+  const wrong = await writeAnswer(host, action.request, answer);
+  if (wrong) return invalid(wrong);
+  await host.store.saveAction({
+    ...action,
+    request: { ...action.request, answer },
+    status: "answered",
+    decidedAt: now,
+  });
+  const entity = { table: action.entityType, id: action.entityId, updatedAt: now, value: null };
+  return { status: "applied", actionId: id, entity, updatedAt: now };
+};
+
 const conflictsOf = async (
   host: AssistantHost,
   changes: AssistantChange[],
 ): Promise<AssistantUndoConflict[]> => {
   const conflicts: AssistantUndoConflict[] = [];
   for (const change of changes) {
+    if (!isTaskTable(change.table)) {
+      const fields = await readDayFields(host, change.table, change.id);
+      for (const [field, value] of Object.entries(change.after)) {
+        const held = fields?.[field] ?? null;
+        if (!same(held, value)) {
+          conflicts.push({ table: change.table, id: change.id, field, current: held });
+        }
+      }
+      continue;
+    }
     const entity = await loadEntity(host, change.table, change.id);
     if (!entity) {
       conflicts.push({ table: change.table, id: change.id, field: "missing", current: null });
@@ -616,6 +701,10 @@ export const undoAction = async (
 
   const projectIds: Array<string | null> = [];
   for (const change of [...action.changes].reverse()) {
+    if (!isTaskTable(change.table)) {
+      await writeDayFields(host, change.table, change.id, change.before ?? {});
+      continue;
+    }
     if (change.table === "gtd_projects") {
       if (change.before === null) await host.deleteProject(change.id);
       else {

@@ -1,10 +1,12 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssistantInbox } from "../../app/use-assistant-inbox";
+import { isDayRequest } from "../../domain/assistant/day-requests";
 import { describeAction } from "../../domain/assistant/describe";
 import type { AssistantAction, AssistantDecisionReason } from "../../domain/assistant/types";
 import { formatTimestamp } from "../../lib/format";
 import { ChangeLines } from "./ChangeLines";
+import { actionSubject, dayContent } from "./day-text";
 import { canEditRequest, ProposalEditor } from "./ProposalEditor";
 
 const DECISION_REASONS: AssistantDecisionReason[] = [
@@ -28,6 +30,7 @@ const REFUSAL_KEYS = {
   "a planned task needs a project": "plannedNeedsProject",
   "a scheduled task needs a date": "scheduledNeedsDate",
   "unknown context": "unknownContext",
+  "goal not found": "goalNotFound",
 } as const;
 
 export const ProposalCard = ({
@@ -55,7 +58,10 @@ export const ProposalCard = ({
 
   const taskId = "taskId" in action.request ? action.request.taskId : null;
   const current = taskId ? (data.tasks.get(taskId) ?? null) : null;
-  const { subject, lines } = describeAction(action, current);
+  const { lines } = describeAction(action, current);
+  const day = isDayRequest(action.request) ? action.request : null;
+  const subject = actionSubject(t, data, action);
+  const replaced = data.replacedNotes.get(action.id);
   const client = data.clients.find((candidate) => candidate.id === action.clientId);
   const notice = inbox.notices[action.id];
   const busy = inbox.isBusy(action.id);
@@ -106,6 +112,14 @@ export const ProposalCard = ({
     >
       <p className="assistant-card__subject">{subject || t("value.unknownTask")}</p>
       <ChangeLines lines={lines} data={data} />
+      {day
+        ? dayContent(t, data, day).map((line) => (
+            <p className="assistant-card__content" key={line}>
+              {line}
+            </p>
+          ))
+        : null}
+      {replaced ? <p className="muted-copy">{t("coach.replaces", { text: replaced })}</p> : null}
       {action.reason ? <p className="assistant-card__reason">{action.reason}</p> : null}
       <p className="muted-copy">
         {t("from", {

@@ -266,6 +266,23 @@ date. An `idempotencyKey` names one change for as long as the journal keeps it: 
 task or another change, it is refused. A project made then undone, closed or renamed can be made
 again the same day in a conversation.
 
+### Preparing the day and the week
+
+Listed with the `day` scope (`personal` profile only). Each item succeeds or fails alone and answers
+`applied`, `proposed`, `duplicate`, `suppressed`, `denied` or `invalid`. All take an optional
+`runId`, required from a scheduled client.
+
+| Tool | Input | Notes |
+|---|---|---|
+| `set_day_priorities` | `date?`, 1–3 `taskIds`, `reason` | today or later, active tasks; applied when you picked none for today or later, otherwise proposed; needs `tasks` |
+| `record_metrics` | `date?`, `values: [{ metric, value }]` | chatting clients only, needs `metrics`; never a future day or a metric the app calculates |
+| `propose_notes` | `notes: [{ review, field, text, date? \| weekStart? \| month? }]` | always proposed; morning intention, tomorrow's focus, weekly and monthly sections; never the night reflection |
+| `propose_review_items` | `items: [{ type, … }]` | always proposed; `weekly_objective`, `goal_evaluation` (needs `goals`), `memory` |
+| `ask_user` | `questions: [{ question, metric \| principle \| taskId, date? }]` | at most 3 open per run; needs the section of what it asks about; not about what is already filled |
+
+`get_day` returns `questions`: the caller's own questions for that date with their status and, when
+the section is ticked, your answer.
+
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),
 `project` (id or exact title of an **active** project), `contexts` (existing names or
 ids), `deadline` (`YYYY-MM-DD`), `scheduledDate` + `scheduledTime` (local; time

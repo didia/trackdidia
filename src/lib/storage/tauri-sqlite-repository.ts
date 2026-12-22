@@ -19,6 +19,7 @@ import * as aiMemoriesRows from "./sqlite/rows/aiMemories";
 import { AssistantSqliteStore } from "./assistant-sqlite-store";
 import {
   type AssistantHost,
+  answerQuestion,
   decideAction,
   finishRun,
   startRun,
@@ -31,6 +32,7 @@ import { createProjectDraft } from "../assistant/project-draft";
 import type {
   AssistantAction,
   AssistantActionFilters,
+  AssistantAnswer,
   AssistantClient,
   AssistantClientPatch,
   AssistantDecisionInput,
@@ -2634,6 +2636,10 @@ export class TauriSqliteRepository implements AppRepository {
     return this.assistantTransaction((host) => decideAction(host, id, decision, snapshot));
   }
 
+  async answerAssistantQuestion(id: string, answer: AssistantAnswer) {
+    return this.assistantTransaction((host) => answerQuestion(host, id, answer));
+  }
+
   async undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]> {
     const wanted = new Set(ids);
     const ordered = undoOrder(
@@ -2679,6 +2685,32 @@ export class TauriSqliteRepository implements AppRepository {
     return {
       store: new AssistantSqliteStore(() => this.getDb()),
       settings: () => this.getSettings(),
+      getDailyEntry: async (date) => (await this.listDailyEntryViews([date]))[0],
+      patchDailyEntry: async (date, patch) => {
+        await this.patchDailyEntryInternal(open(), date, patch);
+      },
+      getWeeklyReview: (weekStart) => this.getWeeklyReview(weekStart),
+      patchWeeklyNotes: async (weekStart, notes) => {
+        await this.patchWeeklyReviewInternal(open(), weekStart, { notes });
+      },
+      getMonthlyReview: (monthKey) => this.getMonthlyReview(monthKey),
+      patchMonthlyNotes: async (monthKey, notes) => {
+        await this.patchMonthlyReviewInternal(open(), monthKey, { notes });
+      },
+      countWeeklyObjectives: async () => (await this.listWeeklyObjectives()).length,
+      saveWeeklyObjective: (objective) => this.saveWeeklyObjectiveInternal(open(), objective),
+      getAnnualGoal: async (id) =>
+        (await this.listAnnualGoals()).find((goal) => goal.id === id) ?? null,
+      saveAnnualGoal: async (goal) => {
+        await this.saveAnnualGoalInternal(open(), goal);
+      },
+      saveMemory: async (memory) => {
+        await this.saveAiMemoryInternal(open(), memory);
+      },
+      savePriorities: async (todayPriorities) => {
+        const current = await this.getSettings();
+        await this.writeSettingsRow(transactionDb(open()), { ...current, todayPriorities });
+      },
       getTask: (id) => this.getTaskById(id),
       getProject: (id) => this.getProjectById(id),
       contextIds: async () => (await this.listContexts()).map((context) => context.id),
