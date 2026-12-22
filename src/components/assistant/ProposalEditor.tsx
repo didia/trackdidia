@@ -19,22 +19,34 @@ export const canEditRequest = (request: AssistantRequest): boolean =>
 interface ProposalEditorProps {
   request: AssistantRequest;
   current: Task | null;
-  onSubmit: (request: AssistantRequest) => void;
+  busy: boolean;
+  /** `openedAt` is the version of the task the form was filled from. */
+  onSubmit: (request: AssistantRequest, openedAt: string | undefined) => void;
   onCancel: () => void;
 }
 
 /** "Modifier": the same kind of change, with your values. */
-export const ProposalEditor = ({ request, current, onSubmit, onCancel }: ProposalEditorProps) => {
+export const ProposalEditor = ({
+  request,
+  current,
+  busy,
+  onSubmit,
+  onCancel,
+}: ProposalEditorProps) => {
   const { t } = useTranslation("assistant");
   const { t: tGtd } = useTranslation("gtd");
-  const proposed: Partial<AssistantTaskFields> & { title?: string } =
-    request.type === "add_task"
-      ? request.task
-      : request.type === "create_project"
-        ? request.project
-        : request.type === "update_task" && current
-          ? applyTaskChanges(current, request.changes)
-          : {};
+  // Frozen at opening: a reload under the form must not make untouched fields look edited.
+  const [{ proposed, openedAt }] = useState(() => {
+    const values: Partial<AssistantTaskFields> & { title?: string } =
+      request.type === "add_task"
+        ? request.task
+        : request.type === "create_project"
+          ? request.project
+          : request.type === "update_task" && current
+            ? applyTaskChanges(current, request.changes)
+            : {};
+    return { proposed: values, openedAt: current?.updatedAt };
+  });
 
   const [title, setTitle] = useState(proposed.title ?? "");
   const [bucket, setBucket] = useState(proposed.bucket ?? "inbox");
@@ -79,7 +91,7 @@ export const ProposalEditor = ({ request, current, onSubmit, onCancel }: Proposa
       className="assistant-editor"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit(edited());
+        onSubmit(edited(), openedAt);
       }}
     >
       <label>
@@ -124,7 +136,7 @@ export const ProposalEditor = ({ request, current, onSubmit, onCancel }: Proposa
         <textarea value={notes} rows={3} onChange={(event) => setNotes(event.target.value)} />
       </label>
       <div className="form-actions">
-        <button className="button button--primary" type="submit">
+        <button className="button button--primary" type="submit" disabled={busy}>
           {t("editor.accept")}
         </button>
         <button className="button" type="button" onClick={onCancel}>

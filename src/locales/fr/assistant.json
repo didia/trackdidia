@@ -36,6 +36,7 @@
   },
   "accept": "Accepter",
   "acceptAll": "Tout accepter",
+  "acceptCurrent": "Accepter avec les valeurs actuelles",
   "edit": "Modifier",
   "undo": "Annuler",
   "noUndo": "Ne peut pas être annulé.",
@@ -79,8 +80,17 @@
       "cancelled": "retirée"
     }
   },
+  "reason": {
+    "taskNotFound": "la tâche n'existe plus",
+    "taskNotActive": "la tâche n'est plus active",
+    "projectNotFound": "le projet n'existe plus",
+    "plannedNeedsProject": "une tâche prévue a besoin d'un projet",
+    "scheduledNeedsDate": "une tâche planifiée a besoin d'une date",
+    "unknownContext": "un contexte n'existe plus",
+    "other": "les valeurs ne sont plus valides"
+  },
   "notice": {
-    "stale": "Cette tâche a changé depuis la proposition. Vérifie les valeurs, puis accepte de nouveau.",
+    "stale": "Cette tâche a changé depuis la proposition. Vérifie les valeurs avant d'accepter.",
     "expired": "Cette proposition a expiré.",
     "refused": "Cette proposition ne peut plus s'appliquer ({{reason}}).",
     "conflict": "Modifié depuis : rien n'a été annulé.",
@@ -140,6 +150,8 @@
   "coach": {
     "title": "Suggestions du coach",
     "openReview": "Ouvrir la revue",
+    "forDate": "pour le {{date}}",
+    "replaces": "Remplacera : « {{text}} »",
     "type": {
       "intention_draft": "Brouillon d'intention",
       "tomorrow_focus_draft": "Focus de demain",

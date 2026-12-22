@@ -10,16 +10,16 @@ const banner = (backupDestinationDir: string, syncGtdFolderDir: string) =>
     />,
   );
 
-describe("BackupOverlapBanner", () => {
+describe("SauvegardeOverlapBanner", () => {
   it.each([
     ["the same folder", "/Drive/GTD", "/Drive/GTD"],
     ["inside", "/Drive/GTD/backups", "/Drive/GTD"],
     ["around", "/Drive", "/Drive/GTD"],
   ])(
-    "warns when the backup destination is %s the shared GTD folder",
+    "warns when the sauvegarde destination is %s the shared GTD folder",
     async (_label, backup, gtd) => {
       await banner(backup, gtd);
-      expect(screen.getByRole("alert")).toHaveTextContent("Les backups sont arrêtés");
+      expect(screen.getByRole("alert")).toHaveTextContent("Les sauvegardes sont arrêtées");
       expect(screen.getByRole("link", { name: "Ouvrir les paramètres" })).toHaveAttribute(
         "href",
         "/parametres",

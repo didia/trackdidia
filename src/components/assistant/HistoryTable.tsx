@@ -4,11 +4,16 @@ import type { AssistantData } from "../../app/use-assistant-inbox";
 import { describeAction } from "../../domain/assistant/describe";
 import { formatTimestamp } from "../../lib/format";
 
+/** The journal keeps months of actions: the table shows the latest ones. */
+const HISTORY_ROWS = 200;
+
 /** Who, what, when and why, filterable by client. */
 export const HistoryTable = ({ data }: { data: AssistantData }) => {
   const { t } = useTranslation("assistant");
   const [clientId, setClientId] = useState("");
-  const shown = data.actions.filter((action) => !clientId || action.clientId === clientId);
+  const shown = data.actions
+    .filter((action) => !clientId || action.clientId === clientId)
+    .slice(0, HISTORY_ROWS);
   const names = new Map(data.clients.map((client) => [client.id, client.name]));
 
   return (

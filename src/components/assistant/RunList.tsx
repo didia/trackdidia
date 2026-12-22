@@ -56,6 +56,11 @@ export const RunList = ({
                 </button>
               ) : null}
             </header>
+            {inbox.notices[run.id] ? (
+              <p className="banner" role="alert">
+                {t("notice.error")}
+              </p>
+            ) : null}
             {run.summary ? <p className="assistant-card__reason">{run.summary}</p> : null}
             {done.map((action) => {
               const taskId = action.entityType === "gtd_tasks" ? action.entityId : "";

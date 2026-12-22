@@ -11,7 +11,7 @@ Pas assez de signal pour une lecture fine. Commence par une intention courte et 
 
 Écris une intention en une phrase — Donner un cap clair avant d'entrer dans le flux",
       "deltaClass": null,
-      "inputHash": "1d88a618",
+      "inputHash": "ea144ce8",
       "kind": "open",
       "latencyMs": 300,
       "model": "fixture-model-2",
@@ -40,7 +40,7 @@ Pas assez de signal pour une lecture fine. Commence par une intention courte et 
 
 Écris une intention en une phrase — Donner un cap clair avant d'entrer dans le flux",
       "deltaClass": null,
-      "inputHash": "1d88a618",
+      "inputHash": "ea144ce8",
       "kind": "open",
       "latencyMs": null,
       "model": "local",
@@ -67,7 +67,7 @@ exports[`coach persists the original ok message and proposals 1`] = `
 
 Signal",
       "deltaClass": null,
-      "inputHash": "1d88a618",
+      "inputHash": "ea144ce8",
       "kind": "open",
       "latencyMs": 100,
       "model": "fixture-model-1",
@@ -102,7 +102,7 @@ exports[`coach persists the original repair message and proposals 1`] = `
 
 Signal",
       "deltaClass": null,
-      "inputHash": "1d88a618",
+      "inputHash": "ea144ce8",
       "kind": "open",
       "latencyMs": 300,
       "model": "fixture-model-2",
@@ -139,7 +139,7 @@ Pas assez de signal pour une lecture fine. Commence par une intention courte et 
 
 Écris une intention en une phrase — Donner un cap clair avant d'entrer dans le flux",
       "deltaClass": null,
-      "inputHash": "1d88a618",
+      "inputHash": "ea144ce8",
       "kind": "open",
       "latencyMs": null,
       "model": "moonshotai/kimi-k2.6",
@@ -668,7 +668,7 @@ exports[`weekly persists the original invalid message and proposals 1`] = `
 
 Score hebdo 78%. Les signaux restent partiels — note ce qui a tenu malgré tout.",
       "deltaClass": null,
-      "inputHash": "2c2ad497",
+      "inputHash": "a62789c3",
       "kind": "weekly",
       "latencyMs": null,
       "model": "moonshotai/kimi-k2.6",
@@ -710,7 +710,7 @@ exports[`weekly persists the original local message and proposals 1`] = `
 
 Score hebdo 78%. Les signaux restent partiels — note ce qui a tenu malgré tout.",
       "deltaClass": null,
-      "inputHash": "2c2ad497",
+      "inputHash": "a62789c3",
       "kind": "weekly",
       "latencyMs": null,
       "model": "local",
@@ -752,7 +752,7 @@ exports[`weekly persists the original ok message and proposals 1`] = `
 
 Score",
       "deltaClass": null,
-      "inputHash": "2c2ad497",
+      "inputHash": "a62789c3",
       "kind": "weekly",
       "latencyMs": 100,
       "model": "fixture-model-1",
@@ -794,7 +794,7 @@ exports[`weekly persists the original repair message and proposals 1`] = `
 
 Score",
       "deltaClass": null,
-      "inputHash": "2c2ad497",
+      "inputHash": "a62789c3",
       "kind": "weekly",
       "latencyMs": 300,
       "model": "fixture-model-2",
@@ -836,7 +836,7 @@ exports[`weekly persists the original throw message and proposals 1`] = `
 
 Score hebdo 78%. Les signaux restent partiels — note ce qui a tenu malgré tout.",
       "deltaClass": null,
-      "inputHash": "2c2ad497",
+      "inputHash": "a62789c3",
       "kind": "weekly",
       "latencyMs": null,
       "model": "moonshotai/kimi-k2.6",

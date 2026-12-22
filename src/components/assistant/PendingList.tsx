@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssistantInbox } from "../../app/use-assistant-inbox";
 import type { AssistantAction } from "../../domain/assistant/types";
@@ -17,8 +18,19 @@ export const PendingList = ({
     groups.set(action.actionType, [...(groups.get(action.actionType) ?? []), action]);
   }
 
+  const accepting = useRef(false);
+  const [running, setRunning] = useState(false);
+  // Never confirms a "changed since": those stay, with their notice, to be read one by one.
   const acceptAll = async (group: AssistantAction[]) => {
-    for (const action of group) await inbox.accept(action);
+    if (accepting.current) return;
+    accepting.current = true;
+    setRunning(true);
+    try {
+      for (const action of group) await inbox.accept(action);
+    } finally {
+      accepting.current = false;
+      setRunning(false);
+    }
   };
 
   return (
@@ -30,7 +42,12 @@ export const PendingList = ({
               {t(`actionType.${actionType}`)} ({group.length})
             </h3>
             {group.length > 1 ? (
-              <button className="button" type="button" onClick={() => void acceptAll(group)}>
+              <button
+                className="button"
+                type="button"
+                disabled={running}
+                onClick={() => void acceptAll(group)}
+              >
                 {t("acceptAll")}
               </button>
             ) : null}
