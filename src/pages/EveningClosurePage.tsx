@@ -1,5 +1,5 @@
 import { useProposalDecisions } from "../app/use-proposal-decisions";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { useCoachPulse } from "../app/use-coach-pulse";
@@ -32,7 +32,7 @@ import { PageLoading } from "../components/PageLoading";
 export const EveningClosurePage = () => {
   const { t } = useTranslation("evening");
   const [recap, setRecap] = useState(false);
-  const { settings } = useAppContext();
+  const { settings, triggerHealthSync } = useAppContext();
   const { entry, loading, save, applyProposal } = useDailyEntry(getTodayDate());
   const {
     result: coachResult,
@@ -46,6 +46,11 @@ export const EveningClosurePage = () => {
   latestEntryRef.current = entry;
   const prepared = settings.assistantLoopsEnabled;
   const { prep, reload: reloadPrep } = useEveningPrep(entry, prepared);
+  // Health read again as the prepared evening opens. The page does not wait for it: what arrives
+  // later updates through the health revision.
+  useEffect(() => {
+    if (prepared) void triggerHealthSync({ force: false });
+  }, [prepared, triggerHealthSync]);
   // What was already answered when the page opened stays folded; frozen so an answer given now
   // does not make its row jump away.
   const answeredAtOpenRef = useRef<{

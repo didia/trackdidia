@@ -145,13 +145,6 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
       settings.syncProfile === "personal",
   });
 
-  const { status: llmBridgeStatus, retry: retryLlmBridge } = useLlmBridge(repository, {
-    browserPreview,
-    allowStart: !loading && !startupError,
-    enabled: settings.llmBridgeEnabled,
-    port: settings.llmBridgePort,
-  });
-
   const getSettings = useCallback(() => settingsRef.current, []);
 
   const getFocusSessionActive = useCallback(() => {
@@ -248,6 +241,15 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     allowStart: !loading && !startupError,
     enabled: settings.syncProfile === "personal",
     calendarDay,
+  });
+
+  const { status: llmBridgeStatus, retry: retryLlmBridge } = useLlmBridge(repository, {
+    browserPreview,
+    allowStart: !loading && !startupError,
+    enabled: settings.llmBridgeEnabled,
+    port: settings.llmBridgePort,
+    // Not forced: a source read in the last half hour is fresh enough.
+    beforeEveningRun: () => health.trigger({ force: false }),
   });
 
   useTimeEvidenceRetention(repository, settings, {

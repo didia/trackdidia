@@ -2,9 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { notifyAssistantChange } from "./assistant-change";
 import { requestCalendarSync } from "./use-calendar-sync";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { logDebug } from "../lib/debug";
-import { handleBridgeRequest } from "../lib/llm-bridge/handler";
+import { isEveningRunStart, settleWithin } from "../lib/health-sync/before-evening";
+import { handleBridgeRequest, mayStartRun } from "../lib/llm-bridge/handler";
 import { BridgeRpcError } from "../lib/llm-bridge/tools";
 import { createSerialQueue } from "../lib/serial-queue";
 import type { AppRepository } from "../lib/storage/repository";
@@ -56,9 +57,14 @@ export const useLlmBridge = (
     allowStart: boolean;
     enabled: boolean;
     port: number;
+    /** Refreshes what an evening preparation reads; waited for at most 10 seconds. */
+    beforeEveningRun?: () => Promise<unknown>;
   },
 ): { status: LlmBridgeStatus; retry: () => void } => {
   const { browserPreview, allowStart, enabled, port } = options;
+  // Held in a ref: a new callback must not restart the listener.
+  const beforeEveningRunRef = useRef(options.beforeEveningRun);
+  beforeEveningRunRef.current = options.beforeEveningRun;
   const [status, setStatus] = useState<LlmBridgeStatus>({ state: "off" });
   // Bumping this reruns the effect with unchanged settings, e.g. after a port was freed.
   const [attempt, setAttempt] = useState(0);
@@ -76,8 +82,17 @@ export const useLlmBridge = (
     let unlisten: UnlistenFn | null = null;
     setStatus({ state: "starting" });
 
-    const onRequest = (payload: BridgeRequestEvent) =>
-      requestQueue.run(async () => {
+    // Outside the queue, so that other clients are not held behind a provider that is slow.
+    const prepare = async (payload: BridgeRequestEvent) => {
+      const refresh = beforeEveningRunRef.current;
+      if (!refresh || !isEveningRunStart(payload.method, payload.params)) return;
+      if (cancelled || !(await mayStartRun(repository, payload.clientId))) return;
+      await settleWithin(refresh());
+    };
+
+    const onRequest = async (payload: BridgeRequestEvent) => {
+      await prepare(payload).catch(() => undefined);
+      await requestQueue.run(async () => {
         // A request queued before the bridge was stopped or its token rotated must not run: the
         // client that sent it was authenticated against a configuration that no longer exists.
         if (cancelled) {
@@ -98,6 +113,7 @@ export const useLlmBridge = (
           await respond(payload.id, null, rpcError).catch(() => undefined);
         }
       });
+    };
 
     void (async () => {
       try {
