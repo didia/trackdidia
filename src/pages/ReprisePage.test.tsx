@@ -32,4 +32,26 @@ describe("ReprisePage", () => {
       expect(settings.todayPriorities.taskIds).toEqual([keep.id]);
     });
   });
+
+  it("never reopens a task finished while the screen was open", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const drop = await repository.createTask({ title: "Finie entre-temps", bucket: "next_action" });
+    await renderWithApp(<ReprisePage />, { repository, route: "/reprise" });
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Mettre de côté : Finie entre-temps" }),
+    );
+    await repository.completeTask(drop.id);
+    await user.click(screen.getByRole("button", { name: "Mettre 1 tâche de côté" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("checkbox", { name: "Finie entre-temps" })).not.toBeInTheDocument(),
+    );
+    const task = (await repository.listTasks({ includeCompleted: true })).find(
+      ({ id }) => id === drop.id,
+    );
+    expect(task).toMatchObject({ status: "completed", bucket: drop.bucket });
+  });
 });

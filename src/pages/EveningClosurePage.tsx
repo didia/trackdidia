@@ -51,7 +51,12 @@ export const EveningClosurePage = () => {
   // After days without closing one, the evening asks for one line and nothing else.
   const engagement = useEngagement();
   const [showAll, setShowAll] = useState(false);
-  const short = prepared && engagement?.state === "not_logging" && !showAll;
+  // Decided once, at the first reading: the page never folds while you are filling it.
+  const [lapsed, setLapsed] = useState<boolean | null>(null);
+  if (lapsed === null && engagement !== undefined) {
+    setLapsed(engagement?.state === "not_logging");
+  }
+  const short = prepared && lapsed === true && !showAll;
   const { prep, reload: reloadPrep } = useEveningPrep(entry, prepared);
   // Health read again as the prepared evening opens. The page does not wait for it: what arrives
   // later updates through the health revision.
@@ -93,7 +98,8 @@ export const EveningClosurePage = () => {
     },
   });
 
-  if (loading || !entry) {
+  // Waits for the first reading, so that the page does not fold once it is shown.
+  if (loading || !entry || (prepared && engagement === undefined)) {
     return <PageLoading label={t("loading")} />;
   }
 
@@ -143,10 +149,12 @@ export const EveningClosurePage = () => {
         <PageHeader eyebrow={t("hero.eyebrow")} title={formatDateLong(entry.date)} />
         <SectionCard title={t("prep.short.title")}>
           <p>
-            {t("prep.short.line", {
-              tasks: prep?.known.completed.length ?? 0,
-              focus: prep?.known.focusSessions ?? 0,
-            })}
+            {prep
+              ? t("prep.short.line", {
+                  tasks: prep.known.completed.length,
+                  focus: prep.known.focusSessions,
+                })
+              : null}
           </p>
           <label className="note-field">
             <span className="note-field__label">{t("prep.short.question")}</span>

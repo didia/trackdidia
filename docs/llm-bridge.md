@@ -220,7 +220,7 @@ lists are shortened and named under `cut`.
 | `get_day { date? }` | one of metrics, principles, notes, journal, tasks | status, each metric with value and source (`explicit`, `pomodoro`, `gtd`, `oura`, `google_health`, `missing`), principles, notes (today and yesterday: `recent_notes`; older: `journal`), tasks due, late and done, priorities, waiting suggestions |
 | `get_week { weekStart? }` | one of metrics, reviews, tasks | the weekly review's scores with what they rest on (RescueTime axes from the cache only, never fetched), seven days, weekly objectives, review sections `empty`/`draft`/`written`, projects without a next action and stale tasks as of now |
 | `get_goals { year? }` | goals | annual goals with progress, pace and ended months without an evaluation |
-| `get_assistant_context` | any section but names alone | local date and time, profile, autonomy in effect, run limits, counts of this client's refused suggestions, loop schedule, active memories (`memories` section) |
+| `get_assistant_context` | any section but names alone | local date and time, profile, autonomy in effect, run limits, counts of this client's refused suggestions, [`engagement`](assistant.md#coming-back-after-a-break) (routines on, `tasks` section), loop schedule, active memories (`memories` section) |
 
 ### One task or project
 
