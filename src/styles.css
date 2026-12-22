@@ -3535,3 +3535,39 @@ button.tag-chip:active:not(:disabled) {
   cursor: pointer;
   font-size: 1rem;
 }
+
+.txn-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.txn-table th,
+.txn-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.txn-table th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.txn-table .txn-table__amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.txn-table__date {
+  white-space: nowrap;
+}
+
+.txn-table__meta {
+  color: var(--muted);
+}
+
+.txn-table .txn-more[open] {
+  margin-top: 8px;
+}
