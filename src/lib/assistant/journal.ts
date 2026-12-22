@@ -411,6 +411,29 @@ const forClient = (client: AssistantClient, outcome: AssistantOutcome): Assistan
   }
 };
 
+/** What holds one value: only the latest waiting proposal for it makes sense. */
+const ONE_VALUE: readonly AssistantRequest["type"][] = [
+  "set_priorities",
+  "draft_note",
+  "evaluate_goal",
+];
+
+/** Accepting two of them would keep the last without a word, so the older one is withdrawn. */
+const supersede = async (
+  host: AssistantHost,
+  clientId: string,
+  request: AssistantRequest,
+  now: string,
+): Promise<void> => {
+  if (!isDayRequest(request) || !ONE_VALUE.includes(request.type)) return;
+  const target = dayRequestTarget(request);
+  for (const action of await host.store.listActions({ clientId, status: ["proposed"] })) {
+    if (isDayRequest(action.request) && dayRequestTarget(action.request) === target) {
+      await host.store.saveAction({ ...action, status: "expired", decidedAt: now });
+    }
+  }
+};
+
 export const submitAction = async (
   host: AssistantHost,
   input: AssistantSubmitInput,
@@ -519,6 +542,7 @@ const submitFor = async (
   };
 
   if (waits) {
+    await supersede(host, clientId, request, now);
     const expiresAt = after(now, PROPOSAL_DAYS * DAY_MS);
     await host.store.saveAction({ ...action, expiresAt });
     return { status: "proposed", actionId: action.id, expiresAt };

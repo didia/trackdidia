@@ -184,7 +184,9 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     return subscribeAssistantChange(() => {
       void repository
         .getSettings()
-        .then(({ todayPriorities }) => publishSettings({ ...settingsRef.current, todayPriorities }))
+        .then(({ todayPriorities, upcomingPriorities }) =>
+          publishSettings({ ...settingsRef.current, todayPriorities, upcomingPriorities }),
+        )
         .catch(() => undefined);
     });
   }, [repository, publishSettings]);

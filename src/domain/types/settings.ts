@@ -57,6 +57,8 @@ export interface AppSettings {
   yearIntentions: Record<string, string>;
   /** Up to three tasks picked for `date`; ignored on any other day. Kept on this device. */
   todayPriorities: { date: string; taskIds: string[] };
+  /** Picked ahead for a day to come (see `prioritiesFor`). Kept on this device. */
+  upcomingPriorities: { date: string; taskIds: string[] };
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */
   financeEnabled: boolean;
   financeBaseCurrency: string;

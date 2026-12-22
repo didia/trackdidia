@@ -16,8 +16,9 @@ import type {
   Task,
   TaskContext,
 } from "../domain/types";
+import { prioritiesFor } from "../domain/priorities";
 import { applyCoachProposal } from "../lib/ai/proposals/apply-proposal";
-import { addDays, getTodayDate } from "../lib/date";
+import { addDays, formatDateMedium, getTodayDate } from "../lib/date";
 import { logDebug } from "../lib/debug";
 import type { AppRepository } from "../lib/storage/repository";
 import { useAppContext } from "./app-context";
@@ -64,10 +65,26 @@ export const coachProposalDate = (message: AiMessage | undefined): string =>
 const currentValue = async (
   repository: AppRepository,
   request: AssistantRequest,
-): Promise<string | string[]> => {
+): Promise<string | string[] | { date: string; taskIds: string[] }> => {
   if (request.type === "set_priorities") {
-    const { todayPriorities } = await repository.getSettings();
-    return todayPriorities.date === request.date ? todayPriorities.taskIds : [];
+    const settings = await repository.getSettings();
+    if (request.date <= getTodayDate()) return prioritiesFor(settings, request.date);
+    // The one slot for days to come: another day's picks would be replaced, so they are dated.
+    const { date, taskIds } = settings.upcomingPriorities;
+    if (date <= getTodayDate()) return [];
+    return date === request.date ? taskIds : { date, taskIds };
+  }
+  if (request.type === "evaluate_goal") {
+    const goals = await repository.listAnnualGoals();
+    const held = goals.find((goal) => goal.id === request.goalId)?.evaluations[request.monthKey];
+    if (!held) return "";
+    return [
+      request.score !== undefined && held.score !== null ? String(held.score) : "",
+      request.notes !== undefined ? held.notes : "",
+      request.blockers !== undefined ? held.blockers : "",
+    ]
+      .filter((part) => part.trim())
+      .join(" · ");
   }
   if (request.type !== "draft_note") return "";
   const { target } = request;
@@ -129,9 +146,12 @@ export const useAssistantInbox = () => {
           const taskTitle = new Map(tasks.map((task) => [task.id, task.title]));
           for (const action of actions.filter((item) => item.status === "proposed")) {
             const current = await currentValue(repository, action.request);
+            const titles = (ids: string[]) => ids.map((id) => taskTitle.get(id) ?? id).join(", ");
             const text = Array.isArray(current)
-              ? current.map((id) => taskTitle.get(id) ?? id).join(", ")
-              : current.trim();
+              ? titles(current)
+              : typeof current === "string"
+                ? current.trim()
+                : `${formatDateMedium(current.date)} : ${titles(current.taskIds)}`;
             if (text) replacedNotes.set(action.id, text);
           }
           if (!isLatest()) return;

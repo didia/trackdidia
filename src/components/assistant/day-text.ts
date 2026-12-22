@@ -95,9 +95,9 @@ export const dayContent = (
       return [request.title];
     case "evaluate_goal":
       return [
-        request.score === null ? "" : t("day.score", { score: request.score }),
-        request.notes,
-        request.blockers,
+        request.score === undefined ? "" : t("day.score", { score: request.score }),
+        request.notes ?? "",
+        request.blockers ?? "",
       ].filter(Boolean);
     case "add_memory":
       return [request.statement];

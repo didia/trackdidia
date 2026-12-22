@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Priorities prepared for a day to come show on that day without replacing today's | `docs/daily-routines.md` | `lib/assistant/day-actions.ts`, `day-tools.test.ts` |
 | 2026-12-22 | Writing the night reflection ticks "Rétro journalier" when unanswered | `docs/daily-routines.md` | `daily-entry.ts` |
 | 2026-12-22 | Saves of the day send only the fields changed on screen, so a value written by someone else in another field survives | `docs/daily-routines.md` | `field-patch.ts`, `use-daily-entry.ts`, `HistoryPage.tsx` |
 | 2026-12-22 | Journal opens on recent entries, searches all text and recalls the same day a year earlier | `docs/daily-routines.md` | `JournalPage.tsx`, `journal-feed.ts` |

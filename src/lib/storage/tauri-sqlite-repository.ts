@@ -1,3 +1,4 @@
+import { isPickedFrom } from "../../domain/priorities";
 import * as midWeekDecisionsRows from "./sqlite/rows/midWeekDecisions";
 import * as rescueTimeCacheRows from "./sqlite/rows/rescueTimeCache";
 import * as dailyEntriesRows from "./sqlite/rows/dailyEntries";
@@ -2707,9 +2708,9 @@ export class TauriSqliteRepository implements AppRepository {
       saveMemory: async (memory) => {
         await this.saveAiMemoryInternal(open(), memory);
       },
-      savePriorities: async (todayPriorities) => {
+      savePriorities: async (slot, priorities) => {
         const current = await this.getSettings();
-        await this.writeSettingsRow(transactionDb(open()), { ...current, todayPriorities });
+        await this.writeSettingsRow(transactionDb(open()), { ...current, [slot]: priorities });
       },
       getTask: (id) => this.getTaskById(id),
       getProject: (id) => this.getProjectById(id),
@@ -2774,8 +2775,7 @@ export class TauriSqliteRepository implements AppRepository {
       if (rows.length > 0) return true;
     }
     if (table === "gtd_projects") return false;
-    const { todayPriorities } = await this.getSettings();
-    return todayPriorities.date === getTodayDate() && todayPriorities.taskIds.includes(id);
+    return isPickedFrom(await this.getSettings(), id, getTodayDate());
   }
 
   private async closeTaskInternal(

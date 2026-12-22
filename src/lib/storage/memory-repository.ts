@@ -1,3 +1,4 @@
+import { isPickedFrom } from "../../domain/priorities";
 import { AssistantMemoryStore } from "./assistant-memory-store";
 import { createSerialQueue } from "../serial-queue";
 import {
@@ -1849,8 +1850,8 @@ export class MemoryRepository implements AppRepository {
       saveMemory: async (memory) => {
         this.saveAiMemoryInternal(memory);
       },
-      savePriorities: async (todayPriorities) => {
-        await this.updateSettings((current) => ({ ...current, todayPriorities }));
+      savePriorities: async (slot, priorities) => {
+        await this.updateSettings((current) => ({ ...current, [slot]: priorities }));
       },
       getTask: async (id) => {
         const task = this.tasks.get(id);
@@ -1874,12 +1875,12 @@ export class MemoryRepository implements AppRepository {
             tracked.some((entry) => entry.projectId === id)
           );
         }
-        const { todayPriorities } = await this.getSettings();
+        const settings = await this.getSettings();
         return (
           [...this.tasks.values()].some((task) => task.parentTaskId === id) ||
           [...this.pomodoroSegments.values()].some((segment) => segment.taskId === id) ||
           tracked.some((entry) => entry.taskId === id) ||
-          (todayPriorities.date === getTodayDate() && todayPriorities.taskIds.includes(id))
+          isPickedFrom(settings, id, getTodayDate())
         );
       },
       createTask: async (input) => this.createTaskInternal(input),

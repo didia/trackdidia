@@ -51,7 +51,7 @@ const isText = (value: unknown, max: number): boolean =>
   typeof value === "string" && value.trim().length > 0 && value.length <= max;
 
 const isOptionalText = (value: unknown, max: number): boolean =>
-  typeof value === "string" && value.length <= max;
+  value === undefined || (typeof value === "string" && value.length <= max);
 
 const isDate = (value: unknown): boolean => typeof value === "string" && isValidLocalDate(value);
 
@@ -134,10 +134,13 @@ export const dayRequestError = (request: AssistantDayRequest): string | null => 
       if (!isSunday(request.weekStart)) return "a week starts on a Sunday";
       return isText(request.title, MAX_TITLE_LENGTH) ? null : "invalid title";
     case "evaluate_goal":
+      if (request.score === undefined && !request.notes && !request.blockers) {
+        return "give a score, notes or blockers";
+      }
       if (typeof request.goalId !== "string" || !request.goalId) return "unknown goal";
       if (!isMonth(request.monthKey)) return "invalid month";
       if (
-        request.score !== null &&
+        request.score !== undefined &&
         !(Number.isFinite(request.score) && request.score >= 0 && request.score <= 100)
       ) {
         return "a score goes from 0 to 100";

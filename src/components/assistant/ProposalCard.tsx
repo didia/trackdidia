@@ -31,6 +31,8 @@ const REFUSAL_KEYS = {
   "a scheduled task needs a date": "scheduledNeedsDate",
   "unknown context": "unknownContext",
   "goal not found": "goalNotFound",
+  "already answered": "alreadyAnswered",
+  "the app already has this value": "calculated",
 } as const;
 
 export const ProposalCard = ({

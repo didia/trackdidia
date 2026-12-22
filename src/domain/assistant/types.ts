@@ -130,9 +130,10 @@ export type AssistantDayRequest =
       type: "evaluate_goal";
       goalId: string;
       monthKey: string;
-      score: number | null;
-      notes: string;
-      blockers: string;
+      /** Only what is given is written; the rest of the month's evaluation stays. */
+      score?: number;
+      notes?: string;
+      blockers?: string;
     }
   | { type: "add_memory"; kind: MemoryKind; statement: string }
   | {

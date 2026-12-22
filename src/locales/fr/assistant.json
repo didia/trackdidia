@@ -89,6 +89,8 @@
     "scheduledNeedsDate": "une tâche planifiée a besoin d'une date",
     "unknownContext": "un contexte n'existe plus",
     "other": "les valeurs ne sont plus valides",
+    "alreadyAnswered": "la valeur a été saisie depuis",
+    "calculated": "l'application calcule déjà cette valeur",
     "goalNotFound": "l'objectif n'existe plus"
   },
   "notice": {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createEmptyAnnualGoal } from "../../domain/annual-goals";
+import { createEmptyAnnualGoal, updateAnnualGoalEvaluation } from "../../domain/annual-goals";
 import { getTodayDate, addDays, getWeekStartSunday } from "../date";
 import { MemoryRepository } from "../storage/memory-repository";
 import { seedTestClient, TEST_CLIENT_ID } from "./test-client";
@@ -43,18 +43,106 @@ describe("preparing the day through the bridge", () => {
     expect(applied.status).toBe("applied");
     expect(await picked()).toEqual({ date: today, taskIds: [first.id] });
 
-    const [proposed] = await outcomes("set_day_priorities", {
+    // Planning tomorrow leaves today's alone.
+    const [ahead] = await outcomes("set_day_priorities", {
       date: addDays(today, 1),
       taskIds: [second.id],
       reason: "Demain",
     });
-    expect(proposed.status).toBe("proposed");
+    expect(ahead.status).toBe("applied");
     expect(await picked()).toEqual({ date: today, taskIds: [first.id] });
+    expect((await repository.getSettings()).upcomingPriorities).toEqual({
+      date: addDays(today, 1),
+      taskIds: [second.id],
+    });
+
+    // Another day would take tomorrow's place: you decide.
+    const [later] = await outcomes("set_day_priorities", {
+      date: addDays(today, 2),
+      taskIds: [first.id],
+      reason: "Après-demain",
+    });
+    expect(later.status).toBe("proposed");
 
     expect(await repository.undoAssistantActions([applied.actionId])).toMatchObject([
       { status: "undone" },
     ]);
     expect((await picked()).taskIds).toEqual([]);
+
+    // Asked again after the undo, it is a new change, not a repeat of the undone one.
+    const [again] = await outcomes("set_day_priorities", {
+      taskIds: [first.id],
+      reason: "Demandé",
+    });
+    expect(again.status).toBe("applied");
+    expect((await picked()).taskIds).toEqual([first.id]);
+  });
+
+  it("records a value again once it was cleared", async () => {
+    const record = () => outcomes("record_metrics", { values: [{ metric: "pushups", value: 5 }] });
+    await record();
+    await repository.patchDailyEntry(today, { metrics: { pushups: null } });
+
+    const [again] = await record();
+
+    expect(again.status).toBe("applied");
+    expect((await repository.getDailyEntry(today))?.metrics.pushups).toBe(5);
+  });
+
+  it("keeps what an evaluation does not give, and puts it back on undo", async () => {
+    const goal = await repository.saveAnnualGoal(createEmptyAnnualGoal({ title: "Lire" }));
+    const month = today.slice(0, 7);
+    await repository.saveAnnualGoal(
+      updateAnnualGoalEvaluation(goal, month, { score: 80, notes: "Les miennes" }),
+    );
+    const held = async () => (await repository.listAnnualGoals())[0].evaluations[month];
+
+    const [result] = await outcomes("propose_review_items", {
+      items: [{ type: "goal_evaluation", goalId: goal.id, month, blockers: "Nouveau" }],
+    });
+    await repository.decideAssistantAction(result.actionId, "accept");
+    expect(await held()).toMatchObject({ score: 80, notes: "Les miennes", blockers: "Nouveau" });
+
+    expect(await repository.undoAssistantActions([result.actionId])).toMatchObject([
+      { status: "undone" },
+    ]);
+    expect(await held()).toMatchObject({ score: 80, notes: "Les miennes", blockers: "" });
+  });
+
+  it("never overwrites a value entered since the question was asked", async () => {
+    const [asked] = await outcomes("ask_user", {
+      questions: [{ metric: "pushups", question: "Combien de pompes ?" }],
+    });
+    await repository.patchDailyEntry(today, { metrics: { pushups: 3 } });
+
+    expect(await repository.answerAssistantQuestion(asked.actionId, 9)).toMatchObject({
+      status: "invalid",
+      reason: "already answered",
+    });
+    expect((await repository.getDailyEntry(today))?.metrics.pushups).toBe(3);
+  });
+
+  it("asks nothing about a day to come, and keeps one draft per note", async () => {
+    const [future] = await outcomes("ask_user", {
+      questions: [{ date: addDays(today, 3), metric: "pushups", question: "Combien ?" }],
+    });
+    expect(future.status).toBe("invalid");
+
+    const draft = (text: string) =>
+      outcomes("propose_notes", { notes: [{ review: "daily", field: "tomorrowFocus", text }] });
+    await draft("Première");
+    await draft("Seconde");
+
+    const waiting = await repository.listAssistantActions({ status: ["proposed"] });
+    expect(waiting.map((action) => action.request)).toMatchObject([{ text: "Seconde" }]);
+  });
+
+  it("answers get_day with your questions without the tasks section", async () => {
+    await outcomes("ask_user", { questions: [{ metric: "pushups", question: "Combien ?" }] });
+
+    const day = await call("get_day", {}, { ...access, sections: ["metrics"] });
+
+    expect(day.questions).toMatchObject([{ question: "Combien ?", status: "proposed" }]);
   });
 
   it("refuses priorities that are unknown, too many or in the past", async () => {

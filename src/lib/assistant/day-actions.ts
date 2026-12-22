@@ -14,10 +14,12 @@ import type {
   AssistantDayRequest,
   AssistantEntity,
   AssistantEntityTable,
+  AssistantQuestionSubject,
   AssistantRequest,
 } from "../../domain/assistant/types";
 import { updateAnnualGoalEvaluation } from "../../domain/annual-goals";
 import type { DailyEntryPatch } from "../../domain/field-patch";
+import { prioritiesFor } from "../../domain/priorities";
 import type {
   AiMemory,
   AnnualGoal,
@@ -60,7 +62,10 @@ export interface DayHost {
   getAnnualGoal(id: string): Promise<AnnualGoal | null>;
   saveAnnualGoal(goal: AnnualGoal): Promise<void>;
   saveMemory(memory: AiMemory): Promise<void>;
-  savePriorities(priorities: AppSettings["todayPriorities"]): Promise<void>;
+  savePriorities(
+    slot: "todayPriorities" | "upcomingPriorities",
+    priorities: AppSettings["todayPriorities"],
+  ): Promise<void>;
   settings(): Promise<AppSettings>;
 }
 
@@ -70,10 +75,29 @@ type Fields = Record<string, unknown>;
 export const replacesPickedPriorities = (
   request: AssistantRequest,
   settings: AppSettings,
-): boolean =>
-  request.type === "set_priorities" &&
-  settings.todayPriorities.taskIds.length > 0 &&
-  settings.todayPriorities.date >= getTodayDate();
+): boolean => {
+  if (request.type !== "set_priorities") return false;
+  const today = getTodayDate();
+  if (request.date <= today) return prioritiesFor(settings, request.date).length > 0;
+  const { upcomingPriorities } = settings;
+  return upcomingPriorities.taskIds.length > 0 && upcomingPriorities.date > today;
+};
+
+/** Why nothing can be asked or answered about a metric or a principle of that day. */
+const filledSubject = async (
+  host: DayHost,
+  about: AssistantQuestionSubject,
+  date: string,
+): Promise<string | null> => {
+  if (about.kind === "task") return null;
+  if (date > getTodayDate()) return "this day has not happened yet";
+  const entry = await host.getDailyEntry(date);
+  const value =
+    about.kind === "metric" ? entry.metrics[about.key] : entry.principleChecks[about.key];
+  if (value !== null && value !== undefined) return "already answered";
+  const calculated = about.kind === "metric" ? entry.suggestedMetrics?.[about.key] : null;
+  return calculated !== null && calculated !== undefined ? "the app already has this value" : null;
+};
 
 const questionError = async (
   host: DayHost,
@@ -85,12 +109,8 @@ const questionError = async (
     if (!task) return "task not found";
     if (task.status !== "active") return "task is not active";
   } else {
-    const entry = await host.getDailyEntry(date);
-    const value =
-      about.kind === "metric" ? entry.metrics[about.key] : entry.principleChecks[about.key];
-    const calculated = about.kind === "metric" ? entry.suggestedMetrics?.[about.key] : null;
-    if (value !== null && value !== undefined) return "already answered";
-    if (calculated !== null && calculated !== undefined) return "the app already has this value";
+    const filled = await filledSubject(host, about, date);
+    if (filled) return filled;
   }
   const open = await host.store.listActions({ status: ["proposed"] });
   const target = dayRequestTarget(request);
@@ -134,6 +154,11 @@ export const dayDataError = async (
   }
 };
 
+const prioritySlot = (id: string) =>
+  id === "upcomingPriorities" ? "upcomingPriorities" : "todayPriorities";
+
+const EVALUATION_FIELDS = ["score", "notes", "blockers"] as const;
+
 /** The fields of one row, as an action records them. Null when the row is gone. */
 export const readDayFields = async (
   host: DayHost,
@@ -142,7 +167,19 @@ export const readDayFields = async (
 ): Promise<Fields | null> => {
   switch (table) {
     case "app_settings":
-      return { ...(await host.settings()).todayPriorities };
+      return { ...(await host.settings())[prioritySlot(id)] };
+    case "annual_goals": {
+      const goal = await host.getAnnualGoal(id);
+      if (!goal) return null;
+      return Object.fromEntries(
+        Object.entries(goal.evaluations).flatMap(([month, evaluation]) =>
+          EVALUATION_FIELDS.map((field) => [
+            `evaluation.${month}.${field}`,
+            evaluation[field] ?? null,
+          ]),
+        ),
+      );
+    }
     case "daily_entries": {
       const entry = await host.getDailyEntry(id);
       return {
@@ -182,7 +219,15 @@ export const writeDayFields = async (
   fields: Fields,
 ): Promise<void> => {
   if (table === "app_settings") {
-    await host.savePriorities(fields as AppSettings["todayPriorities"]);
+    await host.savePriorities(prioritySlot(id), fields as AppSettings["todayPriorities"]);
+  } else if (table === "annual_goals") {
+    let goal = await host.getAnnualGoal(id);
+    if (!goal) return;
+    for (const [key, value] of Object.entries(fields)) {
+      const [, month, field] = key.split(".");
+      goal = updateAnnualGoalEvaluation(goal, month, { [field]: value });
+    }
+    await host.saveAnnualGoal(goal);
   } else if (table === "daily_entries") {
     const patch: DailyEntryPatch = {};
     if ("morningIntention" in fields) patch.morningIntention = String(fields.morningIntention);
@@ -224,7 +269,7 @@ const writeRecorded = async (
   const before = Object.fromEntries(
     Object.keys(fields).map((key) => [
       key,
-      current[key] ?? (key.startsWith("metrics.") ? null : ""),
+      current[key] ?? (key.startsWith("metrics.") || key.endsWith(".score") ? null : ""),
     ]),
   );
   await writeDayFields(host, table, id, fields);
@@ -237,8 +282,17 @@ export const executeDay = async (
 ): Promise<ExecutedDay> => {
   const { table, id } = dayRequestEntity(request);
   switch (request.type) {
-    case "set_priorities":
-      return writeRecorded(host, table, id, { date: request.date, taskIds: request.taskIds });
+    case "set_priorities": {
+      const picks = { date: request.date, taskIds: request.taskIds };
+      const today = getTodayDate();
+      if (request.date <= today) return writeRecorded(host, table, id, picks);
+      // Picks made ahead for today move to today's slot before the next ones take their place.
+      const { todayPriorities, upcomingPriorities } = await host.settings();
+      if (upcomingPriorities.date === today && todayPriorities.date !== today) {
+        await host.savePriorities("todayPriorities", upcomingPriorities);
+      }
+      return writeRecorded(host, table, "upcomingPriorities", picks);
+    }
     case "record_metric":
       return writeRecorded(host, table, id, { [`metrics.${request.metric}`]: request.value });
     case "draft_note": {
@@ -258,15 +312,13 @@ export const executeDay = async (
       return done(table, objective.id);
     }
     case "evaluate_goal": {
-      const goal = (await host.getAnnualGoal(request.goalId)) as AnnualGoal;
-      await host.saveAnnualGoal(
-        updateAnnualGoalEvaluation(goal, request.monthKey, {
-          score: request.score,
-          notes: request.notes,
-          blockers: request.blockers,
-        }),
+      const fields = Object.fromEntries(
+        EVALUATION_FIELDS.filter((field) => request[field] !== undefined).map((field) => [
+          `evaluation.${request.monthKey}.${field}`,
+          request[field],
+        ]),
       );
-      return done(table, goal.id);
+      return writeRecorded(host, table, id, fields);
     }
     case "add_memory": {
       const timestamp = nowIso();
@@ -301,7 +353,8 @@ export const writeAnswer = async (
   answer: AssistantAnswer,
 ): Promise<string | null> => {
   const { about, date } = request;
-  const wrong = answerError(about, answer);
+  // Read again: the value may have been entered since the question was asked.
+  const wrong = answerError(about, answer) ?? (await filledSubject(host, about, date));
   if (wrong) return wrong;
   if (about.kind === "metric") {
     await host.patchDailyEntry(date, { metrics: { [about.key as MetricKey]: answer as number } });

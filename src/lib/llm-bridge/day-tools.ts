@@ -17,6 +17,7 @@ import type {
   AssistantRequest,
 } from "../../domain/assistant/types";
 import { metricDefinitions, principleDefinitions } from "../../domain/definitions";
+import { prioritiesFor } from "../../domain/priorities";
 import type { MemoryKind, MetricKey, PrincipleKey } from "../../domain/types";
 import { getTodayDate, getWeekStartSunday, isValidLocalDate } from "../date";
 import type { AppRepository } from "../storage/repository";
@@ -133,7 +134,10 @@ export const DAY_TOOLS: BridgeTool[] = [
             title: string,
             goalId: string,
             month: { type: "string", description: "goal_evaluation: YYYY-MM." },
-            score: { type: ["number", "null"], description: "0 to 100." },
+            score: {
+              type: "number",
+              description: "0 to 100. Fields you leave out keep what the user wrote.",
+            },
             notes: string,
             blockers: string,
             kind: { type: "string", enum: MEMORY_KINDS },
@@ -199,6 +203,8 @@ interface Item {
   /** What the outcome is about, echoed back. */
   label: Record<string, unknown>;
   build(): { key: string; request: AssistantRequest; reason: string };
+  /** Whether the data still holds what an earlier identical change wrote. */
+  holds?: () => boolean;
 }
 
 /** Each item succeeds or fails alone, and its outcome says whether it was applied or waits. */
@@ -214,11 +220,20 @@ const submitItems = async (
   for (const [index, item] of list.entries()) {
     try {
       const { key, request, reason } = item.build();
-      const outcome = await writer.submit({
-        idempotencyKey: boundedKey(key),
-        reason,
-        request,
-      });
+      const submit = (idempotencyKey: string) =>
+        writer.submit({ idempotencyKey: boundedKey(idempotencyKey), reason, request });
+      let attempt = key;
+      let outcome = await submit(attempt);
+      // Asked again in a conversation after an undo, or once the value was cleared: a new change.
+      // A scheduled client never redoes what was taken back.
+      for (let again = 0; again < 3 && !access.requiresRun; again += 1) {
+        if (outcome.status !== "duplicate") break;
+        const { status } = outcome.original;
+        const gone = status === "applied" && item.holds !== undefined && !item.holds();
+        if (status !== "undone" && !gone) break;
+        attempt = `${attempt}:${outcome.actionId}`;
+        outcome = await submit(attempt);
+      }
       const result: Record<string, unknown> = { index, ...item.label, status: outcome.status };
       if (outcome.status === "applied" || outcome.status === "proposed") {
         mutated = true;
@@ -258,7 +273,8 @@ const hiddenTaskIds = async (repository: AppRepository): Promise<Set<string>> =>
   ]);
   return new Set(tasks.filter((task) => visibility.isHiddenTask(task)).map((task) => task.id));
 };
-const NO_TASK = "gtd-task:none";
+/** Stands for a hidden task: unknown to the journal, and one per place so none look alike. */
+const noTask = (index: number) => `gtd-task:none-${index}`;
 
 const setPriorities = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   const day = readDate(args);
@@ -273,13 +289,15 @@ const setPriorities = async (repository: AppRepository, args: Args, access: Brid
   }
   const why = requiredString(args, "reason", 2_000);
   const hidden = await hiddenTaskIds(repository);
-  const taskIds = (given as string[]).map((id) => (hidden.has(id) ? NO_TASK : id));
+  const taskIds = (given as string[]).map((id, index) => (hidden.has(id) ? noTask(index) : id));
   // The key holds what is replaced too: asking for an earlier choice again is a new change.
-  const { todayPriorities } = await repository.getSettings();
-  const replaced = `${todayPriorities.date}:${todayPriorities.taskIds.join(",")}`;
+  const settings = await repository.getSettings();
+  const held = prioritiesFor(settings, day).join(",");
+  const replaced = `${settings.todayPriorities.date}:${held}`;
   return submitItems(repository, access, args, [
     {
       label: { date: day },
+      holds: () => held === taskIds.join(","),
       build: () => ({
         key: `priorities:${day}:${taskIds.join(",")}:${replaced}`,
         request: { type: "set_priorities", date: day, taskIds },
@@ -300,6 +318,7 @@ const recordMetrics = async (repository: AppRepository, args: Args, access: Brid
     args,
     values.map((item) => ({
       label: { metric: item.metric },
+      holds: () => entry.metrics[item.metric as MetricKey] === item.value,
       build: () => {
         const metric = requiredString(item, "metric", 40) as MetricKey;
         const value = item.value;
@@ -367,13 +386,22 @@ const reviewItem = (
     requireSection(access, "goals");
     const goalId = requiredString(item, "goalId");
     const monthKey = requiredString(item, "month", 7);
-    const score = item.score ?? null;
-    if (score !== null && typeof score !== "number") throw new Error("score must be a number");
-    const notes = optionalString(item, "notes", MAX_DRAFT_LENGTH)?.trim() ?? "";
-    const blockers = optionalString(item, "blockers", MAX_DRAFT_LENGTH)?.trim() ?? "";
+    const score = item.score ?? undefined;
+    if (score !== undefined && typeof score !== "number") {
+      throw new Error("score must be a number");
+    }
+    const notes = optionalString(item, "notes", MAX_DRAFT_LENGTH)?.trim() || undefined;
+    const blockers = optionalString(item, "blockers", MAX_DRAFT_LENGTH)?.trim() || undefined;
     return {
       key: `evaluation:${goalId}:${monthKey}:${score}:${notes}:${blockers}`,
-      request: { type: "evaluate_goal", goalId, monthKey, score, notes, blockers },
+      request: {
+        type: "evaluate_goal",
+        goalId,
+        monthKey,
+        ...(score === undefined ? {} : { score }),
+        ...(notes === undefined ? {} : { notes }),
+        ...(blockers === undefined ? {} : { blockers }),
+      },
     };
   }
   if (type === "memory") {
@@ -406,6 +434,7 @@ const subject = (
   item: Args,
   access: BridgeAccess,
   hidden: ReadonlySet<string>,
+  index: number,
 ): AssistantQuestionSubject => {
   const given = ["metric", "principle", "taskId"].filter((key) => item[key] !== undefined);
   if (given.length !== 1) throw new Error("give exactly one of metric, principle or taskId");
@@ -427,7 +456,7 @@ const subject = (
   }
   requireSection(access, "tasks");
   const taskId = requiredString(item, "taskId");
-  return { kind: "task", taskId: hidden.has(taskId) ? NO_TASK : taskId };
+  return { kind: "task", taskId: hidden.has(taskId) ? noTask(index) : taskId };
 };
 
 const askUser = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
@@ -437,11 +466,11 @@ const askUser = async (repository: AppRepository, args: Args, access: BridgeAcce
     repository,
     access,
     args,
-    questions.map((item) => ({
+    questions.map((item, index) => ({
       label: { question: typeof item.question === "string" ? item.question : "" },
       build: () => {
         const day = readDate(item);
-        const about = subject(item, access, hidden);
+        const about = subject(item, access, hidden, index);
         const question = requiredString(item, "question", MAX_QUESTION_LENGTH);
         const what = about.kind === "task" ? about.taskId : about.key;
         return {
