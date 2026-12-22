@@ -9,6 +9,7 @@ import {
   type AutonomyInput,
   autonomyLevel,
   decideAutonomy,
+  EARNABLE_BY_LOOP,
   normalizeAutonomyOverrides,
 } from "./policy";
 import {
@@ -36,9 +37,10 @@ const decide = (action: string, preset: string, extra: Partial<AutonomyInput> = 
 /** The table of the specification: interactive, loop, capture, legacy. */
 const TABLE: Record<AssistantActionType, [string, string, string, string]> = {
   add_to_inbox: ["apply", "apply", "apply", "apply"],
+  add_to_list: ["report", "propose", "denied", "report"],
   create_project: ["report", "propose", "denied", "report"],
   correct_inbox_item: ["report", "report", "denied", "denied"],
-  clarify_inbox_item: ["report", "propose", "denied", "report"],
+  clarify_inbox_item: ["report", "propose", "denied", "denied"],
   complete_task: ["report", "propose", "denied", "denied"],
   move_task: ["report", "propose", "denied", "denied"],
   set_priorities: ["report", "report", "denied", "denied"],
@@ -59,19 +61,7 @@ const TABLE: Record<AssistantActionType, [string, string, string, string]> = {
   administer: ["denied", "denied", "denied", "denied"],
 };
 
-const PERSONAL_ONLY: AssistantActionType[] = [
-  "set_priorities",
-  "record_metric",
-  "draft_note",
-  "propose_review_item",
-  "ask_question",
-  "judge_day",
-  "categorize_transaction",
-  "recategorize_user_transaction",
-  "assign_budget",
-  "change_finance_structure",
-  "manage_finance_accounts",
-];
+const ON_WORK: AssistantActionType[] = ["add_to_inbox", "add_to_list", "create_project"];
 
 describe("decideAutonomy", () => {
   it.each(ASSISTANT_ACTION_TYPES)("follows the table for %s", (action) => {
@@ -81,9 +71,28 @@ describe("decideAutonomy", () => {
   it.each(ASSISTANT_ACTION_TYPES)("limits %s on the work profile", (action) => {
     for (const [index, preset] of ASSISTANT_PRESETS.entries()) {
       expect(decide(action, preset, { profile: "work" })).toBe(
-        PERSONAL_ONLY.includes(action) ? "denied" : TABLE[action][index],
+        ON_WORK.includes(action) ? TABLE[action][index] : "denied",
       );
     }
+  });
+
+  it("raises only what a loop can earn", () => {
+    const raised: string[] = [];
+    for (const action of ASSISTANT_ACTION_TYPES) {
+      for (const preset of ASSISTANT_PRESETS) {
+        for (const stored of AUTONOMY_LEVELS) {
+          const level = autonomyLevel(action, preset, { [preset]: { [action]: stored } });
+          if (
+            AUTONOMY_LEVELS.indexOf(level) > AUTONOMY_LEVELS.indexOf(ACTION_RULES[action][preset])
+          ) {
+            raised.push(`${preset}:${action}:${level}`);
+          }
+        }
+      }
+    }
+    expect([...new Set(raised)].sort()).toEqual(
+      EARNABLE_BY_LOOP.map((action) => `loop:${action}:report`).sort(),
+    );
   });
 
   it("never exceeds the highest level, whatever is stored", () => {
@@ -104,6 +113,9 @@ describe("decideAutonomy", () => {
     const overrides = { interactive: { complete_task: "propose" } } as const;
     expect(decide("complete_task", "interactive", { overrides })).toBe("propose");
     expect(decide("complete_task", "loop", { overrides })).toBe("propose");
+    expect(
+      decide("complete_task", "loop", { overrides: { loop: { complete_task: "apply" } } }),
+    ).toBe("report");
     expect(decide("add_to_inbox", "interactive", { overrides })).toBe("apply");
   });
 

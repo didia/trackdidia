@@ -22,49 +22,67 @@ interface ActionRule {
   legacy: AutonomyLevel;
   /** A limit in code. */
   highest: AutonomyLevel;
-  /** Absent from the `work` profile. */
-  personalOnly: boolean;
+  /** Exists on the `work` profile: what the bridge could already write there. */
+  work: boolean;
 }
 
 const rule = (
   interactive: AutonomyLevel,
   loop: AutonomyLevel,
   highest: AutonomyLevel,
-  personalOnly: boolean,
-  others: Partial<Pick<ActionRule, "capture" | "legacy">> = {},
+  others: Partial<Pick<ActionRule, "capture" | "legacy" | "work">> = {},
 ): ActionRule => ({
   interactive,
   loop,
   highest,
-  personalOnly,
   capture: others.capture ?? "none",
   legacy: others.legacy ?? "none",
+  work: others.work ?? false,
 });
 
 export const ACTION_RULES: Readonly<Record<AssistantActionType, ActionRule>> = {
-  add_to_inbox: rule("apply", "apply", "apply", false, { capture: "apply", legacy: "apply" }),
-  create_project: rule("report", "propose", "report", false, { legacy: "report" }),
-  correct_inbox_item: rule("report", "report", "apply", false),
-  // `legacy` could already add a task straight into a list.
-  clarify_inbox_item: rule("report", "propose", "report", false, { legacy: "report" }),
-  complete_task: rule("report", "propose", "report", false),
-  move_task: rule("report", "propose", "report", false),
-  set_priorities: rule("report", "report", "report", true),
-  complete_recurring_task: rule("propose", "propose", "propose", false),
-  remove_task: rule("propose", "propose", "propose", false),
-  change_deadline: rule("propose", "propose", "propose", false),
-  record_metric: rule("report", "question", "report", true),
-  draft_note: rule("propose", "propose", "propose", true),
-  propose_review_item: rule("propose", "propose", "propose", true),
-  ask_question: rule("question", "question", "question", true),
-  judge_day: rule("question", "question", "question", true),
-  change_commitment: rule("none", "none", "none", false),
-  categorize_transaction: rule("report", "propose", "report", true),
-  recategorize_user_transaction: rule("propose", "propose", "propose", true),
-  assign_budget: rule("report", "propose", "report", true),
-  change_finance_structure: rule("propose", "propose", "propose", true),
-  manage_finance_accounts: rule("none", "none", "none", true),
-  administer: rule("none", "none", "none", false),
+  add_to_inbox: rule("apply", "apply", "apply", { capture: "apply", legacy: "apply", work: true }),
+  add_to_list: rule("report", "propose", "report", { legacy: "report", work: true }),
+  create_project: rule("report", "propose", "report", { legacy: "report", work: true }),
+  correct_inbox_item: rule("report", "report", "apply"),
+  clarify_inbox_item: rule("report", "propose", "report"),
+  complete_task: rule("report", "propose", "report"),
+  move_task: rule("report", "propose", "report"),
+  set_priorities: rule("report", "report", "report"),
+  complete_recurring_task: rule("propose", "propose", "propose"),
+  remove_task: rule("propose", "propose", "propose"),
+  change_deadline: rule("propose", "propose", "propose"),
+  record_metric: rule("report", "question", "report"),
+  draft_note: rule("propose", "propose", "propose"),
+  propose_review_item: rule("propose", "propose", "propose"),
+  ask_question: rule("question", "question", "question"),
+  judge_day: rule("question", "question", "question"),
+  change_commitment: rule("none", "none", "none"),
+  categorize_transaction: rule("report", "propose", "report"),
+  recategorize_user_transaction: rule("propose", "propose", "propose"),
+  assign_budget: rule("report", "propose", "report"),
+  change_finance_structure: rule("propose", "propose", "propose"),
+  manage_finance_accounts: rule("none", "none", "none"),
+  administer: rule("none", "none", "none"),
+};
+
+/** The only levels that can be raised: a `loop` earns "report" after enough accepted proposals. */
+export const EARNABLE_BY_LOOP: readonly AssistantActionType[] = [
+  "clarify_inbox_item",
+  "complete_task",
+  "move_task",
+  "categorize_transaction",
+];
+
+/** The most one kind of client can ever be given for one action. */
+export const autonomyCeiling = (
+  action: AssistantActionType,
+  preset: AssistantPreset,
+): AutonomyLevel => {
+  const actionRule = ACTION_RULES[action];
+  return preset === "loop" && EARNABLE_BY_LOOP.includes(action)
+    ? actionRule.highest
+    : actionRule[preset];
 };
 
 export const isAssistantActionType = (value: unknown): value is AssistantActionType =>
@@ -79,18 +97,17 @@ const lowest = (levels: AutonomyLevel[]): AutonomyLevel =>
   levels.reduce((low, level) => (rank(level) < rank(low) ? level : low), "apply");
 
 /**
- * The level of one action for one kind of client. An override never exceeds the highest level and
- * never turns on something the preset does not do at all.
+ * The level of one action for one kind of client. An override lowers it, or raises it up to the
+ * ceiling; it never turns on something the preset does not do at all.
  */
 export const autonomyLevel = (
   action: AssistantActionType,
   preset: AssistantPreset,
   overrides: AssistantAutonomyOverrides = {},
 ): AutonomyLevel => {
-  const actionRule = ACTION_RULES[action];
-  const base = actionRule[preset];
+  const base = ACTION_RULES[action][preset];
   if (base === "none") return "none";
-  return lowest([overrides[preset]?.[action] ?? base, actionRule.highest]);
+  return lowest([overrides[preset]?.[action] ?? base, autonomyCeiling(action, preset)]);
 };
 
 export interface AutonomyInput {
@@ -124,7 +141,7 @@ export const decideAutonomy = (input: AutonomyInput): AutonomyDecision => {
   if (actions.length === 0 || !actions.every(isAssistantActionType)) {
     return { kind: "denied", reason: "unknown action" };
   }
-  if (input.profile === "work" && actions.some((action) => ACTION_RULES[action].personalOnly)) {
+  if (input.profile === "work" && !actions.every((action) => ACTION_RULES[action].work)) {
     return { kind: "denied", reason: "not available on this device profile" };
   }
 

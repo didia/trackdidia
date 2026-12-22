@@ -16,6 +16,7 @@ suppressed (paused, refused recently, run limit) or denied.
 | Action | `interactive` | `loop` | `capture` | Highest |
 |---|---|---|---|---|
 | Add to Inbox | apply | apply | apply | apply |
+| Add a task straight into a list | report | propose | no | report |
 | Create a project | report | propose | no | report |
 | Correct an Inbox item | report | report | no | apply |
 | Clarify an Inbox item | report | propose | no | report |
@@ -37,10 +38,11 @@ suppressed (paused, refused recently, run limit) or denied.
 | Settings, sync, backups, clients | no | no | no | no |
 
 A fourth preset, `legacy`, is the single token that existed before clients: it keeps adding tasks
-(into any list) and creating projects, and nothing else.
+(to the Inbox or into a list) and creating projects, and changes nothing that exists.
 
-A change you lower stays lowered; no setting raises a level above the last column or turns on
-something the preset does not do. On the `work` profile, only task and project actions exist.
+You can lower any level. The only levels that can rise are a `loop`'s clarify, complete, move and
+categorize, from propose to report, once earned. No setting turns on something a preset does not do.
+On the `work` profile, only adding tasks and creating projects exist.
 
 Limits in code (`limits.ts`): 20 changes per call; 40 applied, 10 proposed and 3 open questions per
 run; a request touching more than 5 existing tasks becomes a proposal; so does a finance change over

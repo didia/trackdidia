@@ -5,6 +5,8 @@ export type AssistantPreset = (typeof ASSISTANT_PRESETS)[number];
 
 export const ASSISTANT_ACTION_TYPES = [
   "add_to_inbox",
+  /** A new task placed straight into a list, not the Inbox. */
+  "add_to_list",
   "create_project",
   "correct_inbox_item",
   "clarify_inbox_item",
