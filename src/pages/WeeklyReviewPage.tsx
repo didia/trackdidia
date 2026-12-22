@@ -629,6 +629,9 @@ export const WeeklyReviewPage = () => {
           </article>
         </div>
         <WeeklyScorecard rows={scorecardRows} />
+        {summary.weekEndDate >= todayDate ? (
+          <p className="empty-copy">{t("weekly.scorecard.running")}</p>
+        ) : null}
       </SectionCard>
 
       <SectionCard
