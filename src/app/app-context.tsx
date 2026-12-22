@@ -17,7 +17,7 @@ import type { SettingsUpdater } from "../domain/settings";
 import type { HealthSyncSummary } from "../lib/health-sync";
 import type { AppSettings } from "../domain/types";
 import { CoachPulseService } from "../lib/ai/coach-pulse-service";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { isBackupDestinationMissing } from "../lib/backup";
 import {
   getDebugEnabled,
@@ -110,7 +110,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   const navigate = useNavigate();
   const [debugEnabled, setDebugEnabledState] = useState(getDebugEnabled);
   const [syncRevision, setSyncRevision] = useState(0);
-  const coachService = useMemo(() => new CoachPulseService(new OpenRouterProvider()), []);
+  const coachService = useMemo(() => new CoachPulseService(new GatewayAiProvider()), []);
   const [startupWorkQueue] = useState(createSerialQueue);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;

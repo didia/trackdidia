@@ -55,7 +55,7 @@ import {
 import { ObjectiveRescueTimeEditor } from "../components/ObjectiveRescueTimeEditor";
 import { WeeklyObjectivesService } from "../lib/rescuetime/weekly-objectives-service";
 import { resolveWeeklySnapshotInputs } from "../lib/ai/context/weekly-snapshot";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { applyCoachProposal, proposalPreviewText } from "../lib/ai/proposals/apply-proposal";
 import { loadLatestWeeklySynthesis } from "../lib/ai/weekly-synthesis-loader";
 import { WeeklySynthesisService } from "../lib/ai/weekly-synthesis-service";
@@ -100,7 +100,7 @@ export const WeeklyReviewPage = () => {
   const deletedObjectives = useHiddenIds();
   const { repository, settings, calendarDay } = useAppContext();
   const objectivesService = useMemo(() => new WeeklyObjectivesService(repository), [repository]);
-  const synthesisService = useMemo(() => new WeeklySynthesisService(new OpenRouterProvider()), []);
+  const synthesisService = useMemo(() => new WeeklySynthesisService(new GatewayAiProvider()), []);
   const [searchParams] = useSearchParams();
   const dateFromQuery = searchParams.get("date");
   const [selectedWeekStart, setSelectedWeekStart] = useState(() =>
