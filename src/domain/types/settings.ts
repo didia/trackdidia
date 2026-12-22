@@ -59,6 +59,8 @@ export interface AppSettings {
   yearIntentions: Record<string, string>;
   /** Up to three tasks picked for `date`; ignored on any other day. Kept on this device. */
   todayPriorities: { date: string; taskIds: string[] };
+  /** Texts of the daily quotes marked as favourites. */
+  favoriteQuotes: string[];
   /** Annual goal id to the project that moves it forward. */
   goalProjectLinks: Record<string, string>;
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */

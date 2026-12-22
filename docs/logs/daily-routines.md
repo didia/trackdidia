@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The daily quote can be starred | `docs/daily-routines.md` | `src/lib/quote-of-the-day.ts` |
 | 2026-12-22 | Journal and history are linked by tabs | `docs/daily-routines.md` | `src/components/JournalTabs.tsx` |
 | 2026-12-22 | The top of Today changes with the time of day | `docs/daily-routines.md` | `src/components/DayMoment.tsx` |
 | 2026-12-22 | The top of Today changes with the time of day | `docs/daily-routines.md` | `src/components/DayMoment.tsx` |

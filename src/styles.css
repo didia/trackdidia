@@ -3457,3 +3457,11 @@ button.tag-chip:active:not(:disabled) {
   box-shadow: none;
   backdrop-filter: none;
 }
+
+.quote-star {
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 1rem;
+}

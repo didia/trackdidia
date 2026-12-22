@@ -79,6 +79,9 @@ Today can show one observation from the last 90 days (`findDailyTruths`): the sh
 principles kept on days with a given principle against days without it. It needs 10 answered days
 on each side and a 10-point gap, changes daily, and states no cause.
 
+The quote under the date has a star. A starred quote (`favoriteQuotes`, synced) comes back
+three times as often.
+
 Above the intention, "Hier soir, tu as écrit" quotes yesterday's tomorrow-focus when there is
 one.
 

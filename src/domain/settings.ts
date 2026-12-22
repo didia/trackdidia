@@ -91,6 +91,7 @@ export const defaultAppSettings = (): AppSettings => ({
   setupDismissed: false,
   yearIntentions: {},
   todayPriorities: { date: "", taskIds: [] },
+  favoriteQuotes: [],
   goalProjectLinks: {},
   financeEnabled: false,
   financeBaseCurrency: "CAD",
@@ -164,6 +165,9 @@ export const normalizeAppSettings = (
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
       ? settings.goalProjectLinks
       : defaults.goalProjectLinks,
+  favoriteQuotes: Array.isArray(settings.favoriteQuotes)
+    ? settings.favoriteQuotes
+    : defaults.favoriteQuotes,
   todayPriorities: Array.isArray(settings.todayPriorities?.taskIds)
     ? (settings.todayPriorities as AppSettings["todayPriorities"])
     : defaults.todayPriorities,
