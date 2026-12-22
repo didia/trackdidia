@@ -306,7 +306,8 @@
       "message": "{{count}} autre(s) transaction(s) du même marchand ont aussi été mises à jour.",
       "undo": "Annuler la recatégorisation groupée"
     },
-    "selectAria": "Sélectionner la transaction {{description}}"
+    "selectAria": "Sélectionner la transaction {{description}}",
+    "more": "Portée, exclusion et division"
   },
   "review": {
     "hero": {

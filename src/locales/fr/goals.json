@@ -45,7 +45,8 @@
     "trend": "Tendance",
     "trendNone": "Aucune",
     "notes": "Notes mensuelles",
-    "blockers": "Blocages"
+    "blockers": "Blocages",
+    "details": "Détails, suivi et évaluation"
   },
   "measurementTypes": {
     "binary": "Binaire",

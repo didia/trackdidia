@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Goal cards are folded to a progress line | `docs/reviews-and-goals.md` | `AnnualGoalsPage.tsx` |
 | 2026-12-21 | New-goal form opens on request once goals exist | `docs/reviews-and-goals.md` | `AnnualGoalsPage.tsx` |
 | 2026-12-21 | Screen time reads as hours and minutes, future days in the 7-day view stay blank, mid-week signals without data are folded into one line | `docs/reviews-and-goals.md` | `format.ts`, `WeeklyReviewPage.tsx`, `MidWeekReviewPage.tsx` |
 | 2026-12-21 | A week with no screen-time data is no longer scored as perfect: the axis is left out of the weekly score and AI snapshot; recorded days are judged at their own pace | `docs/reviews-and-goals.md` | `weekly-review.ts`, `weekly-review.test.ts` |

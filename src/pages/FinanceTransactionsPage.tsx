@@ -544,139 +544,142 @@ export const FinanceTransactionsPage = () => {
                       ))}
                   </select>
                 </label>
-                <label>
-                  <span>{t("transactions.scope")}</span>
-                  <select
-                    value={categoryScopeByTxnId[transaction.id] ?? "this"}
-                    onChange={(event) =>
-                      setCategoryScopeByTxnId((current) => ({
-                        ...current,
-                        [transaction.id]: event.target.value as FinanceTransactionCategoryScope,
-                      }))
-                    }
-                  >
-                    <option value="this">{t("transactions.scopes.this")}</option>
-                    <option value="this_and_future">
-                      {t("transactions.scopes.this_and_future")}
-                    </option>
-                    <option value="all_matching">{t("transactions.scopes.all_matching")}</option>
-                  </select>
-                </label>
-                <div className="actions-row">
-                  {transaction.isTransfer ? (
+                <details className="txn-more">
+                  <summary>{t("transactions.more")}</summary>
+                  <label>
+                    <span>{t("transactions.scope")}</span>
+                    <select
+                      value={categoryScopeByTxnId[transaction.id] ?? "this"}
+                      onChange={(event) =>
+                        setCategoryScopeByTxnId((current) => ({
+                          ...current,
+                          [transaction.id]: event.target.value as FinanceTransactionCategoryScope,
+                        }))
+                      }
+                    >
+                      <option value="this">{t("transactions.scopes.this")}</option>
+                      <option value="this_and_future">
+                        {t("transactions.scopes.this_and_future")}
+                      </option>
+                      <option value="all_matching">{t("transactions.scopes.all_matching")}</option>
+                    </select>
+                  </label>
+                  <div className="actions-row">
+                    {transaction.isTransfer ? (
+                      <button
+                        type="button"
+                        className="button"
+                        onClick={() => void unmarkTransfer(transaction)}
+                      >
+                        {t("transactions.unmarkTransfer")}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="button"
-                      onClick={() => void unmarkTransfer(transaction)}
+                      onClick={() => void toggleExcluded(transaction, "excludedFromBudget")}
                     >
-                      {t("transactions.unmarkTransfer")}
+                      {transaction.excludedFromBudget
+                        ? t("transactions.includeInBudget")
+                        : t("transactions.excludeFromBudget")}
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => void toggleExcluded(transaction, "excludedFromBudget")}
-                  >
-                    {transaction.excludedFromBudget
-                      ? t("transactions.includeInBudget")
-                      : t("transactions.excludeFromBudget")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => void toggleExcluded(transaction, "excludedFromReports")}
-                  >
-                    {transaction.excludedFromReports
-                      ? t("transactions.includeInReports")
-                      : t("transactions.excludeFromReports")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => openSplitEditor(transaction)}
-                  >
-                    {t("transactions.editSplits")}
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => void toggleExcluded(transaction, "excludedFromReports")}
+                    >
+                      {transaction.excludedFromReports
+                        ? t("transactions.includeInReports")
+                        : t("transactions.excludeFromReports")}
+                    </button>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => openSplitEditor(transaction)}
+                    >
+                      {t("transactions.editSplits")}
+                    </button>
+                  </div>
 
-                {splitEditorTxnId === transaction.id ? (
-                  <div className="stack">
-                    {transaction.amountMinor !== 0 ? (
-                      <InvoiceSplitAssistant
-                        key={splitSession}
-                        transaction={transaction}
-                        categories={categories}
-                        settings={settings}
-                        disabled={splitLoadedTxnId !== transaction.id}
-                        onSuggestion={(suggestion) =>
-                          applyInvoiceSuggestion(transaction, suggestion)
-                        }
-                      />
-                    ) : null}
-                    {splitDrafts.map((row) => (
-                      <div key={row.id} className="inline-form">
-                        {row.description ? (
-                          <span className="field-card__helper">{row.description}</span>
-                        ) : null}
-                        <input
-                          value={row.amountText}
-                          onChange={(event) =>
-                            setSplitDrafts((current) =>
-                              current.map((item) =>
-                                item.id === row.id
-                                  ? { ...item, amountText: event.target.value }
-                                  : item,
-                              ),
-                            )
+                  {splitEditorTxnId === transaction.id ? (
+                    <div className="stack">
+                      {transaction.amountMinor !== 0 ? (
+                        <InvoiceSplitAssistant
+                          key={splitSession}
+                          transaction={transaction}
+                          categories={categories}
+                          settings={settings}
+                          disabled={splitLoadedTxnId !== transaction.id}
+                          onSuggestion={(suggestion) =>
+                            applyInvoiceSuggestion(transaction, suggestion)
                           }
                         />
-                        <select
-                          value={row.categoryId}
-                          onChange={(event) =>
-                            setSplitDrafts((current) =>
-                              current.map((item) =>
-                                item.id === row.id
-                                  ? { ...item, categoryId: event.target.value }
-                                  : item,
-                              ),
-                            )
-                          }
-                        >
-                          <option value="">{t("transactions.filters.all")}</option>
-                          {categories.map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {category.name}
-                            </option>
-                          ))}
-                        </select>
+                      ) : null}
+                      {splitDrafts.map((row) => (
+                        <div key={row.id} className="inline-form">
+                          {row.description ? (
+                            <span className="field-card__helper">{row.description}</span>
+                          ) : null}
+                          <input
+                            value={row.amountText}
+                            onChange={(event) =>
+                              setSplitDrafts((current) =>
+                                current.map((item) =>
+                                  item.id === row.id
+                                    ? { ...item, amountText: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                          />
+                          <select
+                            value={row.categoryId}
+                            onChange={(event) =>
+                              setSplitDrafts((current) =>
+                                current.map((item) =>
+                                  item.id === row.id
+                                    ? { ...item, categoryId: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                          >
+                            <option value="">{t("transactions.filters.all")}</option>
+                            {categories.map((category) => (
+                              <option key={category.id} value={category.id}>
+                                {category.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="button"
+                            onClick={() => removeSplitRow(row.id)}
+                          >
+                            {t("transactions.split.remove")}
+                          </button>
+                        </div>
+                      ))}
+                      {splitError ? <p className="field-error">{splitError}</p> : null}
+                      <div className="actions-row">
+                        <button type="button" className="button" onClick={addSplitRow}>
+                          {t("transactions.split.addRow")}
+                        </button>
                         <button
                           type="button"
-                          className="button"
-                          onClick={() => removeSplitRow(row.id)}
+                          className="button button--primary"
+                          disabled={splitLoadedTxnId !== transaction.id}
+                          onClick={() => void saveSplits(transaction)}
                         >
-                          {t("transactions.split.remove")}
+                          {t("transactions.split.save")}
+                        </button>
+                        <button type="button" className="button" onClick={closeSplitEditor}>
+                          {t("transactions.split.cancel")}
                         </button>
                       </div>
-                    ))}
-                    {splitError ? <p className="field-error">{splitError}</p> : null}
-                    <div className="actions-row">
-                      <button type="button" className="button" onClick={addSplitRow}>
-                        {t("transactions.split.addRow")}
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--primary"
-                        disabled={splitLoadedTxnId !== transaction.id}
-                        onClick={() => void saveSplits(transaction)}
-                      >
-                        {t("transactions.split.save")}
-                      </button>
-                      <button type="button" className="button" onClick={closeSplitEditor}>
-                        {t("transactions.split.cancel")}
-                      </button>
                     </div>
-                  </div>
-                ) : null}
+                  ) : null}
+                </details>
               </article>
             );
           })}
