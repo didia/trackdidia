@@ -764,7 +764,10 @@ export const FinanceImportPage = () => {
           {aiHint ? (
             <div className="banner">
               <p>{t(`import.aiHint.${aiHint.reason}`, { count: aiHint.merchants })}</p>
-              <Link className="button" to="/parametres">
+              <Link
+                className="button"
+                to={`/parametres?section=${aiHint.reason === "disabled" ? "finances" : "ia"}`}
+              >
                 {t("import.aiHint.openSettings")}
               </Link>
             </div>

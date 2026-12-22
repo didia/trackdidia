@@ -184,7 +184,7 @@ describe("MidWeekReviewPage", () => {
       expect(within(unknown).getByText(/Clé RescueTime manquante/)).toBeInTheDocument();
       expect(within(unknown).getByRole("link", { name: "Paramètres" })).toHaveAttribute(
         "href",
-        "/parametres",
+        "/parametres?section=connexions",
       );
       expect(await within(region("À rattraper")).findByText("Pomodoris")).toBeInTheDocument();
     });
