@@ -133,6 +133,7 @@ sections exist.
 | `list_projects`, `list_contexts` | section `names`; project notes also need `tasks`, otherwise the answer names it under `withheld` |
 | `list_tasks` | section `tasks` |
 | `get_gtd_health`, `get_pomodoro_stats`, `list_pomodoro_sessions`, `get_task_activity` | section `tasks`; project titles and context names also need `names` |
+| `get_task`, `get_project` | section `tasks`; project titles and context names also need `names` |
 | `get_day`, `get_week`, `get_goals`, `get_assistant_context` | their sections, [below](#day-week-goals-and-context) |
 | `add_tasks` | scope `capture`; a list other than the Inbox, or a date, needs a client allowed to sort |
 | `create_project` | scope `organize` |
@@ -183,6 +184,13 @@ lists are shortened and named under `cut`.
 | `get_week { weekStart? }` | one of metrics, reviews, tasks | the weekly review's scores with what they rest on (RescueTime axes from the cache only, never fetched), seven days, weekly objectives, review sections `empty`/`draft`/`written`, projects without a next action and stale tasks as of now |
 | `get_goals { year? }` | goals | annual goals with progress, pace and ended months without an evaluation |
 | `get_assistant_context` | any section but names alone | local date and time, profile, autonomy in effect, run limits, this client's refused suggestions, loop schedule, active memories (`memories` section) |
+
+### One task or project
+
+`get_task { taskId }` (finished ones included) and `get_project { projectId }` need `tasks`; lists only
+carry note previews. Notes come whole up to 40,000 characters (`notesTruncated` past that) with the
+task's link. A project also lists its open tasks with previews, at most 100. Titles of projects and
+context names need `names`. A hidden task or project answers like one that does not exist.
 
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),
 `project` (id or exact title of an **active** project), `contexts` (existing names or
@@ -265,6 +273,7 @@ Settings after upgrading.
 | Sections and tool groups | `src/domain/assistant/rights.ts` |
 | Coaching reads, hidden contexts | `src/lib/llm-bridge/coach-tools.ts`, `visibility.ts` |
 | Day, week, goals, context | `src/lib/llm-bridge/snapshot-tools.ts`, `snapshots/` |
+| One task or project | `src/lib/llm-bridge/detail-tools.ts` |
 | Settings UI | `src/components/settings/LlmBridgeSection.tsx` |
 | stdio adapter | `tools/trackdidia-mcp-stdio.mjs` |
 

@@ -5,7 +5,13 @@ import { effectiveTaskContextIds } from "../gtd/engine";
 import { daysBetweenLocalDates } from "../gtd/next-action-age";
 import { toLocalDateString } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
-import { type Args, type BridgeAccess, type BridgeTool, optionalString, textResult } from "./common";
+import {
+  type Args,
+  type BridgeAccess,
+  type BridgeTool,
+  optionalString,
+  textResult,
+} from "./common";
 import { loadVisibility } from "./visibility";
 
 export const MAX_FULL_NOTES_LENGTH = 40_000;
@@ -129,9 +135,7 @@ const getProject = async (repository: AppRepository, args: Args, access: BridgeA
     tasks: open.slice(0, MAX_PROJECT_TASKS).map((task) => ({
       ...taskFields(task),
       notes:
-        task.notes.length > PREVIEW_LENGTH
-          ? `${task.notes.slice(0, PREVIEW_LENGTH)}…`
-          : task.notes,
+        task.notes.length > PREVIEW_LENGTH ? `${task.notes.slice(0, PREVIEW_LENGTH)}…` : task.notes,
     })),
   });
 };
