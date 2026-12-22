@@ -530,7 +530,7 @@ export const RecurrencesPage = () => {
     <div className="page">
       <PageHeader eyebrow={t("hero.eyebrow")} title={t("hero.title")} copy={t("hero.copy")} />
 
-      <details className="list-toolbar goal-details">
+      <details className="filter-strip goal-details">
         <summary>{t("create.title")}</summary>
         <p className="muted-copy">{t("create.subtitle")}</p>
         <form
@@ -583,7 +583,7 @@ export const RecurrencesPage = () => {
         </form>
       </details>
 
-      <search className="list-toolbar list-toolbar--filters" aria-label={t("filters.title")}>
+      <search className="filter-strip filter-strip--row" aria-label={t("filters.title")}>
         <label className="stacked-field">
           <span>{t("filters.search")}</span>
           <input

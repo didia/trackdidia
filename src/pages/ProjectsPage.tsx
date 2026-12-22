@@ -248,7 +248,7 @@ export const ProjectsPage = () => {
         copy={t("projects.hero.copy")}
       />
 
-      <div className="list-toolbar">
+      <div className="filter-strip">
         <QuickAddForm
           value={title}
           onChange={setTitle}
@@ -274,7 +274,7 @@ export const ProjectsPage = () => {
       </div>
 
       <search
-        className="list-toolbar list-toolbar--filters"
+        className="filter-strip filter-strip--row"
         aria-label={t("projects.filters.title")}
       >
         <label className="stacked-field">

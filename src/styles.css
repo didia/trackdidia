@@ -3537,23 +3537,23 @@ button.tag-chip:active:not(:disabled) {
 }
 
 /* One compact strip above a list, in place of a card per control. */
-.list-toolbar {
+.filter-strip {
   display: block;
   margin-bottom: 12px;
 }
 
-.list-toolbar--filters {
+.filter-strip--row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
 }
 
-.list-toolbar--filters > label:first-child {
+.filter-strip--row > label:first-child {
   flex: 1 1 220px;
 }
 
-.list-toolbar--filters > .filter-more {
+.filter-strip--row > .filter-more {
   flex: 1 0 auto;
 }
 

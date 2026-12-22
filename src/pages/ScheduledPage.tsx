@@ -237,7 +237,7 @@ export const ScheduledPage = () => {
         copy={t("scheduled.hero.copy")}
       />
 
-      <search className="list-toolbar" aria-label={t("scheduled.range.title")}>
+      <search className="filter-strip" aria-label={t("scheduled.range.title")}>
         <div className="history-toolbar">
           {viewMode === "upcoming" ? null : (
             <label className="stacked-field">
