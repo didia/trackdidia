@@ -146,3 +146,34 @@ describe("ScheduledPage upcoming view", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("ScheduledPage week calendar", () => {
+  it("shows seven days and moves a task to the day it is dropped on", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 8, 7, 12, 0, 0));
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const task = await repository.createTask({
+      title: "Deplacer",
+      bucket: "scheduled",
+      scheduledFor: buildIsoFromLocalDateAndTime("2026-09-09", "14:30") as string,
+    });
+
+    await renderWithApp(<ScheduledPage />, { repository });
+    fireEvent.click(screen.getByRole("button", { name: "Semaine" }));
+
+    const item = await screen.findByRole("button", { name: /Deplacer/ });
+    expect(document.querySelectorAll(".week-calendar__day")).toHaveLength(7);
+    const target = document.querySelectorAll(".week-calendar__day")[4];
+    fireEvent.dragStart(item);
+    fireEvent.dragOver(target);
+    fireEvent.drop(target);
+
+    await waitFor(async () => {
+      const saved = (await repository.listTasks()).find((entry) => entry.id === task.id);
+      expect(toLocalDateInputValue(saved?.scheduledFor ?? null)).toBe("2026-09-10");
+      expect(new Date(saved?.scheduledFor ?? "").getHours()).toBe(14);
+    });
+    vi.useRealTimers();
+  });
+});

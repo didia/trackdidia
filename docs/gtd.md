@@ -66,6 +66,9 @@ Keys typed in fields are left alone.
 **Clarify one at a time:** the Inbox offers "Clarifier un à un": one item with single-key
 decisions (N next action, A waiting, U someday, R reference, F done, X drop; done and drop can
 be undone), an optional project, and scheduling on a date. Escape leaves.
+**Week calendar:** the Scheduled "Semaine" view is seven columns (Sunday to Saturday) with
+scheduled tasks, deadlines and recurrence previews. Dragging a scheduled task to another day
+keeps its time; clicking an item or a date opens that day, where editing happens.
 
 **Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
 that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and

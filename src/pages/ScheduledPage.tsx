@@ -7,9 +7,16 @@ import { BulkTaskToolbar } from "../components/BulkTaskToolbar";
 import { GtdTaskList } from "../components/gtd/GtdTaskList";
 import { PageHeader } from "../components/PageHeader";
 import { SegmentedToggle } from "../components/SegmentedToggle";
+import { WeekCalendar } from "../components/WeekCalendar";
 import { SectionCard } from "../components/SectionCard";
 import type { RecurringPreviewOccurrence, Task } from "../domain/types";
-import { formatDateLong, formatDateTimeShort, getTodayDate } from "../lib/date";
+import {
+  buildIsoFromLocalDateAndTime,
+  formatDateLong,
+  formatDateTimeShort,
+  getTodayDate,
+  toLocalTimeInputValue,
+} from "../lib/date";
 import { isTaskScheduledForDate } from "../lib/gtd/shared";
 import { addDays, getWeekStartSunday } from "../lib/date";
 
@@ -306,26 +313,28 @@ export const ScheduledPage = () => {
                 })
         }
       >
-        <BulkTaskToolbar
-          selectedCount={selection.selectedCount}
-          totalCount={displayedTasks.length}
-          allSelected={selection.allSelected}
-          onToggleAll={selection.toggleAll}
-          onClear={selection.clearSelection}
-          onComplete={async () => {
-            await completeTasks(selection.selectedTaskIds);
-            selection.clearSelection();
-          }}
-          onRemove={async () => {
-            await cancelTasks(selection.selectedTaskIds);
-            selection.clearSelection();
-          }}
-          onMove={async (bucket) => {
-            const result = await moveTasksToBucket(selection.selectedTaskIds, bucket);
-            selection.clearSelection();
-            return result;
-          }}
-        />
+        {viewMode === "week" ? null : (
+          <BulkTaskToolbar
+            selectedCount={selection.selectedCount}
+            totalCount={displayedTasks.length}
+            allSelected={selection.allSelected}
+            onToggleAll={selection.toggleAll}
+            onClear={selection.clearSelection}
+            onComplete={async () => {
+              await completeTasks(selection.selectedTaskIds);
+              selection.clearSelection();
+            }}
+            onRemove={async () => {
+              await cancelTasks(selection.selectedTaskIds);
+              selection.clearSelection();
+            }}
+            onMove={async (bucket) => {
+              const result = await moveTasksToBucket(selection.selectedTaskIds, bucket);
+              selection.clearSelection();
+              return result;
+            }}
+          />
+        )}
 
         {loading ? (
           <p>{t("scheduled.loading")}</p>
@@ -391,18 +400,38 @@ export const ScheduledPage = () => {
               </article>
             ))}
           </div>
+        ) : viewMode === "week" ? (
+          <WeekCalendar
+            days={weekTasksByDate.map((group) => ({
+              date: group.date,
+              planned: showPlanned ? group.plannedTasks : [],
+              deadlines: showDeadlines ? group.deadlineTasks : [],
+              previews: previewForDate(group.date),
+            }))}
+            today={today}
+            onOpenDay={(date) => {
+              setSelectedDate(date);
+              setViewMode("day");
+            }}
+            onReschedule={(task, date) => {
+              const scheduledFor = buildIsoFromLocalDateAndTime(
+                date,
+                toLocalTimeInputValue(task.scheduledFor) || "09:00",
+                task.scheduledFor,
+              );
+              void workspace.saveTask({ ...task, scheduledFor });
+            }}
+          />
         ) : (
           <div className="schedule-week">
-            {viewMode === "upcoming"
-              ? upcomingGroups
-                  .filter(
-                    (group) =>
-                      (showPlanned && group.plannedTasks.length > 0) ||
-                      (showDeadlines && group.deadlineTasks.length > 0) ||
-                      previewForDate(group.date).length > 0,
-                  )
-                  .map(renderDayGroup)
-              : weekTasksByDate.map(renderDayGroup)}
+            {upcomingGroups
+              .filter(
+                (group) =>
+                  (showPlanned && group.plannedTasks.length > 0) ||
+                  (showDeadlines && group.deadlineTasks.length > 0) ||
+                  previewForDate(group.date).length > 0,
+              )
+              .map(renderDayGroup)}
           </div>
         )}
       </SectionCard>

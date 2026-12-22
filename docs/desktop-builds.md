@@ -189,3 +189,7 @@ distribution without completing the relevant platform release requirements.
 - [Architecture](architecture.md)
 - [Storage and backups](storage-and-backups.md)
 - [Conventions](conventions.md)
+
+The main window sets `dragDropEnabled: false`: with Tauri's own file drop handling on, the web
+view never receives HTML5 drag and drop, which the week calendar uses. No feature takes files
+dropped on the window.

@@ -2863,3 +2863,72 @@ button.tag-chip:active:not(:disabled) {
   font-size: 0.75rem;
   opacity: 0.7;
 }
+
+.week-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.week-calendar__day {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-height: 220px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.week-calendar__day--today {
+  border-color: var(--accent);
+}
+
+.week-calendar__day--over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+
+.week-calendar__date {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+}
+
+.week-calendar__item {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: var(--accent-soft);
+  font-size: 0.82rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.week-calendar__item small {
+  display: block;
+  color: var(--muted);
+}
+
+.week-calendar__item--deadline {
+  background: #f8e6c2;
+}
+
+.week-calendar__item--preview {
+  border: 1px dashed var(--line);
+  background: transparent;
+}
+
+@media (max-width: 900px) {
+  .week-calendar {
+    grid-template-columns: 1fr;
+  }
+
+  .week-calendar__day {
+    min-height: 0;
+  }
+}
