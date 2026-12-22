@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSessionState } from "../app/use-session-state";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
@@ -39,7 +40,7 @@ export const JournalPage = () => {
   const { t: tHistory } = useTranslation("history");
   const { t: tReviews } = useTranslation("reviews");
   const { repository, calendarDay } = useAppContext();
-  const [period, setPeriod] = useState<JournalPeriodPreset>("recent");
+  const [period, setPeriod] = useSessionState<JournalPeriodPreset>("journal.period", "recent");
   const location = useLocation();
   const requested = (location.state as { query?: string } | null)?.query;
   const [query, setQuery] = useState(requested ?? "");
@@ -64,10 +65,10 @@ export const JournalPage = () => {
     };
   }, [calendarDay, repository]);
   const [yearAgo, setYearAgo] = useState<DailyEntry | null>(null);
-  const [customStartDate, setCustomStartDate] = useState("");
-  const [customEndDate, setCustomEndDate] = useState("");
-  const [kind, setKind] = useState<JournalKindFilter>("all");
-  const [sort, setSort] = useState<JournalSortOrder>("newerFirst");
+  const [customStartDate, setCustomStartDate] = useSessionState("journal.from", "");
+  const [customEndDate, setCustomEndDate] = useSessionState("journal.to", "");
+  const [kind, setKind] = useSessionState<JournalKindFilter>("journal.kind", "all");
+  const [sort, setSort] = useSessionState<JournalSortOrder>("journal.sort", "newerFirst");
   const [items, setItems] = useState<JournalFeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);

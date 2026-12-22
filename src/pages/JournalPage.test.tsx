@@ -215,3 +215,18 @@ describe("JournalPage", () => {
     expect(await screen.findByText("Vue du jour")).toBeInTheDocument();
   });
 });
+
+describe("JournalPage filters", () => {
+  it("are still set after leaving the page and coming back", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+
+    const first = await renderWithApp(<JournalPage />, { repository, route: "/journal" });
+    await user.selectOptions(await screen.findByLabelText("Période"), "lastWeek");
+    first.unmount();
+    await renderWithApp(<JournalPage />, { repository, route: "/journal" });
+
+    expect(await screen.findByLabelText("Période")).toHaveValue("lastWeek");
+  });
+});
