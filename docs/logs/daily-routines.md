@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Evening closure folds already-answered principles, shows progress and uses a compact grid | `docs/daily-routines.md` | `EveningClosurePage.tsx`, `styles.css` |
 | 2026-12-21 | Morning opens on today's intention; finishing yesterday comes after it | `docs/daily-routines.md` | `MorningRoutinePage.tsx` |
 | 2026-12-21 | Today lists overdue and today's tasks first, its main button follows the day, and open days show answered principles instead of a discipline score | `docs/daily-routines.md` | `today-tasks.ts`, `TodayTasksCard.tsx`, `TodayPage.tsx`, `EntrySummaryStrip.tsx` |
 | 2026-12-21 | Today shows the quote of the day as one line under the date (it left the sidebar) | `docs/architecture.md` | `TodayPage.tsx`, `AppShell.tsx` |

@@ -11,7 +11,9 @@
   },
   "principles": {
     "title": "Principes de vie",
-    "subtitle": "Oui ou non pour chaque principe."
+    "progress": "{{count}} sur {{total}} principes répondus",
+    "allAnswered": "Tout est répondu.",
+    "answered": "Déjà répondu ({{count}})"
   },
   "closure": {
     "title": "Clôture",

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyDailyEntry, defaultAppSettings } from "../domain/daily-entry";
 import type { AiProposal, AppSettings, CoachPulseResult } from "../domain/types";
@@ -331,5 +331,27 @@ describe("EveningClosurePage coach proposals", () => {
     await expect(
       repository.listAiMemories({ status: "active", kind: "commitment" }),
     ).resolves.toHaveLength(0);
+  });
+
+  it("folds what was answered before the page opened and counts progress", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const entry = createEmptyDailyEntry(getTodayDate());
+    entry.principleChecks.priereDuMatin = true;
+    await repository.saveDailyEntry(entry);
+
+    await renderWithApp(<EveningClosurePage />, { repository });
+
+    const summary = await screen.findByText("Déjà répondu (1)");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByText("1 sur 14 principes répondus")).toBeInTheDocument();
+
+    // An answer given now stays where it is.
+    const group = screen.getByRole("group", { name: "Écriture" });
+    await user.click(within(group).getByRole("button", { name: "Oui" }));
+    expect(await screen.findByText("2 sur 14 principes répondus")).toBeInTheDocument();
+    expect(screen.getByText("Déjà répondu (1)")).toBeInTheDocument();
+    expect(group).toBeInTheDocument();
   });
 });

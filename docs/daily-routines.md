@@ -138,6 +138,9 @@ JSON blob merged with `defaultAppSettings()` on read.
 
 ## Evening closure (`/fermeture-soir`)
 
+Principles already answered when the page opens are folded under "Déjà répondu"; the rest are
+shown in a compact grid with a progress count. An answer given on the page stays in place.
+
 The evening screen exposes:
 
 - every daily metric;
