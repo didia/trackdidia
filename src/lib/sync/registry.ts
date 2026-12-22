@@ -1161,6 +1161,7 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   assistantPaused: device,
   assistantAutonomy: device,
   assistantAutonomyGrants: device,
+  assistantAutonomyResets: device,
   assistantLoopsEnabled: device,
   assistantEveningTime: device,
   busyTimes: device,
