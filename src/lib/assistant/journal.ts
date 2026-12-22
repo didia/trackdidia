@@ -4,6 +4,8 @@
  */
 import {
   ACTION_RETENTION_DAYS,
+  MAX_APPLIED_PER_DAY,
+  MAX_PROPOSED_PER_DAY,
   MAX_REASON_LENGTH,
   MAX_RUN_SUMMARY_LENGTH,
   PROPOSAL_DAYS,
@@ -35,7 +37,7 @@ import type {
   AssistantUndoResult,
 } from "../../domain/assistant/types";
 import type { AppSettings, CreateTaskInput, Project, Task } from "../../domain/types";
-import { createEntityId, nowIso } from "../gtd/shared";
+import { createEntityId, nowIso, toLocalDateString } from "../gtd/shared";
 import type { TaskChange, TaskWriteResult } from "../gtd/engine";
 import type { AssistantStore } from "../storage/assistant-store";
 
@@ -125,6 +127,26 @@ const runCounters = async (host: AssistantHost, runId: string) => {
     (action) => action.status === "applied" || (action.status === "undone" && !action.decidedAt),
   ).length;
   return { applied, proposed: actions.length - applied, openQuestions: 0 };
+};
+
+/** Whether the day's room is used up, whatever the run. A capture in the Inbox never is. */
+const dayIsFull = async (
+  host: AssistantHost,
+  clientId: string,
+  actionType: string,
+  kind: "apply" | "propose",
+  now: string,
+): Promise<boolean> => {
+  if (actionType === "add_to_inbox") return false;
+  const today = toLocalDateString(now);
+  const actions = (await host.store.listActions({ clientId })).filter(
+    (action) =>
+      action.actionType !== "add_to_inbox" && toLocalDateString(action.createdAt) === today,
+  );
+  const proposed = actions.filter((action) => action.expiresAt !== null).length;
+  return kind === "propose"
+    ? proposed >= MAX_PROPOSED_PER_DAY
+    : actions.length - proposed >= MAX_APPLIED_PER_DAY;
 };
 
 const taskEntity = (task: Task): AssistantEntity => ({
@@ -386,6 +408,10 @@ const submitFor = async (
   if (decision.kind === "denied") return { status: "denied", reason: decision.reason };
   if (decision.kind === "question")
     return { status: "denied", reason: "only a question is allowed" };
+
+  if (await dayIsFull(host, clientId, actions[0], decision.kind, now)) {
+    return { status: "suppressed", reason: "run_limit" };
+  }
 
   const unusable = await dataError(host, request, current);
   if (unusable) return invalid(unusable);

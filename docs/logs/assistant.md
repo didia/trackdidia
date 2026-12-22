@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Bridge writes are journaled; daily limits across runs | `docs/assistant.md` | `lib/assistant/journal.ts`, `lib/llm-bridge/change-tools.ts` |
 | 2026-12-22 | Finance sections have read tools; accounts can be hidden | `docs/assistant.md` | `lib/llm-bridge/finance-tools.ts`, `LlmBridgeSection.tsx` |
 | 2026-12-22 | The private sections now have tools | `docs/assistant.md` | `lib/llm-bridge/snapshot-tools.ts` |
 | 2026-12-22 | The `/assistant` screen, sidebar count, and the same cards on Today and Evening | `docs/assistant.md`, `docs/architecture.md` | `pages/AssistantPage.tsx`, `components/assistant/*`, `app/use-assistant-inbox.ts` |

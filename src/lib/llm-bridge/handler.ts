@@ -39,6 +39,7 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
   const settings = await repository.getSettings();
   return {
     clientId: client.id,
+    requiresRun: client.preset === "loop",
     scopes: effectiveScopes(client, settings.syncProfile),
     // Nothing of finance exists for a client while the feature is off.
     sections: effectiveSections(client, settings.syncProfile).filter(
