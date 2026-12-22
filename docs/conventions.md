@@ -64,6 +64,9 @@ field borders and placeholders keep at least 3:1 and 4.5:1 contrast on the cream
 While data loads, pages render `PageLoading` (placeholders that keep the layout, with the
 loading text for screen readers) instead of a line of text.
 
+On Settings, a section whose fields differ from the stored values shows "Non enregistré"
+(`UnsavedMark`) beside its save button.
+
 Removals that cannot be reversed afterwards (completing or removing a task, stopping a
 recurrence series, deleting a goal or a standing objective) use `useToast().undoable`
 (`src/app/toast.tsx`, hosted by `AppShell`): the interface changes at once, a toast offers
