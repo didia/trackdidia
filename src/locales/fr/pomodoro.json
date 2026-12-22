@@ -28,7 +28,10 @@
     "manualTitle": "Titre libre si aucune tâche n'est liée",
     "manualPlaceholder": "Ex. : Inbox zero, lecture stratégique, admin...",
     "apply": "Appliquer",
-    "focusCompleted": "Focus complétés dans le cycle"
+    "focusCompleted": "Focus complétés dans le cycle",
+    "searchTask": "Chercher une tâche",
+    "todayGroup": "Aujourd'hui",
+    "otherGroup": "Autres tâches"
   },
   "actions": {
     "startFocus": "Démarrer un focus",

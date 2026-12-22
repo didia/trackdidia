@@ -13,12 +13,14 @@ import {
   getTodayDate,
 } from "../lib/date";
 import { getPomodoroDurationMs } from "../lib/pomodoro/engine";
+import { groupFocusTasks } from "../lib/pomodoro/task-picker";
 
 export const PomodoroPage = () => {
   const { t } = useTranslation("pomodoro");
   const { pomodoro } = useAppContext();
   const [selectedTaskId, setSelectedTaskId] = useState<string>("");
   const [manualTitle, setManualTitle] = useState<string>("");
+  const [taskQuery, setTaskQuery] = useState("");
   const lastSyncedSourceRef = useRef<string>("");
 
   useEffect(() => {
@@ -106,6 +108,17 @@ export const PomodoroPage = () => {
     () => new Map(pomodoro.taskOptions.map((task) => [task.id, task.title] as const)),
     [pomodoro.taskOptions],
   );
+  const focusTasks = groupFocusTasks(
+    pomodoro.taskOptions,
+    taskQuery,
+    getTodayDate(),
+    selectedTaskId,
+  );
+  const taskOption = (task: { id: string; title: string }) => (
+    <option key={task.id} value={task.id}>
+      {task.title}
+    </option>
+  );
   const resolveSegmentLabel = (taskId: string | null, title: string | null) =>
     taskId ? (taskLookup.get(taskId) ?? t("unknownTask")) : title?.trim() || t("untitled");
 
@@ -174,6 +187,15 @@ export const PomodoroPage = () => {
             </div>
 
             <label className="stacked-field">
+              <span>{t("timer.searchTask")}</span>
+              <input
+                type="search"
+                value={taskQuery}
+                onChange={(event) => setTaskQuery(event.target.value)}
+              />
+            </label>
+
+            <label className="stacked-field">
               <span>{t("timer.linkedTask")}</span>
               <select
                 value={selectedTaskId}
@@ -197,11 +219,16 @@ export const PomodoroPage = () => {
                 }}
               >
                 <option value="">{t("timer.noTaskOption")}</option>
-                {pomodoro.taskOptions.map((task) => (
-                  <option key={task.id} value={task.id}>
-                    {task.title}
-                  </option>
-                ))}
+                {focusTasks.today.length > 0 ? (
+                  <optgroup label={t("timer.todayGroup")}>
+                    {focusTasks.today.map(taskOption)}
+                  </optgroup>
+                ) : null}
+                {focusTasks.other.length > 0 ? (
+                  <optgroup label={t("timer.otherGroup")}>
+                    {focusTasks.other.map(taskOption)}
+                  </optgroup>
+                ) : null}
               </select>
             </label>
 
