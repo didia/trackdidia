@@ -8,6 +8,7 @@ import { useInboxCount } from "../app/use-inbox-count";
 import { useScrollRestoration } from "../app/use-scroll-restoration";
 import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
+import { BackButton } from "./BackButton";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
 import { QuickCapture } from "./QuickCapture";
 import { ReturnToReviewBar } from "./ReturnToReviewBar";
@@ -162,6 +163,7 @@ export const AppShell = () => {
         </aside>
 
         <main className={`content${hasFloatingPomodoro ? " content--with-floating-pomodoro" : ""}`}>
+          <BackButton />
           <ReturnToReviewBar />
           <RouteErrorBoundary key={pathname}>
             <Outlet />

@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Writing the night reflection ticks "Rétro journalier" when unanswered | `docs/daily-routines.md` | `daily-entry.ts` |
 | 2026-12-22 | Saves of the day send only the fields changed on screen, so a value written by someone else in another field survives | `docs/daily-routines.md` | `field-patch.ts`, `use-daily-entry.ts`, `HistoryPage.tsx` |
 | 2026-12-22 | Journal opens on recent entries, searches all text and recalls the same day a year earlier | `docs/daily-routines.md` | `JournalPage.tsx`, `journal-feed.ts` |
 | 2026-12-21 | Today folds the off-hour note to one line and merges the Pomodoro and GTD cards | `docs/daily-routines.md` | `TodayPage.tsx` |
