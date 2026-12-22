@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { AppSettings, GoalPacingResult } from "../domain/types";
 import { t as translate } from "../i18n";
+import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
 
 interface GoalPacingPanelProps {
   result: GoalPacingResult | null;
@@ -21,12 +22,9 @@ export const GoalPacingPanel = ({
 }: GoalPacingPanelProps) => {
   const { t } = useTranslation("coach");
   const { t: tCommon } = useTranslation("common");
-  const aiAvailable = settings.aiEnabled && settings.aiApiKey.trim().length > 0;
-  const disabledReason = !settings.aiEnabled
-    ? t("disabled.aiOff")
-    : !settings.aiApiKey.trim()
-      ? t("disabled.missingKey")
-      : null;
+  const unavailable = aiUnavailableReason(settings);
+  const aiAvailable = unavailable === null;
+  const disabledReason = unavailable ? t(AI_DISABLED_COPY[unavailable]) : null;
 
   if (!result && !loading) {
     return null;

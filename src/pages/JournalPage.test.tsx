@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router-dom";
 import { createEmptyDailyEntry, updateNote } from "../domain/daily-entry";
 import { createEmptyMonthlyReview, updateMonthlyReviewNote } from "../domain/monthly-review";
 import { createEmptyWeeklyReview, updateWeeklyReviewNote } from "../domain/weekly-review";
@@ -195,5 +196,37 @@ describe("JournalPage", () => {
 
     await waitFor(() => expect(screen.queryByText("Bilan hebdo")).not.toBeInTheDocument());
     expect(screen.getAllByText("Marche avec Élie")).toHaveLength(2);
+  });
+  it("opens a day from the calendar", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveDailyEntry(createEmptyDailyEntry("2026-03-30"));
+
+    await renderWithApp(
+      <Routes>
+        <Route path="journal" element={<JournalPage />} />
+        <Route path="historique" element={<p>Vue du jour</p>} />
+      </Routes>,
+      { repository, route: "/journal", contextOverrides: { calendarDay: "2026-04-01" } },
+    );
+    await user.click(await screen.findByRole("button", { name: /30/ }));
+
+    expect(await screen.findByText("Vue du jour")).toBeInTheDocument();
+  });
+});
+
+describe("JournalPage filters", () => {
+  it("are still set after leaving the page and coming back", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+
+    const first = await renderWithApp(<JournalPage />, { repository, route: "/journal" });
+    await user.selectOptions(await screen.findByLabelText("Période"), "lastWeek");
+    first.unmount();
+    await renderWithApp(<JournalPage />, { repository, route: "/journal" });
+
+    expect(await screen.findByLabelText("Période")).toHaveValue("lastWeek");
   });
 });

@@ -9,6 +9,7 @@ import { t } from "../../i18n";
 import { createEntityId } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
 import type { AiProvider, AiStructuredRequest, AiUsage } from "./provider";
+import { isAiConfigured } from "./gateway";
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 export type SurfaceSource = "ai" | "cache" | "fallback" | "local";
@@ -90,7 +91,7 @@ export async function runStructuredSurface<T>(
     cachePolicy = "configured",
     bypassCache = false,
   } = options;
-  const aiConfigured = settings.aiEnabled && settings.aiApiKey.trim().length > 0;
+  const aiConfigured = isAiConfigured(settings);
   if (!bypassCache && cachePolicy !== "none") {
     const message =
       aiConfigured || cachePolicy === "ok-only"
