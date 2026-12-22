@@ -1,6 +1,14 @@
+import type { PrincipleKey } from "./daily";
 import type { AssistantAutonomyOverrides } from "../assistant/types";
 import type { HealthMergePreferences } from "../health";
 import type { AiPayloadScope, AiSurface, CatalogVerse } from "./ai";
+
+/** How the principles are shown: chosen names, order and the ones no longer tracked. */
+export interface PrincipleSettings {
+  names: Partial<Record<PrincipleKey, string>>;
+  order: PrincipleKey[];
+  hidden: PrincipleKey[];
+}
 
 export interface AppSettings {
   language: "fr";
@@ -67,6 +75,7 @@ export interface AppSettings {
   upcomingPriorities: { date: string; taskIds: string[] };
   /** Annual goal id to the project that moves it forward. */
   goalProjectLinks: Record<string, string>;
+  principles: PrincipleSettings;
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */
   financeEnabled: boolean;
   financeBaseCurrency: string;
