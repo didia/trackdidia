@@ -1,3 +1,4 @@
+import { normalizeAutonomyGrants } from "./assistant/earned";
 import type { AppSettings } from "./types";
 import { tList } from "../i18n";
 import { defaultHealthMergePreferences, normalizeHealthMergePreferences } from "./health";
@@ -113,6 +114,7 @@ export const defaultAppSettings = (): AppSettings => ({
   assistantHiddenFinanceAccountIds: [],
   assistantPaused: false,
   assistantAutonomy: {},
+  assistantAutonomyGrants: {},
   assistantLoopsEnabled: false,
   assistantEveningTime: "20:30",
   assistantWeeklyTime: "08:00",
@@ -215,6 +217,7 @@ export const normalizeAppSettings = (
     : defaults.llmBridgePort,
   assistantPaused: settings.assistantPaused === true,
   assistantAutonomy: normalizeAutonomyOverrides(settings.assistantAutonomy),
+  assistantAutonomyGrants: normalizeAutonomyGrants(settings.assistantAutonomyGrants),
   llmBridgeExcludedContextIds: uniqueIds(settings.llmBridgeExcludedContextIds),
   assistantHiddenFinanceAccountIds: uniqueIds(settings.assistantHiddenFinanceAccountIds),
   assistantLoopsEnabled: settings.assistantLoopsEnabled === true,

@@ -1,3 +1,6 @@
+import type { AssistantAutonomyOverrides } from "../../domain/assistant/types";
+import type { AppSettings } from "../../domain/types";
+import { overridesWithGrants } from "../../domain/assistant/earned";
 import { toLocalDateString } from "../date";
 /**
  * The one way in for every assistant write. Both repositories run these functions inside one
@@ -319,6 +322,14 @@ const unquoted = (request: AssistantRequest): AssistantRequest => {
   return sent;
 };
 
+/** A request without the task version it rests on, which changes without you editing anything. */
+const unversioned = (request: AssistantRequest): AssistantRequest => {
+  const { expectedUpdatedAt: _, ...change } = unquoted(request) as AssistantRequest & {
+    expectedUpdatedAt?: string;
+  };
+  return change as AssistantRequest;
+};
+
 const isOtherChange = (stored: AssistantAction, request: AssistantRequest): boolean => {
   if (stored.request.type !== request?.type) return true;
   if (isDayRequest(request) && isDayRequest(stored.request)) {
@@ -504,6 +515,25 @@ const execute = async (
 };
 
 /** A client that may not read tasks gets ids and dates back, never a row. */
+/** Your own overrides, plus what routines earned and have not lost since. */
+const standingOverrides = async (
+  host: AssistantHost,
+  settings: AppSettings,
+  now: string,
+): Promise<AssistantAutonomyOverrides> => {
+  if (Object.keys(settings.assistantAutonomyGrants).length === 0) {
+    return settings.assistantAutonomy;
+  }
+  const clients = await host.store.listClients();
+  return overridesWithGrants({
+    overrides: settings.assistantAutonomy,
+    grants: settings.assistantAutonomyGrants,
+    actions: await host.store.listActions({ status: ["undone"] }),
+    routineIds: new Set(clients.filter((c) => c.preset === "loop").map((c) => c.id)),
+    now,
+  });
+};
+
 /** The same change on the same task, refused lately, is not asked again. */
 const taskChangeRefused = async (
   host: AssistantHost,
@@ -619,7 +649,7 @@ const submitFor = async (
     preset: client.preset,
     profile: settings.syncProfile,
     paused: settings.assistantPaused,
-    overrides: settings.assistantAutonomy,
+    overrides: await standingOverrides(host, settings, now),
     existingTasksTouched: Math.max(input.existingTasksInCall ?? 0, taskId ? 1 : 0),
     run: await runCounters(host, earlier, group),
     replacesYourChoice: replacesPickedPriorities(request, settings),
@@ -685,6 +715,7 @@ const submitFor = async (
     changes: null,
     eventIds: [],
     decisionReason: null,
+    edited: false,
     createdAt: now,
     decidedAt: null,
     undoneAt: null,
@@ -773,6 +804,7 @@ export const decideAction = async (
     ...action,
     request,
     status: "accepted",
+    edited: stable(unversioned(request)) !== stable(unversioned(action.request)),
     entityId: entity.id,
     changes,
     eventIds,

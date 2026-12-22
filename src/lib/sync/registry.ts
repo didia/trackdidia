@@ -1160,6 +1160,7 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   assistantHiddenFinanceAccountIds: device,
   assistantPaused: device,
   assistantAutonomy: device,
+  assistantAutonomyGrants: device,
   assistantLoopsEnabled: device,
   assistantEveningTime: device,
   assistantWeeklyTime: device,
