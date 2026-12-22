@@ -24,6 +24,7 @@ import { PersistedTextarea, type PersistedTextareaHandle } from "../components/P
 import { RitualSectionList } from "../components/RitualSectionList";
 import { SectionCard } from "../components/SectionCard";
 import { TrendsCard } from "../components/TrendsCard";
+import { WeeklyFocusCard } from "../components/WeeklyFocusCard";
 import { WeeklyScorecard } from "../components/WeeklyScorecard";
 import { buildWeeklyScorecard, type ScorecardAxis } from "../domain/weekly-scorecard";
 import { WeeklySynthesisPanel } from "../components/WeeklySynthesisPanel";
@@ -910,6 +911,8 @@ export const WeeklyReviewPage = () => {
           </p>
         ) : null}
       </SectionCard>
+
+      <WeeklyFocusCard weekStartDate={summary.weekStartDate} />
 
       <TrendsCard endDate={summary.weekEndDate} />
 
