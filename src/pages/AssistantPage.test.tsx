@@ -24,6 +24,7 @@ const seed = async () => {
   const repository = new MemoryRepository();
   await repository.initialize();
   await repository.saveAssistantClient(client("loop"));
+  await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
   const run = await repository.startAssistantRun({
     clientId: "assistant-client:test",
     kind: "evening",
