@@ -682,5 +682,30 @@
     "refused": "Refusées",
     "expired": "Expirées",
     "undone": "Annulées"
+  },
+  "busy": {
+    "title": "Heures occupées",
+    "subtitle": "Lire dans Google Agenda quand tu es pris, sans aucun titre, pour planifier ta journée",
+    "clientId": "Identifiant client OAuth Google",
+    "calendars": "Autres agendas (un identifiant par ligne)",
+    "calendarsHint": "L'agenda principal est toujours lu. L'agenda TrackDidia ne l'est jamais. La permission demandée ne donne accès qu'aux plages occupées.",
+    "notConnected": "Non connecté : le plan du jour ne compte que tes heures de travail.",
+    "neverRead": "Connecté, pas encore lu.",
+    "readAt": "Lu le {{when}}.",
+    "connect": "Connecter les heures occupées",
+    "reconnect": "Reconnecter les heures occupées",
+    "refresh": "Actualiser les heures occupées",
+    "disconnect": "Déconnecter les heures occupées",
+    "errors": {
+      "missing_client_id": "Indique l'identifiant client OAuth.",
+      "missing_refresh_token": "Google n'a pas renvoyé de jeton durable. Recommence.",
+      "access_denied": "Accès refusé.",
+      "oauth_loopback_busy": "Une autre connexion est en cours.",
+      "oauth_state_mismatch": "La réponse de Google ne correspond pas à la demande. Recommence.",
+      "reconnect_required": "La connexion a expiré : reconnecte-toi.",
+      "request_failed": "Google n'a pas répondu. Les dernières heures lues sont gardées.",
+      "unreadable_calendar": "Un des agendas n'a pas pu être lu : vérifie son identifiant.",
+      "connect_failed": "La connexion a échoué."
+    }
   }
 }

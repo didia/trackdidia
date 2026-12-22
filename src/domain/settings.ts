@@ -1,3 +1,4 @@
+import { defaultBusyTimes, normalizeBusyTimes } from "./busy";
 import { normalizeAutonomyGrants } from "./assistant/earned";
 import type { AppSettings } from "./types";
 import { tList } from "../i18n";
@@ -134,6 +135,7 @@ export const defaultAppSettings = (): AppSettings => ({
   timeAllocationEvidenceRetentionDays: DEFAULT_EVIDENCE_RETENTION_DAYS,
   timeAllocationGitRepos: [],
   timeAllocationAiEnabled: false,
+  busyTimes: defaultBusyTimes(),
 });
 
 const isClockTime = (value: unknown): value is string =>
@@ -169,6 +171,7 @@ export const normalizeAppSettings = (
     ? settings.relationshipDrawSpouseActivities
     : defaults.relationshipDrawSpouseActivities,
   principles: { ...defaults.principles, ...settings.principles },
+  busyTimes: normalizeBusyTimes(settings.busyTimes),
   goalProjectLinks:
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
       ? settings.goalProjectLinks

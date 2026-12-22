@@ -9,7 +9,7 @@
  * share the same lease. See "Loopback collision" in `specs/done/calendar-sync.md`.
  */
 
-export type OAuthLoopbackOwner = "calendar_sync" | "oura" | "google_health";
+export type OAuthLoopbackOwner = "calendar_sync" | "oura" | "google_health" | "busy_times";
 
 export interface OAuthLoopbackLease {
   release: () => void;

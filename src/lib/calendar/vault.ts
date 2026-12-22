@@ -7,7 +7,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "../storage/factory";
 
-export type CalendarVaultEntryKind = "calendar_credentials";
+export type CalendarVaultEntryKind = "calendar_credentials" | "calendar_freebusy";
 
 export interface CalendarVaultAvailability {
   available: boolean;
