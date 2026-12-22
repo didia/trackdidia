@@ -3421,3 +3421,12 @@ button.tag-chip:active:not(:disabled) {
   color: var(--muted);
   font-style: italic;
 }
+
+.setup-steps {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+
+.setup-steps li span {
+  margin-left: 8px;
+}

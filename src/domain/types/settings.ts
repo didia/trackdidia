@@ -53,6 +53,8 @@ export interface AppSettings {
   previousDayReviewDoneDate: string;
   /** Review reminders dismissed with "Passer", as `kind:period`. */
   skippedReviews: string[];
+  /** The "Bien démarrer" list on Today was closed. */
+  setupDismissed: boolean;
   /** The intention written in the yearly review, keyed by the year it is for. */
   yearIntentions: Record<string, string>;
   /** Up to three tasks picked for `date`; ignored on any other day. Kept on this device. */
