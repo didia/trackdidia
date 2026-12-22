@@ -10,6 +10,16 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: vi.fn(),
 }));
 
+/** The settings after every write the screen made, in order. */
+const applyAll = (
+  updateSettings: { mock: { calls: unknown[][] } },
+  initial: AppSettings,
+): AppSettings =>
+  updateSettings.mock.calls.reduce(
+    (current, [updater]) => (updater as (value: AppSettings) => AppSettings)(current),
+    initial,
+  );
+
 describe("SettingsPage finance section", () => {
   it("seeds default categories on the false -> true transition and saves settings once", async () => {
     const repository = new MemoryRepository();
@@ -114,8 +124,9 @@ describe("SettingsPage finance section", () => {
 
     await user.click(screen.getByText("Enregistrer"));
 
-    expect(updateSettings).toHaveBeenCalledTimes(1);
-    const savedArg = updateSettings.mock.calls[0][0](settings);
+    // One write per switch, then one for the button.
+    expect(updateSettings).toHaveBeenCalledTimes(3);
+    const savedArg = applyAll(updateSettings, settings);
     expect(savedArg.financeAlertsOnToday).toBe(true);
     expect(savedArg.financeNotifyRunout).toBe(true);
     expect(savedArg.financeSafetyBufferMinor).toBe(25_000);
@@ -192,8 +203,8 @@ describe("SettingsPage finance section", () => {
 
     await user.click(screen.getByText("Enregistrer"));
 
-    expect(updateSettings).toHaveBeenCalledTimes(1);
-    const savedArg = updateSettings.mock.calls[0][0](settings);
+    expect(updateSettings).toHaveBeenCalledTimes(3);
+    const savedArg = applyAll(updateSettings, settings);
     expect(savedArg.financeAiCategorizationEnabled).toBe(true);
     expect(savedArg.financeAiAutoApplyEnabled).toBe(true);
     expect(savedArg.financeAiAutoApplyMinConfidence).toBe(0.95);
@@ -240,8 +251,8 @@ describe("SettingsPage finance section", () => {
     }
     await user.click(screen.getByText("Enregistrer"));
 
-    expect(updateSettings).toHaveBeenCalledTimes(1);
-    expect(updateSettings.mock.calls[0][0](settings).financeAiStatementEnabled).toBe(true);
+    expect(updateSettings).toHaveBeenCalledTimes(2);
+    expect(applyAll(updateSettings, settings).financeAiStatementEnabled).toBe(true);
   });
 
   it("rejects an invalid safety buffer without saving anything or showing success", async () => {
