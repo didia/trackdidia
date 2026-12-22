@@ -423,7 +423,10 @@ The Rust host is intentionally small:
   (see [Sync folder commands](storage-and-backups.md#sync-folder-commands));
 - when the user enables it, run the loopback MCP transport in `llm_bridge.rs`
   (`llm_bridge_configure`, `llm_bridge_respond`) and forward tool calls to the webview.
-  See [LLM bridge](llm-bridge.md).
+  See [LLM bridge](llm-bridge.md);
+- expose `ai_cli_status`, `ai_cli_models` and `ai_cli_run` in `ai_cli.rs`, which start the user's installed
+  `claude` or `codex` tool (see [Subscription tools](ai-settings-and-privacy.md#subscription-tools)). No screen
+  calls them yet.
 
 SQLite queries and migrations remain in TypeScript, sent to a single-connection sqlx
 pool through the app's own `db_connect`/`db_execute`/`db_select` commands (`src/db.rs`)

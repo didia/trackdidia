@@ -15,11 +15,11 @@ const render = async (llmBridgeEnabled: boolean) => {
 };
 
 describe("AssistantReviewSection", () => {
-  it("counts the four outcomes while the bridge is on", async () => {
+  it("shows the outcomes, all at zero on an empty journal", async () => {
     await render(true);
 
     await waitFor(() => expect(screen.getByText("Refusées")).toBeInTheDocument());
-    for (const label of ["Acceptées", "Expirées", "Annulées"]) {
+    for (const label of ["Faites sans demander", "Acceptées", "Expirées", "Annulées"]) {
       expect(screen.getByText(label).parentElement?.textContent).toContain("0");
     }
   });
