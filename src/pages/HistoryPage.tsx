@@ -7,7 +7,6 @@ import {
   applyDailyTaskStats,
   createEmptyDailyEntry,
   autoSuggestedMetricKeys,
-  deriveStatusLabel,
   updateMetric,
   updateNote,
   updatePrinciple,
@@ -18,12 +17,13 @@ import { useAppContext } from "../app/app-context";
 import { useOnHealthRevision } from "../app/use-on-health-revision";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { PersistedTextarea } from "../components/PersistedTextarea";
+import { HistoryCalendar } from "../components/HistoryCalendar";
 import { MetricGrid } from "../components/MetricGrid";
 import { PrincipleChecklist } from "../components/PrincipleChecklist";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import { FillDayLink } from "../components/time-allocation/FillDayLink";
-import { formatDateLong, formatDateShort, getTodayDate } from "../lib/date";
+import { formatDateLong, getTodayDate } from "../lib/date";
 import { withHealthSuggestions } from "../lib/storage/health-days";
 
 const AUTOSAVE_DELAY_MS = 600;
@@ -176,23 +176,15 @@ export const HistoryPage = () => {
           </button>
         </div>
 
-        <div className="history-list">
-          {entries.length === 0 ? (
-            <p className="empty-copy">{t("picker.empty")}</p>
-          ) : (
-            entries.map((entry) => (
-              <button
-                key={entry.date}
-                type="button"
-                className={`history-item${selectedDate === entry.date ? " history-item--active" : ""}`}
-                onClick={() => void loadEntry(entry.date)}
-              >
-                <strong>{formatDateShort(entry.date)}</strong>
-                <span>{deriveStatusLabel(entry.status)}</span>
-              </button>
-            ))
-          )}
-        </div>
+        {entries.length === 0 ? (
+          <p className="empty-copy">{t("picker.empty")}</p>
+        ) : (
+          <HistoryCalendar
+            entries={entries}
+            selectedDate={selectedDate}
+            onSelect={(date) => void loadEntry(date)}
+          />
+        )}
       </SectionCard>
 
       <SectionCard

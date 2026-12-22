@@ -1744,27 +1744,6 @@ button.tag-chip:active:not(:disabled) {
   gap: 22px;
 }
 
-.history-list {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 8px;
-}
-
-.history-item {
-  display: grid;
-  gap: 4px;
-  min-width: 110px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.66);
-}
-
-.history-item--active {
-  background: var(--accent-soft);
-}
-
 .journal-feed {
   display: grid;
   gap: 16px;
@@ -2817,4 +2796,43 @@ button.tag-chip:active:not(:disabled) {
 
 .principle-history__dots i[data-mark="missed"] {
   background: rgba(45, 106, 79, 0.22);
+}
+
+.history-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 36px);
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.history-day {
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.history-day[data-level="1"] {
+  background: #dcebdc;
+}
+
+.history-day[data-level="2"] {
+  background: #b4d3b8;
+}
+
+.history-day[data-level="3"] {
+  background: #7fb08b;
+}
+
+.history-day[data-level="4"] {
+  background: var(--success);
+  color: white;
+}
+
+.history-day[aria-pressed="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
 }
