@@ -273,10 +273,7 @@ export const ProjectsPage = () => {
         />
       </div>
 
-      <search
-        className="filter-strip filter-strip--row"
-        aria-label={t("projects.filters.title")}
-      >
+      <search className="filter-strip filter-strip--row" aria-label={t("projects.filters.title")}>
         <label className="stacked-field">
           <span>{t("projects.filters.searchLabel")}</span>
           <input
