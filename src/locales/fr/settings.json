@@ -176,7 +176,7 @@
     "title": "Application de bureau",
     "subtitle": "Garde TrackDidia disponible en arrière-plan pour que la connexion LLM (MCP) puisse ajouter des tâches même quand la fenêtre est fermée.",
     "browserPreview": "Disponible uniquement dans l'application de bureau.",
-    "runInTray": "Réduire dans la barre système à la fermeture",
+    "runInTray": "Réduire dans la barre système à la fermeture (icône avec minuteur, capture par ⌘⇧K)",
     "launchAtLogin": "Lancer TrackDidia à l'ouverture de session",
     "save": "Enregistrer l'application de bureau",
     "saving": "Enregistrement…",

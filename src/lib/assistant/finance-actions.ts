@@ -31,9 +31,13 @@ import type {
   SetFinanceTransactionCategoryInput,
   SetFinanceTransferPair,
 } from "../../domain/finance";
-import type { CoverOverspendingResult, FinanceBudgetState } from "../../domain/finance/budget";
+import type {
+  CoverOverspendingResult,
+  FinanceBudgetPreview,
+  FinanceBudgetState,
+} from "../../domain/finance/budget";
 import type { AppSettings } from "../../domain/types";
-import { addDays, getTodayDate } from "../date";
+import { addDays, addMonths, getTodayDate, toMonthKey } from "../date";
 import { isSuggestionDismissed } from "../finance/dismissed-suggestions";
 import { normalizeDescription } from "../finance/import-profile";
 import { addMonthsClamped } from "../finance/recurring-detection";
@@ -67,7 +71,11 @@ export interface AssistantFinanceStore {
     categoryId: string,
     assignedMinor: number,
   ): Awaitable<unknown>;
-  computeBudgetState(monthKey: string, baseCurrency: string): Awaitable<FinanceBudgetState>;
+  computeBudgetState(
+    monthKey: string,
+    baseCurrency: string,
+    preview?: FinanceBudgetPreview,
+  ): Awaitable<FinanceBudgetState>;
   computeCoverOverspending(
     monthKey: string,
     baseCurrency: string,
@@ -142,7 +150,7 @@ export const financeActions = async (
 ): Promise<AssistantActionType[]> => {
   const current =
     request.type === "categorize_transaction"
-      ? await host.finance.getTransaction(request.transactionId)
+      ? await visibleTransaction(host, request.transactionId)
       : null;
   return [financeRequestAction(request, current)];
 };
@@ -153,7 +161,7 @@ export const merchantGroup = async (
   request: AssistantFinanceRequest,
 ): Promise<string | null> => {
   if (request.type !== "categorize_transaction") return null;
-  const txn = await host.finance.getTransaction(request.transactionId);
+  const txn = await visibleTransaction(host, request.transactionId);
   return txn ? `${txn.merchantKey}\u0000${request.categoryId}` : null;
 };
 
@@ -169,7 +177,7 @@ const merchantPair = async (
     };
   }
   if (request.type !== "categorize_transaction") return null;
-  const txn = await host.finance.getTransaction(request.transactionId);
+  const txn = await visibleTransaction(host, request.transactionId);
   return txn ? { merchantKey: txn.merchantKey, categoryId: request.categoryId } : null;
 };
 
@@ -181,17 +189,24 @@ export const refusedRecently = async (
   const pair = await merchantPair(host, request);
   if (!pair) return false;
   const today = getTodayDate();
-  const dismissed = (await host.finance.listCategorySuggestions("dismissed")).map((row) => ({
-    merchantKey: row.merchantKey,
-    categoryId: row.suggestedCategoryId,
-    dismissedAt: row.decidedAt ?? row.createdAt,
-  }));
+  const dismissed: Array<{ merchantKey: string; categoryId: string; dismissedAt: string }> = [];
+  for (const row of await host.finance.listCategorySuggestions("dismissed")) {
+    // What was refused in a hidden account tells a client nothing.
+    if (!(await visibleTransaction(host, row.transactionId))) continue;
+    dismissed.push({
+      merchantKey: row.merchantKey,
+      categoryId: row.suggestedCategoryId,
+      dismissedAt: row.decidedAt ?? row.createdAt,
+    });
+  }
   const actions = await host.store.listActions({
     status: ["dismissed"],
     createdAfter: `${addDays(today, -REFUSAL_DAYS - 7)}T00:00:00.000Z`,
   });
   for (const action of actions) {
     const refused = action.request;
+    // "Not now" and "already done" are not a no to the merchant and the category.
+    if (action.decisionReason === "not_now" || action.decisionReason === "already_done") continue;
     if (refused.type !== "categorize_transaction" && refused.type !== "add_finance_rule") {
       continue;
     }
@@ -212,6 +227,28 @@ const assignedIn = async (
     (entry) => entry.monthKey === monthKey && entry.categoryId === categoryId,
   )?.assignedMinor ?? 0;
 
+/**
+ * Whether the write would leave less than nothing to assign, and less than before, in a month it
+ * reaches: its own, the next one (where an overspending is taken back) and the current one.
+ */
+const leavesLessThanNothing = async (
+  host: FinanceHost,
+  monthKey: string,
+  preview: FinanceBudgetPreview,
+): Promise<boolean> => {
+  const { financeBaseCurrency } = await host.settings();
+  const current = toMonthKey(getTodayDate());
+  const months = new Set([monthKey, current]);
+  const next = addMonths(monthKey, 1);
+  if (next <= current) months.add(next);
+  for (const month of months) {
+    const before = await host.finance.computeBudgetState(month, financeBaseCurrency);
+    const after = await host.finance.computeBudgetState(month, financeBaseCurrency, preview);
+    if (after.readyToAssignMinor < Math.min(0, before.readyToAssignMinor)) return true;
+  }
+  return false;
+};
+
 /** More than the applied limit of one merchant, or less than nothing left to assign. */
 export const financeLimitReached = async (
   host: FinanceHost,
@@ -219,22 +256,49 @@ export const financeLimitReached = async (
   earlier: readonly AssistantAction[],
 ): Promise<boolean> => {
   if (request.type === "categorize_transaction") {
+    const txn = await visibleTransaction(host, request.transactionId);
+    if (!txn) return false;
     const group = await merchantGroup(host, request);
     let count = 0;
     for (const action of earlier) {
       if (action.request.type !== "categorize_transaction") continue;
       if ((await merchantGroup(host, action.request)) === group) count += 1;
     }
-    return count >= MAX_MERCHANT_TRANSACTIONS_APPLIED;
+    if (count >= MAX_MERCHANT_TRANSACTIONS_APPLIED) return true;
+    return leavesLessThanNothing(host, toMonthKey(txn.postedDate), {
+      transaction: { id: txn.id, categoryId: request.categoryId },
+    });
   }
   if (request.type !== "assign_budget") return false;
-  const { financeBaseCurrency } = await host.settings();
-  const more =
-    request.assignedMinor - (await assignedIn(host, request.monthKey, request.categoryId));
-  if (more <= 0) return false;
-  const state = await host.finance.computeBudgetState(request.monthKey, financeBaseCurrency);
-  return state.readyToAssignMinor - more < 0;
+  return leavesLessThanNothing(host, request.monthKey, {
+    assignment: {
+      monthKey: request.monthKey,
+      categoryId: request.categoryId,
+      assignedMinor: request.assignedMinor,
+    },
+  });
 };
+
+/** A cover waits with the amount it showed: what moves is computed again when you accept. */
+export const quoteFinanceRequest = async (
+  host: FinanceHost,
+  request: AssistantFinanceRequest,
+): Promise<AssistantFinanceRequest> => {
+  if (request.type !== "cover_overspending") return request;
+  const { financeBaseCurrency } = await host.settings();
+  const cover = await host.finance.computeCoverOverspending(
+    request.monthKey,
+    financeBaseCurrency,
+    request.fromCategoryId,
+    request.toCategoryId,
+  );
+  return { ...request, quotedMinor: cover.amountMinor };
+};
+
+/** Whether a category can be put back by an undo. */
+export const isArchivedCategory = async (host: FinanceHost, id: unknown): Promise<boolean> =>
+  typeof id === "string" &&
+  (await host.finance.listCategories(true)).some((item) => item.id === id && item.archived);
 
 const categoryError = async (
   host: FinanceHost,

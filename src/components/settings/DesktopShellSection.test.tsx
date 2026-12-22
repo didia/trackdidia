@@ -33,7 +33,7 @@ describe("DesktopShellSection", () => {
       contextOverrides: { browserPreview: false },
     });
 
-    fireEvent.click(screen.getByLabelText("Réduire dans la barre système à la fermeture"));
+    fireEvent.click(screen.getByLabelText(/Réduire dans la barre système/));
     fireEvent.click(screen.getByLabelText("Lancer TrackDidia à l'ouverture de session"));
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer l'application de bureau" }));
 
@@ -57,7 +57,7 @@ describe("DesktopShellSection", () => {
       contextOverrides: { browserPreview: false },
     });
 
-    fireEvent.click(screen.getByLabelText("Réduire dans la barre système à la fermeture"));
+    fireEvent.click(screen.getByLabelText(/Réduire dans la barre système/));
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer l'application de bureau" }));
 
     expect(

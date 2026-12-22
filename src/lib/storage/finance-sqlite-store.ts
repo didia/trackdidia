@@ -45,6 +45,8 @@ import {
   hasBudgetEntryMetadata,
   computeCoverOverspending,
   computeFinanceBudgetState,
+  withBudgetPreview,
+  type FinanceBudgetPreview,
   type CoverOverspendingResult,
   type FinanceBudgetComputationInput,
   type FinanceBudgetState,
@@ -2911,9 +2913,13 @@ export class FinanceSqliteStore {
     };
   }
 
-  async computeBudgetState(monthKey: string, baseCurrency: string): Promise<FinanceBudgetState> {
+  async computeBudgetState(
+    monthKey: string,
+    baseCurrency: string,
+    preview?: FinanceBudgetPreview,
+  ): Promise<FinanceBudgetState> {
     const input = await this.buildBudgetComputationInput(monthKey, baseCurrency);
-    return computeFinanceBudgetState(input);
+    return computeFinanceBudgetState(preview ? withBudgetPreview(input, preview) : input);
   }
 
   /** Moves the cover amount between both rows in one transaction; callers hold the writer. */
