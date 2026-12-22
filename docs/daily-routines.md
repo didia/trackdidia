@@ -292,9 +292,14 @@ come from `listDailyEntriesInRange`, which decorates like every other daily read
 (pure; no recurrence, promotion, carryover, or Pomodoro writes), though the
 timeline only displays the note fields.
 
+When the same date a year earlier has a night reflection or morning intention, an
+"Il y a un an, tu écrivais" card shows it above the filters.
+
 Filters:
 
-- period: Cette semaine (default), Semaine dernière, Ce mois-ci, Le mois dernier,
+- search: a word or name searches all journal text whatever the period, ignoring accents
+  and case, and keeps only the matching fields;
+- period: Récentes (default, the last 60 days through this week), Cette semaine, Semaine dernière, Ce mois-ci, Le mois dernier,
   or an inclusive custom start/end;
 - kind: Tous (default), Quotidien, Hebdomadaire, or Mensuel;
 - sort: Plus récent d'abord (default) or Plus ancien d'abord.
