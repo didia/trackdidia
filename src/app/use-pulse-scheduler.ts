@@ -9,7 +9,6 @@ import { loadEngagementFacts } from "../lib/assistant/engagement-facts";
 import { getTodayDate } from "../lib/date";
 import { runPulseEngine } from "../lib/ai/pulse/pulse-engine";
 import { loopNoticesOn } from "../lib/assistant/loop-notices";
-import { getTodayDate } from "../lib/date";
 import { logDebug } from "../lib/debug";
 import type { AppRepository } from "../lib/storage/repository";
 
