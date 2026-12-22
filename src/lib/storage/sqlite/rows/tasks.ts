@@ -21,11 +21,13 @@ export interface TaskRow {
   source: Task["source"];
   source_external_id: string | null;
   source_url: string | null;
+  waiting_on?: string | null;
+  follow_up_on?: string | null;
   created_at: string;
   updated_at: string;
 }
 export const COLUMNS =
-  "id, title, notes, status, bucket, context_ids_json, project_id, parent_task_id, scheduled_for, deadline, recurring_template_id, recurrence_due_date, is_recurring_instance, completed_at, recurrence_group_id, pending_past_recurrences, planned_order, source, source_external_id, source_url, created_at, updated_at";
+  "id, title, notes, status, bucket, context_ids_json, project_id, parent_task_id, scheduled_for, deadline, recurring_template_id, recurrence_due_date, is_recurring_instance, completed_at, recurrence_group_id, pending_past_recurrences, planned_order, source, source_external_id, source_url, created_at, updated_at, waiting_on, follow_up_on";
 export const fromRow = (row: TaskRow): Task => {
   return {
     id: row.id,
@@ -53,6 +55,9 @@ export const fromRow = (row: TaskRow): Task => {
     sourceUrl: row.source_url ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    // Left off when empty, so a task that never waited keeps its old shape.
+    ...(row.waiting_on ? { waitingOn: row.waiting_on } : {}),
+    ...(row.follow_up_on ? { followUpOn: row.follow_up_on } : {}),
   };
 };
 export const toParams = (entity: Task): unknown[] => [
@@ -78,6 +83,8 @@ export const toParams = (entity: Task): unknown[] => [
   entity.sourceUrl,
   entity.createdAt,
   entity.updatedAt,
+  entity.waitingOn?.trim() || null,
+  entity.followUpOn || null,
 ];
 
 const placeholders = COLUMNS.split(", ")
@@ -108,5 +115,7 @@ export const insertSql = (conflict: "update" | "ignore") =>
         source = excluded.source,
         source_external_id = excluded.source_external_id,
         source_url = excluded.source_url,
+        waiting_on = excluded.waiting_on,
+        follow_up_on = excluded.follow_up_on,
         updated_at = excluded.updated_at`
   }`;
