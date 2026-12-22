@@ -1036,6 +1036,19 @@ select {
   color: var(--accent);
 }
 
+.txn-table th,
+.txn-table td {
+  border-bottom: 1px solid var(--line);
+}
+
+.txn-table th {
+  color: var(--muted);
+}
+
+.txn-table__meta {
+  color: var(--muted);
+}
+
 .finance-page {
   --fin-positive: hsla(153, 40.4%, 72.2%, 1);
   --fin-positive-soft: rgba(45, 106, 79, 0.12);
