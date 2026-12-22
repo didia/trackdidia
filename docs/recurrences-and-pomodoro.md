@@ -391,6 +391,11 @@ current time for open segments. They group:
 The session count for a summary is the number of distinct sessions containing that
 task/activity.
 
+Range reads (`listPomodoroSessionsBetween`, `summarizePomodoroRange`) serve the
+[health report](gtd.md#gtd-health) and the bridge. Minutes count completed and cancelled focus
+sessions. An activity **switch** is a change of task (or of manual title, compared without case)
+between consecutive segments of positive duration: pausing and resuming the same task counts none.
+
 ### Notifications
 
 The notification plugin is registered in the Tauri host and the default capability

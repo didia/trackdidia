@@ -2969,12 +2969,16 @@ export class TauriSqliteRepository implements AppRepository {
   }
 
   async listPomodoroSessions(date: string) {
+    return this.listPomodoroSessionsBetween(date, date);
+  }
+
+  async listPomodoroSessionsBetween(startDate: string, endDate: string) {
     const [sessions, segments] = await Promise.all([
       this.getAllPomodoroSessions(),
       this.getAllPomodoroSegments(),
     ]);
     return buildPomodoroSessionDetails(
-      sessions.filter((session) => session.date === date),
+      sessions.filter((session) => session.date >= startDate && session.date <= endDate),
       segments,
     );
   }

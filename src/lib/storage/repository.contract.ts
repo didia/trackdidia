@@ -2794,6 +2794,42 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
       });
     });
 
+    describe("pomodoro range read", () => {
+      it("returns the same sessions as the daily reads, a running one included", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          const repository = await factory();
+          for (const day of ["2026-04-11", "2026-04-12"]) {
+            vi.setSystemTime(new Date(`${day}T12:00:00.000Z`));
+            const state = await repository.startPomodoro({ title: "Focus" });
+            await repository.stopPomodoroSession(state.activeSession?.id as string, "cancelled");
+          }
+          vi.setSystemTime(new Date("2026-04-13T12:00:00.000Z"));
+          await repository.startPomodoro({ title: "Focus" });
+
+          const daily = [
+            ...(await repository.listPomodoroSessions("2026-04-13")),
+            ...(await repository.listPomodoroSessions("2026-04-12")),
+            ...(await repository.listPomodoroSessions("2026-04-11")),
+          ];
+          const range = await repository.listPomodoroSessionsBetween("2026-04-11", "2026-04-13");
+
+          expect(range).toEqual(daily);
+          expect(range.map((session) => session.status)).toEqual([
+            "running",
+            "cancelled",
+            "cancelled",
+          ]);
+          expect(range[0].segments).toHaveLength(1);
+          await expect(
+            repository.listPomodoroSessionsBetween("2026-05-01", "2026-05-07"),
+          ).resolves.toEqual([]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
     describe("planned tasks", () => {
       const makeProject = async (
         repository: AppRepository,
