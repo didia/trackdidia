@@ -105,6 +105,9 @@ surfaces (Inbox, Next Actions, Scheduled, Waiting For, Someday/Maybe, References
 resolve one, so Planned is effectively project-card-only for now. The skip and
 `scheduledFor` rules live in `planBulkBucketMove` (`src/lib/gtd/bulk-move.ts`).
 
+Saving a task into another list shows "Déplacée vers …" with "Annuler". The move is already
+written, so Undo saves the task back as it was.
+
 ### Scheduling rule
 
 Both repositories' `scheduleTask` and the AI GTD "schedule" accept path use
