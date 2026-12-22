@@ -105,6 +105,9 @@ surfaces (Inbox, Next Actions, Scheduled, Waiting For, Someday/Maybe, References
 resolve one, so Planned is effectively project-card-only for now. The skip and
 `scheduledFor` rules live in `planBulkBucketMove` (`src/lib/gtd/bulk-move.ts`).
 
+Each project has its own page (`/projects/:projectId`, "Page du projet"): the project card alone,
+opened, with its notes, tasks and planned queue.
+
 **Waiting For** rows show how long ago each item was noted. There is no separate person or
 follow-up field: the title carries the person and the deadline the follow-up date.
 
