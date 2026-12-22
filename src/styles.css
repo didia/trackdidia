@@ -3044,3 +3044,9 @@ button.tag-chip:active:not(:disabled) {
   cursor: pointer;
   opacity: 0.7;
 }
+
+.return-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}

@@ -9,6 +9,7 @@ import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
 import { QuickCapture } from "./QuickCapture";
+import { ReturnToReviewBar } from "./ReturnToReviewBar";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { SyncStatusChip } from "./sync/SyncStatusChip";
 
@@ -154,6 +155,7 @@ export const AppShell = () => {
         </aside>
 
         <main className={`content${hasFloatingPomodoro ? " content--with-floating-pomodoro" : ""}`}>
+          <ReturnToReviewBar />
           <RouteErrorBoundary key={pathname}>
             <Outlet />
           </RouteErrorBoundary>
