@@ -374,5 +374,41 @@
     "schedule": "Planifier",
     "close": "Terminer la clarification",
     "done": "Inbox vide"
+  },
+  "health": {
+    "hero": {
+      "eyebrow": "GTD",
+      "title": "Santé de ta liste",
+      "copy": "Ce qui attend, ce qui bloque et comment tu te concentres. Calculé sur cet ordinateur, sans IA."
+    },
+    "loading": "Chargement…",
+    "loadError": "Impossible de calculer la santé de la liste.",
+    "retry": "Réessayer",
+    "watch": "À surveiller",
+    "see": "Voir",
+    "more_one": "et {{count}} autre",
+    "more_other": "et {{count}} autres",
+    "notEnough_one": "Pas assez de données ({{count}})",
+    "notEnough_other": "Pas assez de données ({{count}})",
+    "age_one": "{{count}} jour",
+    "age_other": "{{count}} jours",
+    "deadline": "échéance {{date}}",
+    "noFollowUp": "aucune date de relance",
+    "day_one": "{{date}} : {{count}} tâche",
+    "day_other": "{{date}} : {{count}} tâches",
+    "kind": {
+      "inbox_backlog": "Inbox à clarifier",
+      "inbox_aging": "Inbox qui vieillit",
+      "projects_without_next_action": "Projets sans action suivante",
+      "stale_next_actions": "Actions suivantes qui stagnent",
+      "aging_waiting_for": "Attentes à relancer",
+      "overdue_deadlines": "Échéances dépassées",
+      "deadline_cluster": "Échéances groupées",
+      "scheduled_overload": "Journées surchargées",
+      "scheduled_vs_completed_ratio": "Planifié face au terminé",
+      "focus_fragmentation": "Focus fragmenté",
+      "focus_cancel_ratio": "Focus annulés",
+      "focus_off_list": "Focus hors liste"
+    }
   }
 }

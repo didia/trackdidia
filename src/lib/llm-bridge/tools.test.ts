@@ -48,13 +48,17 @@ describe("LLM bridge tools", () => {
     await repository.initialize();
   });
 
-  it("advertises the five tools with object input schemas", () => {
+  it("advertises its tools with object input schemas", () => {
     expect(LLM_BRIDGE_TOOLS.map((tool) => tool.name)).toEqual([
       "list_projects",
       "list_contexts",
       "list_tasks",
       "add_tasks",
       "create_project",
+      "get_gtd_health",
+      "get_pomodoro_stats",
+      "list_pomodoro_sessions",
+      "get_task_activity",
     ]);
     for (const tool of LLM_BRIDGE_TOOLS) {
       expect(tool.inputSchema.type).toBe("object");
@@ -499,7 +503,7 @@ describe("handleBridgeRequest", () => {
     });
   });
 
-  it("keeps the original token to exactly its five tools", async () => {
+  it("keeps the original token to capture, organize and the task reads", async () => {
     const { names, call } = await setup("legacy");
 
     expect(await names()).toEqual([
@@ -508,6 +512,10 @@ describe("handleBridgeRequest", () => {
       "list_tasks",
       "add_tasks",
       "create_project",
+      "get_gtd_health",
+      "get_pomodoro_stats",
+      "list_pomodoro_sessions",
+      "get_task_activity",
     ]);
     expect(
       await body(call("add_tasks", { tasks: [{ title: "Sorted", bucket: "next_action" }] })),
