@@ -196,7 +196,6 @@ Do not assume these exist:
 - Built-in cloud service, accounts, or real-time multi-device sync
 - User accounts or authentication
 - Excel history import
-- Restore-from-backup UI
 - Background scheduling while the desktop app is fully closed
 - Encrypted secret storage for the OpenRouter key
 - Mobile application distribution

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
 import { applyDesktopShellPrefs } from "../../lib/desktop-shell";
@@ -10,6 +10,9 @@ export const DesktopShellSection = () => {
   const { settings, updateSettings, browserPreview } = useAppContext();
   const [runInTrayDraft, setRunInTrayDraft] = useState(settings.runInTray);
   const [launchAtLoginDraft, setLaunchAtLoginDraft] = useState(settings.launchAtLogin);
+  // Also changed from the Présence section: a stale draft would undo that on the next save.
+  useEffect(() => setRunInTrayDraft(settings.runInTray), [settings.runInTray]);
+  useEffect(() => setLaunchAtLoginDraft(settings.launchAtLogin), [settings.launchAtLogin]);
 
   const save = useSectionSave(async () => {
     await updateSettings((current) => ({
@@ -57,7 +60,7 @@ export const DesktopShellSection = () => {
 
       <div className="form-actions">
         <button
-          className="button button--primary"
+          className="button"
           type="button"
           disabled={browserPreview || save.saving}
           onClick={() => void save.run(t("desktopShell.saved"), t("desktopShell.saveError"))}

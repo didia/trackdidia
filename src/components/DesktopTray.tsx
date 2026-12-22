@@ -1,14 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { notifyAssistantChange } from "../app/assistant-change";
-import { listenTrayActions, setDesktopPresence } from "../lib/desktop-shell";
+import { listenTrayActions, reportStartup, setDesktopPresence } from "../lib/desktop-shell";
 import { logDebug } from "../lib/debug";
 
 /**
  * The tray menu's side of the webview: it says what state the assistant is in, and carries out what
- * is chosen there. Renders nothing; does nothing outside the desktop app.
+ * is chosen there. Renders only a failure; does nothing outside the desktop app.
  */
 export const DesktopTray = () => {
   const { t } = useTranslation("settings");
@@ -31,17 +31,25 @@ export const DesktopTray = () => {
     // `runInTray`: a tray just built starts without the state.
   }, [browserPreview, status, paused, evening, settings.runInTray]);
 
+  const [pauseFailed, setPauseFailed] = useState(false);
+
   const act = useRef((_action: string) => {});
   act.current = (action) => {
     if (action === "evening") {
       navigate("/fermeture-soir");
     } else if (action === "toggle-pause") {
+      setPauseFailed(false);
       void updateSettings((current) => ({
         ...current,
         assistantPaused: !current.assistantPaused,
       }))
         .then(notifyAssistantChange)
-        .catch((error) => logDebug("warn", "desktop.tray", "Failed to toggle the pause", error));
+        .catch((error) => {
+          logDebug("warn", "desktop.tray", "Failed to toggle the pause", error);
+          // Chosen with the window hidden: bring it up, or the assistant seems suspended.
+          setPauseFailed(true);
+          void reportStartup(true);
+        });
     }
   };
 
@@ -61,5 +69,9 @@ export const DesktopTray = () => {
     };
   }, [browserPreview]);
 
-  return null;
+  return pauseFailed ? (
+    <div className="banner banner--danger" role="alert">
+      {t("presence.tray.pauseFailed")}
+    </div>
+  ) : null;
 };

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { PageHeader } from "../components/PageHeader";
+import { PrincipleEditor } from "../components/PrincipleEditor";
 import { SectionCard } from "../components/SectionCard";
 import { principleDefinitions } from "../domain/definitions";
 import type { DailyEntry } from "../domain/types";
@@ -62,6 +63,7 @@ export const PrinciplesPage = () => {
           </ul>
         )}
         <p className="muted-copy">{t("principlesPage.legend")}</p>
+        <PrincipleEditor />
       </SectionCard>
     </div>
   );

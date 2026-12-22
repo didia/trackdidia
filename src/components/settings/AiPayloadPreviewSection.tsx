@@ -77,7 +77,7 @@ export const AiPayloadPreviewSection = ({ repository }: AiPayloadPreviewSectionP
 
       <div className="form-actions">
         <button
-          className="button button--primary"
+          className="button"
           type="button"
           disabled={loadingPayloadPreviews}
           onClick={async () => {

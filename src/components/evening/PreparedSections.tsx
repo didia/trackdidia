@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { EveningPreparation } from "../../app/use-evening-prep";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -50,9 +51,10 @@ const Fields = ({
 );
 
 /** What the app already holds about the day, folded: there to check, not to fill. */
-export const KnownFacts = ({ prep, ...fields }: FactsProps & { prep: EveningPrep }) => {
+export const KnownFacts = ({ prep, ...fields }: FactsProps & { prep: EveningPrep | null }) => {
   const { t } = useTranslation("evening");
-  const { completed, focusSessions } = prep.known;
+  // The fields need only the day's entry: they are there before, and without, the preparation.
+  const { completed, focusSessions } = prep?.known ?? { completed: [], focusSessions: 0 };
   return (
     <SectionCard title={t("prep.known.title")}>
       <details className="answered-principles">
@@ -90,10 +92,17 @@ export const MissingFacts = (fields: FactsProps) => {
 };
 
 /** What the day leaves open, with the usual task actions. */
-export const OpenWork = ({ prep }: { prep: EveningPrep }) => {
+export const OpenWork = ({ prep, onChanged }: { prep: EveningPrep; onChanged: () => void }) => {
   const { t } = useTranslation("evening");
   const { pomodoro } = useAppContext();
   const workspace = useGtdWorkspace();
+  // What is done to a task here announces nothing: the preparation is told to read again.
+  const seenRef = useRef<Task[] | null>(null);
+  useEffect(() => {
+    if (workspace.loading) return;
+    if (seenRef.current && seenRef.current !== workspace.tasks) onChanged();
+    seenRef.current = workspace.tasks;
+  }, [workspace.loading, workspace.tasks, onChanged]);
   if (workspace.loading) return null;
   // The workspace holds only open tasks, so what is handled here leaves the list at once.
   const open = (tasks: Task[]) =>
