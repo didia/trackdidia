@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSessionState } from "../app/use-session-state";
 import { useLatestValueSaver } from "../app/use-latest-value-saver";
 import { diffDailyEntry } from "../domain/field-patch";
 import { useTranslation } from "react-i18next";
@@ -40,8 +41,10 @@ export const HistoryPage = () => {
   const [searchParams] = useSearchParams();
   const dateFromQuery = searchParams.get("date");
   const [entries, setEntries] = useState<DailyEntry[]>([]);
+  // The day last opened is kept until tomorrow; a `?date=` link wins over it.
+  const [keptDate, keepDate] = useSessionState(`history.date.${getTodayDate()}`, getTodayDate());
   const [selectedDate, setSelectedDate] = useState(
-    dateFromQuery && /^\d{4}-\d{2}-\d{2}$/.test(dateFromQuery) ? dateFromQuery : getTodayDate(),
+    dateFromQuery && /^\d{4}-\d{2}-\d{2}$/.test(dateFromQuery) ? dateFromQuery : keptDate,
   );
   const [selectedEntry, setSelectedEntry] = useState<DailyEntry | null>(null);
 
@@ -121,6 +124,7 @@ export const HistoryPage = () => {
     await saver.settled(date).catch(() => undefined);
     if (saver.isDirty(date)) await saver.run(date, () => saver.flush(date)).catch(keepDraft);
     setSelectedDate(date);
+    keepDate(date);
     const loadVersion = saver.version(date);
     const loaded = await readEntry(date);
     // An edit made during the read, or left behind by a failed save, stays on screen.
