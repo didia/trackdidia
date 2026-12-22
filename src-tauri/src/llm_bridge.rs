@@ -2,7 +2,7 @@
 //!
 //! This module is a thin, authenticated transport. It speaks MCP "Streamable HTTP" (JSON
 //! responses only) on `127.0.0.1`, answers `initialize`/`ping` itself, and forwards
-//! `tools/list` and `tools/call` to the webview as a `llm-bridge-request` event. All task logic
+//! `tools/*` and `prompts/*` to the webview as a `llm-bridge-request` event. All task logic
 //! lives in TypeScript (`src/lib/llm-bridge/`) because the repository, lifecycle events and
 //! statistics are there; the webview answers through [`llm_bridge_respond`].
 //!
@@ -371,12 +371,15 @@ async fn handle_rpc(body: &[u8], client_id: String, config: &ServerConfig) -> Ht
     let outcome = match method {
         "initialize" => Ok(json!({
             "protocolVersion": negotiate_protocol(&params),
-            "capabilities": { "tools": { "listChanged": false } },
+            "capabilities": {
+                "tools": { "listChanged": false },
+                "prompts": { "listChanged": false },
+            },
             "serverInfo": { "name": "trackdidia", "version": env!("CARGO_PKG_VERSION") },
             "instructions": SERVER_INSTRUCTIONS,
         })),
         "ping" => Ok(json!({})),
-        "tools/list" | "tools/call" => {
+        "tools/list" | "tools/call" | "prompts/list" | "prompts/get" => {
             (config.forward)(client_id, method.to_string(), params).await
         }
         _ => Err(RpcError::new(-32601, "Method not found")),
@@ -752,6 +755,10 @@ mod tests {
         assert_eq!(body["id"], json!(1));
         assert_eq!(body["result"]["protocolVersion"], json!("2025-03-26"));
         assert_eq!(body["result"]["serverInfo"]["name"], json!("trackdidia"));
+        assert_eq!(
+            body["result"]["capabilities"]["prompts"]["listChanged"],
+            json!(false)
+        );
 
         let ping = r#"{"jsonrpc":"2.0","id":"p","method":"ping"}"#;
         let (_, body) = send(port, authed(port, ping)).await;
@@ -766,6 +773,12 @@ mod tests {
         let (_, body) = send(port, authed(port, list)).await;
         assert_eq!(body["result"]["method"], json!("tools/list"));
         assert_eq!(body["result"]["client"], json!("one"));
+
+        for method in ["prompts/list", "prompts/get"] {
+            let request = format!(r#"{{"jsonrpc":"2.0","id":4,"method":"{method}"}}"#);
+            let (_, body) = send(port, authed(port, &request)).await;
+            assert_eq!(body["result"]["method"], json!(method));
+        }
 
         let boom = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"boom"}}"#;
         let (status, body) = send(port, authed(port, boom)).await;
