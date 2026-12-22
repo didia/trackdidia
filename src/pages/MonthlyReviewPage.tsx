@@ -32,6 +32,7 @@ import type { PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
+import { FinanceMonthSummary } from "../components/finance/FinanceMonthSummary";
 import { SectionDraft } from "../components/SectionDraft";
 import { ReviewDrafts } from "../components/assistant/ReviewDrafts";
 import { subscribeAssistantChange } from "../app/assistant-change";
@@ -580,6 +581,9 @@ export const MonthlyReviewPage = () => {
           }}
           renderAfterNotes={(section) => (
             <>
+              {section.key === "finances" ? (
+                <FinanceMonthSummary monthKey={review.monthKey} />
+              ) : null}
               <SectionDraft
                 sectionKey={section.key}
                 surface="monthly"
@@ -590,6 +594,7 @@ export const MonthlyReviewPage = () => {
               <ReviewDrafts
                 actions={monthlyStepProposals(
                   inbox.data?.actions ?? [],
+                  inbox.data?.runs ?? [],
                   review.monthKey,
                   section.key,
                 )}

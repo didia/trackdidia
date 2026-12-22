@@ -28,6 +28,7 @@ import {
 import { metricDefinitions, principleDefinitions } from "../domain/definitions";
 import type { MetricKey, PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
+import { EveningFinanceCard } from "../components/finance/EveningFinanceCard";
 import { DayTime } from "../components/evening/DayTime";
 import { PageLoading } from "../components/PageLoading";
 
@@ -230,6 +231,7 @@ export const EveningClosurePage = () => {
         <>
           <OpenWork prep={prep} onChanged={reloadPrep} />
           <DayTime date={entry.date} />
+          <EveningFinanceCard />
         </>
       ) : null}
 

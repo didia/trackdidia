@@ -19,6 +19,7 @@ import { useWeeklyReviewNotes } from "../app/reviews/use-weekly-review-notes";
 import { useAsyncResource, useLatestRequest } from "../app/use-latest-request";
 import { useOnHealthRevision } from "../app/use-on-health-revision";
 import { FinanceAccountFreshnessCard } from "../components/finance/FinanceAccountFreshnessCard";
+import { FinanceWeekBudget } from "../components/finance/FinanceWeekBudget";
 import { PageHeader } from "../components/PageHeader";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
@@ -1047,7 +1048,10 @@ export const WeeklyReviewPage = () => {
           renderAfterNotes={(section) => (
             <>
               {section.key === "budget" ? (
-                <FinanceAccountFreshnessCard embedded />
+                <>
+                  <FinanceWeekBudget weekStart={review.weekStartDate} />
+                  <FinanceAccountFreshnessCard embedded />
+                </>
               ) : section.key === "dimanche" && notesOnNextWeek ? (
                 <label className="stacked-field">
                   <span>
