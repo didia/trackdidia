@@ -5,7 +5,7 @@
  */
 import { computeEngagement } from "../../domain/assistant/engagement";
 import { loadEngagementFacts } from "../assistant/engagement-facts";
-import { refusalCounts } from "../../domain/assistant/refusals";
+import { decidedSince, refusalCounts } from "../../domain/assistant/refusals";
 import { isFinanceRequest } from "../../domain/assistant/finance-requests";
 import { prioritiesFor } from "../../domain/priorities";
 import { ACTION_RULES } from "../../domain/assistant/policy";
@@ -13,6 +13,7 @@ import {
   MAX_APPLIED_PER_RUN,
   MAX_OPEN_QUESTIONS_PER_RUN,
   MAX_PROPOSED_PER_RUN,
+  PROPOSAL_DAYS,
 } from "../../domain/assistant/limits";
 import type { AssistantSection } from "../../domain/assistant/rights";
 import type {
@@ -482,7 +483,9 @@ const getAssistantContext = async (repository: AppRepository, access: BridgeAcce
         await repository.listAssistantActions({
           clientId: access.clientId,
           status: ["dismissed"],
-          createdAfter: atLocalNoon(addDays(getTodayDate(), -REFUSAL_COUNT_DAYS)).toISOString(),
+          createdAfter: atLocalNoon(
+            addDays(getTodayDate(), -(REFUSAL_COUNT_DAYS + PROPOSAL_DAYS)),
+          ).toISOString(),
         })
       ).filter((action) => isVisible(action.request))
     : [];
@@ -498,7 +501,9 @@ const getAssistantContext = async (repository: AppRepository, access: BridgeAcce
       proposed: MAX_PROPOSED_PER_RUN,
       openQuestions: MAX_OPEN_QUESTIONS_PER_RUN,
     },
-    refusalCounts: refusalCounts(refusals),
+    refusalCounts: refusalCounts(
+      decidedSince(refusals, addDays(getTodayDate(), -REFUSAL_COUNT_DAYS)),
+    ),
     ...(settings.assistantLoopsEnabled && settings.syncProfile === "personal"
       ? {
           engagement: computeEngagement(await loadEngagementFacts(repository, getTodayDate()))

@@ -144,7 +144,7 @@ prompt, never a program, an argument or a path.
 ### Closed setup
 
 ```text
-claude -p --safe-mode --tools "" --strict-mcp-config --no-session-persistence
+claude -p --safe-mode --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence
   --input-format stream-json --output-format stream-json --verbose
   --system-prompt-file <private file> --model <id> --effort low
 
@@ -153,15 +153,22 @@ codex exec --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check
   --disable <each of: shell_tool unified_exec apps plugins goals sleep_tool browser_use
              browser_use_external computer_use image_generation view_image code_mode_host>
   -c web_search="disabled" -c approval_policy="never"
-  -c model_reasoning_effort="low" [-m <id>] [-i <private file>] -
+  -c model_reasoning_effort="low" -c cli_auth_credentials_store="file" [-m <id>] [-i <private file>] -
 ```
 
 Both start in an empty private folder. The runner then checks, and refuses the answer if a check fails:
 
-- **Claude:** the `init` event must list no tools and no MCP servers.
+- **Both, before any input is sent:** the tool is signed in with a personal subscription (Claude Pro or Max,
+  or a personal ChatGPT plan), and no administrator's configuration is installed. Codex's plan comes from
+  `account/read` on `codex app-server`, because `codex login status` does not tell a work account from a
+  personal one. `forced_login_method` is not used, because it signs out a login that does not match.
+
+- **Claude:** the `init` event must list no tools and no MCP servers, and report no API key source. A tool
+  request in an answer is refused.
 - **Codex:** `codex features list` with the same options must report each feature off, except
   `unified_exec`, once per installed version. During a call, any command, file, MCP or web event kills it.
-  A bare `tool_call` that did nothing was seen in testing and is not by itself a failure.
+  A bare `tool_call` that did nothing was seen in testing and is not by itself a failure, and neither is a
+  `todo_list`, which only holds notes.
 
 ### Switching
 
@@ -207,7 +214,7 @@ Each slice is one pull request and leaves the app working.
 | Slice | State |
 |---|---|
 | 1. One gateway | Shipped. Fence removal moves to slice 3, so this slice changes no behaviour |
-| 2. Native runner | Not started |
+| 2. Native runner | Built, waiting for the independent review of the closed setup. No screen uses it yet |
 | 3. Claude and the switch | Not started |
 | 4. ChatGPT | Not started |
 | 5. Switch from the cards | Not started |
@@ -234,6 +241,17 @@ Claude reporting a tool, Codex reporting a feature on, and Codex emitting a comm
 **Manual check, repeated when a tool's major version changes:** ask each real tool to read a test file,
 open an image and visit a page. All three must fail.
 **Done when** the checks pass and an independent review approves the closed setup.
+
+Results on 2026-12-22 (macOS, Claude Code 2.1.354, codex-cli 0.179.0):
+
+- The fake-tool tests pass.
+- The manual check passes for both tools: each was asked to read a test file, name the colour of a test image
+  and open a web page, and could do none of them. It is the ignored test
+  `real_tools_cannot_read_files_open_images_or_reach_the_web`:
+  `cargo test --manifest-path src-tauri/Cargo.toml real_tools -- --ignored --nocapture` (it uses a little of
+  both plans).
+- The Finder start was checked with a throwaway app bundle, not with an installed TrackDidia build: both tools
+  were signed in and answered, with no prompt. Repeat it with the installed app in slice 3.
 
 ### 3. Claude and the switch (L)
 
