@@ -32,17 +32,19 @@
   "capture": {
     "button": "Capturer / chercher",
     "title": "Capturer une idée",
-    "placeholder": "Quelle idée garder ?",
+    "placeholder": "Une idée… (#projet @contexte demain)",
     "add": "Ajouter à l'Inbox",
     "added": "Ajouté à l'Inbox : {{title}}",
-    "hint": "Entrée ajoute à l'Inbox. Les résultats correspondants s'ouvrent d'un clic.",
+    "hint": "Entrée ajoute à l'Inbox ; une date en fin de ligne planifie.",
     "close": "Fermer",
     "results": "Résultats",
     "kind": {
       "page": "Page",
       "project": "Projet",
       "task": "Tâche"
-    }
+    },
+    "scheduled": "planifié {{date}}",
+    "project": "projet {{name}}"
   },
   "completed": "Terminées",
   "principles": "Principes",
