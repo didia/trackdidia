@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { ToastProvider } from "../app/toast";
+import { useFocusTarget } from "../app/use-focus-target";
 import { useInboxCount } from "../app/use-inbox-count";
 import { useScrollRestoration } from "../app/use-scroll-restoration";
 import { isSyncPageEnabled } from "../lib/sync/gate";
@@ -76,6 +77,7 @@ export const AppShell = () => {
   const { pomodoro, settings, debugEnabled, deviceProfile } = useAppContext();
   const { pathname } = useLocation();
   useScrollRestoration();
+  useFocusTarget();
   const hasActivePomodoroSession = Boolean(pomodoro.state.activeSession);
   const [idleNowMs, setIdleNowMs] = useState<number>(() => Date.now());
 
@@ -134,7 +136,12 @@ export const AppShell = () => {
             <SyncStatusChip />
           </div>
 
-          <QuickCapture />
+          <QuickCapture
+            pages={[...visibleItems, settingsLink].map((item) => ({
+              to: item.to,
+              label: t(item.labelKey),
+            }))}
+          />
 
           <nav className="nav" aria-label={t("navLabel")}>
             {navGroups.map((group) => {
