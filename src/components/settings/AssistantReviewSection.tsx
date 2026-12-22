@@ -4,6 +4,11 @@ import { useAppContext } from "../../app/app-context";
 import { subscribeAssistantChange } from "../../app/assistant-change";
 import { PROPOSAL_DAYS } from "../../domain/assistant/limits";
 import {
+  type AssistantMeasures,
+  assistantMeasures,
+  MEASURE_DAYS,
+} from "../../domain/assistant/measures";
+import {
   type AssistantReview,
   assistantReview,
   decidedSince,
@@ -15,12 +20,54 @@ import { SectionCard } from "../SectionCard";
 
 const REVIEW_DAYS = 30;
 
+const percent = (share: number | null): string =>
+  share === null ? "—" : `${Math.round(share * 100)} %`;
+
 /** What became of the assistant's work lately. Time saved is not estimated. */
 export const AssistantReviewSection = () => {
   const { t } = useTranslation("settings");
   const { repository, settings } = useAppContext();
   const [review, setReview] = useState<AssistantReview | null>(null);
   const enabled = settings.llmBridgeEnabled;
+  const [measures, setMeasures] = useState<AssistantMeasures | null>(null);
+  const timings = settings.eveningTimings;
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    const load = async () => {
+      const today = getTodayDate();
+      const [entries, actions, runs] = await Promise.all([
+        repository.listDailyEntriesInRange(addDays(today, -(MEASURE_DAYS - 1)), today),
+        // All that is waiting or was decided, however old the suggestion.
+        repository.listAssistantActions(),
+        repository.listAssistantRuns(),
+      ]);
+      if (cancelled) return;
+      setMeasures(
+        assistantMeasures({
+          today,
+          now: new Date().toISOString(),
+          closedDates: entries
+            .filter((entry) => entry.status === "closed")
+            .map((entry) => entry.date),
+          timings,
+          actions,
+          runs,
+        }),
+      );
+    };
+    const again = () =>
+      void load().catch((error) =>
+        logDebug("warn", "settings.review", "Failed to measure the assistant", error),
+      );
+    again();
+    const stop = subscribeAssistantChange(again);
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [repository, enabled, timings]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -58,6 +105,35 @@ export const AssistantReviewSection = () => {
           </div>
         ))}
       </dl>
+      {measures ? (
+        <>
+          <p className="field-card__helper">{t("review.measures", { days: MEASURE_DAYS })}</p>
+          <dl className="presence-list">
+            {(
+              [
+                ["closedPerWeek", measures.closedPerWeek.toLocaleString("fr-CA")],
+                [
+                  "medianClose",
+                  measures.medianCloseMinutes === null
+                    ? "—"
+                    : t("review.minutes", {
+                        value: measures.medianCloseMinutes.toLocaleString("fr-CA"),
+                      }),
+                ],
+                ["overdue", String(measures.overdue)],
+                ["acceptedShare", percent(measures.acceptedShare)],
+                ["undoneShare", percent(measures.undoneShare)],
+                ["eveningSuccess", percent(measures.eveningSuccessShare)],
+              ] as const
+            ).map(([key, value]) => (
+              <div key={key}>
+                <dt>{t(`review.${key}`)}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      ) : null}
       <EarnedAutonomy />
     </SectionCard>
   );

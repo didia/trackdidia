@@ -1,7 +1,8 @@
 # Spec: an assistant-driven TrackDidia
 
-**Status:** plan. Merging it approves the [decisions](#decisions-this-plan-asks-you-to-approve); nothing
-is implemented yet.
+**Status:** every code slice (M1 to M6) is merged, 2026-12-22. Still to do before this moves to
+`done/`: [M0](#m0-use-what-already-exists-no-code), and the checks in the installed Mac app (D1, D3, one
+full evening). Current behaviour is described in [docs/assistant.md](../../docs/assistant.md).
 **Checked against:** `master` at `d69a125` (2026-12-22), latest migration 51.
 **Replaces in part:** [work-coach.md](work-coach.md). Its layers 1 to 3 are reused here. Its "no write
 tools" and "never expose personal data" rules stay for the `work` profile only.

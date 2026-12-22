@@ -1,3 +1,4 @@
+import type { EveningTiming } from "../assistant/measures";
 import type { BusyTimesSettings } from "../busy";
 import type { DayPlanProposal, WorkHours } from "../day-plan";
 import type { AutonomyGrants } from "../assistant/earned";
@@ -128,6 +129,8 @@ export interface AppSettings {
   assistantAutonomyGrants: AutonomyGrants;
   /** When you took a kind back: answers from before no longer earn it. */
   assistantAutonomyResets: AutonomyGrants;
+  /** When the evening screen was opened and closed, to time it (device-local). */
+  eveningTimings: EveningTiming[];
   assistantLoopsEnabled: boolean;
   /** Local `HH:mm` of the evening loop, and of the Sunday one. */
   assistantEveningTime: string;

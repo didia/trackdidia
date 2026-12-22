@@ -101,6 +101,12 @@ context, and the offer says so.
   reason (`refusalCounts`), with no free text.
 - Settings → **Bilan de l'assistant** (while the bridge is on) counts the changes made without asking and the accepted, refused, expired
   and undone suggestions of the last 30 days. Time saved is not estimated.
+- The same card holds the plan's measures over the last 28 days (`assistantMeasures`,
+  `src/domain/assistant/measures.ts`): days closed per week, median time from the first opening of the
+  evening screen to the closing, suggestions waiting past their date, share accepted among those
+  decided, share of applied changes undone, and share of evening runs that completed (only runs that
+  started). The opening and closing times are noted while **Préparer mes soirées** is on
+  (`eveningTimings`, device-local). A measure with nothing to measure shows "—".
 
 ## Coming back after a break
 
