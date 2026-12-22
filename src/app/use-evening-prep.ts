@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { buildEveningPrep, type EveningPrep } from "../domain/assistant/evening-prep";
 import { type PrincipleEvidence, principleEvidence } from "../domain/assistant/principle-evidence";
 import { latestHealthValues } from "../domain/health-latest";
@@ -14,6 +14,7 @@ import { addDays } from "../lib/date";
 import { logDebug } from "../lib/debug";
 import { useAppContext } from "./app-context";
 import { subscribeAssistantChange } from "./assistant-change";
+import { subscribeGtdExternalChange } from "./gtd-external-change";
 import { useOnHealthRevision } from "./use-on-health-revision";
 
 interface DayWork {
@@ -29,22 +30,30 @@ export type EveningPreparation = EveningPrep & {
   evidence: Partial<Record<PrincipleKey, PrincipleEvidence>>;
 };
 
-/** The evening preparation of one day, or null while it loads or when it is off. */
+/**
+ * The evening preparation of one day, or null while it loads or when it is off. `reload` is for
+ * task changes made on the page itself, which announce nothing.
+ */
 export const useEveningPrep = (
   entry: DailyEntry | null,
   enabled: boolean,
-): EveningPreparation | null => {
+): { prep: EveningPreparation | null; reload: () => void } => {
   const { repository, settings } = useAppContext();
   const [work, setWork] = useState<DayWork | null>(null);
   const date = entry?.date ?? null;
   const [healthChanges, setHealthChanges] = useState(0);
   useOnHealthRevision(() => setHealthChanges((count) => count + 1));
+  const [changes, setChanges] = useState(0);
+  const reload = useCallback(() => setChanges((count) => count + 1), []);
 
   useEffect(() => {
     if (!enabled || !date) return;
     let cancelled = false;
-    const load = () =>
-      Promise.all([
+    // Only the latest read counts: a slower, older one must not put a finished task back.
+    let latest = 0;
+    const load = () => {
+      const read = ++latest;
+      return Promise.all([
         repository.listTasks({ includeCompleted: true }),
         repository.listTaskEvents(),
         repository.listPomodoroSessions(date),
@@ -52,22 +61,23 @@ export const useEveningPrep = (
         repository.getHealthMergePreferences(),
       ])
         .then(([tasks, events, sessions, records, preferences]) => {
-          if (cancelled) return;
+          if (cancelled || read !== latest) return;
           const timing = latestHealthValues(records, date, date, preferences).find(
             (value) => value.metric === "sleepTiming",
           )?.latest?.value as { end: string } | undefined;
           setWork({ date, tasks, events, sessions, sleepEnd: timing?.end ?? null });
         })
         .catch((error) => logDebug("warn", "evening.prep", "Failed to prepare the evening", error));
+    };
     void load();
-    const stop = subscribeAssistantChange(load);
+    const stop = [subscribeAssistantChange(load), subscribeGtdExternalChange(load)];
     return () => {
       cancelled = true;
-      stop();
+      for (const unsubscribe of stop) unsubscribe();
     };
-  }, [repository, date, enabled, healthChanges]);
+  }, [repository, date, enabled, changes, healthChanges]);
 
-  return useMemo(() => {
+  const prep = useMemo(() => {
     if (!enabled || !entry || work?.date !== entry.date) return null;
     const priorities = prioritiesFor(settings, entry.date);
     const prep = buildEveningPrep({
@@ -89,4 +99,5 @@ export const useEveningPrep = (
       }),
     };
   }, [enabled, entry, work, settings]);
+  return { prep, reload };
 };
