@@ -1483,6 +1483,27 @@ export const migrations: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_assistant_actions_created ON assistant_actions (created_at);
     `,
   },
+  {
+    id: 53,
+    name: "add_waiting_person_and_follow_up",
+    // Waiting For: who it is waiting on and when to follow up. Preserve-first: two nullable columns.
+    sql: `ALTER TABLE gtd_tasks ADD COLUMN waiting_on TEXT;
+      ALTER TABLE gtd_tasks ADD COLUMN follow_up_on TEXT;`,
+    guards: {
+      skipIfColumnExists: [
+        {
+          table: "gtd_tasks",
+          column: "waiting_on",
+          statement: "ALTER TABLE gtd_tasks ADD COLUMN waiting_on TEXT;",
+        },
+        {
+          table: "gtd_tasks",
+          column: "follow_up_on",
+          statement: "ALTER TABLE gtd_tasks ADD COLUMN follow_up_on TEXT;",
+        },
+      ],
+    },
+  },
 ];
 
 /** Retains all repeatable SQL while skipping only guarded statements already applied. */

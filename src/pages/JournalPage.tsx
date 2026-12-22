@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { JournalTabs } from "../components/JournalTabs";
 import { PageHeader } from "../components/PageHeader";
@@ -39,7 +39,15 @@ export const JournalPage = () => {
   const { t: tReviews } = useTranslation("reviews");
   const { repository, calendarDay } = useAppContext();
   const [period, setPeriod] = useState<JournalPeriodPreset>("recent");
-  const [query, setQuery] = useState("");
+  const location = useLocation();
+  const requested = (location.state as { query?: string } | null)?.query;
+  const [query, setQuery] = useState(requested ?? "");
+  // A search from the capture window can arrive while this page is already open.
+  useEffect(() => {
+    if (requested) {
+      setQuery(requested);
+    }
+  }, [requested]);
   const searching = query.trim() !== "";
   const [yearAgo, setYearAgo] = useState<DailyEntry | null>(null);
   const [customStartDate, setCustomStartDate] = useState("");

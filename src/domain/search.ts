@@ -1,4 +1,4 @@
-import type { Project, Task, TaskBucket } from "./types";
+import type { DailyEntry, Project, Task, TaskBucket } from "./types";
 
 export interface SearchPage {
   to: string;
@@ -7,11 +7,13 @@ export interface SearchPage {
 
 export interface SearchHit {
   key: string;
-  kind: "page" | "project" | "task";
+  kind: "page" | "project" | "task" | "done" | "journal";
   label: string;
   to: string;
   /** CSS selector of the row to bring into view once the page is there. */
   focus?: string;
+  /** Text to put in the destination's own search box. */
+  query?: string;
 }
 
 const PER_KIND = 5;
@@ -38,6 +40,7 @@ export const searchEverything = (
   pages: readonly SearchPage[],
   projects: readonly Project[],
   tasks: readonly Task[],
+  entries: readonly DailyEntry[] = [],
 ): SearchHit[] => {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.join("").length < 2) return [];
@@ -72,5 +75,32 @@ export const searchEverything = (
         to: bucketRoutes[task.bucket],
         focus: `[data-task-id="${task.id}"]`,
       })),
+    ...tasks
+      .filter((task) => task.status === "completed" && matches(task.title))
+      .slice(0, PER_KIND)
+      .map((task) => ({
+        key: task.id,
+        kind: "done" as const,
+        label: task.title,
+        to: "/terminees",
+      })),
+    ...entries
+      .flatMap((entry) => {
+        const note = [entry.morningIntention, entry.nightReflection, entry.tomorrowFocus].find(
+          (text) => text && matches(text),
+        );
+        return note
+          ? [
+              {
+                key: `journal:${entry.date}`,
+                kind: "journal" as const,
+                label: `${entry.date} · ${note.split("\n")[0].slice(0, 80)}`,
+                to: "/journal",
+                query: query.trim(),
+              },
+            ]
+          : [];
+      })
+      .slice(0, PER_KIND),
   ];
 };
