@@ -150,7 +150,7 @@ export const GtdTaskCard = ({
   const showPlannedControls = task.bucket === "planned" && Boolean(task.projectId);
 
   return (
-    <article className="task-card">
+    <article className="task-card" data-task-id={task.id}>
       <div className="task-card__summary">
         {onToggleSelected ? (
           <label className="task-card__select">
