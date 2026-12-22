@@ -94,7 +94,8 @@ Someday and Next Actions put capture, context chips and the Next Actions deadlin
 sort in one toolbar above the list instead of one card each.
 
 Completing ("Terminée") or removing ("Retirer") a single task is undoable: the row leaves
-the list at once, a toast offers "Annuler" for 6 seconds, and the write happens when the
+the list (after a 180 ms fill-and-fade when you press the check circle, none with "reduce
+motion"), a toast offers "Annuler" for 6 seconds, and the write happens when the
 window ends (or earlier when the app is hidden or closed). Nothing is written on Undo, so
 the event ledger and daily counts never see the change. Bulk controls (below) keep their
 confirmation instead. Bulk controls complete, cancel, or move selected tasks. A bulk move to Scheduled is

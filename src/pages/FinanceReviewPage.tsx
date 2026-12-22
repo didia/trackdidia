@@ -13,6 +13,7 @@ import { FinanceCategorizationService } from "../lib/ai/finance-categorization-s
 import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
 import { logDebug } from "../lib/debug";
 import { formatMoney } from "../lib/finance/money";
+import { formatDateMedium } from "../lib/date";
 
 const ACCEPT_ALL_THRESHOLD = 0.8;
 
@@ -361,7 +362,7 @@ export const FinanceReviewPage = () => {
                         {line.rows.map(({ suggestion, transaction }) => (
                           <li key={suggestion.id}>
                             {transaction
-                              ? `${transaction.postedDate} · ${formatMoney({
+                              ? `${formatDateMedium(transaction.postedDate)} · ${formatMoney({
                                   amountMinor: transaction.amountMinor,
                                   currency: transaction.currency,
                                 })} · ${transaction.descriptionRaw}`

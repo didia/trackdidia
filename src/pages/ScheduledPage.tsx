@@ -16,6 +16,7 @@ import {
   formatDateTimeShort,
   getTodayDate,
   toLocalTimeInputValue,
+  formatDateShort,
 } from "../lib/date";
 import { isTaskScheduledForDate } from "../lib/gtd/shared";
 import { addDays, getWeekStartSunday } from "../lib/date";
@@ -300,7 +301,7 @@ export const ScheduledPage = () => {
                   planned: plannedTasks.length,
                   deadlines: deadlineTasks.length,
                   previews: scheduledPreviews.length,
-                  date: selectedDate,
+                  date: formatDateShort(selectedDate),
                 })
               : t("scheduled.list.subtitleWeek", {
                   count: displayedTasks.length,
@@ -308,8 +309,8 @@ export const ScheduledPage = () => {
                     (total, date) => total + previewForDate(date).length,
                     0,
                   ),
-                  start: weekStartDate,
-                  end: weekDates[6],
+                  start: formatDateShort(weekStartDate),
+                  end: formatDateShort(weekDates[6]),
                 })
         }
       >

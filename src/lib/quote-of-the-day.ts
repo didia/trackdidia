@@ -10,7 +10,8 @@ type Quote = {
   category: string;
 };
 
-const quoteList = quotes as Quote[];
+// The app is in French; the English entries stay in the file but are not shown.
+const quoteList = (quotes as Quote[]).filter((quote) => quote.language === "fr");
 
 export const getQuoteOfTheDay = (date = new Date()) => {
   if (quoteList.length === 0) {
