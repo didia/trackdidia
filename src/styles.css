@@ -105,7 +105,7 @@ a {
 .brand-name {
   margin: 0;
   font-weight: 700;
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   line-height: 1.1;
 }
 
@@ -114,7 +114,7 @@ a {
   max-width: 62ch;
   color: var(--muted);
   font-style: italic;
-  font-size: 1.05rem;
+  font-size: 1rem;
   line-height: 1.45;
 }
 
@@ -131,7 +131,7 @@ a {
   margin: 0 0 8px;
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--accent);
 }
 
@@ -150,7 +150,7 @@ a {
   margin: 0;
   padding: 0 12px 4px;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -162,7 +162,7 @@ a {
   padding: 5px 12px;
   border-radius: 10px;
   color: var(--muted);
-  font-size: 0.93rem;
+  font-size: 0.92rem;
   transition:
     background 120ms ease,
     color 120ms ease;
@@ -191,7 +191,7 @@ a {
   border-radius: 999px;
   background: var(--accent);
   color: white;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 650;
   line-height: 20px;
   text-align: center;
@@ -213,7 +213,7 @@ a {
 
 .nav__capture kbd {
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .capture-backdrop {
@@ -231,14 +231,14 @@ a {
   gap: 12px;
   width: min(560px, 100%);
   padding: 22px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: #fffaf2;
   box-shadow: var(--shadow);
 }
 
 .capture-dialog h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: 1.35rem;
 }
 
 .capture-dialog > .button {
@@ -263,7 +263,7 @@ a {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
 
 .sync-chip:hover {
@@ -397,7 +397,7 @@ a {
 .banner {
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: rgba(255, 248, 236, 0.92);
   color: var(--muted);
 }
@@ -408,7 +408,7 @@ a {
   bottom: 18px;
   width: min(560px, calc(100vw - 36px));
   border: 1px solid rgba(22, 20, 17, 0.16);
-  border-radius: 20px;
+  border-radius: 16px;
   background: rgba(22, 20, 17, 0.92);
   color: #f6efe7;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
@@ -451,7 +451,7 @@ a {
 }
 
 .debug-panel__tools strong {
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .debug-log-list {
@@ -463,7 +463,7 @@ a {
 
 .debug-log {
   padding: 12px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.05);
 }
 
@@ -484,7 +484,7 @@ a {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: rgba(246, 239, 231, 0.72);
 }
 
@@ -529,7 +529,7 @@ a {
 .status-card {
   padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--panel-strong);
   box-shadow: var(--shadow);
 }
@@ -571,7 +571,7 @@ a {
 .summary-pill span,
 .status-card span {
   display: block;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
@@ -579,14 +579,14 @@ a {
 .status-card strong {
   display: block;
   margin-top: 8px;
-  font-size: 1.3rem;
+  font-size: 1.35rem;
   overflow-wrap: anywhere;
 }
 
 .muted-copy {
   margin: 14px 0 0;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   line-height: 1.5;
 }
 
@@ -605,7 +605,7 @@ a {
   width: 100%;
   border-collapse: collapse;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   overflow: hidden;
   background: var(--panel-strong);
   box-shadow: var(--shadow);
@@ -644,7 +644,7 @@ a {
 .panel {
   padding: 22px;
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: 24px;
   background: var(--panel);
   box-shadow: var(--shadow);
 }
@@ -659,7 +659,7 @@ a {
 
 .panel__header h2 {
   margin: 0;
-  font-size: 1.65rem;
+  font-size: 1.6rem;
 }
 
 .panel__header p {
@@ -677,7 +677,7 @@ a {
 
 .coach-card {
   padding: 18px;
-  border-radius: 22px;
+  border-radius: 24px;
   border: 1px solid rgba(164, 79, 45, 0.18);
   background: linear-gradient(135deg, rgba(255, 242, 226, 0.98), rgba(249, 233, 218, 0.9));
   box-shadow: var(--shadow);
@@ -686,7 +686,7 @@ a {
 .daily-task-panel {
   margin-top: 18px;
   padding: 18px;
-  border-radius: 22px;
+  border-radius: 24px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.52);
   display: grid;
@@ -714,14 +714,14 @@ a {
   display: grid;
   gap: 4px;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px solid var(--line);
   background: rgba(255, 250, 242, 0.88);
 }
 
 .daily-task-item span {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .coach-card__label {
@@ -744,7 +744,7 @@ a {
 
 .coach-pulse__headline {
   margin: 0 0 8px;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .coach-pulse__stance {
@@ -860,7 +860,7 @@ a {
 
 .field-card {
   padding: 16px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.56);
   border: 1px solid var(--line);
 }
@@ -923,7 +923,7 @@ textarea {
   align-items: center;
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.55);
 }
 
@@ -981,7 +981,7 @@ textarea {
 
 .field-error {
   color: #b42318;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
 }
 
 .inline-form {
@@ -1010,7 +1010,7 @@ textarea {
   align-items: center;
   gap: 16px;
   padding: 10px 10px 10px 18px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: #2a201a;
   color: #fdf3e6;
   box-shadow: 0 14px 34px rgba(42, 32, 20, 0.35);
@@ -1027,7 +1027,7 @@ textarea {
   color: #ffc59a;
   font-weight: 650;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .toast__action:hover {
@@ -1077,7 +1077,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.6);
   margin-bottom: 16px;
@@ -1123,7 +1123,7 @@ textarea {
 
 .section-index .tag-chip {
   padding: 5px 10px;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
 }
 
 .section-index .tag-chip::after {
@@ -1197,7 +1197,7 @@ textarea {
 
 .bulk-confirm {
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px solid rgba(164, 79, 45, 0.18);
   background: rgba(255, 248, 236, 0.92);
 }
@@ -1297,7 +1297,7 @@ textarea {
   display: grid;
   gap: 12px;
   padding: 18px;
-  border-radius: 22px;
+  border-radius: 24px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.6);
 }
@@ -1326,7 +1326,7 @@ textarea {
   display: grid;
   gap: 16px;
   padding: 18px;
-  border-radius: 22px;
+  border-radius: 24px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.62);
 }
@@ -1367,7 +1367,7 @@ textarea {
 
 .goal-progress-pill span {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
 
 .goal-card__evaluation {
@@ -1401,7 +1401,7 @@ textarea {
   display: grid;
   gap: 14px;
   padding: 16px;
-  border-radius: 22px;
+  border-radius: 24px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.5);
 }
@@ -1416,7 +1416,7 @@ textarea {
 
 .schedule-day-group__header h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .schedule-day-group__header span {
@@ -1427,7 +1427,7 @@ textarea {
   display: grid;
   gap: 14px;
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.68);
 }
@@ -1529,7 +1529,7 @@ textarea {
 
 .task-card__quick-actions .button {
   padding: 6px 12px;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 .task-card__select input {
@@ -1617,12 +1617,12 @@ textarea {
 
 .task-card__bucket,
 .task-card__meta {
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
 .task-card__context-copy {
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   color: var(--muted);
 }
 
@@ -1631,7 +1631,7 @@ textarea {
   align-items: center;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   background: rgba(45, 106, 79, 0.12);
   color: var(--success);
 }
@@ -1646,7 +1646,7 @@ textarea {
   align-items: center;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   background: rgba(15, 23, 42, 0.08);
   color: var(--muted);
 }
@@ -1662,7 +1662,7 @@ textarea {
   align-items: center;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   background: rgba(164, 79, 45, 0.12);
   color: var(--accent-deep);
 }
@@ -1672,7 +1672,7 @@ textarea {
   align-items: center;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
 
 .project-card__status-pill--active {
@@ -1775,7 +1775,7 @@ button.tag-chip:active:not(:disabled) {
   display: grid;
   gap: 12px;
   padding: 16px 18px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.66);
 }
@@ -1810,7 +1810,7 @@ button.tag-chip:active:not(:disabled) {
 .splash__panel {
   max-width: 520px;
   padding: 28px;
-  border-radius: 28px;
+  border-radius: 24px;
   background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
@@ -1898,7 +1898,7 @@ button.tag-chip:active:not(:disabled) {
 
 .pomodoro-history__item {
   padding: 18px;
-  border-radius: 22px;
+  border-radius: 24px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.66);
 }
@@ -1915,7 +1915,7 @@ button.tag-chip:active:not(:disabled) {
   width: fit-content;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
 
 .pomodoro-history__status--running {
@@ -2009,7 +2009,7 @@ button.tag-chip:active:not(:disabled) {
   gap: 6px;
   text-align: center;
   padding: 16px 14px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid rgba(42, 32, 20, 0.08);
 }
@@ -2114,7 +2114,7 @@ button.tag-chip:active:not(:disabled) {
 .midweek-signal {
   padding: 12px 14px;
   border: 1px solid var(--accent-soft);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 
 .midweek-signal[data-status="lagging"],
@@ -2340,7 +2340,7 @@ button.tag-chip:active:not(:disabled) {
   background: var(--accent);
   color: white;
   font-family: "Avenir Next", "Segoe UI", sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2355,7 +2355,7 @@ button.tag-chip:active:not(:disabled) {
 
 .ritual-note__toggle {
   padding: 8px 14px;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .ritual-note__body {
@@ -2374,7 +2374,7 @@ button.tag-chip:active:not(:disabled) {
   margin: 0;
   padding: 16px 18px 18px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.45);
 }
 
@@ -2382,7 +2382,7 @@ button.tag-chip:active:not(:disabled) {
   padding: 0 8px;
   margin-left: -8px;
   color: var(--accent-deep);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2495,7 +2495,7 @@ button.tag-chip:active:not(:disabled) {
 
 .settings-form .field-card__helper {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
 }
 
 @media (max-width: 720px) {
@@ -2564,7 +2564,7 @@ button.tag-chip:active:not(:disabled) {
 
 .allocation-figures dt {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
 }
 
 .allocation-figures dd {
@@ -2578,7 +2578,7 @@ button.tag-chip:active:not(:disabled) {
 
 .allocation-review {
   padding: 16px;
-  border-radius: 20px;
+  border-radius: 16px;
   border: 2px solid rgba(164, 79, 45, 0.35);
   background: rgba(234, 211, 191, 0.28);
 }
@@ -2609,7 +2609,7 @@ button.tag-chip:active:not(:disabled) {
   gap: 8px;
   min-width: 0;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.66);
 }
@@ -2642,12 +2642,12 @@ button.tag-chip:active:not(:disabled) {
 .allocation-line__why {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .allocation-confidence {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
 }
 
 .allocation-confidence--high {
@@ -2657,13 +2657,13 @@ button.tag-chip:active:not(:disabled) {
 .allocation-screen,
 .allocation-evidence {
   min-width: 0;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   overflow-wrap: anywhere;
 }
 
 .allocation-screen__label {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -2850,7 +2850,7 @@ button.tag-chip:active:not(:disabled) {
   height: 36px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.6);
   color: var(--ink);
   font-size: 0.85rem;
@@ -2953,10 +2953,10 @@ button.tag-chip:active:not(:disabled) {
 
 .week-calendar__item {
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 6px 8px;
   background: var(--accent-soft);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
   text-align: left;
@@ -3051,7 +3051,7 @@ button.tag-chip:active:not(:disabled) {
 }
 
 .field-card__fact {
-  font-size: 1.4rem;
+  font-size: 1.35rem;
 }
 
 .field-card__correct {
@@ -3079,7 +3079,7 @@ button.tag-chip:active:not(:disabled) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .goal-pace--behind strong {
@@ -3145,7 +3145,7 @@ button.tag-chip:active:not(:disabled) {
 
 .capture-understood {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   color: var(--success);
 }
 
@@ -3204,7 +3204,7 @@ button.tag-chip:active:not(:disabled) {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   cursor: pointer;
 }
 
@@ -3283,6 +3283,11 @@ button.tag-chip:active:not(:disabled) {
 
 .assistant-card__subject {
   font-weight: 600;
+}
+
+.assistant-card__content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .assistant-card__reason {
@@ -3449,4 +3454,11 @@ button.tag-chip:active:not(:disabled) {
 
 .nav__link > span:not(.nav__count) {
   margin-right: auto;
+}
+
+/* Only the section stands out; cards inside it sit flat. */
+.panel .status-card,
+.panel .summary-pill {
+  box-shadow: none;
+  backdrop-filter: none;
 }

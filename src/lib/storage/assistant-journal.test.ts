@@ -4,6 +4,7 @@ import type {
   AssistantOutcome,
   AssistantRequest,
 } from "../../domain/assistant/types";
+import { createEmptyAnnualGoal } from "../../domain/annual-goals";
 import type { Task } from "../../domain/types";
 import { createNodeSqliteDatabase } from "../../test/mocks/node-sqlite-database";
 import { getTodayDate } from "../date";
@@ -230,6 +231,84 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
       { actionId: actionId(outcome), status: "undone" },
     ]);
     expect(await stats()).toEqual(before);
+  });
+
+  it("writes priorities, a metric and a note through the journal, and undoes them", async () => {
+    const { repository, submit } = await setup();
+    const today = getTodayDate();
+    const one = await repository.createTask({ title: "One", bucket: "next_action" });
+
+    const priorities = await submit({ type: "set_priorities", date: today, taskIds: [one.id] });
+    const metric = await submit({
+      type: "record_metric",
+      date: today,
+      metric: "pushups",
+      value: 9,
+    });
+    const note = await submit({
+      type: "draft_note",
+      target: { review: "daily", date: today, field: "tomorrowFocus" },
+      text: "Focus",
+    });
+    await repository.decideAssistantAction(actionId(note), "accept");
+
+    expect((await repository.getSettings()).todayPriorities.taskIds).toEqual([one.id]);
+    expect(await repository.getDailyEntry(today)).toMatchObject({
+      metrics: { pushups: 9 },
+      tomorrowFocus: "Focus",
+    });
+    await repository.undoAssistantActions([priorities, metric, note].map(actionId));
+    expect((await repository.getSettings()).todayPriorities.taskIds).toEqual([]);
+    expect(await repository.getDailyEntry(today)).toMatchObject({
+      metrics: { pushups: null },
+      tomorrowFocus: "",
+    });
+  });
+
+  it("creates accepted review items and saves your answer to a question", async () => {
+    const { repository, submit } = await setup();
+    const today = getTodayDate();
+    const goal = await repository.saveAnnualGoal(createEmptyAnnualGoal({ title: "Read" }));
+    const proposals = [
+      await submit({ type: "add_weekly_objective", weekStart: "2027-01-03", title: "Three" }),
+      await submit({
+        type: "evaluate_goal",
+        goalId: goal.id,
+        monthKey: "2027-01",
+        score: 50,
+        notes: "",
+        blockers: "",
+      }),
+      await submit({ type: "add_memory", kind: "preference", statement: "Mornings" }),
+    ];
+    for (const proposal of proposals) {
+      await repository.decideAssistantAction(actionId(proposal), "accept");
+    }
+    const question = await submit({
+      type: "ask_question",
+      date: today,
+      about: { kind: "principle", key: "ecriture" },
+      question: "Wrote?",
+    });
+    await repository.answerAssistantQuestion(actionId(question), false);
+
+    expect(await repository.listWeeklyObjectives()).toMatchObject([{ title: "Three" }]);
+    expect((await repository.listAnnualGoals())[0].evaluations["2027-01"].score).toBe(50);
+    expect(await repository.listAiMemories()).toMatchObject([{ statement: "Mornings" }]);
+    expect((await repository.getDailyEntry(today))?.principleChecks.ecriture).toBe(false);
+  });
+
+  it("saves neither your day nor the journal row when the row fails", async () => {
+    const { repository, submit, failJournal } = await setup();
+    const today = getTodayDate();
+    const restore = failJournal();
+
+    await expect(
+      submit({ type: "record_metric", date: today, metric: "pushups", value: 9 }),
+    ).rejects.toThrow("journal failed");
+    restore();
+
+    expect((await repository.getDailyEntry(today))?.metrics.pushups ?? null).toBeNull();
   });
 
   it("undoes a completion together with the Planned task it promoted", async () => {

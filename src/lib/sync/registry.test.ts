@@ -1060,6 +1060,7 @@ describe("settings registry", () => {
         "timeAllocationRecentDays",
         "timeAllocationTimeZone",
         "todayPriorities",
+        "upcomingPriorities",
       ].sort(),
     );
   });

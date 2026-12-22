@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | A shared set of text sizes and corner radii; cards inside panels are flat | `docs/conventions.md` | `src/styles.css` |
 | 2026-12-22 | Settings sections show when they have unsaved changes | `docs/conventions.md` | `src/components/settings/UnsavedMark.tsx` |
 | 2026-12-22 | Loading placeholders keep the layout; list empty states say what to do next | `docs/conventions.md` | `src/components/PageLoading.tsx` |
 | 2026-12-22 | Remaining raw `YYYY-MM-DD` dates on screen use the shared date formats | `docs/conventions.md` | `src/lib/date.ts` |

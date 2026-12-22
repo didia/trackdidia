@@ -262,6 +262,64 @@ describe("AssistantPage", () => {
     expect(screen.getByRole("link", { name: "Tout voir" })).toBeTruthy();
   });
 
+  it("shows a drafted note with what it replaces, and applies your edited text", async () => {
+    const { repository, submit } = await seed();
+    const date = getTodayDate();
+    await repository.patchDailyEntry(date, { tomorrowFocus: "Ancien focus" });
+    await submit("focus", {
+      type: "draft_note",
+      target: { review: "daily", date, field: "tomorrowFocus" },
+      text: "Nouveau focus",
+    });
+    await renderWithApp(<AssistantPage />, { repository });
+
+    const proposal = await card(/: Focus de demain/);
+    expect(within(proposal).getByText("Nouveau focus")).toBeTruthy();
+    expect(within(proposal).getByText("Remplacera : « Ancien focus »")).toBeTruthy();
+    fireEvent.click(within(proposal).getByRole("button", { name: "Modifier" }));
+    fireEvent.change(within(proposal).getByLabelText("Texte"), { target: { value: "Le mien" } });
+    fireEvent.click(
+      within(proposal).getByRole("button", { name: "Accepter avec mes changements" }),
+    );
+
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(date))?.tomorrowFocus).toBe("Le mien");
+    });
+  });
+
+  it("saves the answers you give to its questions", async () => {
+    const { repository, submit } = await seed();
+    const date = getTodayDate();
+    await submit("wrote", {
+      type: "ask_question",
+      date,
+      about: { kind: "principle", key: "ecriture" },
+      question: "As-tu écrit ?",
+    });
+    await submit("pushups", {
+      type: "ask_question",
+      date,
+      about: { kind: "metric", key: "pushups" },
+      question: "Combien de pompes ?",
+    });
+    await renderWithApp(<AssistantPage />, { repository });
+
+    const principle = (await screen.findByText("As-tu écrit ?")).closest("article") as HTMLElement;
+    fireEvent.click(within(principle).getByRole("button", { name: "Oui" }));
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(date))?.principleChecks.ecriture).toBe(true);
+    });
+
+    const metric = (await screen.findByText("Combien de pompes ?")).closest(
+      "article",
+    ) as HTMLElement;
+    fireEvent.change(within(metric).getByRole("spinbutton"), { target: { value: "25" } });
+    fireEvent.click(within(metric).getByRole("button", { name: "Répondre" }));
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(date))?.metrics.pushups).toBe(25);
+    });
+  });
+
   it("suspends the assistant", async () => {
     const { repository } = await renderWithApp(<AssistantPage />);
 

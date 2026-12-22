@@ -132,3 +132,22 @@ undo), rows are deleted after 365 days, a run with no call for 30 minutes is `ab
 
 The three tables are device-local: the journal never reaches a sync folder. Changes themselves sync
 as usual, and you undo on the laptop where the assistant ran.
+
+## Your day, reviews and questions
+
+- **Priorities** apply at once only when nothing you picked would be replaced; otherwise they are
+  proposed. Picks for a day to come are kept apart from today's (`upcomingPriorities`, this device
+  only), so planning tomorrow leaves today alone. Undo restores the previous choice.
+- **Metrics** are recorded only by a chatting client, from what you said. A value the app calculates
+  (tasks, Pomodoros, or a health value of that day) is refused.
+- **Drafts** (morning intention, tomorrow's focus, review sections) wait for you, show what they would
+  replace and can be edited before accepting. The night reflection is never proposed.
+- **Weekly objectives, goal evaluations and memories** always wait for you. An evaluation writes only
+  what it gives, shows what it replaces and can be undone. Objectives and memories you change on their
+  own screens once accepted: the journal offers no undo for them.
+- **Questions** (at most three open per run) wait on the assistant screen. Your answer is saved by the
+  app as your own entry: the metric or the principle of that day, or a question and answer line in
+  the task's notes. No model is called. A value entered since the question was asked is never
+  overwritten. A question you skip is dismissed; one nobody answers expires
+  after seven days.
+
