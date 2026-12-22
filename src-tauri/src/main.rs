@@ -93,6 +93,8 @@ fn main() {
             desktop_shell::desktop_set_exit_handshake,
             desktop_shell::desktop_exit,
             desktop_shell::desktop_set_presence,
+            desktop_shell::desktop_report_startup,
+            desktop_shell::desktop_tray_exists,
             pomodoro_alarm::pomodoro_alarm_set,
             pomodoro_alarm::pomodoro_alarm_clear,
             llm_bridge::llm_bridge_configure,

@@ -155,7 +155,8 @@ covers the event listener).
 
 `desktop_set_presence` is also an app command. The main window is created hidden (`"visible": false`) and
 shown at setup unless the app was started with `--hidden`; `backgroundThrottling` is disabled so a hidden
-window keeps answering.
+window keeps answering (macOS 14 and later). `desktop_report_startup` and `desktop_tray_exists` are app
+commands too: the first shows the window after a hidden start when startup needs the user.
 
 New native APIs require both plugin initialization and capability review.
 

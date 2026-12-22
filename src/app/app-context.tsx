@@ -37,6 +37,7 @@ import { subscribeAssistantChange } from "./assistant-change";
 import { notifyGtdExternalChange } from "./gtd-external-change";
 import { useCalendarSync } from "./use-calendar-sync";
 import { useDesktopShell } from "./use-desktop-shell";
+import { useStartupReport } from "./use-startup-report";
 import {
   useHealthSync,
   type HealthSyncState,
@@ -128,6 +129,10 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   pomodoroRef.current = pomodoro;
   const browserPreview = !isTauriRuntime();
   useDesktopShell({ browserPreview, allowStart: !loading && !startupError, settings });
+  useStartupReport({
+    needsAttention: Boolean(startupError || profileChoice),
+    ready: !loading,
+  });
 
   const { status: llmBridgeStatus, retry: retryLlmBridge } = useLlmBridge(repository, {
     browserPreview,

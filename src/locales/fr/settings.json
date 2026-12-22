@@ -607,7 +607,8 @@
     "tray": {
       "paused": "Assistant suspendu",
       "listening": "Assistant prêt",
-      "notListening": "Assistant injoignable"
+      "notListening": "Assistant injoignable",
+      "pauseFailed": "La suspension de l'assistant n'a pas été enregistrée. Réessaie depuis Réglages."
     }
   }
 }

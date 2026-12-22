@@ -4,7 +4,7 @@ import { useAppContext } from "../../app/app-context";
 import { subscribeAssistantChange } from "../../app/assistant-change";
 import { subscribeAssistantClientsChange } from "../../app/assistant-clients-change";
 import { logDebug } from "../../lib/debug";
-import { applyDesktopShellPrefs, readLaunchAtLogin } from "../../lib/desktop-shell";
+import { applyDesktopShellPrefs, readLaunchAtLogin, readTrayExists } from "../../lib/desktop-shell";
 import { formatTimestamp } from "../../lib/format";
 import type { AppRepository } from "../../lib/storage/repository";
 import { SectionCard } from "../SectionCard";
@@ -45,6 +45,7 @@ export const PresenceSection = () => {
   const [activity, setActivity] = useState<Activity>({ lastCall: null, lastLoop: null });
   // What the system holds, which may differ from the saved preference.
   const [registered, setRegistered] = useState<boolean | null>(null);
+  const [trayExists, setTrayExists] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -58,8 +59,11 @@ export const PresenceSection = () => {
         .catch((error) => logDebug("warn", "settings.presence", "Failed to read activity", error));
     void load();
     const stop = [subscribeAssistantChange(load), subscribeAssistantClientsChange(load)];
+    // A call that only reads announces no change: looking at the page again refreshes it.
+    window.addEventListener("focus", load);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", load);
       for (const unsubscribe of stop) unsubscribe();
     };
   }, [repository]);
@@ -69,10 +73,13 @@ export const PresenceSection = () => {
     void readLaunchAtLogin(browserPreview).then((value) => {
       if (!cancelled) setRegistered(value);
     });
+    void readTrayExists(browserPreview).then((value) => {
+      if (!cancelled) setTrayExists(value);
+    });
     return () => {
       cancelled = true;
     };
-  }, [browserPreview, settings.launchAtLogin, busy]);
+  }, [browserPreview, settings.launchAtLogin, settings.runInTray, busy]);
 
   const fix = async (change: { runInTray?: true; launchAtLogin?: true }) => {
     setBusy(true);
@@ -99,6 +106,7 @@ export const PresenceSection = () => {
     );
 
   const startsAtLogin = settings.launchAtLogin && registered !== false;
+  const resident = settings.runInTray && trayExists !== false;
   const listening = settings.llmBridgeEnabled && llmBridgeStatus.state === "running";
   const bridgeFix = !settings.llmBridgeEnabled
     ? { label: t("presence.enableBridge"), run: enableBridge }
@@ -109,8 +117,8 @@ export const PresenceSection = () => {
   const rows = [
     {
       key: "resident",
-      value: settings.runInTray ? t("presence.yes") : t("presence.no"),
-      fix: settings.runInTray
+      value: resident ? t("presence.yes") : t("presence.no"),
+      fix: resident
         ? null
         : { label: t("presence.stayInTray"), run: () => void fix({ runInTray: true }) },
     },
