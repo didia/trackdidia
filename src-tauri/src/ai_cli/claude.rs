@@ -128,6 +128,7 @@ pub(super) fn run(
             stdin: format!("{message}\n").into_bytes(),
             timeout: super::time_left(deadline)?,
             max_output: MAX_OUTPUT_BYTES,
+            answered: None,
         },
         |line| events.read(line),
     )?;

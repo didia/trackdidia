@@ -980,10 +980,10 @@ in-app AI call still goes to OpenRouter. The design is in
   up in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
 - It receives only `HOME`, `PATH`, `USER` and `TMPDIR`, so an API key or base URL in the environment cannot
   redirect the call.
-- Only a personal subscription is used: a Claude Pro or Max sign-in, or a ChatGPT sign-in. It is checked
-  before every call, and nothing is sent when the tool is signed in any other way.
-- Nothing runs on a computer with an administrator's Claude Code or Codex configuration, which the options
-  cannot override. The sign-in and files in the user's own tool folders are trusted.
+- Only a personal subscription is used: Claude Pro or Max, or a personal ChatGPT plan. The tool is asked
+  before every call, and nothing is sent when it is signed in any other way, including a work account.
+- No request reaches a model on a computer with an administrator's configuration for that tool, which the
+  options cannot override. The sign-in and files in the user's own tool folders are trusted.
 - It runs in a new private folder, removed afterwards, with its tools turned off. An answer is refused when
   that cannot be confirmed, when the tool reports using one, or when the tool exits with an error.
 - TrackDidia does not read or store the tools' tokens. Errors are stable codes; the tools' own messages are

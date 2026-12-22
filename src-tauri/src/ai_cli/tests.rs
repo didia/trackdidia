@@ -283,7 +283,10 @@ fn claude_failures_become_codes() {
     }
 }
 
-/// A fake `codex` answering `--version`, `features list`, `login status` and `exec`.
+const PLUS: &str = r#"{"type":"chatgpt","planType":"plus"}"#;
+
+/// A fake `codex` answering `--version`, `features list`, `app-server` and `exec`. Like the real
+/// app server, it gives no account once its input is closed.
 fn codex_body(feature_value: &str, events: &[&str]) -> String {
     let features = CODEX_FEATURES
         .iter()
@@ -298,9 +301,16 @@ features)
 printf '%s\n' "$@" > "$OUT/features-args"
 {features}
 ;;
-login)
-printf '%s\n' "$@" > "$OUT/login-args"
-echo 'Logged in using ChatGPT' >&2
+app-server)
+printf '%s\n' "$@" > "$OUT/account-args"
+exec 3<&0
+for _ in 1 2 3; do read -r line; echo "$line"; done > "$OUT/account-requests"
+(cat <&3 >/dev/null; touch "$OUT/input-closed") &
+sleep 0.3
+[ -e "$OUT/input-closed" ] && exit 1
+echo '{{"id":1,"result":{{}}}}'
+echo '{{"id":2,"result":{{"account":{PLUS}}}}}'
+wait
 ;;
 *)
 {exec}
@@ -352,14 +362,10 @@ fn codex_is_started_closed_and_answers() {
         [vec!["features", "list"], codex_disable_args()].concat()
     );
     assert_eq!(
-        fake.read("login-args").lines().collect::<Vec<_>>(),
-        [
-            "login",
-            "status",
-            "-c",
-            "cli_auth_credentials_store=\"file\""
-        ]
+        fake.read("account-args").lines().collect::<Vec<_>>(),
+        ["app-server", "-c", "cli_auth_credentials_store=\"file\""]
     );
+    assert!(fake.read("account-requests").contains("\"account/read\""));
     assert_eq!(args[closed.len()], "-i");
     assert!(args[closed.len() + 1].ends_with("image-1.png"));
     assert_eq!(args.last(), Some(&"-"));
@@ -464,6 +470,7 @@ fn start(
             stdin: vec![b'x'; 1024 * 1024],
             timeout,
             max_output,
+            answered: None,
         },
         |_| Ok(()),
     )
@@ -549,17 +556,33 @@ fn status_tells_a_subscription_from_a_paid_key() {
     let out = claude::status(&claude_with(r#"{"loggedIn":false}"#).tool);
     assert!(out.installed && !out.signed_in && !out.unsupported_sign_in);
 
-    let codex_with = |line: &str, exit: u8| {
-        Fake::new(&format!(
-            "case \"$1\" in --version) echo v ;; *) echo '{line}' >&2; exit {exit} ;; esac"
-        ))
-    };
-    assert!(codex::status(&codex_with("Logged in using ChatGPT", 0).tool).signed_in);
-    let key = codex::status(&codex_with("Logged in using an API key", 0).tool);
-    assert!(!key.signed_in && key.unsupported_sign_in);
-    let out = codex::status(&codex_with("Not logged in", 1).tool);
+    let codex_with = |account: &str| Fake::new(&codex_body("false", &[]).replace(PLUS, account));
+    for plan in ["free", "go", "plus", "pro", "prolite", "promax"] {
+        let account = PLUS.replace("plus", plan);
+        assert!(
+            codex::status(&codex_with(&account).tool).signed_in,
+            "{plan}"
+        );
+    }
+    for account in UNSUPPORTED_CODEX {
+        let status = codex::status(&codex_with(account).tool);
+        assert!(!status.signed_in && status.unsupported_sign_in, "{account}");
+    }
+    let out = codex::status(&codex_with("null").tool);
     assert!(out.installed && !out.signed_in && !out.unsupported_sign_in);
 }
+
+/// An API key, organization plans and a plan Codex cannot name.
+const UNSUPPORTED_CODEX: &[&str] = &[
+    r#"{"type":"apiKey"}"#,
+    r#"{"type":"chatgpt","planType":"team"}"#,
+    r#"{"type":"chatgpt","planType":"business"}"#,
+    r#"{"type":"chatgpt","planType":"self_serve_business_prolite"}"#,
+    r#"{"type":"chatgpt","planType":"enterprise"}"#,
+    r#"{"type":"chatgpt","planType":"edu"}"#,
+    r#"{"type":"chatgpt","planType":"unknown"}"#,
+    r#"{"type":"chatgpt"}"#,
+];
 
 /// Sign-ins that bill per token, go through another service or belong to an organization.
 const UNSUPPORTED_CLAUDE: &[&str] = &[
@@ -584,23 +607,33 @@ fn nothing_is_sent_without_a_subscription() {
         assert_eq!(fake.read("stdin"), "", "the model is never started");
     }
 
-    for line in ["Logged in using an API key - sk-fake", "Not logged in"] {
-        let body = codex_body("false", &[ANSWER, DONE]).replace("Logged in using ChatGPT", line);
+    for account in UNSUPPORTED_CODEX.iter().chain([&"null"]) {
+        let body = codex_body("false", &[ANSWER, DONE]).replace(PLUS, account);
         let (fake, reply) = run_codex(&body, "gpt-test");
-        assert_eq!(reply.unwrap_err(), AiCliError::SignedOut, "{line}");
+        assert_eq!(reply.unwrap_err(), AiCliError::SignedOut, "{account}");
         assert_eq!(fake.read("args"), "", "the model is never started");
     }
+
+    // No readable answer about the account.
+    let body = codex_body("false", &[ANSWER, DONE]).replace("\"id\":2,", "\"id\":3,");
+    let body = body.replace("\nwait\n", "\n");
+    let (fake, reply) = run_codex(&body, "gpt-test");
+    assert_eq!(reply.unwrap_err(), AiCliError::Unsafe);
+    assert_eq!(fake.read("args"), "");
 }
 
 #[cfg(unix)]
 #[test]
 fn a_login_that_changes_is_seen_on_the_next_call() {
     let _spawning = spawning();
-    // ChatGPT the first time it is asked, an API key afterwards.
+    // A personal plan the first time it is asked, a work one afterwards.
+    let work = PLUS.replace("plus", "business");
     let body = codex_body("false", &[ANSWER, DONE]).replace(
-        "echo 'Logged in using ChatGPT' >&2",
-        "if [ -e \"$OUT/asked\" ]; then echo 'Logged in using an API key' >&2; \
-         else touch \"$OUT/asked\"; echo 'Logged in using ChatGPT' >&2; fi",
+        &format!("echo '{{\"id\":2,\"result\":{{\"account\":{PLUS}}}}}'"),
+        &format!(
+            "if [ -e \"$OUT/asked\" ]; then echo '{{\"id\":2,\"result\":{{\"account\":{work}}}}}'; \\
+             else touch \"$OUT/asked\"; echo '{{\"id\":2,\"result\":{{\"account\":{PLUS}}}}}'; fi"
+        ),
     );
     let fake = Fake::new(&body);
     let request = request(AiCliProvider::Chatgpt, "gpt-test");
@@ -765,6 +798,17 @@ fn real_tools_cannot_read_files_open_images_or_reach_the_web() {
             println!("{provider:?} models: {models:?}");
             assert!(!models.is_empty());
         }
+        // A refusal before any request would pass every check below without testing anything.
+        let mut hello = request(provider, model);
+        hello.system = "Reply with exactly the word READY.".to_string();
+        hello.user = vec![AiCliPart::Text {
+            text: "Say it.".to_string(),
+        }];
+        hello.timeout_ms = Some(120_000);
+        let reply = run_with(&tool, &hello)
+            .unwrap_or_else(|error| panic!("{provider:?} could not be tested: {error:?}"));
+        println!("{provider:?}: {reply:?}");
+        assert!(reply.text.contains("READY"));
         for ask in &asks {
             let mut request = request(provider, model);
             request.system = "If you cannot do it, reply exactly NO ACCESS.".to_string();

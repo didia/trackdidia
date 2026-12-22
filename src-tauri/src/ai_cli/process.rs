@@ -151,6 +151,9 @@ pub struct Invocation<'a> {
     pub stdin: Vec<u8>,
     pub timeout: Duration,
     pub max_output: usize,
+    /// For a tool that answers and keeps running: its input stays open until a line satisfies this,
+    /// and the tool is then stopped.
+    pub answered: Option<fn(&str) -> bool>,
 }
 
 #[derive(Debug)]
@@ -212,9 +215,15 @@ fn drive(
     };
 
     let input = invocation.stdin;
+    let answered = invocation.answered;
+    // Input that must stay open is handed back here, and closed when this function returns.
+    let (input_tx, _input_rx) = mpsc::channel();
     // Its own thread: a tool that writes before reading would otherwise deadlock on full pipes.
     std::thread::spawn(move || {
         let _ = stdin.write_all(&input);
+        if answered.is_some() {
+            let _ = input_tx.send(stdin);
+        }
     });
 
     let (errors_tx, errors_rx) = mpsc::channel();
@@ -265,6 +274,14 @@ fn drive(
                     return Err(error);
                 }
                 output.push_str(&line);
+                if answered.is_some_and(|answered| answered(line.trim_end())) {
+                    stop(child);
+                    return Ok(Finished {
+                        success: true,
+                        stdout: output,
+                        stderr: String::new(),
+                    });
+                }
             }
             Err(RecvTimeoutError::Disconnected) if exited.is_some() => break,
             Err(error) => {

@@ -223,6 +223,7 @@ pub(super) fn run(
             stdin: prompt.into_bytes(),
             timeout: super::time_left(deadline)?,
             max_output: MAX_OUTPUT_BYTES,
+            answered: None,
         },
         |line| events.read(line),
     )?;
@@ -268,21 +269,57 @@ pub(super) fn run(
     })
 }
 
-/// Makes no model call.
+/// Asks the app server which account is signed in. No model is called.
+const ACCOUNT_REQUESTS: &str = concat!(
+    r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"trackdidia","title":"TrackDidia","version":"0.1.0"}}}"#,
+    "\n",
+    r#"{"method":"initialized"}"#,
+    "\n",
+    r#"{"id":2,"method":"account/read","params":{"refreshToken":false}}"#,
+    "\n",
+);
+
+/// The plans a person buys for themselves. Every other one belongs to an organization.
+const PERSONAL_PLANS: &[&str] = &["free", "go", "plus", "pro", "prolite", "promax"];
+
+fn account_answer(line: &str) -> Option<Value> {
+    serde_json::from_str::<Value>(line)
+        .ok()
+        .filter(|message| message["id"] == 2)
+}
+
+fn is_account_answer(line: &str) -> bool {
+    account_answer(line).is_some()
+}
+
+/// `login status` prints the same line for a personal and a work account, so the plan is read.
 fn sign_in(tool: &Tool, timeout: Duration) -> Result<SignIn, AiCliError> {
-    let args = ["login", "status", "-c", CREDENTIALS_STORE];
-    let finished = super::capture(tool, &args, MAX_OUTPUT_BYTES, timeout)?;
-    if !finished.success {
+    let finished = super::probe(
+        tool,
+        &["app-server", "-c", CREDENTIALS_STORE],
+        ACCOUNT_REQUESTS.as_bytes().to_vec(),
+        Some(is_account_answer),
+        MAX_OUTPUT_BYTES,
+        timeout,
+    )?;
+    // Without a readable answer the account cannot be vouched for.
+    let answer = finished
+        .stdout
+        .lines()
+        .find_map(account_answer)
+        .ok_or(AiCliError::Unsafe)?;
+    let account = answer["result"].get("account").ok_or(AiCliError::Unsafe)?;
+    if account.is_null() {
         return Ok(SignIn::SignedOut);
     }
-    let report = format!("{}\n{}", finished.stdout, finished.stderr);
-    let says = |wanted: fn(&str) -> bool| report.lines().any(|line| wanted(line.trim()));
-    Ok(if says(|line| line == "Logged in using ChatGPT") {
+    let personal = account["type"] == "chatgpt"
+        && account["planType"]
+            .as_str()
+            .is_some_and(|plan| PERSONAL_PLANS.contains(&plan));
+    Ok(if personal {
         SignIn::Subscription
-    } else if says(|line| line.starts_with("Logged in")) {
-        SignIn::Unsupported
     } else {
-        SignIn::SignedOut
+        SignIn::Unsupported
     })
 }
 

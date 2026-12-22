@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 pub use process::kill_all;
-use process::{Finished, Invocation, Registry, Tool};
+use process::{Finished, Invocation, Registry, Scratch, Tool};
 
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 const MAX_TIMEOUT_MS: u64 = 300_000;
@@ -278,22 +278,35 @@ fn require_subscription(sign_in: Result<SignIn, AiCliError>) -> Result<(), AiCli
     }
 }
 
-/// A short command that makes no model call.
+/// A short command that makes no model call, in an empty private folder like a real one.
 fn capture(
     tool: &Tool,
     args: &[&str],
     max_output: usize,
     timeout: Duration,
 ) -> Result<Finished, AiCliError> {
-    let folder = std::env::temp_dir();
+    probe(tool, args, Vec::new(), None, max_output, timeout)
+}
+
+fn probe(
+    tool: &Tool,
+    args: &[&str],
+    stdin: Vec<u8>,
+    answered: Option<fn(&str) -> bool>,
+    max_output: usize,
+    timeout: Duration,
+) -> Result<Finished, AiCliError> {
+    let scratch = Scratch::new(tool.registry)?;
+    let folder = scratch.cwd();
     process::run(
         tool,
         Invocation {
             args: args.iter().map(|arg| arg.to_string()).collect(),
             cwd: &folder,
-            stdin: Vec::new(),
+            stdin,
             timeout,
             max_output,
+            answered,
         },
         |_| Ok(()),
     )
