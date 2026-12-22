@@ -5,6 +5,7 @@ import { subscribeAssistantChange } from "../../app/assistant-change";
 import { type AssistantReview, assistantReview } from "../../domain/assistant/refusals";
 import { addDays, atLocalNoon, getTodayDate } from "../../lib/date";
 import { logDebug } from "../../lib/debug";
+import { EarnedAutonomy } from "../assistant/EarnedAutonomy";
 import { SectionCard } from "../SectionCard";
 
 const REVIEW_DAYS = 30;
@@ -48,6 +49,7 @@ export const AssistantReviewSection = () => {
           </div>
         ))}
       </dl>
+      <EarnedAutonomy />
     </SectionCard>
   );
 };

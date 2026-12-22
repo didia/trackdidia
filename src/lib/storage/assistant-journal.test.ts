@@ -195,6 +195,45 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
     expect(accepted.status).toBe("applied");
   });
 
+  it("remembers that a proposal was changed before you accepted it", async () => {
+    const { repository, submit } = await setup("loop");
+    const target = await repository.createTask({ title: "Ship", bucket: "next_action" });
+    const move = (bucket: "someday_maybe" | "reference"): AssistantRequest => ({
+      type: "update_task",
+      taskId: target.id,
+      expectedUpdatedAt: target.updatedAt,
+      changes: { bucket },
+    });
+    const proposed = await submit(move("someday_maybe"));
+
+    await repository.decideAssistantAction(actionId(proposed), "accept", {
+      request: move("reference"),
+    });
+
+    expect((await repository.listAssistantActions())[0]).toMatchObject({
+      status: "accepted",
+      edited: true,
+    });
+  });
+
+  it("lets a routine apply what you granted, until two undos within a week", async () => {
+    const { repository, submit, task } = await setup("loop");
+    await repository.updateSettings((current) => ({
+      ...current,
+      assistantAutonomyGrants: { complete_task: new Date(Date.now() - 60_000).toISOString() },
+    }));
+    for (const title of ["First", "Second"]) {
+      const target = await repository.createTask({ title, bucket: "next_action" });
+      const outcome = await submit(complete(target));
+      expect(outcome.status).toBe("applied");
+      await repository.undoAssistantActions([actionId(outcome)]);
+      expect((await task(target.id)).status).toBe("active");
+    }
+    const third = await repository.createTask({ title: "Third", bucket: "next_action" });
+
+    expect((await submit(complete(third))).status).toBe("proposed");
+  });
+
   it("keeps the reason of a refusal and changes nothing", async () => {
     const { repository, submit, task } = await setup("loop");
     const target = await repository.createTask({ title: "Ship", bucket: "next_action" });

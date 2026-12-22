@@ -75,6 +75,16 @@ at most 100 applied and 40 proposed changes a day (Inbox additions aside), and o
 Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 `assistantLoopsEnabled`, `assistantEveningTime` (20:30), `assistantWeeklyTime` (08:00, Sunday).
 
+### Earning autonomy
+
+`src/domain/assistant/earned.ts`, with no model. A **Routine du soir** kind of client can earn
+"apply and report" for clarifying an Inbox item, completing a task, moving a task and categorizing a
+transaction. The offer appears on the assistant screen and in **Bilan de l'assistant** when, for one of
+these, at least 20 proposals were answered, 90% were accepted without edits, and none of that kind was
+undone in 14 days. Nothing rises until you press **Autoriser** (`assistantAutonomyGrants`,
+device-local). The grant ends by itself after two undos within 7 days, which is said on the same
+screens, or after a year (the history it rests on is kept that long). A level lowered by hand stays.
+
 ### Learning from refusals
 
 - The same change on the same task, refused in the last 14 days, is `suppressed`

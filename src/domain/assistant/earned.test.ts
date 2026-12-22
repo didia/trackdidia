@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { autonomyOffers, hasReturned, normalizeAutonomyGrants, overridesWithGrants } from "./earned";
+import {
+  autonomyOffers,
+  hasReturned,
+  normalizeAutonomyGrants,
+  overridesWithGrants,
+} from "./earned";
 import { autonomyLevel } from "./policy";
 import type { AssistantAction } from "./types";
 
@@ -64,10 +69,14 @@ describe("returning to propose", () => {
   });
 
   it("ignores undos made before the grant", () => {
-    expect(hasReturned("complete_task", "2026-03-05T00:00:00.000Z", [
-      undone("02"),
-      undone("03"),
-    ], routines)).toBe(false);
+    expect(
+      hasReturned(
+        "complete_task",
+        "2026-03-05T00:00:00.000Z",
+        [undone("02"), undone("03")],
+        routines,
+      ),
+    ).toBe(false);
   });
 
   it("ends a grant after the undo history it rests on", () => {

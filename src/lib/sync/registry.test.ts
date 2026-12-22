@@ -1030,7 +1030,7 @@ describe("settings registry", () => {
         "aiBaseUrl",
         "aiPulseFirstOpenAt",
         "assistantAutonomy",
-      "assistantAutonomyGrants",
+        "assistantAutonomyGrants",
         "assistantEveningTime",
         "assistantLoopsEnabled",
         "assistantPaused",

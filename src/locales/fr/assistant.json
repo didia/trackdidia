@@ -219,5 +219,10 @@
       "quarterly": "Facture chaque trimestre",
       "annual": "Facture chaque année"
     }
+  },
+  "earned": {
+    "offer": "Pour « {{action}} », tu as accepté tel quel {{accepted}} sur {{decided}} propositions. La routine peut le faire seule ; tu peux toujours annuler.",
+    "allow": "Autoriser",
+    "returned": "« {{action}} » est revenu à « Proposer » après deux annulations en une semaine."
   }
 }
