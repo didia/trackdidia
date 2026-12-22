@@ -390,7 +390,8 @@ export const TimeAllocationPage = () => {
       {browserPreview ? <div className="banner">{t("controls.browserPreview")}</div> : null}
       {hasKey ? null : (
         <div className="banner" role="alert">
-          {t("controls.missingKey")} <Link to="/parametres">{t("controls.openSettings")}</Link>
+          {t("controls.missingKey")}{" "}
+          <Link to="/parametres?section=connexions">{t("controls.openSettings")}</Link>
         </div>
       )}
       {pageError ? (
