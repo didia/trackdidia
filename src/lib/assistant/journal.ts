@@ -37,7 +37,7 @@ import type {
   AssistantUndoResult,
 } from "../../domain/assistant/types";
 import type { AppSettings, CreateTaskInput, Project, Task } from "../../domain/types";
-import { createEntityId, nowIso, toLocalDateString } from "../gtd/shared";
+import { createEntityId, nowIso } from "../gtd/shared";
 import type { TaskChange, TaskWriteResult } from "../gtd/engine";
 import type { AssistantStore } from "../storage/assistant-store";
 
@@ -58,6 +58,8 @@ export interface AssistantHost {
   saveTask(task: Task): Promise<TaskWriteResult>;
   closeTask(task: Task, status: "completed" | "cancelled"): Promise<TaskWriteResult>;
   createProject(input: { title: string; notes: string; contextIds: string[] }): Promise<Project>;
+  /** A scheduled task due by today moves to Next Actions, as the daily reconciliation would. */
+  promoteIfDue(task: Task): Promise<TaskWriteResult>;
   /** Writes a row back as it was: no lifecycle event, no derived field. */
   restoreTask(task: Task): Promise<void>;
   restoreProject(project: Project): Promise<void>;
@@ -138,11 +140,11 @@ const dayIsFull = async (
   now: string,
 ): Promise<boolean> => {
   if (actionType === "add_to_inbox") return false;
-  const today = toLocalDateString(now);
-  const actions = (await host.store.listActions({ clientId })).filter(
-    (action) =>
-      action.actionType !== "add_to_inbox" && toLocalDateString(action.createdAt) === today,
-  );
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  const actions = (
+    await host.store.listActions({ clientId, createdAfter: midnight.toISOString() })
+  ).filter((action) => action.actionType !== "add_to_inbox");
   const proposed = actions.filter((action) => action.expiresAt !== null).length;
   return kind === "propose"
     ? proposed >= MAX_PROPOSED_PER_DAY
@@ -183,6 +185,23 @@ const storedOutcome = async (
     default:
       return { status: action.status, actionId: action.id };
   }
+};
+
+const stable = (value: unknown): string =>
+  JSON.stringify(value, (_key, inner) =>
+    inner && typeof inner === "object" && !Array.isArray(inner)
+      ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a.localeCompare(b)))
+      : inner,
+  );
+
+/** A key names one change. An addition is named by its key alone: that is how a retry is found. */
+const isOtherChange = (stored: AssistantAction, request: AssistantRequest): boolean => {
+  if (stored.request.type !== request?.type) return true;
+  if (requestTaskId(request) === null) return false;
+  if (requestTaskId(stored.request) !== requestTaskId(request)) return true;
+  // What you edited before accepting replaced the original: nothing left to compare.
+  const accepted = stored.status === "accepted" || (stored.status === "undone" && stored.decidedAt);
+  return !accepted && stable(stored.request) !== stable(request);
 };
 
 /** Checks a request against the data: what it names exists and can still be changed. */
@@ -271,6 +290,16 @@ interface Executed {
   eventIds: string[];
 }
 
+/** What a save leaves due today moves to Next Actions at once, as part of the same change. */
+const settle = async (host: AssistantHost, result: TaskWriteResult): Promise<TaskWriteResult> => {
+  const promoted = await host.promoteIfDue(result.task);
+  return {
+    task: promoted.task,
+    eventIds: [...result.eventIds, ...promoted.eventIds],
+    sideEffects: [...result.sideEffects, ...promoted.sideEffects],
+  };
+};
+
 const execute = async (
   host: AssistantHost,
   request: AssistantRequest,
@@ -296,7 +325,7 @@ const execute = async (
 
   if (request.type === "add_task") {
     const { task: input } = request;
-    const result = await host.createTask({
+    const written = await host.createTask({
       title: input.title,
       notes: input.notes,
       bucket: input.bucket,
@@ -308,6 +337,7 @@ const execute = async (
       sourceExternalId: input.sourceExternalId,
       sourceUrl: input.sourceUrl,
     });
+    const result = await settle(host, written);
     return {
       entity: taskEntity(result.task),
       changes: [created("gtd_tasks", result.task), ...diffs(result.sideEffects)],
@@ -318,7 +348,7 @@ const execute = async (
   const task = current as Task;
   let result: TaskWriteResult;
   if (request.type === "update_task") {
-    result = await host.saveTask(applyTaskChanges(task, request.changes));
+    result = await settle(host, await host.saveTask(applyTaskChanges(task, request.changes)));
   } else {
     result = await host.closeTask(
       task,
@@ -371,6 +401,9 @@ const submitFor = async (
   const { clientId, idempotencyKey, request } = input;
   const repeated = await host.store.findActionByKey(clientId, idempotencyKey);
   if (repeated) {
+    if (isOtherChange(repeated, request)) {
+      return invalid("this idempotencyKey was used for another change; pick a new one");
+    }
     return {
       status: "duplicate",
       actionId: repeated.id,
@@ -410,7 +443,7 @@ const submitFor = async (
     return { status: "denied", reason: "only a question is allowed" };
 
   if (await dayIsFull(host, clientId, actions[0], decision.kind, now)) {
-    return { status: "suppressed", reason: "run_limit" };
+    return { status: "suppressed", reason: "day_limit" };
   }
 
   const unusable = await dataError(host, request, current);

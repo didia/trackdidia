@@ -130,7 +130,8 @@ export const CHANGE_TOOLS: BridgeTool[] = [
             properties: {
               idempotencyKey: {
                 type: "string",
-                description: "Yours; reuse it when retrying the same change.",
+                description:
+                  "Yours, unique across runs: send it again only to retry this same change.",
               },
               taskId: string,
               expectedUpdatedAt: string,
@@ -351,11 +352,13 @@ const changeTasks = async (repository: AppRepository, args: Args, access: Bridge
     try {
       const key = requiredString(item, "idempotencyKey", 190);
       const expectedUpdatedAt = requiredString(item, "expectedUpdatedAt", 40);
-      if (!taskId || hidden.has(taskId)) throw new Error("task not found");
+      if (!taskId) throw new Error("task not found");
+      // A hidden task goes the same way as one that does not exist.
+      const target = hidden.has(taskId) ? "gtd-task:none" : taskId;
       const outcome = await writer.submit({
         idempotencyKey: `change:${key}`,
         reason: requiredString(item, "reason", 2_000),
-        request: buildRequest(taskId, expectedUpdatedAt, item.change, lookups),
+        request: buildRequest(target, expectedUpdatedAt, item.change, lookups),
         existingTasksInCall: touched,
       });
       const result: Record<string, unknown> = { index, taskId, status: outcome.status };

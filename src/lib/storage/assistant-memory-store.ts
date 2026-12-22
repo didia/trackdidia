@@ -83,7 +83,8 @@ export class AssistantMemoryStore implements AssistantStore {
       (action) =>
         (!filters.runId || action.runId === filters.runId) &&
         (!filters.clientId || action.clientId === filters.clientId) &&
-        (!filters.status || filters.status.includes(action.status)),
+        (!filters.status || filters.status.includes(action.status)) &&
+        (!filters.createdAfter || action.createdAt >= filters.createdAfter),
     );
     return newestFirst(rows, (action) => action.createdAt)
       .slice(0, filters.limit ?? rows.length)

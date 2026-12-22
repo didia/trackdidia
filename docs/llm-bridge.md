@@ -255,9 +255,16 @@ autonomy table, stale detection, limits and undo of [the assistant](assistant.md
 | `list_run_actions` / `undo_run_actions` | `runId`, `actionIds?` | your own runs only; what you accepted yourself cannot be undone by a client |
 
 `add_tasks` and `create_project` take an optional `runId`. Without one, their writes go into an
-automatic `adhoc` run; a scheduled (`loop`) client must pass one. A task or project that is only
-proposed is reported as `proposed`. Across runs, a client gets at most 100 applied and 40 proposed
-changes a day, Inbox captures aside.
+automatic `adhoc` run; a scheduled (`loop`) client must pass one, where it can open one (on a
+`work` profile it cannot, and writes as before). A task or project that is only proposed is
+reported as `proposed`. Across runs, a client gets at most 100 applied and 40 proposed changes a
+day, Inbox captures aside.
+
+A change dated today or earlier reaches Next Actions within the same change, so the answer shows
+where the task is and undo takes it back whole. A task moved to a list without dates loses its
+date. An `idempotencyKey` names one change for as long as the journal keeps it: reused for another
+task or another change, it is refused. A project made then undone, closed or renamed can be made
+again the same day in a conversation.
 
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),
 `project` (id or exact title of an **active** project), `contexts` (existing names or

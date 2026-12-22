@@ -37,10 +37,12 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
     await repository.updateAssistantClient(client.id, { lastUsedAt: nowIso() });
   }
   const settings = await repository.getSettings();
+  const scopes = effectiveScopes(client, settings.syncProfile);
   return {
     clientId: client.id,
-    requiresRun: client.preset === "loop",
-    scopes: effectiveScopes(client, settings.syncProfile),
+    // Only a client that can open a run can be asked for one: on a work profile it cannot.
+    requiresRun: client.preset === "loop" && scopes.includes("tasks"),
+    scopes,
     // Nothing of finance exists for a client while the feature is off.
     sections: effectiveSections(client, settings.syncProfile).filter(
       (section) => settings.financeEnabled || !section.startsWith("finance_"),

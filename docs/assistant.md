@@ -70,7 +70,7 @@ On the `work` profile, only adding tasks and creating projects exist.
 Limits in code (`limits.ts`): 20 changes per call; 40 applied, 10 proposed and 3 open questions per
 run; a request touching more than 5 existing tasks becomes a proposal; so does a finance change over
 50 transactions of one merchant or one leaving less than zero to assign. Across runs, a client gets
-at most 100 applied and 40 proposed changes a day (Inbox additions aside), and opens at most 10 runs.
+at most 100 applied and 40 proposed changes a day (Inbox additions aside), and opens at most 10 runs. Once a day's room is used, a write is answered `day_limit`, apart from a full run.
 
 Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 `assistantLoopsEnabled`, `assistantEveningTime` (20:30), `assistantWeeklyTime` (08:00, Sunday).

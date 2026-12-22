@@ -2,6 +2,7 @@
  * Every bridge write goes through the journal, which needs a run. A client may open its own; one
  * that talks with you gets an automatic `adhoc` run, so its calls stay as they were.
  */
+import { MAX_IDEMPOTENCY_KEY_LENGTH } from "../../domain/assistant/requests";
 import type { AssistantOutcome, AssistantRequest } from "../../domain/assistant/types";
 import { getTodayDate } from "../date";
 import type { AppRepository } from "../storage/repository";
@@ -16,6 +17,18 @@ export interface RunWriter {
   }): Promise<AssistantOutcome>;
   close(): Promise<void>;
 }
+
+/** A journal key within its length: a long one is told apart by a digest, never just cut. */
+export const boundedKey = (key: string): string => {
+  if (key.length <= MAX_IDEMPOTENCY_KEY_LENGTH) return key;
+  // FNV-1a, 64 bits.
+  let hash = 0xcbf29ce484222325n;
+  for (let index = 0; index < key.length; index += 1) {
+    hash = BigInt.asUintN(64, (hash ^ BigInt(key.charCodeAt(index))) * 0x100000001b3n);
+  }
+  const digest = hash.toString(16).padStart(16, "0");
+  return `${key.slice(0, MAX_IDEMPOTENCY_KEY_LENGTH - digest.length - 1)}#${digest}`;
+};
 
 export const clientIdOf = (access: BridgeAccess): string => {
   if (!access.clientId) throw new Error("Unknown assistant client.");
@@ -34,6 +47,13 @@ export const runWriter = async (
   const openRun = () =>
     repository.startAssistantRun({ clientId, kind: "adhoc", scopeKey: getTodayDate() });
   let runId = givenRunId ?? null;
+  // What was written is committed: failing to close its run must not report it as an error.
+  // An unclosed run is abandoned after a while anyway.
+  const finish = (id: string) =>
+    repository.finishAssistantRun(id, "completed", "").then(
+      () => undefined,
+      () => undefined,
+    );
 
   return {
     async submit(input) {
@@ -50,7 +70,7 @@ export const runWriter = async (
         outcome.status === "suppressed" &&
         outcome.reason === "run_limit"
       ) {
-        await repository.finishAssistantRun(runId, "completed", "");
+        await finish(runId);
         runId = (await openRun()).id;
         return send(runId);
       }
@@ -58,7 +78,7 @@ export const runWriter = async (
     },
     async close() {
       if (givenRunId === undefined && runId !== null) {
-        await repository.finishAssistantRun(runId, "completed", "");
+        await finish(runId);
       }
     },
   };
@@ -72,7 +92,9 @@ export const refusalText = (outcome: AssistantOutcome): string | null => {
         ? "The user paused the assistant: nothing may be written for now."
         : outcome.reason === "run_limit"
           ? "The limit of changes is reached."
-          : "The user recently refused this.";
+          : outcome.reason === "day_limit"
+            ? "Today's limit of changes is reached: stop until tomorrow."
+            : "The user recently refused this.";
     case "denied":
     case "invalid":
       return outcome.reason;

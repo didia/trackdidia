@@ -171,4 +171,110 @@ describe("changing tasks through the bridge", () => {
 
     expect(answer).toMatchObject({ created: 50, failed: 0 });
   });
+
+  it("promotes a change dated today at once, and undoes it whole", async () => {
+    const target = await task("Aujourd'hui");
+
+    const [outcome] = await apply([
+      change(target, { type: "schedule", scheduledDate: getTodayDate() }),
+    ]);
+
+    expect(outcome.task).toMatchObject({ bucket: "next_action", scheduledFor: null });
+    expect(outcome.updatedAt).toBe((await repository.listTasks())[0].updatedAt);
+    const undone = parse(await call("undo_run_actions", { runId }));
+    expect(undone.results).toEqual([{ actionId: outcome.actionId, status: "undone" }]);
+
+    const added = parse(
+      await call("add_tasks", {
+        runId,
+        tasks: [{ title: "Dû", bucket: "scheduled", scheduledDate: getTodayDate() }],
+      }),
+    );
+    expect(added.outcomes[0].bucket).toBe("next_action");
+    expect(parse(await call("undo_run_actions", { runId })).results[0].status).toBe("undone");
+    expect((await repository.listTasks()).map((item) => item.title)).toEqual(["Aujourd'hui"]);
+  });
+
+  it("refuses a key used for another change", async () => {
+    const first = await task("Premier");
+    const second = await task("Second");
+
+    await apply([change(first, { type: "complete" }, "1")]);
+    const [other] = await apply([change(second, { type: "complete" }, "1")]);
+    const [different] = await apply([change(first, { type: "cancel" }, "1")]);
+
+    expect(other).toMatchObject({ status: "invalid" });
+    expect(other.reason).toContain("another change");
+    expect(different.status).toBe("invalid");
+    expect((await repository.listTasks()).map((item) => item.title)).toContain("Second");
+  });
+
+  it("keeps a date only on the lists that have one", async () => {
+    const dated = await task("Daté");
+    const [scheduled] = await apply([
+      change(dated, { type: "schedule", scheduledDate: "2027-01-05" }),
+    ]);
+
+    const [moved] = await apply([
+      change(
+        { id: dated.id, updatedAt: scheduled.updatedAt },
+        { type: "move", bucket: "next_action" },
+        "move",
+      ),
+    ]);
+    const [refused] = await apply([
+      change(await task("Trier", "inbox"), {
+        type: "clarify",
+        bucket: "someday_maybe",
+        scheduledDate: "2027-01-05",
+      }),
+    ]);
+
+    expect(moved.task).toMatchObject({ bucket: "next_action", scheduledFor: null });
+    expect(refused.status).toBe("invalid");
+  });
+
+  it("says when the day is full without opening more runs", async () => {
+    const titles = (from: number) =>
+      Array.from({ length: 50 }, (_, index) => ({
+        title: `Liste ${from + index}`,
+        bucket: "next_action",
+      }));
+    await call("add_tasks", { tasks: titles(0) });
+    await call("add_tasks", { tasks: titles(50) });
+    const runs = (await repository.listAssistantRuns()).length;
+
+    const over = parse(await call("add_tasks", { tasks: titles(100) }));
+
+    expect(over.created).toBe(0);
+    expect(over.outcomes[0].error).toContain("tomorrow");
+    expect((await repository.listAssistantRuns()).length).toBe(runs + 1);
+  });
+
+  it("keeps long client ids apart, and reports a save whose run would not close", async () => {
+    repository.finishAssistantRun = () => Promise.reject(new Error("locked"));
+    const prefix = "x".repeat(198);
+
+    const added = parse(
+      await call("add_tasks", {
+        tasks: [
+          { title: "A", clientId: `${prefix}a` },
+          { title: "B", clientId: `${prefix}b` },
+        ],
+      }),
+    );
+
+    expect(added.created).toBe(2);
+  });
+
+  it("makes a project again after it was undone, when asked in a conversation", async () => {
+    const made = parse(await call("create_project", { runId, title: "Projet" }));
+    expect(made.created).toBe(true);
+    await call("undo_run_actions", { runId });
+
+    const again = parse(await call("create_project", { runId, title: "Projet" }));
+
+    expect(again.created).toBe(true);
+    expect((await repository.listProjects()).map((project) => project.title)).toEqual(["Projet"]);
+  });
 });

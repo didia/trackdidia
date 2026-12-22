@@ -21,6 +21,8 @@ const BUCKETS: readonly TaskBucket[] = [
   "planned",
 ];
 
+const DATED_BUCKETS: readonly TaskBucket[] = ["scheduled", "planned"];
+
 const CHANGE_KEYS = [
   "title",
   "notes",
@@ -104,6 +106,9 @@ export const requestError = (request: AssistantRequest): string | null => {
       if (keys.some((key) => !(CHANGE_KEYS as readonly string[]).includes(key))) {
         return "unknown field";
       }
+      if (changes.scheduledFor && changes.bucket && !DATED_BUCKETS.includes(changes.bucket)) {
+        return "a date goes with the scheduled or planned list";
+      }
       return request.taskId && request.expectedUpdatedAt
         ? fieldError(changes)
         : "incomplete change";
@@ -135,7 +140,11 @@ export const applyTaskChanges = (task: Task, changes: Partial<AssistantTaskField
   const defined = Object.fromEntries(
     Object.entries(rest).filter(([, value]) => value !== undefined),
   );
-  return { ...scheduled, ...defined };
+  const next = { ...scheduled, ...defined };
+  // Moved to a list without dates, a task loses its date, as on every screen.
+  return changes.bucket && !DATED_BUCKETS.includes(changes.bucket)
+    ? { ...next, scheduledFor: null }
+    : next;
 };
 
 /**

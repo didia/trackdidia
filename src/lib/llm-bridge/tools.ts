@@ -1,6 +1,6 @@
 import { requestActions } from "../../domain/assistant/requests";
 import type { AssistantSection } from "../../domain/assistant/rights";
-import type { AssistantActionType } from "../../domain/assistant/types";
+import type { AssistantActionType, AssistantRequest } from "../../domain/assistant/types";
 import type { CreateTaskInput, Project, ProjectStatus, Task, TaskBucket } from "../../domain/types";
 import { buildIsoFromLocalDateAndTime, getTodayDate, isValidLocalDate } from "../date";
 import { effectiveTaskContextIds } from "../gtd/engine";
@@ -25,7 +25,7 @@ import { CHANGE_TOOLS, callChangeTool } from "./change-tools";
 import { callFinanceTool, FINANCE_TOOLS } from "./finance-tools";
 import { callSnapshotTool, SNAPSHOT_TOOLS } from "./snapshot-tools";
 import { findActiveProject, isValidLocalTime, type Lookups, resolveContextIds } from "./lookups";
-import { refusalText, runWriter } from "./runs";
+import { boundedKey, refusalText, runWriter } from "./runs";
 import { loadVisibility } from "./visibility";
 
 export { type BridgeAccess, BridgeRpcError, type BridgeTool };
@@ -546,7 +546,7 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
       }
       const { source: _source, ...fields } = input;
       const outcome = await writer.submit({
-        idempotencyKey: `add:${externalId}`.slice(0, 200),
+        idempotencyKey: boundedKey(`add:${externalId}`),
         reason: "",
         request: { type: "add_task", task: { ...fields, sourceExternalId: externalId } },
       });
@@ -638,19 +638,27 @@ const createProject = async (repository: AppRepository, args: Args, access: Brid
     };
   }
   const writer = await runWriter(repository, access, optionalString(args, "runId", 200));
-  const outcome = await writer.submit({
-    // By day and title: a retry finds it, and another day may ask again.
-    idempotencyKey: `project:${getTodayDate()}:${title.toLowerCase()}`.slice(0, 200),
-    reason: "",
-    request: {
-      type: "create_project",
-      project: {
-        title,
-        notes: optionalString(args, "notes", MAX_NOTES_LENGTH)?.trim() ?? "",
-        contextIds: resolveContextIds(args.contexts, visibility.visibleContexts),
-      },
+  const request: AssistantRequest = {
+    type: "create_project",
+    project: {
+      title,
+      notes: optionalString(args, "notes", MAX_NOTES_LENGTH)?.trim() ?? "",
+      contextIds: resolveContextIds(args.contexts, visibility.visibleContexts),
     },
-  });
+  };
+  const submit = (key: string) =>
+    writer.submit({ idempotencyKey: boundedKey(key), reason: "", request });
+  // By day and title: a retry finds it, and another day may ask again.
+  let key = `project:${getTodayDate()}:${title.toLowerCase()}`;
+  let outcome = await submit(key);
+  // Made, then undone, closed or renamed: asked again in a conversation, it is made again.
+  for (let again = 0; again < 3 && !access.requiresRun; again += 1) {
+    if (outcome.status !== "duplicate") break;
+    const { status } = outcome.original;
+    if (status !== "applied" && status !== "undone") break;
+    key = `${key}:${outcome.actionId}`;
+    outcome = await submit(key);
+  }
   await writer.close();
   if (outcome.status === "applied") {
     return {
@@ -658,10 +666,28 @@ const createProject = async (repository: AppRepository, args: Args, access: Brid
       result: textResult({ created: true, id: outcome.entity.id, title }),
     };
   }
-  if (outcome.status === "proposed" || outcome.status === "duplicate") {
+  if (outcome.status === "proposed") {
     return {
-      created: outcome.status === "proposed",
+      created: true,
       result: textResult({ created: false, proposed: true, actionId: outcome.actionId }),
+    };
+  }
+  if (outcome.status === "duplicate") {
+    const { status } = outcome.original;
+    return {
+      created: false,
+      result: textResult({
+        created: false,
+        actionId: outcome.actionId,
+        ...(status === "proposed"
+          ? { proposed: true }
+          : {
+              reason:
+                status === "dismissed" || status === "expired"
+                  ? "The user did not accept this project today: do not propose it again."
+                  : "This project was already handled today.",
+            }),
+      }),
     };
   }
   throw new Error(refusalText(outcome) ?? outcome.status);
