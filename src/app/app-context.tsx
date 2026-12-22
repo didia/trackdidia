@@ -26,6 +26,7 @@ import {
   setDebugEnabled as persistDebugEnabled,
 } from "../lib/debug";
 import { rescueTimeCredentialFingerprint } from "../lib/rescuetime/credential-fingerprint";
+import { applyPrincipleSettings } from "../domain/definitions";
 import { setPomodoroMinutes } from "../lib/pomodoro/engine";
 import { createSerialQueue } from "../lib/serial-queue";
 import { syncAutomationKeyFor } from "../lib/sync/gate";
@@ -37,6 +38,7 @@ import { subscribeAssistantChange } from "./assistant-change";
 import { notifyGtdExternalChange } from "./gtd-external-change";
 import { useCalendarSync } from "./use-calendar-sync";
 import { useDesktopShell } from "./use-desktop-shell";
+import { useStartupReport } from "./use-startup-report";
 import {
   useHealthSync,
   type HealthSyncState,
@@ -44,6 +46,7 @@ import {
 } from "./use-health-sync";
 import { useTimeEvidenceRetention } from "./use-time-evidence-retention";
 import { useLlmBridge, type LlmBridgeStatus } from "./use-llm-bridge";
+import { useEveningLoopGuard } from "./use-evening-loop-guard";
 import { useLocalDayReconciliation } from "./use-local-day-reconciliation";
 import { type MultiDeviceSyncController, useMultiDeviceSync } from "./use-multi-device-sync";
 import { usePomodoroController, type PomodoroControllerValue } from "./use-pomodoro-controller";
@@ -118,6 +121,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   settingsRef.current = settings;
   // Assigned during render so the timer screens never draw with the previous lengths.
   setPomodoroMinutes(settings.pomodoroMinutes);
+  applyPrincipleSettings(settings.principles);
   const calendarDay = useLocalDayReconciliation(
     repository,
     settings.syncProfile === "personal" && settings.financeEnabled,
@@ -128,6 +132,18 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   pomodoroRef.current = pomodoro;
   const browserPreview = !isTauriRuntime();
   useDesktopShell({ browserPreview, allowStart: !loading && !startupError, settings });
+  useStartupReport({
+    needsAttention: Boolean(startupError || profileChoice),
+    ready: !loading,
+  });
+  useEveningLoopGuard({
+    repository,
+    ready: !browserPreview && !loading && !startupError && !profileChoice,
+    allowed:
+      settings.assistantLoopsEnabled &&
+      settings.llmBridgeEnabled &&
+      settings.syncProfile === "personal",
+  });
 
   const { status: llmBridgeStatus, retry: retryLlmBridge } = useLlmBridge(repository, {
     browserPreview,

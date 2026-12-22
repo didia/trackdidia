@@ -246,6 +246,7 @@ its existing idempotent `dimancheNotesRelocatedAt` marker.
 | 50 | `create_health_sources` | Creates `health_daily_records` (primary key `(source, date)` with `source` constrained to `oura` / `google_health`, nullable metric columns and four sleep-stage columns, `source_updated_at`, `fetched_at`; index on `date`) and `health_connections` (primary key `source`; enabled/connected flags, account label, sync status and error, `needs_reconnect`). `CREATE ... IF NOT EXISTS` only: no data change, no token column, no raw provider payload. Both tables are device-local (never synced) and covered by `VACUUM INTO` backups. See [health-sources.md](health-sources.md) |
 | 51 | `create_time_allocation` | Creates `time_entries` (confirmed time entries, with a `start_at < end_at` check and indexes on date, start and batch) and `time_allocation_rules`. `CREATE ... IF NOT EXISTS` only: no data change. Both tables are device-local (never synced). See [time-allocation.md](time-allocation.md#storage) |
 | 52 | `create_assistant_journal` | Creates `assistant_clients` (token hashes, preset, rights), `assistant_runs` and `assistant_actions` (journal and approval queue, unique `(client_id, idempotency_key)`). `CREATE ... IF NOT EXISTS` only: no data change. All three are device-local (never synced) and covered by `VACUUM INTO` backups. See [assistant.md](assistant.md#journal-and-undo) |
+| 53 | `add_waiting_person_and_follow_up` | Adds nullable `waiting_on` and `follow_up_on` to `gtd_tasks`. No data change. Synced with the task; a laptop on an older schema must update before the two merge again |
 
 ## Table reference
 
@@ -2672,7 +2673,7 @@ itself lives in the repository, not in SQLite, so it is not part of a backup.
 Finance data (`finance_*` tables) lives only in the local SQLite file and is
 therefore included in every `VACUUM INTO` backup like any other table. There is no
 separate finance export or redaction step. Because an import is the largest single
-write the app has ever performed and there is no restore-from-backup UI, take a
+write the app has ever performed and a restore replaces everything at once, take a
 manual backup from Settings before the first real import.
 
 Automatic backups:
@@ -2696,7 +2697,19 @@ they do not accept an arbitrary path. Folder picking uses `tauri-plugin-dialog`.
 
 ## Recovery
 
-There is no restore UI. Recovery is currently an operator/manual action:
+Settings → Sauvegarde → "Restaurer une sauvegarde…" (`src-tauri/src/restore.rs`):
+
+1. The chosen file must pass SQLite's integrity check, carry a schema no newer than the app, and
+   not come from the other environment's backup folder. A refusal changes nothing.
+2. A copy is staged beside the database with multi-device sync switched off, and the app restarts.
+3. Before the first connection, the current database and its `-wal`/`-shm` files are renamed to
+   `<database>.before-restore-<unix time>` and the staged copy takes their place. Nothing is
+   deleted; remove those files by hand once you are satisfied.
+
+Older backups are migrated forward on that start. Read
+[multi-device sync](multi-device-sync.md) before turning sync back on for restored data.
+
+The manual procedure still works when the app cannot start:
 
 1. Fully quit TrackDidia.
 2. Preserve the current database and any `-wal`/`-shm` files before changing them.

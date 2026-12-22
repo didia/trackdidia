@@ -4,6 +4,8 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Search from capture includes finished tasks and journal notes | `docs/gtd.md` | `src/domain/search.ts` |
+| 2026-12-22 | Waiting For records who and when to follow up | `docs/gtd.md` | `src/components/GtdTaskCard.tsx` |
 | 2026-12-22 | Each project has its own page | `docs/gtd.md` | `src/pages/ProjectsPage.tsx` |
 | 2026-12-22 | Waiting For rows show how long ago they were noted | `docs/gtd.md` | `src/components/gtd/BucketTaskListPage.tsx` |
 | 2026-12-22 | Someday has a keep/activate/drop pass; References show note excerpts | `docs/gtd.md` | `src/components/gtd/SomedayPass.tsx` |

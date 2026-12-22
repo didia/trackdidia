@@ -70,6 +70,7 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
     const fixture = await create();
     const { repository } = fixture;
     await repository.saveAssistantClient(client("client:a", preset));
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
     const run = await repository.startAssistantRun({
       clientId: "client:a",
       kind: "adhoc",
@@ -749,6 +750,27 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
     await expect(
       repository.startAssistantRun({ ...evening, clientId: "client:b" }),
     ).resolves.toMatchObject({ status: "running" });
+  });
+
+  it("refuses a routine's run while the routines are off", async () => {
+    const { repository } = await setup("loop");
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: false }));
+
+    await expect(
+      repository.startAssistantRun({
+        clientId: "client:a",
+        kind: "evening",
+        scopeKey: getTodayDate(),
+      }),
+    ).rejects.toThrow("turned off");
+  });
+
+  it("lets one routine run work on an evening at a time", async () => {
+    const { repository } = await setup("loop");
+    const evening = { clientId: "client:a", kind: "evening" as const, scopeKey: getTodayDate() };
+    await repository.startAssistantRun(evening);
+
+    await expect(repository.startAssistantRun(evening)).rejects.toThrow("in progress");
   });
 
   // Whatever a note says, a routine cannot remove or close a task on its own.

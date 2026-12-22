@@ -58,6 +58,10 @@ export interface Task {
   source: "manual" | "google_import" | "email_triage";
   sourceExternalId: string | null;
   sourceUrl: string | null;
+  /** Waiting For: the person or thing it waits on. */
+  waitingOn?: string | null;
+  /** Waiting For: the local date to follow up, `YYYY-MM-DD`. */
+  followUpOn?: string | null;
   createdAt: string;
   updatedAt: string;
 }
