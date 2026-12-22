@@ -116,5 +116,9 @@
   },
   "progress": {
     "title": "Ta journée en chiffres"
+  },
+  "moments": {
+    "title": "Un moment à partager",
+    "subtitle": "Une invitation, pas une corvée."
   }
 }
