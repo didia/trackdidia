@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai_cli;
 mod app_nap;
 mod backup;
 mod db;
@@ -64,6 +65,7 @@ fn main() {
                 })
                 .build(),
         )
+        .manage(ai_cli::AiCliState::default())
         .manage(db::DbState::default())
         .manage(oauth_loopback::OAuthLoopbackState::default())
         .manage(desktop_shell::DesktopShellState::default())
@@ -111,14 +113,21 @@ fn main() {
             pomodoro_alarm::pomodoro_alarm_set,
             pomodoro_alarm::pomodoro_alarm_clear,
             llm_bridge::llm_bridge_configure,
-            llm_bridge::llm_bridge_respond
+            llm_bridge::llm_bridge_respond,
+            ai_cli::ai_cli_status,
+            ai_cli::ai_cli_models,
+            ai_cli::ai_cli_run
         ])
         .build(tauri::generate_context!())
         .expect("error while running Trackdidia")
-        .run(|_app, _event| {
+        .run(|_app, event| {
+            // Running AI tools must not outlive the app.
+            if let tauri::RunEvent::Exit = event {
+                ai_cli::kill_all();
+            }
             // A click on the Dock icon brings back a window that is hidden.
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = _event {
+            if let tauri::RunEvent::Reopen { .. } = event {
                 desktop_shell::show_main_window(_app);
             }
         });

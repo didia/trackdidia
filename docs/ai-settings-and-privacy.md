@@ -969,6 +969,29 @@ Headers include the bearer API key, `HTTP-Referer: https://trackdidia.app`, and
 HTTP/provider errors produce a fallback local message plus a visible warning; they do
 not block the daily workflow.
 
+## Subscription tools
+
+The desktop host can send one request through the `claude` or `codex` command-line tool installed and signed in
+on the computer, so it counts against that plan (`src-tauri/src/ai_cli.rs`). No screen uses it yet: every
+in-app AI call still goes to OpenRouter. The design is in
+[the provider switching spec](../specs/todo/ai-provider-switching.md).
+
+- The webview chooses the provider, model and prompt, never a program, argument or path. The tool is looked
+  up in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
+- It receives only `HOME`, `PATH`, `USER` and `TMPDIR`, so an API key or base URL in the environment cannot
+  redirect the call.
+- Only a personal subscription is used: Claude Pro or Max, or a personal ChatGPT plan. The tool is asked
+  before every call, and nothing is sent when it is signed in any other way, including a work account.
+- No request reaches a model on a computer with an administrator's configuration for that tool, which the
+  options cannot override. The sign-in and files in the user's own tool folders are trusted.
+- It runs in a new private folder, removed afterwards, with its tools turned off. An answer is refused when
+  that cannot be confirmed, when the tool reports using one, or when the tool exits with an error.
+- TrackDidia does not read or store the tools' tokens. Errors are stable codes; the tools' own messages are
+  not forwarded.
+- One call runs at a time per provider. A call, its version checks included, ends after 120 seconds by
+  default. Quitting the app stops running tools, removes their folders and starts nothing more.
+- Unix only. On other systems the tools are reported as not installed.
+
 ## RescueTime request
 
 The weekly review loads **RescueTime Goals** when a non-empty `rescuetimeApiKey`

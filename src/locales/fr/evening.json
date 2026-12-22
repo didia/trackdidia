@@ -57,6 +57,22 @@
       "due": "Reprendre ce qui est prévu demain : {{title}}",
       "unfinished": "Reprendre ce qui n'est pas terminé : {{title}}",
       "late": "Reprendre ce qui est en retard : {{title}}"
+    },
+    "time": {
+      "title": "Temps de la journée",
+      "loading": "Lecture de l'activité RescueTime…",
+      "failed": "L'activité du jour n'a pas pu être lue.",
+      "empty": "Aucun temps de travail proposé pour aujourd'hui.",
+      "unknownProject": "Projet inconnu",
+      "noProject": "Sans projet",
+      "review": "À vérifier : {{duration}}.",
+      "unsure": "Proposé sans être sûr, à confirmer dans Mon temps : {{duration}}.",
+      "saveFailed": "La modification n'a pas été enregistrée.",
+      "retry": "Réessayer",
+      "confirm": "Confirmer les blocs sûrs ({{duration}})",
+      "undo_one": "Annuler la confirmation ({{count}} bloc)",
+      "undo_other": "Annuler la confirmation ({{count}} blocs)",
+      "open": "Ouvrir Mon temps"
     }
   },
   "missed": {
