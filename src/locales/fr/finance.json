@@ -629,5 +629,36 @@
     "cadenceEveryDays_one": "mise à jour tous les {{count}} jour",
     "cadenceEveryDays_other": "mise à jour tous les {{count}} jours",
     "loading": "Chargement de l'état des comptes…"
+  },
+  "assistant": {
+    "evening": {
+      "title": "Argent",
+      "cash": "Les comptes budgétés pourraient manquer d'argent vers le {{date}}.",
+      "bill": "Facture attendue le {{date}} : {{merchant}}, {{amount}}.",
+      "envelope": "L'enveloppe « {{category}} » est vide.",
+      "open": "Voir le budget",
+      "task": "En faire une tâche",
+      "taskAdded": "Ajoutée à l'Inbox",
+      "taskTitle": "Payer {{merchant}}"
+    },
+    "week": {
+      "title": "Enveloppes du mois",
+      "spent": "{{spent}} dépensés sur {{assigned}}",
+      "over": "Dépassée de {{amount}}",
+      "none": "Aucune enveloppe budgétée ce mois.",
+      "uncategorized_one": "{{count}} transaction à classer",
+      "uncategorized_other": "{{count}} transactions à classer",
+      "allSorted": "Toutes les transactions sont classées."
+    },
+    "month": {
+      "title": "Le mois face au précédent",
+      "income": "Revenus : {{value}} ({{change}})",
+      "expense": "Dépenses : {{value}} ({{change}})",
+      "net": "Solde : {{value}} ({{change}})",
+      "recurring": "Factures récurrentes",
+      "new": "Nouvelle : {{merchant}}, {{amount}}",
+      "amount": "{{merchant}} : {{paid}} payés au lieu de {{expected}}",
+      "noChange": "Aucune facture nouvelle ou modifiée."
+    }
   }
 }

@@ -57,9 +57,11 @@ const startServer = () =>
               ? { messages: [{ content: { text: `run ${params.arguments.runId}` } }] }
               : method === "tools/list"
                 ? {
-                    tools: ["start_run", "get_day", "change_finance", "finish_run"].map((name) => ({
-                      name,
-                    })),
+                    tools: ["start_run", "get_day", "delete_everything", "finish_run"].map(
+                      (name) => ({
+                        name,
+                      }),
+                    ),
                   }
                 : {};
         response.writeHead(200, { "content-type": "application/json" });

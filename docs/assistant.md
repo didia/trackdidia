@@ -225,7 +225,8 @@ A run:
 
 The allowed tools are a fixed list per kind of run in the script. For the evening:
 `get_assistant_context`, `get_day`, `list_tasks`, `change_tasks`, `set_day_priorities`, `propose_notes`,
-`ask_user` and `finish_run`.
+`ask_user`, `finish_run` and, for a client given finance, `get_finance`, `list_finance_transactions` and
+`change_finance`.
 
 `loop.log` keeps the time, evening, status and duration of the last runs, never their content. Settings
 shows the last one. What the run reads is sent to Anthropic through your own Claude Code sign-in; untick
@@ -263,6 +264,25 @@ three objectives. Everything waits for you: it appears in its step of the guided
 notes, with the Sunday step holding what prepares the week to come. A scheduled run is refused a section
 you already wrote in, skips a closed review and never scores a goal. You close the review yourself. When
 you chat with the assistant instead (`weekly_loop`, `monthly_loop`), it may still propose a rewrite.
+
+## Money in the evening and the reviews
+
+With household finance on (personal profile):
+
+- **Evening:** the prepared evening shows at most one card, only when something needs you, in this order: a
+  cash shortfall forecast within 14 days, a recurring bill expected within 3 days, or an empty envelope. A
+  bill can become an Inbox task with its date as deadline, on your tap. The task's title names the
+  merchant, and tasks sync to the work profile like any other.
+- **Week, "budget" step:** spending against each envelope of the month the week ends in, what is left to
+  categorize, and the accounts to update. Proposals of the weekly run wait here.
+- **Month, "finances" step:** income, spending and net against the previous month, and recurring bills
+  that are new or were paid for another amount. Proposals of the monthly run wait here.
+
+A scheduled run touches money only if its client has the finance sections ([rights](#what-a-client-may-read)):
+the evening run may categorize transactions, the weekly run drafts the budget note and proposes at most two
+moves to cover overspending, and the monthly run drafts the finances note with a budget for next month. The
+[autonomy rules](#autonomy-rules) apply. Money text is descriptive: no investment, tax or credit advice.
+With finance off, the steps look as before.
 
 ## Budget changes
 

@@ -33,6 +33,9 @@ const ALLOWED_TOOLS = {
     "set_day_priorities",
     "propose_notes",
     "ask_user",
+    "get_finance",
+    "list_finance_transactions",
+    "change_finance",
     "finish_run",
   ],
   weekly: [
@@ -40,9 +43,19 @@ const ALLOWED_TOOLS = {
     "get_week",
     "propose_notes",
     "propose_review_items",
+    "get_finance",
+    "list_finance_transactions",
+    "change_finance",
     "finish_run",
   ],
-  monthly: ["get_assistant_context", "get_goals", "get_week", "propose_notes", "finish_run"],
+  monthly: [
+    "get_assistant_context",
+    "get_goals",
+    "get_week",
+    "propose_notes",
+    "get_finance",
+    "finish_run",
+  ],
 };
 
 const pad = (value) => String(value).padStart(2, "0");

@@ -34,7 +34,7 @@ interface BridgePrompt {
   /** And this writing scope, when a step writes. */
   scope?: AssistantScope;
   arguments: PromptArgument[];
-  body(args: Record<string, string>): string;
+  body(args: Record<string, string>, access: BridgeAccess): string;
 }
 
 const optional = (name: string, description: string): PromptArgument => ({
@@ -60,6 +60,21 @@ const integerArgument = (
 };
 
 const MAX_CONSTRAINTS_LENGTH = 500;
+
+/** What a run may do about money, from what this client was given. */
+const financeAccess = (access: BridgeAccess) => ({
+  budget: access.sections.includes("finance_summary"),
+  changes: access.scopes.includes("finance") && access.sections.includes("finance_transactions"),
+});
+
+const MONEY_RULE =
+  "- About money, describe what the figures show. No investment, tax or credit advice. You prepare, the user pays.";
+
+const numbered = (steps: Array<string | false>): string =>
+  steps
+    .filter((step): step is string => step !== false)
+    .map((step, index) => `${index + 1}. ${step}`)
+    .join("\n");
 
 const UNATTENDED_RULES = `Rules:
 - Write in French.
@@ -103,20 +118,26 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
       optional("date", "The evening it is about, YYYY-MM-DD, today by default."),
       optional("runId", "The run already opened for it."),
     ],
-    body: (args) => {
+    body: (args, access) => {
       const date = args.date?.trim() || getTodayDate();
       if (!isValidLocalDate(date)) {
         throw new BridgeRpcError(INVALID_PARAMS, "invalid date");
       }
+      const money = financeAccess(access);
+      const steps = numbered([
+        `Call get_assistant_context, then get_day for ${date}. "Today" below means ${date}. If the context says engagement is "away" or "not_logging", prepare nothing in detail: at most one question, no priorities, a one-line summary.`,
+        "If you can list tasks, look at up to 10 of the oldest Inbox items and use change_tasks for those whose decision is clear.",
+        "For tasks that look finished or stuck, use change_tasks. What waits for the user is only a proposal.",
+        money.changes &&
+          "Call list_finance_transactions with toCategorize true, and give a category with change_finance to those you are sure of. Leave the others. Change nothing else about money.",
+        `Call get_day for ${addDays(date, 1)}. Set at most three priorities for that day with set_day_priorities, drawn only from existing tasks, and draft its focus with propose_notes (field tomorrowFocus, date ${date}).`,
+        "For what is still missing and matters, leave at most three questions with ask_user.",
+        "Call finish_run with a short summary in French of what was applied and what waits.",
+      ]);
       return `This is the unattended evening run for ${date}. ${unattended("evening", date, args.runId)}
-1. Call get_assistant_context, then get_day for ${date}. "Today" below means ${date}. If the context says engagement is "away" or "not_logging", prepare nothing in detail: at most one question, no priorities, a one-line summary.
-2. If you can list tasks, look at up to 10 of the oldest Inbox items and use change_tasks for those whose decision is clear.
-3. For tasks that look finished or stuck, use change_tasks. What waits for the user is only a proposal.
-4. Call get_day for ${addDays(date, 1)}. Set at most three priorities for that day with set_day_priorities, drawn only from existing tasks, and draft its focus with propose_notes (field tomorrowFocus, date ${date}).
-5. For what is still missing and matters, leave at most three questions with ask_user.
-6. Call finish_run with a short summary in French of what was applied and what waits.
+${steps}
 
-${UNATTENDED_RULES}`;
+${UNATTENDED_RULES}${money.changes ? `\n${MONEY_RULE}` : ""}`;
     },
   },
   {
@@ -128,21 +149,32 @@ ${UNATTENDED_RULES}`;
       optional("weekStart", "Any date of the week to review, last week by default."),
       optional("runId", "The run already opened for it."),
     ],
-    body: (args) => {
+    body: (args, access) => {
       const given = args.weekStart?.trim() || addDays(getTodayDate(), -7);
       if (!isValidLocalDate(given)) {
         throw new BridgeRpcError(INVALID_PARAMS, "invalid weekStart");
       }
       const week = getWeekStartSunday(given);
       const next = addDays(week, 7);
+      const money = financeAccess(access);
+      // The month the budget step looks at: the one the week ends in.
+      const month = addDays(week, 6).slice(0, 7);
+      const steps = numbered([
+        `Call get_assistant_context, then get_week with weekStart ${week}. If that review is closed, or nothing was recorded that week, call finish_run saying so and stop. If engagement is "away" or "not_logging", draft only bilan, in two lines.`,
+        `With propose_notes (review "weekly", weekStart ${week}), draft the sections bilan, tempsEtPlan, gtd and alignement from what the tools returned. Leave alone a section that already has notes, and one you have nothing factual for. In gtd, name the projects without a next action and the stale tasks to unblock.`,
+        money.budget &&
+          `Call get_finance with month ${month}, then draft the section budget (weekStart ${week}): what was spent against each envelope, what is left to categorize and which accounts need an update.`,
+        money.budget &&
+          money.changes &&
+          "For envelopes that are overspent, propose at most two cover_overspending moves with change_finance.",
+        `With propose_notes (review "weekly", weekStart ${next}), draft the section dimanche: what to carry into the week that starts.`,
+        `With propose_review_items, propose at most ${money.budget ? "two" : "three"} weekly_objective items with weekStart ${next}.`,
+        "Call finish_run with a short summary in French of what waits.",
+      ]);
       return `This is the unattended weekly run for the week of ${week} (Sunday to Saturday), which has ended. ${unattended("weekly", week, args.runId)}
-1. Call get_assistant_context, then get_week with weekStart ${week}. If that review is closed, or nothing was recorded that week, call finish_run saying so and stop. If engagement is "away" or "not_logging", draft only bilan, in two lines.
-2. With propose_notes (review "weekly", weekStart ${week}), draft the sections bilan, tempsEtPlan, gtd and alignement from what the tools returned. Leave alone a section that already has notes, and one you have nothing factual for. In gtd, name the projects without a next action and the stale tasks to unblock.
-3. With propose_notes (review "weekly", weekStart ${next}), draft the section dimanche: what to carry into the week that starts.
-4. With propose_review_items, propose at most three weekly_objective items with weekStart ${next}.
-5. Call finish_run with a short summary in French of what waits.
+${steps}
 
-${UNATTENDED_RULES}`;
+${UNATTENDED_RULES}${money.budget ? `\n${MONEY_RULE}` : ""}`;
     },
   },
   {
@@ -154,7 +186,7 @@ ${UNATTENDED_RULES}`;
       optional("month", "The month to review, YYYY-MM, last month by default."),
       optional("runId", "The run already opened for it."),
     ],
-    body: (args) => {
+    body: (args, access) => {
       const month =
         args.month?.trim() || addDays(`${getTodayDate().slice(0, 7)}-01`, -1).slice(0, 7);
       if (!isValidLocalDate(`${month}-01`)) {
@@ -168,12 +200,18 @@ ${UNATTENDED_RULES}`;
       ) {
         weeks.push(week);
       }
+      const money = financeAccess(access);
+      const steps = numbered([
+        `Call get_assistant_context, then get_goals with year ${month.slice(0, 4)}, then get_week for each of these weeks: ${weeks.join(", ")}. Count only the days of ${month}. If nothing was recorded that month, call finish_run saying so and stop. If engagement is "away" or "not_logging", draft only bilan, in two lines.`,
+        `With propose_notes (review "monthly", month ${month}), draft the sections bilan, journaux, temps, progressionObjectifs and nettoyageListes from what the tools returned. A refused section was written by the user: leave it. Never score a goal.`,
+        money.budget &&
+          `Call get_finance with month ${month}, then draft the section finances: the month against the previous one, recurring bills that are new or changed, and an envelope by envelope budget for next month from what was really spent.`,
+        "Call finish_run with a short summary in French of what waits.",
+      ]);
       return `This is the unattended monthly run for ${month}, which has ended. ${unattended("monthly", month, args.runId)}
-1. Call get_assistant_context, then get_goals with year ${month.slice(0, 4)}, then get_week for each of these weeks: ${weeks.join(", ")}. Count only the days of ${month}. If nothing was recorded that month, call finish_run saying so and stop. If engagement is "away" or "not_logging", draft only bilan, in two lines.
-2. With propose_notes (review "monthly", month ${month}), draft the sections bilan, journaux, temps, progressionObjectifs and nettoyageListes from what the tools returned. A refused section was written by the user: leave it. Never score a goal.
-3. Call finish_run with a short summary in French of what waits.
+${steps}
 
-${UNATTENDED_RULES}`;
+${UNATTENDED_RULES}${money.budget ? `\n${MONEY_RULE}` : ""}`;
     },
   },
   {
@@ -309,7 +347,7 @@ export const getBridgePrompt = (access: BridgeAccess, name: unknown, rawArgument
         role: "user" as const,
         content: {
           type: "text" as const,
-          text: `${prompt.body(args as Record<string, string>)}\n\n${COACH_RULES}`,
+          text: `${prompt.body(args as Record<string, string>, access)}\n\n${COACH_RULES}`,
         },
       },
     ],

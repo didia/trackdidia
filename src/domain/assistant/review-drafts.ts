@@ -1,5 +1,6 @@
 /** Which waiting proposals belong to a step of a review. Pure. */
 import { addDays } from "../../lib/date";
+import { isFinanceRequest } from "./finance-requests";
 import type { MonthlyReviewSectionKey, WeeklyRitualSectionKey } from "../types";
 import type { AssistantAction, AssistantRun } from "./types";
 
@@ -28,6 +29,8 @@ export const weeklyStepProposals = (
         target.weekStart === weekStart || (section === "dimanche" && target.weekStart === next)
       );
     }
+    // Budget changes of the weekly run wait in the budget step.
+    if (isFinanceRequest(request)) return section === "budget" && weeklyRuns.has(action.runId);
     if (section !== "dimanche") return false;
     if (request.type === "add_weekly_objective") {
       return request.weekStart === weekStart || request.weekStart === next;
@@ -38,14 +41,24 @@ export const weeklyStepProposals = (
 
 export const monthlyStepProposals = (
   actions: readonly AssistantAction[],
+  runs: readonly AssistantRun[],
   monthKey: string,
   section: MonthlyReviewSectionKey,
-): AssistantAction[] =>
-  actions.filter(
-    ({ status, request }) =>
-      status === "proposed" &&
+): AssistantAction[] => {
+  const monthlyRuns = new Set(
+    runs.filter((run) => run.kind === "monthly" && run.scopeKey === monthKey).map((run) => run.id),
+  );
+  return actions.filter((action) => {
+    if (action.status !== "proposed") return false;
+    const { request } = action;
+    if (isFinanceRequest(request)) {
+      return section === "finances" && monthlyRuns.has(action.runId);
+    }
+    return (
       request.type === "draft_note" &&
       request.target.review === "monthly" &&
       request.target.monthKey === monthKey &&
-      request.target.section === section,
-  );
+      request.target.section === section
+    );
+  });
+};

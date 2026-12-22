@@ -69,6 +69,22 @@ describe("bridge prompts", () => {
     expect(() => textOf("weekly_run", { weekStart: "last" })).toThrow("invalid weekStart");
   });
 
+  it("adds the money steps only for a client given finance", () => {
+    const money: BridgeAccess = {
+      ...access,
+      scopes: [...access.scopes, "finance"],
+      sections: [...access.sections, "finance_summary", "finance_transactions"],
+    };
+    const text = (name: string, as: BridgeAccess) =>
+      getBridgePrompt(as, name, { weekStart: "2026-03-01" }).messages[0].content.text;
+
+    expect(text("evening_run", money)).toContain("change_finance");
+    expect(text("evening_run", access)).not.toContain("change_finance");
+    expect(text("weekly_run", money)).toContain("cover_overspending");
+    expect(text("weekly_run", access)).not.toContain("get_finance");
+    expect(text("monthly_run", money)).toContain("section finances");
+  });
+
   it("names every week that holds a day of the month to review", () => {
     const text = textOf("monthly_run", { month: "2026-03" });
 
