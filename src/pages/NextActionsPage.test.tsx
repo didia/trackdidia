@@ -105,14 +105,15 @@ describe("NextActionsPage default order", () => {
       bucket: "next_action",
       createdAt: newer.createdAt,
       updatedAt: newer.updatedAt,
-      deadline: newer.deadline,
+      // Future dates: overdue work would be pulled into its own group first.
+      deadline: "2099-01-15",
     });
     await repository.createTask({
       title: older.title,
       bucket: "next_action",
       createdAt: older.createdAt,
       updatedAt: older.updatedAt,
-      deadline: older.deadline,
+      deadline: "2099-12-31",
     });
 
     await renderWithApp(<NextActionsPage />, { repository });
@@ -285,5 +286,31 @@ describe("NextActionsPage default order", () => {
     });
     expect(input).toHaveValue("");
     expect(input).toHaveFocus();
+  });
+
+  it("puts overdue work under its own heading and marks a stale action", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 0, 1, 12, 0, 0));
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.createTask({ title: "Vieille action", bucket: "next_action" });
+    vi.setSystemTime(new Date(2026, 2, 1, 12, 0, 0));
+    await repository.createTask({
+      title: "Facture en retard",
+      bucket: "next_action",
+      deadline: "2020-01-02",
+    });
+
+    await renderWithApp(<NextActionsPage />, {
+      repository,
+      contextOverrides: { calendarDay: "2026-03-01" },
+    });
+
+    const urgent = await screen.findByRole("heading", { name: "En retard et aujourd'hui" });
+    expect(urgent.closest("section")).toHaveTextContent("Facture en retard");
+    expect(screen.getByRole("heading", { name: "Le reste" }).closest("section")).toHaveTextContent(
+      "Vieille action",
+    );
+    expect(document.querySelector(".task-card__age-pill--stale")).not.toBeNull();
   });
 });

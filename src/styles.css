@@ -1579,6 +1579,12 @@ textarea {
   color: var(--muted);
 }
 
+.task-card__age-pill--stale {
+  background: rgba(160, 121, 52, 0.16);
+  color: #7a551a;
+  font-weight: 650;
+}
+
 .task-card__recurrence-pill {
   display: inline-flex;
   align-items: center;

@@ -55,6 +55,9 @@ interface GtdTaskCardProps {
   pomodoroActive?: boolean;
 }
 
+/** A next action untouched for longer than this is marked as worth a decision. */
+const STALE_AFTER_DAYS = 30;
+
 export const GtdTaskCard = ({
   task,
   contexts,
@@ -216,7 +219,9 @@ export const GtdTaskCard = ({
               </span>
             ) : null}
             {typeof nextActionAgeDays === "number" ? (
-              <span className="task-card__age-pill">
+              <span
+                className={`task-card__age-pill${nextActionAgeDays > STALE_AFTER_DAYS ? " task-card__age-pill--stale" : ""}`}
+              >
                 {t("task.nextActionAge", { count: nextActionAgeDays })}
               </span>
             ) : null}

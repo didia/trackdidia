@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Next Actions groups overdue and due-today work first and highlights actions older than 30 days | `docs/gtd.md` | `NextActionsPage.tsx`, `GtdTaskCard.tsx`, tests |
 | 2026-12-21 | New Terminées page: search finished tasks and redo one as a fresh Next Action | `docs/gtd.md` | `CompletedPage.tsx`, `CompletedPage.test.tsx` |
 | 2026-12-21 | Projects flag "Sans prochaine action" and add one from the card | `docs/gtd.md` | `ProjectsPage.tsx`, `ProjectsPage.test.tsx` |
 | 2026-12-21 | ⌘K quick capture from any page; focus moves to the next row after a completion or removal | `docs/gtd.md` | `QuickCapture.tsx`, `GtdTaskList.tsx`, tests |

@@ -64,7 +64,11 @@
       "subtitle_other": "{{count}} actions visibles dans cette vue."
     },
     "loading": "Chargement des next actions...",
-    "empty": "Aucune next action pour ce filtre."
+    "empty": "Aucune next action pour ce filtre.",
+    "groups": {
+      "urgent": "En retard et aujourd'hui",
+      "rest": "Le reste"
+    }
   },
   "projects": {
     "status": {
