@@ -63,6 +63,7 @@ import { WeeklyObjectivesService } from "../lib/rescuetime/weekly-objectives-ser
 import { resolveWeeklySnapshotInputs } from "../lib/ai/context/weekly-snapshot";
 import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
 import { applyCoachProposal, proposalPreviewText } from "../lib/ai/proposals/apply-proposal";
+import { routineRan } from "../lib/assistant/routine-ran";
 import { loadLatestWeeklySynthesis } from "../lib/ai/weekly-synthesis-loader";
 import { WeeklySynthesisService } from "../lib/ai/weekly-synthesis-service";
 import { addDays, formatDateLong, formatDateShort, getTodayDate } from "../lib/date";
@@ -168,6 +169,10 @@ export const WeeklyReviewPage = () => {
           // A stored result stays as-is until the user asks again; the input hash is not
           // re-checked, so edits and accepted suggestions never trigger a new model call.
           setResult(stored);
+          return;
+        }
+        // The routine prepared this week: the coach waits to be asked.
+        if ((await routineRan(repository, "weekly", options.weekStartDate)) || !signal.isLatest()) {
           return;
         }
       }

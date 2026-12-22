@@ -5,6 +5,7 @@ import type {
   CoachPulseStance,
   DailyEntry,
 } from "../../domain/types";
+import { routineRan } from "../assistant/routine-ran";
 import { nowIso } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
 import type { CoachPulseService } from "./coach-pulse-service";
@@ -103,6 +104,10 @@ export const loadPassiveCoachPulse = async (
     if (stored) {
       // A stored close pulse stays as-is until the user regenerates; no hash re-check.
       publish(stored);
+      return;
+    }
+    // The routine prepared this evening: the coach adds no text of its own.
+    if ((await routineRan(repository, "evening", entry.date)) || !isCurrent()) {
       return;
     }
 

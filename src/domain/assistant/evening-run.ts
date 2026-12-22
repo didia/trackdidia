@@ -7,11 +7,12 @@ export const MISSED_AFTER_MINUTES = 60;
 /** A run that ended longer ago than this is no longer announced. */
 export const ANNOUNCE_WITHIN_MINUTES = 60;
 
-/** The completed evening run of a routine for that date, the latest if several. */
-export const completedEveningRun = (
+/** The completed run of a routine for an evening, week or month, the latest if several. */
+export const completedRoutineRun = (
   runs: readonly AssistantRun[],
   clients: readonly AssistantClient[],
-  date: string,
+  kind: AssistantRun["kind"],
+  scopeKey: string,
 ): AssistantRun | null => {
   const routines = new Set(
     clients.filter((client) => client.preset === "loop").map((client) => client.id),
@@ -20,14 +21,20 @@ export const completedEveningRun = (
     runs
       .filter(
         (run) =>
-          run.kind === "evening" &&
+          run.kind === kind &&
           run.status === "completed" &&
-          run.scopeKey === date &&
+          run.scopeKey === scopeKey &&
           routines.has(run.clientId),
       )
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null
   );
 };
+
+export const completedEveningRun = (
+  runs: readonly AssistantRun[],
+  clients: readonly AssistantClient[],
+  date: string,
+): AssistantRun | null => completedRoutineRun(runs, clients, "evening", date);
 
 /** Whether the run of `date` should have come by now. Only said on the day itself. */
 export const isEveningRunOverdue = (now: Date, time: string, date: string): boolean => {

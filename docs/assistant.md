@@ -265,6 +265,12 @@ notes, with the Sunday step holding what prepares the week to come. A scheduled 
 you already wrote in, skips a closed review and never scores a goal. You close the review yourself. When
 you chat with the assistant instead (`weekly_loop`, `monthly_loop`), it may still propose a rewrite.
 
+## One voice
+
+Once a routine completed its evening, week or month, the in-app coach writes nothing of its own for that
+moment: no evening close brief, and no automatic weekly or monthly synthesis. What it wrote before stays,
+and **ask the coach** still works.
+
 ## Money in the evening and the reviews
 
 With household finance on (personal profile):
