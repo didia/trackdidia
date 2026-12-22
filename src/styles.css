@@ -3051,6 +3051,19 @@ button.tag-chip:active:not(:disabled) {
   margin-bottom: 16px;
 }
 
+.goal-pace {
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.9rem;
+}
+
+.goal-pace--behind strong {
+  color: #a44f2d;
+}
+
 .search-hits {
   max-height: 40vh;
   margin: 0;
