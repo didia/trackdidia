@@ -3207,3 +3207,29 @@ button.tag-chip:active:not(:disabled) {
   font-size: 0.9rem;
   cursor: pointer;
 }
+
+.scorecard {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.scorecard th,
+.scorecard td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(55, 42, 28, 0.12);
+  text-align: right;
+}
+
+.scorecard th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.scorecard__change--up {
+  color: var(--success);
+}
+
+.scorecard__change--down {
+  color: var(--accent-deep);
+}

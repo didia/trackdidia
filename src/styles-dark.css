@@ -970,6 +970,19 @@ select {
   color: var(--muted);
 }
 
+.scorecard th,
+.scorecard td {
+  border-bottom: 1px solid hsla(31, 25%, 80%, 0.12);
+}
+
+.scorecard__change--up {
+  color: var(--success);
+}
+
+.scorecard__change--down {
+  color: var(--accent-deep);
+}
+
 .finance-page {
   --fin-positive: hsla(153, 40.4%, 72.2%, 1);
   --fin-positive-soft: rgba(45, 106, 79, 0.12);
