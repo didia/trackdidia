@@ -44,4 +44,29 @@ describe("EarnedAutonomy", () => {
 
     await waitFor(() => expect(settings.assistantAutonomyGrants.complete_task).toBeTruthy());
   });
+
+  it("lists what a routine does by itself and takes it back", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    let settings: AppSettings = {
+      ...defaultAppSettings(),
+      assistantAutonomyGrants: { complete_task: new Date().toISOString() },
+    };
+    const updateSettings = vi.fn(async (update: (current: AppSettings) => AppSettings) => {
+      settings = update(settings);
+      return settings;
+    });
+    await renderWithApp(<EarnedAutonomy />, {
+      repository,
+      contextOverrides: { settings, updateSettings: updateSettings as never },
+    });
+
+    expect(
+      await screen.findByText(/La routine fait seule : terminer une tâche/),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Reprendre" }));
+
+    await waitFor(() => expect(settings.assistantAutonomyGrants).toEqual({}));
+    expect(settings.assistantAutonomyResets.complete_task).toBeTruthy();
+  });
 });
