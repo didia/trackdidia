@@ -1,3 +1,4 @@
+- 2026-12-21: Settings has a sticky section menu (`SectionIndex.tsx`).
 - 2026-12-21: Proposal previews name the section, goal and action in French instead of showing ids; a saved local coach message is no longer labelled "IA en cache" (`apply-proposal.ts`, `ProposalList.tsx`, `coach-pulse-service.ts`, `mid-week-steering-service.ts`).
 - 2026-12-10: Time allocation adds device-local `timeAllocation*` settings, a RescueTime interval read (window titles) with the existing key, and an opt-in, redacted AI pass over unattributed time. See [time-allocation.md](../time-allocation.md).
 - 2026-12-09: Corrected the health sources privacy contract: health-derived steps, total calories and sleep score can reach the AI provider when AI is enabled (Settings copy updated to say so).

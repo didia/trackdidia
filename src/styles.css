@@ -1084,6 +1084,30 @@ textarea {
   border-bottom: 1px solid var(--line);
 }
 
+.section-index {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0;
+  background: rgba(247, 240, 228, 0.96);
+}
+
+.section-index .tag-chip {
+  padding: 5px 10px;
+  font-size: 0.86rem;
+}
+
+.section-index .tag-chip::after {
+  content: attr(data-label);
+}
+
+.panel h2 {
+  scroll-margin-top: 110px;
+}
+
 .list-toolbar {
   display: grid;
   gap: 14px;

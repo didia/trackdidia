@@ -1140,3 +1140,8 @@ of silently losing its callback. See [Calendar sync](calendar-sync.md).
 - [Calendar sync](calendar-sync.md)
 - [LLM bridge](llm-bridge.md)
 - [Finance](finance.md#ai-categorization-phase-8)
+
+## Finding a setting
+
+Settings opens with a sticky row of jump buttons, one per section card on the page
+(`SectionIndex`); choosing one scrolls to it and moves focus to its heading.

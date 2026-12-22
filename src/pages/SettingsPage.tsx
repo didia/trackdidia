@@ -7,6 +7,7 @@ import { AiCoachAnalyticsSection } from "../components/AiCoachAnalyticsSection";
 import { AiCostDashboardSection } from "../components/AiCostDashboardSection";
 import { AiMemoryProfileSection } from "../components/AiMemoryProfileSection";
 import { PageHeader } from "../components/PageHeader";
+import { SectionIndex } from "../components/SectionIndex";
 import { RichTextarea } from "../components/RichTextarea";
 import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
@@ -92,6 +93,7 @@ const parseActivityLines = (text: string) =>
     .filter(Boolean);
 
 export const SettingsPage = () => {
+  const pageRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation("settings");
   const {
     repository,
@@ -447,12 +449,14 @@ export const SettingsPage = () => {
   };
 
   return (
-    <div className="page">
+    <div className="page" ref={pageRef}>
       <PageHeader
         eyebrow={t("hero.eyebrow")}
         title={t("hero.title")}
         copy={deviceProfile === "personal" ? t("hero.copy") : t("hero.workCopy")}
       />
+
+      <SectionIndex container={pageRef} label={t("hero.sections")} />
 
       {deviceProfile === "personal" && (
         <>
