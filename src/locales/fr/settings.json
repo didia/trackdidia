@@ -2,7 +2,7 @@
   "loadingPlaceholder": "...",
   "hero": {
     "eyebrow": "Configuration",
-    "title": "Paramètres de Trackdidia",
+    "title": "Paramètres",
     "copy": "Gère l'activation de l'IA, le mode debug et les options du coach.",
     "workCopy": "Gère la synchronisation, la connexion LLM, le calendrier et les sauvegardes.",
     "sections": "Sections des paramètres"

@@ -71,6 +71,9 @@ lost only if the process is killed inside the window.
 
 User-facing French addresses the person with "tu", never "vous".
 
+A page's title (`PageHeader`) is its name, as in the sidebar, with the sidebar group as the
+eyebrow. Filters and sort that should survive leaving a page use `useSessionState`.
+
 One-line "add" fields use `QuickAddForm` (`src/components/QuickAddForm.tsx`): Enter or
 the button adds, the field keeps focus for the next item, a blank value is ignored and
 a failed add shows its message under the field instead of being swallowed. Inbox, the

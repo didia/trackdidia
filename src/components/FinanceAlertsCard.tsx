@@ -76,19 +76,25 @@ export const FinanceAlertsCard = () => {
         <p className="empty-copy">{t("alerts.none")}</p>
       ) : null}
       {topAlerts.length > 0 ? (
-        <ul className="finance-alerts-list">
-          {topAlerts.map((alert) => (
-            <li
-              key={alert.key}
-              data-testid={`finance-alert-${alert.key}`}
-              data-severity={alert.severity}
-            >
-              <span className="tag-chip">{t(`alerts.severity.${alert.severity}`)}</span>
-              <span>{describeAlert(alert)}</span>
-              {alert.lowConfidence ? <small> ({t("alerts.lowConfidence")})</small> : null}
-            </li>
-          ))}
-        </ul>
+        <details
+          className="finance-alerts-fold"
+          open={topAlerts.some((alert) => alert.kind === "cash_runout")}
+        >
+          <summary>{t("alerts.count", { count: topAlerts.length })}</summary>
+          <ul className="finance-alerts-list">
+            {topAlerts.map((alert) => (
+              <li
+                key={alert.key}
+                data-testid={`finance-alert-${alert.key}`}
+                data-severity={alert.severity}
+              >
+                <span className="tag-chip">{t(`alerts.severity.${alert.severity}`)}</span>
+                <span>{describeAlert(alert)}</span>
+                {alert.lowConfidence ? <small> ({t("alerts.lowConfidence")})</small> : null}
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
       <div className="section-actions">
         <Link className="button" to="/finances">

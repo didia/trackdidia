@@ -10,9 +10,7 @@ describe("work routes", () => {
       expect(await screen.findByRole("link", { name: /Next Actions/i })).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /Journal/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /Finances/i })).not.toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", { name: "Le terrain exécutable du moment." }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Next Actions" })).toBeInTheDocument();
     },
   );
 });

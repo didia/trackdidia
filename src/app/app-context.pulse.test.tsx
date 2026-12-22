@@ -146,7 +146,7 @@ it("work Next Actions stays free of relationship draws on load and day change", 
       </AppProvider>
     </MemoryRouter>,
   );
-  await screen.findByRole("heading", { name: "Le terrain exécutable du moment." });
+  await screen.findByRole("heading", { name: "Next Actions" });
   await waitFor(() => expect(reconcile).toHaveBeenCalled());
   const initial = reconcile.mock.calls.length;
   vi.setSystemTime(new Date(2026, 8, 15, 0, 1));

@@ -1631,3 +1631,6 @@ page keeps the last bulk-undo banner through unrelated single-row edits.
 
 A recurring bill or income on the overview whose next expected date is before today is marked
 "En retard".
+
+The Today alerts card folds into one line ("3 alertes à surveiller") unless cash is forecast to
+run out, when it opens by itself.

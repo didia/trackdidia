@@ -374,7 +374,7 @@ export const FinanceTransactionsPage = () => {
                 setPage(0);
               }}
             >
-              <option value="">{t("transactions.filters.all")}</option>
+              <option value="">{t("transactions.filters.allAccounts")}</option>
               {accounts.map((account) => (
                 <option key={account.id} value={account.id}>
                   {account.name}
