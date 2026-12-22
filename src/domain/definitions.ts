@@ -1,5 +1,6 @@
 import i18n, { t } from "../i18n";
-import type { MetricKey, PrincipleKey, PrincipleSettings } from "./types";
+import { getTodayDate } from "../lib/date";
+import type { ListSettings, MetricKey, PrincipleKey, PrincipleSettings, YearList } from "./types";
 
 export interface MetricDefinition {
   key: MetricKey;
@@ -39,7 +40,7 @@ const principle = (
   timing,
 });
 
-export const metricDefinitions: MetricDefinition[] = [
+const builtInMetrics: readonly MetricDefinition[] = [
   metric("course", { step: 1, min: 0 }),
   metric("marche", { step: 1, min: 0 }),
   metric("depenseCalorique", { step: 1, min: 0 }),
@@ -53,7 +54,7 @@ export const metricDefinitions: MetricDefinition[] = [
   metric("tachesRealises", { step: 1, min: 0 }),
 ];
 
-export const allPrincipleDefinitions: readonly PrincipleDefinition[] = [
+const builtInPrinciples: readonly PrincipleDefinition[] = [
   principle("priereDuMatin", "morning"),
   principle("oxytocineDuMatin", "morning"),
   principle("avoirLuMesPrincipes", "morning"),
@@ -70,36 +71,174 @@ export const allPrincipleDefinitions: readonly PrincipleDefinition[] = [
   principle("objectifsAtteints", "evening"),
 ];
 
-/** The tracked principles, in the chosen order. Changed only by `applyPrincipleSettings`. */
-export const principleDefinitions: PrincipleDefinition[] = [...allPrincipleDefinitions];
+/** The metrics tracked this year, in order. Changed only by `applyDefinitionSettings`. */
+export const metricDefinitions: MetricDefinition[] = [...builtInMetrics];
+/** The principles tracked this year, in order. Changed only by `applyDefinitionSettings`. */
+export const principleDefinitions: PrincipleDefinition[] = [...builtInPrinciples];
+/** Every principle of any year, tracked or not, for choices that name one. */
+export const allPrincipleDefinitions: PrincipleDefinition[] = [...builtInPrinciples];
 
-const defaultLabels = new Map(allPrincipleDefinitions.map(({ key, label }) => [key, label]));
+const defaultLabels = new Map<string, string>(
+  [...builtInMetrics, ...builtInPrinciples].map(({ key, label }) => [key, label]),
+);
 
-/** Principles in the saved order; any the order does not name keep their place at the end. */
-export const orderPrinciples = <T extends { key: PrincipleKey }>(
+/** Entries in the saved order; any the order does not name keep their place at the end. */
+export const orderByKeys = <Key extends string, T extends { key: Key }>(
   definitions: readonly T[],
-  order: readonly PrincipleKey[],
+  order: readonly Key[],
 ): T[] => {
-  const rank = (key: PrincipleKey) => {
+  const rank = (key: Key) => {
     const index = order.indexOf(key);
     return index === -1 ? order.length : index;
   };
   return [...definitions].sort((left, right) => rank(left.key) - rank(right.key));
 };
 
-/** Applies the chosen names, order and hidden set everywhere principles are listed or scored. */
-export const applyPrincipleSettings = (settings: PrincipleSettings | undefined): void => {
-  for (const definition of allPrincipleDefinitions) {
-    const label = settings?.names[definition.key] ?? defaultLabels.get(definition.key) ?? "";
-    if (definition.label !== label) {
-      definition.label = label;
-      i18n.addResource("fr", "principles", `${definition.key}.label`, label);
+const emptyList = <Key extends string>(): ListSettings<Key> => ({
+  names: {},
+  order: [],
+  hidden: [],
+  added: [],
+});
+
+let baseList: YearList = { principles: emptyList(), metrics: emptyList() };
+let savedYears: Record<string, YearList> = {};
+let currentYear = "";
+let applied: readonly unknown[] = [];
+const resolved = new Map<
+  string,
+  { principles: PrincipleDefinition[]; metrics: MetricDefinition[] }
+>();
+
+/** The list in force in a year: its own, else the closest earlier one, else the base. */
+export const yearListFor = (
+  years: Record<string, YearList>,
+  year: string,
+  base: PrincipleSettings | undefined,
+): YearList => {
+  const own = Object.keys(years)
+    .filter((other) => other <= year)
+    .sort()
+    .pop();
+  const fallback: YearList = {
+    principles: { ...emptyList<PrincipleKey>(), ...base },
+    metrics: emptyList(),
+  };
+  if (!own) {
+    return fallback;
+  }
+  return {
+    principles: { ...emptyList<PrincipleKey>(), ...years[own].principles },
+    metrics: { ...emptyList<MetricKey>(), ...years[own].metrics },
+  };
+};
+
+const addedPrinciple = (item: { key: PrincipleKey; label: string }): PrincipleDefinition => ({
+  key: item.key,
+  label: item.label,
+  helper: "",
+  timing: "anytime",
+});
+
+const addedMetric = (item: { key: MetricKey; label: string; unit?: string }): MetricDefinition => ({
+  key: item.key,
+  label: item.label,
+  helper: "",
+  unit: item.unit,
+  step: 1,
+  min: 0,
+});
+
+/** Every entry a year's list knows, tracked or not, in its order. */
+export const principlesInList = (list: YearList): PrincipleDefinition[] =>
+  orderByKeys(
+    [...builtInPrinciples, ...list.principles.added.map(addedPrinciple)],
+    list.principles.order,
+  ).map((definition) => ({
+    ...definition,
+    label:
+      list.principles.names[definition.key] ??
+      defaultLabels.get(definition.key) ??
+      definition.label,
+  }));
+
+export const metricsInList = (list: YearList): MetricDefinition[] =>
+  orderByKeys([...builtInMetrics, ...list.metrics.added.map(addedMetric)], list.metrics.order).map(
+    (definition) => ({
+      ...definition,
+      label:
+        list.metrics.names[definition.key] ?? defaultLabels.get(definition.key) ?? definition.label,
+    }),
+  );
+
+const listsFor = (date: string | undefined) => {
+  const year = date?.slice(0, 4) ?? currentYear;
+  let found = resolved.get(year);
+  if (!found) {
+    const list = yearListFor(savedYears, year, baseList.principles);
+    found = {
+      principles: principlesInList(list).filter(({ key }) => !list.principles.hidden.includes(key)),
+      metrics: metricsInList(list).filter(({ key }) => !list.metrics.hidden.includes(key)),
+    };
+    resolved.set(year, found);
+  }
+  return found;
+};
+
+/** The principles tracked on a date, so editing this year's list never rescores another year. */
+export const principlesFor = (date: string): readonly PrincipleDefinition[] =>
+  listsFor(date).principles;
+
+export const metricsFor = (date: string): readonly MetricDefinition[] => listsFor(date).metrics;
+
+/** Names, units and helpers are read through i18n in several screens. */
+const publish = (
+  namespace: "metrics" | "principles",
+  definition: MetricDefinition | PrincipleDefinition,
+) => {
+  i18n.addResource("fr", namespace, `${definition.key}.label`, definition.label);
+  if (definition.key.startsWith("custom_")) {
+    i18n.addResource("fr", namespace, `${definition.key}.helper`, "");
+    if ("unit" in definition && definition.unit) {
+      i18n.addResource("fr", namespace, `${definition.key}.unit`, definition.unit);
     }
   }
-  const tracked = orderPrinciples(allPrincipleDefinitions, settings?.order ?? []).filter(
-    ({ key }) => !settings?.hidden.includes(key),
-  );
-  principleDefinitions.splice(0, principleDefinitions.length, ...tracked);
+};
+
+/** Applies the chosen lists everywhere principles and metrics are listed or scored. */
+export const applyDefinitionSettings = (
+  principles: PrincipleSettings | undefined,
+  years: Record<string, YearList> = {},
+  today: string = getTodayDate(),
+): void => {
+  const year = today.slice(0, 4);
+  if (applied[0] === principles && applied[1] === years && applied[2] === year) {
+    return;
+  }
+  applied = [principles, years, year];
+  baseList = {
+    principles: { ...emptyList<PrincipleKey>(), ...principles },
+    metrics: emptyList(),
+  };
+  savedYears = years;
+  currentYear = year;
+  resolved.clear();
+
+  // Names follow this year's list; a key only another year knows keeps the name it has there.
+  const current = yearListFor(years, year, principles);
+  const everyList = [...Object.keys(years).map((key) => yearListFor(years, key, principles))];
+  const union = <T extends { key: string }>(lists: T[][]): T[] => [
+    ...new Map(lists.flat().map((item) => [item.key, item])).values(),
+  ];
+  const allPrinciples = union([...everyList.map(principlesInList), principlesInList(current)]);
+  const allMetrics = union([...everyList.map(metricsInList), metricsInList(current)]);
+  for (const definition of allPrinciples) publish("principles", definition);
+  for (const definition of allMetrics) publish("metrics", definition);
+
+  allPrincipleDefinitions.splice(0, allPrincipleDefinitions.length, ...allPrinciples);
+  const now = listsFor(undefined);
+  principleDefinitions.splice(0, principleDefinitions.length, ...now.principles);
+  metricDefinitions.splice(0, metricDefinitions.length, ...now.metrics);
 };
 
 export const morningPrincipleKeys: PrincipleKey[] = [

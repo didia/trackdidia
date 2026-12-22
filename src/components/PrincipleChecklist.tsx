@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { principleDefinitions } from "../domain/definitions";
+import { principlesFor } from "../domain/definitions";
 import type { DailyEntry, PrincipleKey } from "../domain/types";
 import { t as translate } from "../i18n";
 
@@ -11,13 +11,12 @@ interface PrincipleChecklistProps {
 
 export const PrincipleChecklist = ({ entry, keys, onChange }: PrincipleChecklistProps) => {
   const { t } = useTranslation("common");
+  const tracked = principlesFor(entry.date);
   const definitions = keys
     ? keys
-        .map((key) => principleDefinitions.find((definition) => definition.key === key))
-        .filter((definition): definition is (typeof principleDefinitions)[number] =>
-          Boolean(definition),
-        )
-    : principleDefinitions;
+        .map((key) => tracked.find((definition) => definition.key === key))
+        .filter((definition): definition is (typeof tracked)[number] => Boolean(definition))
+    : tracked;
 
   return (
     <div className="principle-list">
