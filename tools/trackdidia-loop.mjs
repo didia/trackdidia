@@ -18,6 +18,19 @@ const APP_WAIT_MS = 60_000;
 const APP_POLL_MS = 2_000;
 const CALL_TIMEOUT_MS = 40_000;
 const RUN_TIMEOUT_MS = 5 * 60_000;
+/** For the Keychain and `open`: a prompt nobody answers must not hold the job for days. */
+const SYSTEM_TIMEOUT_MS = 30_000;
+/** What the evening run is allowed to call: what its prompt uses, whatever else the client may. */
+const EVENING_TOOLS = [
+  "get_assistant_context",
+  "get_day",
+  "list_tasks",
+  "change_tasks",
+  "set_day_priorities",
+  "propose_notes",
+  "ask_user",
+  "finish_run",
+];
 
 const pad = (value) => String(value).padStart(2, "0");
 const localDate = (date) =>
@@ -87,6 +100,8 @@ const reachApp = async (config, token, deps) => {
     return;
   } catch (error) {
     if (error.status !== "app_unreachable" || !config.app) throw error;
+    // Opening an app that runs would bring its window up: it is running and does not answer.
+    if (await deps.isRunning(config.app)) throw error;
   }
   await deps.openApp(config.app);
   const waited = config.appWaitMs ?? APP_WAIT_MS;
@@ -131,6 +146,8 @@ export const runEvening = async (config, deps, forced = false) => {
       throw new LoopError("no_token");
     }
     await reachApp(config, token, deps);
+    // Waiting can take long (a locked Keychain, a Mac asleep): the evening may be over.
+    if (eveningDate(deps.now(), config.time, forced) !== date) return { status: "too_late", date };
 
     // The app opens the run, so that it can refuse a second one for the same evening.
     const started = await callTool(config.url, token, "start_run", {
@@ -151,7 +168,9 @@ export const runEvening = async (config, deps, forced = false) => {
         arguments: { date, runId },
       });
       const listed = await rpc(config.url, token, "tools/list", {});
-      const tools = listed.tools.map((tool) => tool.name).filter((name) => name !== "start_run");
+      const tools = listed.tools
+        .map((tool) => tool.name)
+        .filter((name) => EVENING_TOOLS.includes(name));
       writeFileSync(
         config.mcpConfig,
         JSON.stringify({
@@ -188,12 +207,15 @@ const readKeychain = (config) =>
     execFile(
       "/usr/bin/security",
       ["find-generic-password", "-s", config.keychainService, "-a", config.keychainAccount, "-w"],
+      { timeout: SYSTEM_TIMEOUT_MS },
       (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
     );
   });
 
+const STOP_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"];
+
 /** "ok", "timeout" or "claude_failed". What Claude prints is thrown away. */
-const spawnClaude = (config, args, env) =>
+export const spawnClaude = (config, args, env, host = process) =>
   new Promise((resolve) => {
     const child = spawn(config.claude, args, {
       cwd: config.directory,
@@ -202,23 +224,31 @@ const spawnClaude = (config, args, env) =>
       detached: true,
     });
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      // The whole group: nothing it started stays behind.
+    // The whole group: nothing it started stays behind.
+    const killAll = () => {
       try {
         process.kill(-child.pid, "SIGKILL");
       } catch {
         child.kill("SIGKILL");
       }
+    };
+    // Removing or reinstalling the job stops this script: its limit must not die with it.
+    const stopped = () => {
+      killAll();
+      host.exit(1);
+    };
+    for (const signal of STOP_SIGNALS) host.once(signal, stopped);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killAll();
     }, config.runTimeoutMs ?? RUN_TIMEOUT_MS);
-    child.on("error", () => {
+    const done = (status) => {
       clearTimeout(timer);
-      resolve("claude_missing");
-    });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      resolve(timedOut ? "timeout" : code === 0 ? "ok" : "claude_failed");
-    });
+      for (const signal of STOP_SIGNALS) host.removeListener(signal, stopped);
+      resolve(status);
+    };
+    child.on("error", () => done("claude_missing"));
+    child.on("exit", (code) => done(timedOut ? "timeout" : code === 0 ? "ok" : "claude_failed"));
   });
 
 export const systemDeps = {
@@ -227,7 +257,16 @@ export const systemDeps = {
   readToken: readKeychain,
   openApp: (app) =>
     new Promise((resolve) => {
-      execFile("/usr/bin/open", ["-g", "-j", app, "--args", "--hidden"], () => resolve());
+      execFile(
+        "/usr/bin/open",
+        ["-g", "-j", app, "--args", "--hidden"],
+        { timeout: SYSTEM_TIMEOUT_MS },
+        () => resolve(),
+      );
+    }),
+  isRunning: (app) =>
+    new Promise((resolve) => {
+      execFile("/usr/bin/pgrep", ["-f", `${app}/Contents/MacOS/`], (error) => resolve(!error));
     }),
   runClaude: spawnClaude,
 };
