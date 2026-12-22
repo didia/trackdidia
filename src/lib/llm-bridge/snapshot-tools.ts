@@ -504,10 +504,13 @@ const getAssistantContext = async (repository: AppRepository, access: BridgeAcce
     refusalCounts: refusalCounts(
       decidedSince(refusals, addDays(getTodayDate(), -REFUSAL_COUNT_DAYS)),
     ),
-    ...(settings.assistantLoopsEnabled && settings.syncProfile === "personal"
+    ...(settings.assistantLoopsEnabled &&
+    settings.syncProfile === "personal" &&
+    has(access, "tasks")
       ? {
-          engagement: computeEngagement(await loadEngagementFacts(repository, getTodayDate()))
-            .state,
+          engagement: computeEngagement(await loadEngagementFacts(repository, getTodayDate()), {
+            repriseDoneOn: settings.repriseDoneOn,
+          }).state,
         }
       : {}),
     loops: {
