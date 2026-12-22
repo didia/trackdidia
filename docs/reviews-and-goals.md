@@ -780,6 +780,10 @@ preserve the old formula.
 A goal card shows its title, actions and a progress bar; the rest opens in three separate folds: "Suivre" (progress, logs, milestones), "Évaluer" (the
 month's score, trend and notes) and "Définir" (the goal's settings).
 
+A goal can be linked to one project ("Définir" → "Projet lié", stored in `goalProjectLinks`).
+`/semaine` then lists active linked goals whose project had no completed task and no focus time
+that week (`findIdleGoals`).
+
 ## Guided ritual mode
 
 The weekly and monthly ritual lists offer "Guide-moi, une étape à la fois": one section at a

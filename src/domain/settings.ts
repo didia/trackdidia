@@ -91,6 +91,7 @@ export const defaultAppSettings = (): AppSettings => ({
   setupDismissed: false,
   yearIntentions: {},
   todayPriorities: { date: "", taskIds: [] },
+  goalProjectLinks: {},
   financeEnabled: false,
   financeBaseCurrency: "CAD",
   financeAiCategorizationEnabled: false,
@@ -153,6 +154,10 @@ export const normalizeAppSettings = (
   relationshipDrawSpouseActivities: Array.isArray(settings.relationshipDrawSpouseActivities)
     ? settings.relationshipDrawSpouseActivities
     : defaults.relationshipDrawSpouseActivities,
+  goalProjectLinks:
+    settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
+      ? settings.goalProjectLinks
+      : defaults.goalProjectLinks,
   todayPriorities: Array.isArray(settings.todayPriorities?.taskIds)
     ? (settings.todayPriorities as AppSettings["todayPriorities"])
     : defaults.todayPriorities,
