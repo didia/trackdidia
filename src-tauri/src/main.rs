@@ -48,6 +48,15 @@ fn main() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![]),
         ))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        desktop_shell::open_capture(app);
+                    }
+                })
+                .build(),
+        )
         .manage(db::DbState::default())
         .manage(oauth_loopback::OAuthLoopbackState::default())
         .manage(desktop_shell::DesktopShellState::default())
@@ -79,6 +88,7 @@ fn main() {
             provider_http::provider_http_request,
             git_log::git_log_commits,
             desktop_shell::desktop_set_run_in_tray,
+            desktop_shell::desktop_set_tray_title,
             desktop_shell::desktop_set_exit_handshake,
             desktop_shell::desktop_exit,
             pomodoro_alarm::pomodoro_alarm_set,
