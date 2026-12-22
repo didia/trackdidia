@@ -15,6 +15,11 @@ mod storage_paths;
 mod sync_folder;
 mod vault;
 
+/// Tests that spawn processes take this for reading, tests that bind, release and rebind a fixed
+/// port for writing: until it execs, a forked child holds a copy of every open listener.
+#[cfg(test)]
+pub(crate) static SPAWN_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 use serde::Serialize;
 
 #[derive(Serialize)]
