@@ -17,6 +17,7 @@ const ERRORS = [
   "request_failed",
   "unreadable_calendar",
   "connect_failed",
+  "disconnect_failed",
 ] as const;
 const errorKey = (code: string) => ERRORS.find((known) => known === code) ?? "connect_failed";
 
@@ -31,17 +32,22 @@ export const BusyTimesSection = () => {
   const [error, setError] = useState("");
 
   // The calendar sync's client id serves here too: it is the same Google project.
+  // Filled once: what you clear or type afterwards stays.
   useEffect(() => {
-    if (clientId) return;
     let cancelled = false;
-    void repository.getCalendarSyncSettings().then((sync) => {
-      const known = resolveCalendarSyncOAuthClientId(sync.oauthClientId);
-      if (!cancelled && known) setClientId((current) => current || known);
-    });
+    repository
+      .getCalendarSyncSettings()
+      .then((sync) => {
+        const known = resolveCalendarSyncOAuthClientId(sync.oauthClientId);
+        if (!cancelled && known) setClientId((current) => current || known);
+      })
+      .catch((failure) =>
+        logDebug("warn", "settings.busy", "Failed to read the client id", failure),
+      );
     return () => {
       cancelled = true;
     };
-  }, [repository, clientId]);
+  }, [repository]);
 
   if (browserPreview || deviceProfile !== "personal") return null;
 
@@ -61,11 +67,12 @@ export const BusyTimesSection = () => {
     }
   };
 
-  const saveCalendars = () => {
+  const saveCalendars = async () => {
     const calendarIds = [...new Set(calendars.split("\n").map((line) => line.trim()))].filter(
       Boolean,
     );
-    return updateSettings((current) => ({
+    if (JSON.stringify(calendarIds) === JSON.stringify(busyTimes.calendarIds)) return;
+    await updateSettings((current) => ({
       ...current,
       busyTimes: { ...current.busyTimes, calendarIds, fetchedAt: "" },
     }));
@@ -91,7 +98,12 @@ export const BusyTimesSection = () => {
             rows={2}
             value={calendars}
             onChange={(event) => setCalendars(event.target.value)}
-            onBlur={() => void saveCalendars()}
+            onBlur={() =>
+              void saveCalendars().catch((failure) => {
+                logDebug("warn", "settings.busy", "Failed to save the calendars", failure);
+                setError("connect_failed");
+              })
+            }
           />
         </label>
         <p className="field-card__helper">{t("busy.calendarsHint")}</p>
@@ -114,7 +126,12 @@ export const BusyTimesSection = () => {
             type="button"
             className="button button--primary"
             disabled={busy}
-            onClick={() => void run(() => refreshBusyTimes(repository))}
+            onClick={() =>
+              void run(async () => {
+                await saveCalendars();
+                await refreshBusyTimes(repository);
+              })
+            }
           >
             {t("busy.refresh")}
           </button>
