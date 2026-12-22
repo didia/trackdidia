@@ -354,4 +354,23 @@ describe("EveningClosurePage coach proposals", () => {
     expect(screen.getByText("Déjà répondu (1)")).toBeInTheDocument();
     expect(group).toBeInTheDocument();
   });
+
+  it("ends the day on a recap instead of jumping away", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+
+    await renderWithApp(<EveningClosurePage />, { repository });
+
+    await user.type(await screen.findByLabelText(/réflexion du soir/i), "Belle marche.");
+    await user.click(screen.getByRole("button", { name: /clôturer|fermer la journée/i }));
+
+    const recap = await screen.findByTestId("day-recap");
+    expect(recap).toHaveTextContent("Principes tenus");
+    expect(screen.getByText("« Belle marche. »")).toBeInTheDocument();
+    expect((await repository.getDailyEntry(getTodayDate()))?.status).toBe("closed");
+
+    await user.click(screen.getByRole("button", { name: "Revoir la soirée" }));
+    expect(screen.queryByTestId("day-recap")).not.toBeInTheDocument();
+  });
 });
