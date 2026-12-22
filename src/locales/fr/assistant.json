@@ -1,0 +1,166 @@
+{
+  "hero": {
+    "eyebrow": "Assistant",
+    "title": "Ce que ton assistant propose et fait",
+    "copy": "Accepte, modifie ou refuse. Tout ce qui a été fait peut être annulé pendant 30 jours."
+  },
+  "pause": "Suspendre l'assistant",
+  "resume": "Reprendre l'assistant",
+  "paused": "L'assistant est suspendu : aucun client ne peut écrire.",
+  "loading": "Chargement…",
+  "loadError": "Impossible de charger le journal de l'assistant.",
+  "retry": "Réessayer",
+  "noClient": "Aucun client n'est configuré.",
+  "openSettings": "Ouvrir les réglages",
+  "decide": {
+    "title": "À décider",
+    "subtitle": "Au clavier : A accepte, E modifie, R refuse, les flèches changent de carte.",
+    "empty": "Rien à décider.",
+    "openAll": "Tout voir"
+  },
+  "done": {
+    "title": "Fait",
+    "subtitle": "Par passe, avec annulation d'un changement ou de la passe entière.",
+    "empty": "Rien n'a encore été fait."
+  },
+  "history": {
+    "title": "Historique",
+    "client": "Client",
+    "allClients": "Tous les clients",
+    "empty": "Aucune trace.",
+    "when": "Quand",
+    "who": "Qui",
+    "what": "Quoi",
+    "why": "Pourquoi",
+    "state": "État"
+  },
+  "accept": "Accepter",
+  "acceptAll": "Tout accepter",
+  "acceptCurrent": "Accepter avec les valeurs actuelles",
+  "edit": "Modifier",
+  "undo": "Annuler",
+  "noUndo": "Ne peut pas être annulé.",
+  "refuse": {
+    "label": "Refuser",
+    "why": "Pourquoi ? (facultatif)",
+    "noReason": "Sans raison",
+    "reason": {
+      "not_now": "Pas maintenant",
+      "wrong": "Faux",
+      "not_useful": "Pas utile",
+      "already_done": "Déjà fait"
+    }
+  },
+  "editor": {
+    "accept": "Accepter avec mes changements",
+    "cancel": "Retour"
+  },
+  "from": "{{client}}, {{when}}",
+  "becomes": "devient",
+  "field": {
+    "title": "Titre",
+    "status": "État",
+    "bucket": "Liste",
+    "projectId": "Projet",
+    "contextIds": "Contextes",
+    "scheduledFor": "Planifiée",
+    "deadline": "Échéance",
+    "notes": "Notes",
+    "completedAt": "Terminée le",
+    "plannedOrder": "Position"
+  },
+  "value": {
+    "none": "aucun",
+    "unknownProject": "projet supprimé",
+    "unknownTask": "Tâche introuvable",
+    "unknownClient": "Client inconnu",
+    "status": {
+      "active": "active",
+      "completed": "terminée",
+      "cancelled": "retirée"
+    }
+  },
+  "reason": {
+    "taskNotFound": "la tâche n'existe plus",
+    "taskNotActive": "la tâche n'est plus active",
+    "projectNotFound": "le projet n'existe plus",
+    "plannedNeedsProject": "une tâche prévue a besoin d'un projet",
+    "scheduledNeedsDate": "une tâche planifiée a besoin d'une date",
+    "unknownContext": "un contexte n'existe plus",
+    "other": "les valeurs ne sont plus valides"
+  },
+  "notice": {
+    "stale": "Cette tâche a changé depuis la proposition. Vérifie les valeurs avant d'accepter.",
+    "expired": "Cette proposition a expiré.",
+    "refused": "Cette proposition ne peut plus s'appliquer ({{reason}}).",
+    "conflict": "Modifié depuis : rien n'a été annulé.",
+    "unavailable": "Ne peut plus être annulé.",
+    "error": "L'action a échoué. Réessaie."
+  },
+  "conflict": {
+    "used": "Utilisé depuis (temps suivi, sous-tâche, priorité ou règle).",
+    "missing": "N'existe plus.",
+    "field": "{{field}} : maintenant « {{value}} »"
+  },
+  "status": {
+    "proposed": "En attente",
+    "applied": "Appliqué",
+    "accepted": "Accepté",
+    "dismissed": "Refusé",
+    "expired": "Expiré",
+    "undone": "Annulé",
+    "answered": "Répondu"
+  },
+  "run": {
+    "title": "{{kind}} · {{client}} · {{when}}",
+    "undoAll": "Annuler toute la passe",
+    "kind": {
+      "evening": "Soirée",
+      "morning": "Matin",
+      "weekly": "Semaine",
+      "monthly": "Mois",
+      "adhoc": "Conversation"
+    }
+  },
+  "actionType": {
+    "add_to_inbox": "Ajouter à l'Inbox",
+    "add_to_list": "Ajouter dans une liste",
+    "create_project": "Créer un projet",
+    "correct_inbox_item": "Corriger un élément de l'Inbox",
+    "clarify_inbox_item": "Clarifier un élément de l'Inbox",
+    "complete_task": "Terminer une tâche",
+    "move_task": "Déplacer ou replanifier",
+    "set_priorities": "Choisir les priorités",
+    "complete_recurring_task": "Terminer une tâche récurrente",
+    "remove_task": "Retirer une tâche",
+    "change_deadline": "Changer une échéance",
+    "record_metric": "Noter une métrique",
+    "draft_note": "Brouillon de note",
+    "propose_review_item": "Proposition de revue",
+    "ask_question": "Question",
+    "judge_day": "Jugement de la journée",
+    "change_commitment": "Changer un engagement",
+    "categorize_transaction": "Catégoriser une transaction",
+    "recategorize_user_transaction": "Changer une catégorie choisie",
+    "assign_budget": "Affecter un budget",
+    "change_finance_structure": "Règle ou structure de finances",
+    "manage_finance_accounts": "Comptes de finances",
+    "administer": "Administration"
+  },
+  "coach": {
+    "title": "Suggestions du coach",
+    "openReview": "Ouvrir la revue",
+    "forDate": "pour le {{date}}",
+    "replaces": "Remplacera : « {{text}} »",
+    "type": {
+      "intention_draft": "Brouillon d'intention",
+      "tomorrow_focus_draft": "Focus de demain",
+      "commitment": "Engagement",
+      "memory": "Mémoire",
+      "review_section_draft": "Section de revue",
+      "weekly_objective": "Objectif de la semaine",
+      "gtd_action": "Action sur une tâche",
+      "goal_evaluation": "Évaluation d'objectif"
+    }
+  }
+}

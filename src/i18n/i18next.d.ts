@@ -12,6 +12,7 @@ import type recurrences from "../locales/fr/recurrences.json";
 import type reviews from "../locales/fr/reviews.json";
 import type goals from "../locales/fr/goals.json";
 import type settings from "../locales/fr/settings.json";
+import type assistant from "../locales/fr/assistant.json";
 import type coach from "../locales/fr/coach.json";
 import type metrics from "../locales/fr/metrics.json";
 import type principles from "../locales/fr/principles.json";
@@ -42,6 +43,7 @@ declare module "i18next" {
       goals: typeof goals;
       settings: typeof settings;
       coach: typeof coach;
+      assistant: typeof assistant;
       metrics: typeof metrics;
       principles: typeof principles;
       notifications: typeof notifications;

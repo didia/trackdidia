@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppProvider, useAppContext } from "./app/app-context";
 import { AppShell } from "./components/AppShell";
 import { AnnualGoalsPage } from "./pages/AnnualGoalsPage";
+import { AssistantPage } from "./pages/AssistantPage";
 import { EveningClosurePage } from "./pages/EveningClosurePage";
 import { FinanceAccountsPage } from "./pages/FinanceAccountsPage";
 import { FinanceBudgetPage } from "./pages/FinanceBudgetPage";
@@ -77,6 +78,7 @@ export const AppRoutes = () => {
             <Route path="principes" element={<PrinciplesPage />} />
             <Route path="annee" element={<YearReviewPage />} />
             <Route path="journal" element={<JournalPage />} />
+            <Route path="assistant" element={<AssistantPage />} />
           </>
         )}
         <Route path="inbox" element={<InboxPage />} />
