@@ -31,6 +31,8 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
   const { repository, settings, coachService } = useAppContext();
   const [result, setResult] = useState<CoachPulseResult | null>(null);
   const [loading, setLoading] = useState(true);
+  /* The day whose moment a routine prepared: the coach then waits to be asked. */
+  const [silentDate, setSilentDate] = useState<string | null>(null);
   const entryRef = useRef(entry);
   entryRef.current = entry;
   const passiveRequest = useLatestRequest();
@@ -49,7 +51,13 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
       try {
         await loadPassiveCoachPulse(
           { repository, coachService, settings },
-          { entry: currentEntry, stance, publish: setResult, isCurrent },
+          {
+            entry: currentEntry,
+            stance,
+            publish: setResult,
+            isCurrent,
+            onSilent: () => setSilentDate(currentEntry.date),
+          },
         );
       } catch (error) {
         logDebug("error", "ai.coach", "Failed to load coach pulse", error);
@@ -109,5 +117,7 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
     // pulseRevision is a re-run trigger only.
   }, [date, loadPassive, pulseRevision]);
 
-  return { result, loading, refresh, setResult };
+  const waiting = date !== undefined && silentDate === date;
+
+  return { result, loading, waiting, refresh, setResult };
 };

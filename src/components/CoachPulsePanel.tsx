@@ -21,6 +21,8 @@ interface CoachPulsePanelProps {
   settings: AppSettings;
   /** When true, hide the explicit request button because the page auto-loads AI. */
   autoloadAi?: boolean;
+  /** A routine prepared this moment: nothing was written, and the coach can be asked. */
+  waiting?: boolean;
   onRequestCoach?: () => void;
   onRegenerate: () => void;
   decisions: ProposalDecisions;
@@ -32,6 +34,7 @@ export const CoachPulsePanel = ({
   loading,
   settings,
   autoloadAi = false,
+  waiting = false,
   onRequestCoach,
   onRegenerate,
   decisions,
@@ -42,7 +45,8 @@ export const CoachPulsePanel = ({
   const aiAvailable = unavailable === null;
   const disabledReason = unavailable ? t(AI_DISABLED_COPY[unavailable]) : null;
 
-  if (!result && !loading) {
+  const silent = waiting && !result && !loading;
+  if (!result && !loading && !waiting) {
     return null;
   }
 
@@ -53,12 +57,16 @@ export const CoachPulsePanel = ({
     <section className="coach-card coach-pulse">
       <div className="coach-card__label">
         <span>{title}</span>
-        <small>
-          {result
-            ? translate(`source.${result.source}`, { ns: "coach" })
-            : tCommon("status.loading")}
-        </small>
+        {silent ? null : (
+          <small>
+            {result
+              ? translate(`source.${result.source}`, { ns: "coach" })
+              : tCommon("status.loading")}
+          </small>
+        )}
       </div>
+
+      {silent ? <p>{t("waiting")}</p> : null}
 
       {loading && !pulse ? <p>{t("pulse.preparing")}</p> : null}
 
@@ -135,7 +143,7 @@ export const CoachPulsePanel = ({
       />
 
       <div className="section-actions coach-pulse__actions">
-        {!autoloadAi && onRequestCoach ? (
+        {(!autoloadAi || silent) && onRequestCoach ? (
           <button
             className="button button--primary"
             type="button"
@@ -146,16 +154,18 @@ export const CoachPulsePanel = ({
             {disabledReason ?? t("request")}
           </button>
         ) : null}
-        <button
-          className="button"
-          type="button"
-          disabled={!aiAvailable || loading}
-          title={disabledReason ?? undefined}
-          onClick={onRegenerate}
-        >
-          {t("regenerate")}
-        </button>
-        {autoloadAi && disabledReason ? (
+        {silent ? null : (
+          <button
+            className="button"
+            type="button"
+            disabled={!aiAvailable || loading}
+            title={disabledReason ?? undefined}
+            onClick={onRegenerate}
+          >
+            {t("regenerate")}
+          </button>
+        )}
+        {autoloadAi && disabledReason && !silent ? (
           <small className="coach-card__warning">{disabledReason}</small>
         ) : null}
       </div>
