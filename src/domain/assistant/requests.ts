@@ -9,6 +9,7 @@ import type { AssistantActionType, AssistantRequest, AssistantTaskFields } from 
 
 export const MAX_TITLE_LENGTH = 300;
 export const MAX_NOTES_LENGTH = 10_000;
+export const MAX_FOLLOW_UP_LENGTH = 2_000;
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 200;
 const MAX_SOURCE_ID_LENGTH = 500;
 const MAX_SOURCE_URL_LENGTH = 2_000;
@@ -38,7 +39,12 @@ const CHANGE_KEYS = [
 ] as const;
 
 /** A request is runtime input: any other key is refused, never passed on to a writer. */
-const ADD_TASK_KEYS: readonly string[] = [...CHANGE_KEYS, "sourceExternalId", "sourceUrl"];
+const ADD_TASK_KEYS: readonly string[] = [
+  // A new task is not waited on yet: what an addition does not write, it does not take.
+  ...CHANGE_KEYS.filter((key) => key !== "waitingOn" && key !== "followUpOn"),
+  "sourceExternalId",
+  "sourceUrl",
+];
 const PROJECT_KEYS: readonly string[] = ["title", "notes", "contextIds"];
 
 const hasOnly = (fields: object, allowed: readonly string[]): boolean =>
@@ -120,6 +126,14 @@ export const requestError = (request: AssistantRequest): string | null => {
         ? fieldError(changes)
         : "incomplete change";
     }
+    case "draft_follow_up": {
+      const { message, followUpOn } = request;
+      if (!isText(message, MAX_FOLLOW_UP_LENGTH) || !message.trim()) return "invalid message";
+      if (followUpOn != null && !isValidLocalDate(String(followUpOn))) {
+        return "invalid follow-up date";
+      }
+      return request.taskId && request.expectedUpdatedAt ? null : "incomplete change";
+    }
     case "complete_task":
     case "cancel_task":
       return request.taskId && request.expectedUpdatedAt ? null : "incomplete change";
@@ -155,6 +169,31 @@ export const applyTaskChanges = (task: Task, changes: Partial<AssistantTaskField
     : next;
 };
 
+/** The app speaks French: the heading is read by you, in the task's notes. */
+const followUpHeading = (date: string): string => `Relance à envoyer (brouillon du ${date}) :`;
+
+const FOLLOW_UP_DATES = /^Relance à envoyer \(brouillon du (\d{4}-\d{2}-\d{2})\) :$/gm;
+
+/** Whether the notes already hold a draft for the follow-up that is due (or, with none, today's). */
+export const hasFollowUpDraft = (
+  task: Pick<Task, "notes" | "followUpOn">,
+  today: string,
+): boolean =>
+  [...task.notes.matchAll(FOLLOW_UP_DATES)].some((match) => match[1] >= (task.followUpOn ?? today));
+
+/** The task with the draft under its notes, which are kept as they are. */
+export const applyFollowUp = (
+  task: Task,
+  request: { message: string; followUpOn?: string | null },
+  today: string,
+): Task => ({
+  ...task,
+  notes: [task.notes, `${followUpHeading(today)}\n${request.message.trim()}`]
+    .filter(Boolean)
+    .join("\n\n"),
+  ...(request.followUpOn === undefined ? {} : { followUpOn: request.followUpOn }),
+});
+
 /**
  * Everything a request amounts to for the autonomy table, the most telling first. `current` is the
  * task it changes, when it changes one.
@@ -175,6 +214,8 @@ export const requestActions = (
       return [current?.recurringTemplateId ? "complete_recurring_task" : "complete_task"];
     case "cancel_task":
       return ["remove_task"];
+    case "draft_follow_up":
+      return ["draft_follow_up"];
     case "update_task": {
       const next = current ? applyTaskChanges(current, request.changes) : null;
       const changed = (key: "deadline" | "bucket" | "scheduledFor") =>

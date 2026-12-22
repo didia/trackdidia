@@ -49,6 +49,7 @@ const TABLE: Record<AssistantActionType, [string, string, string, string]> = {
   change_deadline: ["propose", "propose", "denied", "denied"],
   record_metric: ["report", "question", "denied", "denied"],
   draft_note: ["propose", "propose", "denied", "denied"],
+  draft_follow_up: ["propose", "propose", "denied", "denied"],
   propose_review_item: ["propose", "propose", "denied", "denied"],
   ask_question: ["question", "question", "denied", "denied"],
   judge_day: ["question", "question", "denied", "denied"],

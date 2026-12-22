@@ -54,6 +54,7 @@ export const ACTION_RULES: Readonly<Record<AssistantActionType, ActionRule>> = {
   change_deadline: rule("propose", "propose", "propose"),
   record_metric: rule("report", "question", "report"),
   draft_note: rule("propose", "propose", "propose"),
+  draft_follow_up: rule("propose", "propose", "propose"),
   propose_review_item: rule("propose", "propose", "propose"),
   ask_question: rule("question", "question", "question"),
   judge_day: rule("question", "question", "question"),
