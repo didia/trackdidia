@@ -38,6 +38,7 @@ import type {
   AnnualGoalMeasurementType,
   AnnualGoalSnapshot,
   AnnualGoalStatus,
+  GoalPacingItem,
   GoalPacingResult,
   PrincipleKey,
 } from "../domain/types";
@@ -572,7 +573,9 @@ const AnnualGoalCard = ({
   onSaveGoal,
   onDeleteGoal,
   onSaveEvaluation,
+  pace,
 }: {
+  pace: GoalPacingItem | undefined;
   goal: AnnualGoal;
   snapshot: AnnualGoalSnapshot | undefined;
   year: number;
@@ -586,6 +589,7 @@ const AnnualGoalCard = ({
   ) => Promise<void>;
 }) => {
   const { t } = useTranslation("goals");
+  const { t: tCoach } = useTranslation("coach");
   const [draft, setDraft] = useState(goal);
 
   // `load()` rebuilds every goal after any save, so `goal` is a new object even for goals that did
@@ -645,6 +649,13 @@ const AnnualGoalCard = ({
           </button>
         </div>
       </div>
+
+      {pace ? (
+        <p className={`goal-pace${pace.onPace ? "" : " goal-pace--behind"}`}>
+          <strong>{pace.onPace ? tCoach("pacing.onPace") : tCoach("pacing.offPace")}</strong>
+          {pace.gap ? ` · ${pace.gap}` : ""}
+        </p>
+      ) : null}
 
       {/* One line per goal; settings, logs and the monthly evaluation open on demand. */}
       {snapshot?.progressRatio != null ? (
@@ -936,6 +947,17 @@ export const AnnualGoalsPage = () => {
     [goals],
   );
 
+  const pacingByGoalId = useMemo(
+    () =>
+      new Map(
+        (pacingResult?.message.scopeKey === String(selectedYear)
+          ? pacingResult.pacing.goals
+          : []
+        ).map((item) => [item.goalId, item]),
+      ),
+    [pacingResult, selectedYear],
+  );
+
   const deleting = useHiddenIds();
   const visibleGoals = useMemo(
     () =>
@@ -1010,19 +1032,6 @@ export const AnnualGoalsPage = () => {
             onChange={setEvaluationMonthKey}
           />
         </div>
-      </SectionCard>
-
-      <SectionCard title={t("pacing.title")} subtitle={t("pacing.subtitle")}>
-        <GoalPacingPanel
-          result={pacingResult?.message.scopeKey === String(selectedYear) ? pacingResult : null}
-          loading={pacingLoading}
-          settings={settings}
-          goalTitlesById={goalTitlesById}
-          onRequestCoach={() => void runPacing({ year: selectedYear, trigger: "explicit" })}
-          onRegenerate={() =>
-            void runPacing({ year: selectedYear, trigger: "explicit", bypassCache: true })
-          }
-        />
       </SectionCard>
 
       {/* The empty form used to sit above the goals; open it on request once there are some. */}
@@ -1103,10 +1112,25 @@ export const AnnualGoalsPage = () => {
                 onSaveGoal={saveGoal}
                 onDeleteGoal={deleteGoal}
                 onSaveEvaluation={saveEvaluation}
+                pace={pacingByGoalId.get(goal.id)}
               />
             ))
           )}
         </div>
+      </SectionCard>
+
+      {/* The goals come first; the coach's full reading sits under them. */}
+      <SectionCard title={t("pacing.title")} subtitle={t("pacing.subtitle")}>
+        <GoalPacingPanel
+          result={pacingResult?.message.scopeKey === String(selectedYear) ? pacingResult : null}
+          loading={pacingLoading}
+          settings={settings}
+          goalTitlesById={goalTitlesById}
+          onRequestCoach={() => void runPacing({ year: selectedYear, trigger: "explicit" })}
+          onRegenerate={() =>
+            void runPacing({ year: selectedYear, trigger: "explicit", bypassCache: true })
+          }
+        />
       </SectionCard>
     </div>
   );
