@@ -33,6 +33,8 @@ const CHANGE_KEYS = [
   "projectId",
   "scheduledFor",
   "deadline",
+  "waitingOn",
+  "followUpOn",
 ] as const;
 
 /** A request is runtime input: any other key is refused, never passed on to a writer. */
@@ -75,6 +77,9 @@ const fieldError = (fields: object): string | null => {
   if (scheduledFor !== undefined && scheduledFor !== null && !isInstant(scheduledFor)) {
     return "invalid scheduled date";
   }
+  const { waitingOn, followUpOn } = values;
+  if (waitingOn != null && !isText(waitingOn, MAX_TITLE_LENGTH)) return "invalid waiting person";
+  if (followUpOn != null && !isValidLocalDate(String(followUpOn))) return "invalid follow-up date";
   const { sourceExternalId, sourceUrl } = values;
   if (sourceExternalId != null && !isText(sourceExternalId, MAX_SOURCE_ID_LENGTH)) {
     return "invalid source id";

@@ -106,6 +106,9 @@ export interface AssistantTaskFields {
   projectId: string | null;
   scheduledFor: string | null;
   deadline: string | null;
+  /** Waiting For: who it is waiting on, and when to follow up. */
+  waitingOn: string | null;
+  followUpOn: string | null;
 }
 
 /** Where a proposed note goes. The night reflection is never one of them. */

@@ -117,7 +117,10 @@ year, rounded to 5 minutes, once at least five of them have focus time (`suggest
 
 **Waiting For** rows show how long ago each item was noted. The task editor also has "En attente de"
 (`waitingOn`) and "Relancer le" (`followUpOn`); the row shows both, and the follow-up date is
-highlighted once it arrives. Neither creates a reminder or moves the task.
+highlighted once it arrives. Once it has, the task is also listed on Today under "Relances". Neither
+creates a reminder or moves the task. Moving a task to Waiting For records a
+`task_moved_to_waiting_for` event, which the daily counts ignore. The
+[assistant](assistant.md) may set both fields and prepare a message, which you send yourself.
 
 **Someday / Maybe** offers "Faire le tri": one idea at a time, keep, activate (to Next Actions) or
 drop. **References** show the first lines of each note on the row.

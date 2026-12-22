@@ -33,8 +33,20 @@ import { type BridgeVisibility, loadVisibility } from "./visibility";
 /** Runs one client may start in a day: each has its own limits, so their number is one too. */
 export const MAX_RUNS_PER_DAY = 10;
 
+const MAX_FOLLOW_UP_LENGTH = 2_000;
+/** The app speaks French: the heading is read by the user, in the task's notes. */
+const FOLLOW_UP_HEADING = "Relance à envoyer (brouillon) :";
+
 const RUN_KINDS: readonly AssistantRunKind[] = ["evening", "morning", "weekly", "monthly", "adhoc"];
-const CHANGE_TYPES = ["clarify", "move", "schedule", "edit", "complete", "cancel"] as const;
+const CHANGE_TYPES = [
+  "clarify",
+  "move",
+  "schedule",
+  "edit",
+  "draft_follow_up",
+  "complete",
+  "cancel",
+] as const;
 type ChangeType = (typeof CHANGE_TYPES)[number];
 
 const LIST_BUCKETS: readonly TaskBucket[] = [
@@ -56,10 +68,13 @@ const FIELDS: Record<ChangeType, readonly string[]> = {
     "scheduledDate",
     "scheduledTime",
     "deadline",
+    "waitingOn",
+    "followUpOn",
   ],
-  move: ["bucket", "scheduledDate", "scheduledTime"],
+  move: ["bucket", "scheduledDate", "scheduledTime", "waitingOn", "followUpOn"],
   schedule: ["scheduledDate", "scheduledTime"],
-  edit: ["title", "notes", "project", "contexts", "deadline"],
+  edit: ["title", "notes", "project", "contexts", "deadline", "waitingOn", "followUpOn"],
+  draft_follow_up: ["message", "followUpOn"],
   complete: [],
   cancel: [],
 };
@@ -140,7 +155,8 @@ export const CHANGE_TOOLS: BridgeTool[] = [
                 type: "object",
                 description:
                   "type 'complete' or 'cancel' take nothing else. 'clarify' and 'move' need " +
-                  "bucket; 'schedule' needs scheduledDate. null clears project or deadline.",
+                  "bucket; 'schedule' needs scheduledDate; 'draft_follow_up' needs message and a " +
+                  "Waiting For task. null clears project, deadline, waitingOn or followUpOn.",
                 properties: {
                   type: { type: "string", enum: CHANGE_TYPES },
                   bucket: { type: "string", enum: LIST_BUCKETS },
@@ -151,6 +167,14 @@ export const CHANGE_TOOLS: BridgeTool[] = [
                   scheduledDate: string,
                   scheduledTime: string,
                   deadline: { type: ["string", "null"] },
+                  waitingOn: { type: ["string", "null"] },
+                  followUpOn: { type: ["string", "null"] },
+                  message: {
+                    type: "string",
+                    description:
+                      "For 'draft_follow_up': a message to the person waited on. It is added " +
+                      "to the task's notes for the user to send; nothing is ever sent.",
+                  },
                 },
                 required: ["type"],
                 additionalProperties: false,
@@ -264,6 +288,7 @@ const buildRequest = (
   expectedUpdatedAt: string,
   raw: unknown,
   lookups: Lookups,
+  current: Task | null,
 ): AssistantRequest => {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     throw new Error("change must be an object");
@@ -279,6 +304,26 @@ const buildRequest = (
   if (type === "cancel") return { type: "cancel_task", taskId, expectedUpdatedAt };
 
   const changes: Partial<AssistantTaskFields> = {};
+  if (change.followUpOn === null) changes.followUpOn = null;
+  else if (change.followUpOn !== undefined) {
+    changes.followUpOn = optionalString(change, "followUpOn", 10) ?? null;
+  }
+  if (type === "draft_follow_up") {
+    const message = optionalString(change, "message", MAX_FOLLOW_UP_LENGTH)?.trim();
+    if (!message) throw new Error("'draft_follow_up' needs message");
+    if (current && current.bucket !== "waiting_for") {
+      throw new Error("only a Waiting For task takes a follow-up draft");
+    }
+    // Added under the notes as they are: the model only sees their beginning.
+    changes.notes = [current?.notes, `${FOLLOW_UP_HEADING}\n${message}`]
+      .filter(Boolean)
+      .join("\n\n");
+    return { type: "update_task", taskId, expectedUpdatedAt, changes };
+  }
+  if (change.waitingOn === null) changes.waitingOn = null;
+  else if (change.waitingOn !== undefined) {
+    changes.waitingOn = optionalString(change, "waitingOn", 300)?.trim() ?? null;
+  }
   const bucket = optionalString(change, "bucket", 20) as TaskBucket | undefined;
   if (bucket !== undefined) {
     if (!LIST_BUCKETS.includes(bucket)) {
@@ -358,7 +403,13 @@ const changeTasks = async (repository: AppRepository, args: Args, access: Bridge
       const outcome = await writer.submit({
         idempotencyKey: `change:${key}`,
         reason: requiredString(item, "reason", 2_000),
-        request: buildRequest(target, expectedUpdatedAt, item.change, lookups),
+        request: buildRequest(
+          target,
+          expectedUpdatedAt,
+          item.change,
+          lookups,
+          tasks.find((task) => task.id === target) ?? null,
+        ),
         existingTasksInCall: touched,
       });
       const result: Record<string, unknown> = { index, taskId, status: outcome.status };

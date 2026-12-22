@@ -277,4 +277,30 @@ describe("changing tasks through the bridge", () => {
     expect(again.created).toBe(true);
     expect((await repository.listProjects()).map((project) => project.title)).toEqual(["Projet"]);
   });
+
+  it("adds a follow-up draft under the notes and keeps them", async () => {
+    const waited = await repository.createTask({
+      title: "Soumission",
+      bucket: "waiting_for",
+      notes: "Demandée lundi.",
+    });
+
+    const [outcome] = await apply([
+      change(waited, { type: "draft_follow_up", message: "Bonjour, où en est-on ?" }),
+    ]);
+
+    expect(["applied", "proposed"]).toContain(outcome.status);
+    const stored = (await repository.listTasks({})).find((item) => item.id === waited.id);
+    expect(stored?.notes).toBe(
+      "Demandée lundi.\n\nRelance à envoyer (brouillon) :\nBonjour, où en est-on ?",
+    );
+  });
+
+  it("refuses a follow-up draft for a task that is not waiting", async () => {
+    const target = await task("Autre");
+    const [outcome] = await apply([
+      change(target, { type: "draft_follow_up", message: "Bonjour" }),
+    ]);
+    expect(outcome.status).toBe("invalid");
+  });
 });

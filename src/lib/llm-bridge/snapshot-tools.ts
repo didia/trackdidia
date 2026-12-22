@@ -141,6 +141,8 @@ const taskView =
     status: task.status,
     deadline: task.deadline,
     scheduledFor: task.scheduledFor,
+    ...(task.waitingOn ? { waitingOn: task.waitingOn } : {}),
+    ...(task.followUpOn ? { followUpOn: task.followUpOn } : {}),
     updatedAt: task.updatedAt,
     ...(has(access, "names")
       ? {

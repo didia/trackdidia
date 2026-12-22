@@ -53,6 +53,18 @@ describe("selectTodayTasks", () => {
       TODAY,
     );
 
-    expect(result).toEqual({ late: [], today: [] });
+    expect(result).toEqual({ late: [], today: [], followUps: [] });
+  });
+
+  it("lists the follow-ups whose date has come, oldest first", () => {
+    const waiting = (id: string, followUpOn: string | null) =>
+      task(id, { bucket: "waiting_for", followUpOn });
+    const result = selectTodayTasks(
+      [waiting("today", TODAY), waiting("old", "2026-12-10"), waiting("later", "2026-12-30")],
+      [],
+      TODAY,
+    );
+    expect(ids(result.followUps)).toEqual(["old", "today"]);
+    expect(result.today).toEqual([]);
   });
 });

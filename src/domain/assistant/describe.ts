@@ -12,6 +12,8 @@ export const SHOWN_FIELDS = [
   "contextIds",
   "scheduledFor",
   "deadline",
+  "waitingOn",
+  "followUpOn",
   "notes",
 ] as const;
 export type ShownField = (typeof SHOWN_FIELDS)[number];

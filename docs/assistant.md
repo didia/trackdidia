@@ -295,6 +295,13 @@ moves to cover overspending, and the monthly run drafts the finances note with a
 [autonomy rules](#autonomy-rules) apply. Money text is descriptive: no investment, tax or credit advice.
 With finance off, the steps look as before.
 
+## Follow-ups
+
+`change_tasks` can set who a task waits on and its follow-up date. The type `draft_follow_up` adds a
+message under the task's notes, headed "Relance à envoyer (brouillon)"; the notes above it are kept.
+It is a change to an existing task, so the [autonomy rules](#rights-and-autonomy) apply, and nothing
+is ever sent: you copy the message yourself.
+
 ## Budget changes
 
 Only on the `personal` profile with finance turned on, from a client that reads transactions. A

@@ -17,7 +17,7 @@ export const TodayTasksCard = ({ date }: { date: string }) => {
   const { pomodoro, settings, updateSettings } = useAppContext();
   const workspace = useGtdWorkspace();
   const [picking, setPicking] = useState(false);
-  const { late, today } = useMemo(
+  const { late, today, followUps } = useMemo(
     () => selectTodayTasks(workspace.tasks, workspace.taskEvents, date),
     [date, workspace.taskEvents, workspace.tasks],
   );
@@ -58,6 +58,7 @@ export const TodayTasksCard = ({ date }: { date: string }) => {
     { key: "priorities", title: t("tasks.priorities"), tasks: priorities },
     { key: "late", title: t("tasks.late"), tasks: late.filter(notPriority) },
     { key: "today", title: t("tasks.today"), tasks: today.filter(notPriority) },
+    { key: "followUps", title: t("tasks.followUps"), tasks: followUps.filter(notPriority) },
   ].filter((group) => group.tasks.length > 0);
 
   return (

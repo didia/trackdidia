@@ -12,6 +12,8 @@ export type TaskEventType =
   | "task_created"
   | "task_moved_to_next_action"
   | "task_scheduled_for_day"
+  /** A task began waiting on someone. Daily counts ignore it. */
+  | "task_moved_to_waiting_for"
   | "task_completed"
   | "weekly_carryover"
   /** Undo: `metadata.voids` names a lifecycle event that no longer counts. */

@@ -65,6 +65,8 @@
     "contextIds": "Contextes",
     "scheduledFor": "Planifiée",
     "deadline": "Échéance",
+    "waitingOn": "En attente de",
+    "followUpOn": "Relancer le",
     "notes": "Notes",
     "completedAt": "Terminée le",
     "plannedOrder": "Position",
