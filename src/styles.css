@@ -3535,3 +3535,24 @@ button.tag-chip:active:not(:disabled) {
   cursor: pointer;
   font-size: 1rem;
 }
+
+/* One compact strip above a list, in place of a card per control. */
+.list-toolbar {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.list-toolbar--filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.list-toolbar--filters > label:first-child {
+  flex: 1 1 220px;
+}
+
+.list-toolbar--filters > .filter-more {
+  flex: 1 0 auto;
+}

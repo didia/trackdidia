@@ -530,7 +530,9 @@ export const RecurrencesPage = () => {
     <div className="page">
       <PageHeader eyebrow={t("hero.eyebrow")} title={t("hero.title")} copy={t("hero.copy")} />
 
-      <SectionCard title={t("create.title")} subtitle={t("create.subtitle")}>
+      <details className="list-toolbar goal-details">
+        <summary>{t("create.title")}</summary>
+        <p className="muted-copy">{t("create.subtitle")}</p>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -579,9 +581,9 @@ export const RecurrencesPage = () => {
             </button>
           </div>
         </form>
-      </SectionCard>
+      </details>
 
-      <SectionCard title={t("filters.title")}>
+      <search className="list-toolbar list-toolbar--filters" aria-label={t("filters.title")}>
         <label className="stacked-field">
           <span>{t("filters.search")}</span>
           <input
@@ -658,7 +660,7 @@ export const RecurrencesPage = () => {
             </label>
           </div>
         </details>
-      </SectionCard>
+      </search>
 
       <SectionCard
         title={t("list.title")}
