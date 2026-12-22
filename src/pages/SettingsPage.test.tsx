@@ -195,7 +195,9 @@ describe("SettingsPage sauvegarde destination", () => {
         "Choisis un dossier de sauvegarde pour activer les exports et les sauvegardes automatiques.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" }),
+    ).toBeDisabled();
     expect(screen.getByRole("button", { name: "Choisir le dossier Google Drive" })).toBeDisabled();
   });
 
@@ -214,7 +216,9 @@ describe("SettingsPage sauvegarde destination", () => {
         "Choisis un dossier de sauvegarde pour activer les exports et les sauvegardes automatiques.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" }),
+    ).toBeDisabled();
   });
 
   it("shows preview labels for a chosen folder and keeps export disabled in browser preview", async () => {
@@ -234,7 +238,9 @@ describe("SettingsPage sauvegarde destination", () => {
         "Choisis un dossier de sauvegarde pour activer les exports et les sauvegardes automatiques.",
       ),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Exporter une sauvegarde maintenant" }),
+    ).toBeDisabled();
   });
 
   it("shows the resolved environment sauvegarde folder outside preview", async () => {
