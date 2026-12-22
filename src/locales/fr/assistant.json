@@ -219,5 +219,19 @@
       "quarterly": "Facture chaque trimestre",
       "annual": "Facture chaque année"
     }
+  },
+  "earned": {
+    "offer": "Pour « {{action}} », tu as accepté tel quel {{accepted}} sur {{decided}} propositions. La routine peut le faire seule ; tu peux toujours annuler.",
+    "allow": "Autoriser",
+    "returned": "« {{action}} » est revenu à « Proposer » après deux annulations en une semaine.",
+    "understood": "Compris",
+    "standing": "La routine fait seule : {{action}}.",
+    "withdraw": "Reprendre",
+    "kind": {
+      "clarify_inbox_item": "clarifier un élément de l'Inbox",
+      "complete_task": "terminer une tâche",
+      "move_task": "déplacer, replanifier ou modifier une tâche (titre, notes, projet, contexte)",
+      "categorize_transaction": "catégoriser une transaction"
+    }
   }
 }

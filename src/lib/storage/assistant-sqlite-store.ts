@@ -46,6 +46,7 @@ interface ActionRow {
   changes_json: string | null;
   event_ids_json: string;
   decision_reason: AssistantAction["decisionReason"];
+  edited: number;
   created_at: string;
   decided_at: string | null;
   undone_at: string | null;
@@ -56,7 +57,7 @@ const CLIENT_COLUMNS =
   "id, name, preset, token_hash, scopes_json, read_sections_json, created_at, last_used_at, revoked_at";
 const RUN_COLUMNS = "id, client_id, kind, scope_key, status, summary, started_at, ended_at";
 const ACTION_COLUMNS =
-  "id, run_id, client_id, idempotency_key, action_type, target_table, entity_id, status, reason, payload_json, changes_json, event_ids_json, decision_reason, created_at, decided_at, undone_at, expires_at";
+  "id, run_id, client_id, idempotency_key, action_type, target_table, entity_id, status, reason, payload_json, changes_json, event_ids_json, decision_reason, created_at, decided_at, undone_at, expires_at, edited";
 
 const placeholders = (columns: string): string =>
   columns
@@ -112,6 +113,7 @@ const toAction = (row: ActionRow): AssistantAction => ({
   changes: row.changes_json === null ? null : safeParseJson(row.changes_json, null),
   eventIds: safeParseJson<string[]>(row.event_ids_json, []),
   decisionReason: row.decision_reason,
+  edited: row.edited === 1,
   createdAt: row.created_at,
   decidedAt: row.decided_at,
   undoneAt: row.undone_at,
@@ -261,6 +263,7 @@ export class AssistantSqliteStore implements AssistantStore {
       action.decidedAt,
       action.undoneAt,
       action.expiresAt,
+      action.edited ? 1 : 0,
     ]);
   }
 

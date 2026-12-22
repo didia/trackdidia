@@ -1,3 +1,5 @@
+- 2026-12-22: Migration 54 `add_assistant_action_edited` adds `edited` to `assistant_actions`. See [assistant.md](../assistant.md#earning-autonomy).
+
 - 2026-12-22: Migration 52 `create_assistant_journal` adds the device-local `assistant_clients`, `assistant_runs` and `assistant_actions` tables. See [assistant.md](../assistant.md#journal-and-undo).
 
 - 2026-12-10: Migration 51 `create_time_allocation` adds the device-local `time_entries` and `time_allocation_rules` tables and five `timeAllocation*` settings keys. See [time-allocation.md](../time-allocation.md).

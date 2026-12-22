@@ -403,8 +403,8 @@ select {
   border-bottom: 1px solid var(--line);
 }
 
-.section-index {
-  background: hsla(38, 20%, 17.1%, 0.96);
+.settings-menu a[aria-current="page"] {
+  background: var(--line);
 }
 
 .bulk-toolbar__copy {
@@ -1064,6 +1064,10 @@ select {
 
 .trend-line {
   stroke: var(--accent);
+}
+
+.goal-row {
+  border-bottom: 1px solid var(--line);
 }
 
 .finance-page {

@@ -18,7 +18,7 @@ export const BackupOverlapBanner = ({
   return (
     <div className="banner banner--danger" role="alert">
       {t("backup.overlapsSyncFolderBanner")}{" "}
-      <Link to="/parametres">{t("backup.destinationMissingLink")}</Link>
+      <Link to="/parametres?section=sauvegarde">{t("backup.destinationMissingLink")}</Link>
     </div>
   );
 };

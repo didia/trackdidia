@@ -13,14 +13,20 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 
 describe("SettingsPage AI payload preview", () => {
   it("hides the debug payload preview when debug mode is off", async () => {
-    await renderWithApp(<SettingsPage />, { contextOverrides: { debugEnabled: false } });
+    await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=avance",
+      contextOverrides: { debugEnabled: false },
+    });
 
     expect(screen.queryByText("Aperçu des données envoyées à l'IA")).not.toBeInTheDocument();
   });
 
   it("shows validation feedback for invalid pulse slot hours on blur", async () => {
     const user = userEvent.setup();
-    await renderWithApp(<SettingsPage />, { contextOverrides: { debugEnabled: false } });
+    await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=ia",
+      contextOverrides: { debugEnabled: false },
+    });
 
     const input = screen.getByPlaceholderText("5, 13, 20");
     await user.clear(input);
@@ -34,7 +40,10 @@ describe("SettingsPage AI payload preview", () => {
 
   it("renders the three scoped payload previews when debug mode is on, redacting free text at the metrics scope", async () => {
     const user = userEvent.setup();
-    await renderWithApp(<SettingsPage />, { contextOverrides: { debugEnabled: true } });
+    await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=avance",
+      contextOverrides: { debugEnabled: true },
+    });
 
     expect(screen.getByText("Aperçu des données envoyées à l'IA")).toBeInTheDocument();
 
@@ -64,7 +73,10 @@ describe("SettingsPage AI max tokens", () => {
     const user = userEvent.setup();
     const updateSettings = vi.fn().mockResolvedValue(undefined);
 
-    await renderWithApp(<SettingsPage />, { contextOverrides: { updateSettings } });
+    await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=ia",
+      contextOverrides: { updateSettings },
+    });
 
     const input = screen.getByLabelText("Jetons max de réponse IA");
     expect(input).toHaveValue(4096);
@@ -85,7 +97,10 @@ describe("SettingsPage AI pastor toggle", () => {
     const user = userEvent.setup();
     const updateSettings = vi.fn().mockResolvedValue(undefined);
 
-    await renderWithApp(<SettingsPage />, { contextOverrides: { updateSettings } });
+    await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=ia",
+      contextOverrides: { updateSettings },
+    });
 
     const checkbox = screen.getByRole("checkbox", {
       name: "Activer le pasteur IA (verset du jour)",
@@ -131,7 +146,7 @@ describe("SettingsPage AI cost and analytics", () => {
     await repository.initialize();
     await seedUsageMessage(repository);
 
-    await renderWithApp(<SettingsPage />, { repository });
+    await renderWithApp(<SettingsPage />, { route: "/parametres?section=avance", repository });
 
     expect(screen.getByText("Coût IA (mois en cours)")).toBeInTheDocument();
     expect(screen.getByText("Analytique coach")).toBeInTheDocument();
@@ -152,7 +167,7 @@ describe("SettingsPage AI cost and analytics", () => {
 
     const computeSpy = vi.spyOn(repository, "computeAiUsageForMonth");
 
-    await renderWithApp(<SettingsPage />, { repository });
+    await renderWithApp(<SettingsPage />, { route: "/parametres?section=avance", repository });
 
     await waitFor(() => {
       expect(screen.getByText("Jetons entrée").parentElement).toHaveTextContent("200");
@@ -176,7 +191,7 @@ describe("SettingsPage AI cost and analytics", () => {
     await repository.initialize();
     vi.spyOn(repository, "listAiMessagesSince").mockRejectedValue(new Error("db unavailable"));
 
-    await renderWithApp(<SettingsPage />, { repository });
+    await renderWithApp(<SettingsPage />, { route: "/parametres?section=avance", repository });
 
     expect(await screen.findByText("Analytique coach")).toBeInTheDocument();
     expect(
@@ -187,7 +202,7 @@ describe("SettingsPage AI cost and analytics", () => {
 
 describe("SettingsPage sauvegarde destination", () => {
   it("shows an unconfigured destination, a missing-folder warning, and a disabled export", async () => {
-    await renderWithApp(<SettingsPage />);
+    await renderWithApp(<SettingsPage />, { route: "/parametres?section=sauvegarde" });
 
     expect(screen.getAllByText("Mode aperçu").length).toBeGreaterThan(0);
     expect(
@@ -203,6 +218,7 @@ describe("SettingsPage sauvegarde destination", () => {
 
   it("keeps the missing-folder warning when automatic sauvegarde is disabled", async () => {
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=sauvegarde",
       contextOverrides: {
         settings: {
           ...defaultAppSettings(),
@@ -223,6 +239,7 @@ describe("SettingsPage sauvegarde destination", () => {
 
   it("shows preview labels for a chosen folder and keeps export disabled in browser preview", async () => {
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=sauvegarde",
       contextOverrides: {
         settings: {
           ...defaultAppSettings(),
@@ -254,6 +271,7 @@ describe("SettingsPage sauvegarde destination", () => {
     });
 
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=sauvegarde",
       repository,
       contextOverrides: {
         browserPreview: false,
@@ -275,6 +293,7 @@ describe("SettingsPage sauvegarde destination", () => {
     vi.mocked(open).mockResolvedValue("/Users/didia/Drive/TrackDidia");
 
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=sauvegarde",
       contextOverrides: {
         browserPreview: false,
         updateSettings,
@@ -295,7 +314,7 @@ describe("SettingsPage sauvegarde destination", () => {
 it("saves an AI edit from a stale form without resetting newer settings fields", async () => {
   const user = userEvent.setup();
   const repository = new MemoryRepository();
-  await renderWithApp(<SettingsPage />, { repository });
+  await renderWithApp(<SettingsPage />, { repository, route: "/parametres?section=ia" });
   await repository.updateSettings((current) => ({
     ...current,
     rescuetimeApiKey: "test-only-key",
@@ -337,6 +356,7 @@ describe("SettingsPage sauvegarde folder picker and the shared GTD folder", () =
     vi.mocked(open).mockResolvedValue(chosen);
     const updateSettings = vi.fn().mockResolvedValue(undefined);
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=sauvegarde",
       contextOverrides: {
         browserPreview: false,
         updateSettings,
@@ -370,12 +390,13 @@ describe("SettingsPage sauvegarde folder picker and the shared GTD folder", () =
 describe("work profile settings", () => {
   it("hides personal and finance controls while keeping sauvegarde and the LLM bridge", async () => {
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=sauvegarde",
       contextOverrides: { deviceProfile: "work", debugEnabled: true },
     });
     expect(screen.queryByLabelText("Clé API OpenRouter")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Clé API RescueTime")).not.toBeInTheDocument();
     expect(screen.queryByText("Aperçu des données envoyées à l'IA")).not.toBeInTheDocument();
-    expect(screen.getByText("Sauvegarde")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sauvegarde" })).toBeInTheDocument();
     expect(screen.getByText("Connexion LLM (MCP)")).toBeInTheDocument();
     expect(screen.getByText(/Profil travail : seules/)).toBeInTheDocument();
     expect(screen.queryByText(/Profil personnel : tout/)).not.toBeInTheDocument();

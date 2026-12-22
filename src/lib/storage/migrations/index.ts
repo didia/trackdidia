@@ -1504,6 +1504,22 @@ export const migrations: Migration[] = [
       ],
     },
   },
+  {
+    id: 54,
+    name: "add_assistant_action_edited",
+    // Whether you changed a proposal before accepting it: an edited one does not count towards
+    // earned autonomy. Preserve-first: one column with a default, on a device-local table.
+    sql: "ALTER TABLE assistant_actions ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;",
+    guards: {
+      skipIfColumnExists: [
+        {
+          table: "assistant_actions",
+          column: "edited",
+          statement: "ALTER TABLE assistant_actions ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;",
+        },
+      ],
+    },
+  },
 ];
 
 /** Retains all repeatable SQL while skipping only guarded statements already applied. */

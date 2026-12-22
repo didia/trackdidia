@@ -1,3 +1,4 @@
+import type { AutonomyGrants } from "../assistant/earned";
 import type { MetricKey, PrincipleKey } from "./daily";
 import type { AssistantAutonomyOverrides } from "../assistant/types";
 import type { HealthMergePreferences } from "../health";
@@ -121,6 +122,10 @@ export interface AppSettings {
   assistantPaused: boolean;
   /** Autonomy levels the user changed; see `domain/assistant/policy.ts`. */
   assistantAutonomy: AssistantAutonomyOverrides;
+  /** When you let routines do one kind of change by themselves; see `domain/assistant/earned.ts`. */
+  assistantAutonomyGrants: AutonomyGrants;
+  /** When you took a kind back: answers from before no longer earn it. */
+  assistantAutonomyResets: AutonomyGrants;
   assistantLoopsEnabled: boolean;
   /** Local `HH:mm` of the evening loop, and of the Sunday one. */
   assistantEveningTime: string;
