@@ -62,18 +62,50 @@ const eventFor = (
 };
 
 /**
- * The ledger as it counts: an `event_voided` marker removes the event it names, and markers
- * themselves are not events. Order independent, so a marker that arrives before its target (sync)
- * behaves the same. Daily counts, age, Today, project activity and carryover all read this.
+ * A keyed event is the same event on every device even under another id. Its key without the task
+ * id (which sync may re-point, on the marker as on the event) identifies it for a marker.
+ */
+const keyShape = (event: TaskEvent): string | null =>
+  event.dedupeKey ? event.dedupeKey.split(event.taskId).join("{task}") : null;
+
+/**
+ * The ledger as it counts: an `event_voided` marker removes the event it names (by id, or for a
+ * keyed event by key), and markers themselves are not events. Order independent, so a marker that
+ * arrives before its target (sync) behaves the same. Daily counts, age, Today and project activity
+ * read this. Carryover's "already written" check reads the raw ledger.
  */
 export const effectiveTaskEvents = (events: readonly TaskEvent[]): TaskEvent[] => {
   const voided = new Set<string>();
+  const voidedKeys = new Set<string>();
   for (const event of events) {
-    if (event.type === "event_voided" && event.metadata.voids) {
-      voided.add(event.metadata.voids);
-    }
+    if (event.type !== "event_voided") continue;
+    if (event.metadata.voids) voided.add(event.metadata.voids);
+    if (event.metadata.voidsKey) voidedKeys.add(`${event.taskId}|${event.metadata.voidsKey}`);
   }
-  return events.filter((event) => event.type !== "event_voided" && !voided.has(event.id));
+  return events.filter((event) => {
+    if (event.type === "event_voided" || voided.has(event.id)) return false;
+    const shape = keyShape(event);
+    return shape === null || !voidedKeys.has(`${event.taskId}|${shape}`);
+  });
+};
+
+/**
+ * The dedupe key to insert a keyed event under, given what its task already has: `null` when it is
+ * already counted. A voided event keeps its key, so doing the same thing again takes the next one.
+ */
+export const freeDedupeKey = (
+  event: TaskEvent,
+  taskEvents: readonly TaskEvent[],
+): string | null => {
+  if (!event.dedupeKey || event.type === "event_voided") return event.dedupeKey;
+  const counted = new Set(effectiveTaskEvents(taskEvents).map((candidate) => candidate.id));
+  let key = event.dedupeKey;
+  for (let attempt = 2; ; attempt += 1) {
+    const holder = taskEvents.find((candidate) => candidate.dedupeKey === key);
+    if (!holder) return key;
+    if (counted.has(holder.id)) return null;
+    key = `${event.dedupeKey}#${attempt}`;
+  }
 };
 
 export const voidEventDedupeKey = (eventId: string): string => `void:${eventId}`;
@@ -82,15 +114,16 @@ export const voidEventDedupeKey = (eventId: string): string => `void:${eventId}`
 export const buildVoidEvents = (events: readonly TaskEvent[]): TaskEvent[] =>
   events
     .filter((event) => event.type !== "event_voided")
-    .map((event) =>
-      eventFor(
+    .map((event) => {
+      const shape = keyShape(event);
+      return eventFor(
         event.taskId,
         "event_voided",
         event.eventDate,
-        { voids: event.id },
+        { voids: event.id, ...(shape ? { voidsKey: shape } : {}) },
         voidEventDedupeKey(event.id),
-      ),
-    );
+      );
+    });
 
 export const cloneTasks = (tasks: Task[]): Task[] => tasks.map((task) => cloneTask(task));
 export const cloneProjects = (projects: Project[]): Project[] =>

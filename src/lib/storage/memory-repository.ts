@@ -106,6 +106,7 @@ import {
   filterProjects,
   filterTasks,
   effectiveTaskEvents,
+  freeDedupeKey,
   type ReconcileProjectsResult,
   type TaskWriteResult,
 } from "../gtd/engine";
@@ -1981,17 +1982,23 @@ export class MemoryRepository implements AppRepository {
     const inserted: string[] = [];
     for (const event of events) {
       if (this.events.has(event.id)) continue;
-      if (event.dedupeKey) {
-        const existing = [...this.events.values()].find(
-          (candidate) => candidate.dedupeKey === event.dedupeKey,
-        );
-        if (existing) {
-          continue;
+      let dedupeKey = event.dedupeKey;
+      if (dedupeKey) {
+        const all = [...this.events.values()];
+        if (all.some((candidate) => candidate.dedupeKey === dedupeKey)) {
+          dedupeKey = freeDedupeKey(
+            event,
+            all.filter((candidate) => candidate.taskId === event.taskId),
+          );
+          if (dedupeKey === null || all.some((candidate) => candidate.dedupeKey === dedupeKey)) {
+            continue;
+          }
         }
       }
 
       this.events.set(event.id, {
         ...event,
+        dedupeKey,
         metadata: { ...event.metadata },
       });
       inserted.push(event.id);

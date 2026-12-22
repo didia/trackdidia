@@ -8,6 +8,7 @@ import {
   buildVoidEvents,
   createTaskFromInput,
   effectiveTaskEvents,
+  freeDedupeKey,
   voidEventDedupeKey,
 } from "./engine";
 
@@ -73,5 +74,36 @@ describe("voided lifecycle events", () => {
     const key = voidEventDedupeKey("task-event:abc");
     const aliases = (id: string) => (id === "task:abc" ? "task:def" : id);
     expect(rewriteEmbeddedIds(key, aliases)).toBe(key);
+  });
+});
+
+describe("voided keyed events", () => {
+  const keyed = (id: string, key: string): TaskEvent => ({
+    id,
+    taskId: "task:a",
+    type: "task_moved_to_next_action",
+    eventDate: "2026-05-05",
+    eventAt: at("2026-05-05"),
+    createdAt: at("2026-05-05"),
+    dedupeKey: key,
+    metadata: {},
+  });
+  const key = "task_moved_to_next_action:pullback:task:a:2026-05-05";
+
+  it("also voids the copy another device wrote under its own id", () => {
+    const mine = keyed("event:mine", key);
+    const theirs = keyed("event:theirs", key);
+    expect(effectiveTaskEvents([theirs, ...buildVoidEvents([mine])])).toEqual([]);
+  });
+
+  it("counts the same thing done again, under the next key", () => {
+    const first = keyed("event:first", key);
+    const voided = [first, ...buildVoidEvents([first])];
+    expect(freeDedupeKey(keyed("event:second", key), [first])).toBeNull();
+    const nextKey = freeDedupeKey(keyed("event:second", key), voided);
+    expect(nextKey).toBe(`${key}#2`);
+    const second = keyed("event:second", nextKey as string);
+    expect(effectiveTaskEvents([...voided, second])).toEqual([second]);
+    expect(freeDedupeKey(keyed("event:third", key), [...voided, second])).toBeNull();
   });
 });

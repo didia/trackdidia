@@ -127,6 +127,7 @@ import {
   filterProjects,
   filterTasks,
   effectiveTaskEvents,
+  freeDedupeKey,
   type ReconcileProjectsResult,
   type TaskWriteResult,
 } from "../gtd/engine";
@@ -3012,7 +3013,23 @@ export class TauriSqliteRepository implements AppRepository {
           ON CONFLICT(dedupe_key) DO NOTHING`,
           taskEventsRows.toParams(event),
         );
-        if (result.rowsAffected > 0) inserted.push(event.id);
+        if (result.rowsAffected > 0) {
+          inserted.push(event.id);
+          continue;
+        }
+        // The key is taken. If its holder was voided, the same thing done again takes another one.
+        const rows = await db.select<taskEventsRows.TaskEventRow[]>(
+          `SELECT ${taskEventsRows.COLUMNS} FROM gtd_task_events WHERE task_id = $1`,
+          [event.taskId],
+        );
+        const dedupeKey = freeDedupeKey(event, rows.map(taskEventsRows.fromRow));
+        if (dedupeKey === null || dedupeKey === event.dedupeKey) continue;
+        const redone = await db.execute(
+          `INSERT INTO gtd_task_events (${taskEventsRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          ON CONFLICT(dedupe_key) DO NOTHING`,
+          taskEventsRows.toParams({ ...event, dedupeKey }),
+        );
+        if (redone.rowsAffected > 0) inserted.push(event.id);
         continue;
       }
 

@@ -332,6 +332,10 @@ effective ledger (`includeVoided` gives the raw one), and daily counts, Next Act
 Today and project activity read it. Carryover reads the raw ledger so a voided carryover
 keeps its key and is not written again.
 
+A keyed event (carryover, a pulled-back recurrence) may exist on two devices under different ids,
+so its marker also carries the key without the task id and voids every copy. A voided event keeps
+its key: doing the same thing again writes it under the next one (`#2`), and it counts.
+
 ## Daily reconciliation
 
 `repository.reconcileDay(date, now?)` is the only entry point for time-driven GTD and
