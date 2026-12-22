@@ -26,25 +26,26 @@ Fix the first and fourth before the revamp: they are bugs, and a redesign would 
 
 ## Shipped so far
 
-As of 2026-12-22 (PRs #294 to #315).
+As of 2026-12-22 (PRs #294 to #324).
 
 | Done | Findings |
 |---|---|
 | Repairs | F1 to F14 |
-| Navigation and layout | N1 to N4, N6 (in-app), N8 (task lists) |
-| Today | T1, T3, T6 |
-| Tasks and projects | G1, G2, G3, G7, G8, G9 (overdue and today group), G10 (highlight), G11, P2 |
+| Navigation and layout | N1 to N4, N6 (in-app), N7, N8 (task lists), N9 (Next Actions) |
+| Today | T1, T2 (choosing; no evening review of them), T3, T5, T6 |
+| Tasks and projects | G1 to G4, G7 to G11, G15, P2 |
 | Focus | O1, O2 |
-| Daily | D1, D2, D3, D7 |
-| Goals, finance, settings | A4, M6, S1 (jump menu), S3 (reachable from the menu) |
+| Daily | D1, D2, D3, D7, D8 (principles page), D10 |
+| Goals, finance, settings | A1 (folded cards), A4, M1 (folded controls), M6, M7, M8, S1 (jump menu), S2, S3 |
 | Wording and accessibility | C2, C3 (task lists), Y1 to Y5 |
 | Reviews | R6, R7, R8 |
-| Delight | W2 |
+| Delight | W2, W4, W5 |
 
-Everything not listed here is still open. The larger open pieces need a design or a product
-decision first: the guided Inbox (G5), the week calendar (G14), project pages (P1), the guided
-reviews (R1 to R5), goal pages and the yearly review (A1 to A3, A5, A6), the finance tables
-(M1 to M3), restore and editable principles (S5, S6), dark mode (V4) and the vocabulary (C1).
+Everything not listed here is still open: N5, N10, T4, T7, T8, G5, G6, G12 to G14, P1, P3 to P6,
+O3 to O6, D4 to D6, D9, D11, D12, R1 to R5, R9, A2, A3, A5, A6, M2 to M5, S4 to S6, C1, C4, C5,
+X1 to X4, V1 to V6, W1, W3, W6 to W12. Several need a design or product decision first: the guided
+Inbox (G5), week calendar (G14), project pages (P1), guided reviews (R1), goal pages and yearly
+review (A2, A5, A6), restore and editable principles (S5, S6), dark mode (V4), vocabulary (C1).
 
 ## How this was checked
 
