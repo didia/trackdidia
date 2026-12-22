@@ -1,6 +1,6 @@
 # Spec: switch AI provider (Claude, ChatGPT, OpenRouter)
 
-**Status:** plan. Merging this file approves the decisions below. Nothing here is shipped.
+**Status:** approved (#388), in progress. See [Build order](#build-order).
 **Scope:** every in-app AI call on the `personal` profile, desktop only for Claude and ChatGPT.
 **Related:** [assistant-driven.md](assistant-driven.md) is the other direction (your Claude client calls
 TrackDidia). This plan is TrackDidia calling a model. They share only the CLI findings below.
@@ -203,6 +203,14 @@ Both start in an empty private folder. The runner then checks, and refuses the a
 ## Build order
 
 Each slice is one pull request and leaves the app working.
+
+| Slice | State |
+|---|---|
+| 1. One gateway | Shipped. Fence removal moves to slice 3, so this slice changes no behaviour |
+| 2. Native runner | Not started |
+| 3. Claude and the switch | Not started |
+| 4. ChatGPT | Not started |
+| 5. Switch from the cards | Not started |
 
 ### 1. One gateway, no visible change (M)
 

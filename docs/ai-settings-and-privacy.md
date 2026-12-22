@@ -923,6 +923,11 @@ prompt-revision candidates.
 
 ## OpenRouter request
 
+Every model call goes through the gateway in `src/lib/ai/gateway/`: the coach and review
+surfaces (`structured-provider.ts`), statement extraction, invoice split and the time-allocation
+pass. `isAiConfigured` there is the one readiness rule (AI enabled and a non-empty key); payload
+scope and feature opt-ins apply on top of it. OpenRouter is the only provider today.
+
 The base URL is normalized by removing trailing slashes and accidental
 `/chat/completions` or `/responses` suffixes. The provider posts to:
 
@@ -932,18 +937,16 @@ The base URL is normalized by removing trailing slashes and accidental
 
 Structured `coach_pulse` requests include:
 
-- per-surface model: `settings.aiSurfaceModels[surface] ?? settings.aiModel`;
+- per-surface model: `settings.aiSurfaceModels[surface]`, or `settings.aiModel` when empty;
 - `max_tokens` from `settings.aiMaxTokens` (default 4096), editable under Settings → Paramètres IA;
 - `temperature` 0.4;
 - `response_format: { type: "json_object" }`;
 - a French system prompt with stance context and optional memory block;
 - the redacted daily snapshot plus deterministic commitment resolution when applicable.
 
-Coach requests and the finance AI features use the shared `openrouter-client.ts`
-request builder and response parser. Coach surfaces use webview `fetch` to preserve their
-existing retry behavior; the other callers use the native, host-allowlisted
-`provider_http_request` command and make one attempt. Both send the same bearer,
-referer, and title headers. The shared timeout helper is also used by RescueTime.
+The gateway sends every call with the shared `openrouter-client.ts` request builder and
+response parser, over webview `fetch` with the same bearer, referer and title headers. The
+shared timeout helper is also used by RescueTime.
 
 Transport hardening:
 
@@ -954,7 +957,7 @@ Transport hardening:
 
 When a completion cannot be read because the max-token cap was hit (`finish_reason` /
 `native_finish_reason` of `length` or `max_tokens`, or `completion_tokens >= aiMaxTokens`)
-and the body is empty or not valid JSON, `OpenRouterProvider` logs a debug-panel warn
+and the body is empty or not valid JSON, `GatewayAiProvider` logs a debug-panel warn
 (`ai.openrouter`, message `Reponse IA illisible: max_tokens atteint`) without the
 response text, then throws `Réponse IA tronquée : max_tokens atteint`. Coach surfaces
 catch that error, show the usual fallback warning, and continue with the local brief.

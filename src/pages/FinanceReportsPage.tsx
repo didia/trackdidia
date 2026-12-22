@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSessionState } from "../app/use-session-state";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { FinanceTabs } from "../components/finance/FinanceTabs";
@@ -55,8 +56,14 @@ export const FinanceReportsPage = () => {
   const today = getTodayDate();
   const currentMonthKey = getMonthKey(today);
 
-  const [dateFrom, setDateFrom] = useState(getMonthStartDate(currentMonthKey));
-  const [dateTo, setDateTo] = useState(getMonthEndDate(currentMonthKey));
+  const [dateFrom, setDateFrom] = useSessionState(
+    `reports.from.${currentMonthKey}`,
+    getMonthStartDate(currentMonthKey),
+  );
+  const [dateTo, setDateTo] = useSessionState(
+    `reports.to.${currentMonthKey}`,
+    getMonthEndDate(currentMonthKey),
+  );
   const [categories, setCategories] = useState<FinanceCategory[]>([]);
   const [people, setPeople] = useState<FinancePerson[]>([]);
   const [categorySpend, setCategorySpend] = useState<FinanceCategorySpendRow[]>([]);

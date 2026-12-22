@@ -8,6 +8,7 @@ import {
   TRANSLATION_LABELS,
   TRANSLATION_NOTICES,
 } from "../lib/pastor/translations";
+import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
 
 interface PastorVerseCardProps {
   title: string;
@@ -46,11 +47,8 @@ export const PastorVerseCard = ({
 }: PastorVerseCardProps) => {
   const { t } = useTranslation("today");
   const { t: tCoach } = useTranslation("coach");
-  const disabledReason = !settings.aiEnabled
-    ? tCoach("disabled.aiOff")
-    : !settings.aiApiKey.trim()
-      ? tCoach("disabled.missingKey")
-      : null;
+  const unavailable = aiUnavailableReason(settings);
+  const disabledReason = unavailable ? tCoach(AI_DISABLED_COPY[unavailable]) : null;
 
   if (!result && !loading) {
     return null;

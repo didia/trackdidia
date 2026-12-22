@@ -3519,6 +3519,15 @@ button.tag-chip:active:not(:disabled) {
   flex: 1;
 }
 
+.list-editor__add {
+  display: flex;
+  gap: 8px;
+}
+
+.list-editor__add input {
+  flex: 1;
+}
+
 .quote-star {
   border: none;
   background: none;
