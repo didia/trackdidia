@@ -3008,3 +3008,20 @@ button.tag-chip:active:not(:disabled) {
 .note-fold[open] .note-fold__preview {
   display: none;
 }
+
+.field-card__fact {
+  font-size: 1.4rem;
+}
+
+.field-card__correct {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.7;
+}

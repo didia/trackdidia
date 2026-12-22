@@ -602,8 +602,9 @@ the last sync, and later syncs revise them.
 ### What the user sees
 
 On the metric fields of the morning, evening, history and "Finaliser hier" screens, an empty
-field with a health suggestion shows it as its placeholder, with `Source : Oura.` or
-`Source : Google Health.` and, when the providers differ by at least the
+field with a health or calculated (GTD/Pomodoro) suggestion shows the value as a fact with a
+"Corriger" link that opens the input, with `Source : Oura.` or
+`Source : Google Health.` for health values and, when the providers differ by at least the
 [disagreement threshold](#merge-rules), `Désaccord entre les sources.` in words. Both lines go
 away while an explicit value is set. Review screens show the values without provenance, like
 pomodoro suggestions.
