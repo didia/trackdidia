@@ -1,4 +1,8 @@
 {
+  "detail": {
+    "back": "← Tous les objectifs",
+    "copy": "Suivre, évaluer et définir cet objectif."
+  },
   "format": {
     "none": "—"
   },
