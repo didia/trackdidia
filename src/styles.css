@@ -3366,6 +3366,41 @@ button.tag-chip:active:not(:disabled) {
   gap: 8px;
 }
 
+.focus-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: 32px;
+  text-align: center;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.focus-mode__task {
+  margin: 0;
+  max-width: 30ch;
+  font-size: 1.6rem;
+}
+
+.focus-mode__clock {
+  font-size: clamp(4rem, 14vw, 9rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.focus-mode__notes {
+  margin: 0;
+  max-width: 60ch;
+  max-height: 30vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+
 .focus-lines {
   list-style: none;
   margin: 0;

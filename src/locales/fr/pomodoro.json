@@ -73,5 +73,10 @@
     "paused": "En pause",
     "completed": "Complétée",
     "cancelled": "Annulée"
+  },
+  "focusMode": {
+    "open": "Mode concentration",
+    "title": "Mode concentration",
+    "close": "Quitter (Échap)"
   }
 }

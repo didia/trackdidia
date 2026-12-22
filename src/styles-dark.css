@@ -1007,6 +1007,15 @@ select {
   color: var(--muted);
 }
 
+.focus-mode {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.focus-mode__notes {
+  color: var(--muted);
+}
+
 .focus-lines li {
   border-bottom: 1px solid var(--line);
 }

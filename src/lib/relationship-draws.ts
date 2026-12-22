@@ -191,3 +191,7 @@ export const buildDailyRelationshipDrawPlan = (
   }
   return { taskInputs, settings: nextSettings };
 };
+
+/** A drawn family activity, shown on Today as an invitation rather than in Next Actions. */
+export const isRelationshipDrawTask = (task: Pick<Task, "sourceExternalId">): boolean =>
+  task.sourceExternalId?.startsWith("relationship-draw:") ?? false;

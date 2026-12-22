@@ -10,6 +10,7 @@ import { useDailyEntry } from "../app/use-daily-entry";
 import { usePastorVerse } from "../app/use-pastor-verse";
 import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
+import { FamilyMomentsCard } from "../components/FamilyMomentsCard";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { FinanceAlertsCard } from "../components/FinanceAlertsCard";
 import { PastorVerseCard } from "../components/PastorVerseCard";
@@ -146,6 +147,8 @@ export const TodayPage = () => {
       <EntrySummaryStrip entry={entry} />
 
       <TodayTasksCard date={entry.date} />
+
+      <FamilyMomentsCard />
 
       <FinanceAlertsCard />
 
