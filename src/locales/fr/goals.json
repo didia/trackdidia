@@ -195,6 +195,9 @@
       "abandoned": "Laisser aller"
     },
     "intention": "Une intention pour {{year}}",
-    "intentionPlaceholder": "Un mot ou une phrase."
+    "intentionPlaceholder": "Un mot ou une phrase.",
+    "picture": "L'année en une image",
+    "pictureHint": "Un carré par jour, plus foncé quand tu as tenu plus de principes. Touche un jour pour l'ouvrir.",
+    "dayLabel": "{{date}}, {{score}} des principes tenus"
   }
 }
