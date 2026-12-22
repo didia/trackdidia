@@ -6,6 +6,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
 | 2026-12-22 | Each goal card carries its own pace line and the coach panel moves below the list | `docs/reviews-and-goals.md` | `AnnualGoalsPage.tsx` |
+| 2026-12-22 | The yearly review shows the year as one square per day | `docs/reviews-and-goals.md` | `YearGrid.tsx` |
 | 2026-12-21 | Pages opened from a ritual step show "Retour à la revue" | `docs/reviews-and-goals.md` | `ReturnToReviewBar.tsx` |
 | 2026-12-21 | Week and month pickers are a single bar under the title instead of a card | `docs/reviews-and-goals.md` | `WeeklyReviewPage.tsx`, `MonthlyReviewPage.tsx` |
 | 2026-12-21 | Review reminders stay on Today until closed or skipped | `docs/reviews-and-goals.md` | `review-reminders.ts`, `ReviewReminders.tsx` |
