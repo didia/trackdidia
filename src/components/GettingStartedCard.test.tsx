@@ -12,7 +12,7 @@ describe("GettingStartedCard", () => {
     expect(await screen.findByText("Bien démarrer")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Choisir un dossier de sauvegarde" })).toHaveAttribute(
       "href",
-      "/parametres",
+      "/parametres?section=sauvegarde",
     );
   });
 });

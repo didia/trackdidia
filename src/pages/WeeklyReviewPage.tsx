@@ -728,7 +728,7 @@ export const WeeklyReviewPage = () => {
         {!settings.rescuetimeApiKey.trim() ? (
           <div className="banner">
             {t("weekly.rescueGoals.missingKey")}{" "}
-            <Link to="/parametres">{t("weekly.rescueGoals.settingsLink")}</Link>{" "}
+            <Link to="/parametres?section=connexions">{t("weekly.rescueGoals.settingsLink")}</Link>{" "}
             {t("weekly.rescueGoals.missingKeySuffix")}
           </div>
         ) : null}
