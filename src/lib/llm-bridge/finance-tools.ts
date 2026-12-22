@@ -4,6 +4,7 @@
  * number, import key, source row or statement text is ever sent.
  */
 import { addMonthsToMonthKey } from "../../domain/finance/budget";
+import { recurringChanges } from "../../domain/finance-review";
 import { getMonthEndDate, getMonthKey } from "../../domain/monthly-review";
 import { sanitizeMerchantDescriptor } from "../ai/context/finance-categorization-snapshot";
 import { getTodayDate, isValidLocalDate } from "../date";
@@ -112,16 +113,18 @@ const getFinance = async (repository: AppRepository, args: Args) => {
   const current = month === getMonthKey(today);
   const asOf = getMonthEndDate(month) < today ? getMonthEndDate(month) : today;
 
-  const [budget, cashFlow, previous, netWorth, series, forecast, freshness] = await Promise.all([
-    repository.computeFinanceBudgetState(month, currency),
-    repository.computeFinanceCashFlow(month),
-    repository.computeFinanceCashFlow(addMonthsToMonthKey(month, -1)),
-    repository.computeFinanceNetWorth(asOf),
-    repository.listFinanceRecurringSeries("active"),
-    // Forecasts are relative to today, as on the budget screen.
-    current ? repository.computeFinanceForecast(today) : Promise.resolve(null),
-    loadFinanceAccountFreshness(repository, today),
-  ]);
+  const [budget, cashFlow, previous, netWorth, series, forecast, freshness, history] =
+    await Promise.all([
+      repository.computeFinanceBudgetState(month, currency),
+      repository.computeFinanceCashFlow(month),
+      repository.computeFinanceCashFlow(addMonthsToMonthKey(month, -1)),
+      repository.computeFinanceNetWorth(asOf),
+      repository.listFinanceRecurringSeries("active"),
+      // Forecasts are relative to today, as on the budget screen.
+      current ? repository.computeFinanceForecast(today) : Promise.resolve(null),
+      loadFinanceAccountFreshness(repository, today),
+      repository.listFinanceTransactions({ dateTo: getMonthEndDate(month) }),
+    ]);
   const flow = (summary: typeof cashFlow) => ({
     income: amount(summary.incomeMinor),
     expense: amount(summary.expenseMinor),
@@ -167,6 +170,23 @@ const getFinance = async (repository: AppRepository, args: Args) => {
         expense: amount(cashFlow.expenseMinor - previous.expenseMinor),
         net: amount(cashFlow.netMinor - previous.netMinor),
       },
+      // Bills that became recurring that month, or were paid another amount than the time before.
+      billChanges: recurringChanges(
+        series.filter((bill) => !hidden.has(bill.accountId)),
+        history,
+        month,
+      )
+        .slice(0, MAX_BILLS)
+        .map((change) => {
+          const own = base.currencies.get(change.accountId) ?? currency;
+          return {
+            kind: change.kind,
+            merchant: merchantName(change.merchantKey),
+            expected: money(change.expectedMinor, own),
+            ...(change.paidMinor === null ? {} : { paid: money(change.paidMinor, own) }),
+            ...(change.previousMinor === null ? {} : { before: money(change.previousMinor, own) }),
+          };
+        }),
       // As of today whatever the month asked.
       bills: series
         .filter((bill) => bill.expectedAmountMinor < 0 && !hidden.has(bill.accountId))
