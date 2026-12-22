@@ -54,7 +54,7 @@ describe("RecurrencesPage calendar-sync nudges", () => {
     await waitFor(() => expect(requestCalendarSyncMock).toHaveBeenCalled());
 
     requestCalendarSyncMock.mockClear();
-    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await user.click(screen.getByRole("button", { name: "Arrêter la série" }));
     await waitFor(() => expect(requestCalendarSyncMock).toHaveBeenCalled());
   });
 });

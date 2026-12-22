@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Project cards show Terminer; pause, resume and remove move to a ⋯ menu | `docs/gtd.md` | `ProjectsPage.tsx` |
 | 2026-12-22 | Inbox items can be clarified one at a time with single keys | `docs/gtd.md` | `ClarifyInbox.tsx` |
 | 2026-12-22 | Week view is a seven-column calendar with drag to reschedule | `docs/gtd.md` | `WeekCalendar.tsx` |
 | 2026-12-22 | Task lists take J/K or arrows, E to complete, F for a Pomodoro | `docs/gtd.md` | `GtdTaskList.tsx`, `GtdTaskList.test.tsx` |

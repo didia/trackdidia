@@ -573,80 +573,83 @@ export const RecurrencesPage = () => {
         </form>
       </SectionCard>
 
-      <SectionCard title={t("filters.title")} subtitle={t("filters.subtitle")}>
-        <div className="task-card__grid">
-          <label className="stacked-field">
-            <span>{t("filters.search")}</span>
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t("filters.searchPlaceholder")}
-            />
-          </label>
-          <label className="stacked-field">
-            <span>{t("filters.status")}</span>
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
-            >
-              <option value="all">{t("filters.all")}</option>
-              <option value="active">{t("filters.active")}</option>
-              <option value="paused">{t("filters.paused")}</option>
-              <option value="cancelled">{t("filters.cancelled")}</option>
-            </select>
-          </label>
-          <label className="stacked-field">
-            <span>{t("filters.bucket")}</span>
-            <select
-              value={bucketFilter}
-              onChange={(event) => setBucketFilter(event.target.value as typeof bucketFilter)}
-            >
-              <option value="all">{t("filters.all")}</option>
-              <option value="next_action">{t("buckets.next_action")}</option>
-              <option value="scheduled">{t("buckets.scheduled")}</option>
-            </select>
-          </label>
-          <label className="stacked-field">
-            <span>{t("filters.context")}</span>
-            <select
-              value={contextFilter}
-              onChange={(event) => setContextFilter(event.target.value)}
-            >
-              <option value="all">{t("filters.all")}</option>
-              {contexts.map((context) => (
-                <option key={context.id} value={context.id}>
-                  {context.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="stacked-field">
-            <span>{t("filters.rule")}</span>
-            <select
-              value={ruleFilter}
-              onChange={(event) => setRuleFilter(event.target.value as typeof ruleFilter)}
-            >
-              <option value="all">{t("filters.ruleAll")}</option>
-              <option value="daily">{t("form.daily")}</option>
-              <option value="weekly">{t("form.weekly")}</option>
-              <option value="monthly">{t("form.monthly")}</option>
-            </select>
-          </label>
-          <label className="stacked-field">
-            <span>{t("filters.project")}</span>
-            <select
-              value={projectFilter}
-              onChange={(event) => setProjectFilter(event.target.value)}
-            >
-              <option value="all">{t("filters.all")}</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+      <SectionCard title={t("filters.title")}>
+        <label className="stacked-field">
+          <span>{t("filters.search")}</span>
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("filters.searchPlaceholder")}
+          />
+        </label>
+        <details className="filter-more">
+          <summary>{t("filters.more")}</summary>
+          <div className="task-card__grid">
+            <label className="stacked-field">
+              <span>{t("filters.status")}</span>
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+              >
+                <option value="all">{t("filters.all")}</option>
+                <option value="active">{t("filters.active")}</option>
+                <option value="paused">{t("filters.paused")}</option>
+                <option value="cancelled">{t("filters.cancelled")}</option>
+              </select>
+            </label>
+            <label className="stacked-field">
+              <span>{t("filters.bucket")}</span>
+              <select
+                value={bucketFilter}
+                onChange={(event) => setBucketFilter(event.target.value as typeof bucketFilter)}
+              >
+                <option value="all">{t("filters.all")}</option>
+                <option value="next_action">{t("buckets.next_action")}</option>
+                <option value="scheduled">{t("buckets.scheduled")}</option>
+              </select>
+            </label>
+            <label className="stacked-field">
+              <span>{t("filters.context")}</span>
+              <select
+                value={contextFilter}
+                onChange={(event) => setContextFilter(event.target.value)}
+              >
+                <option value="all">{t("filters.all")}</option>
+                {contexts.map((context) => (
+                  <option key={context.id} value={context.id}>
+                    {context.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="stacked-field">
+              <span>{t("filters.rule")}</span>
+              <select
+                value={ruleFilter}
+                onChange={(event) => setRuleFilter(event.target.value as typeof ruleFilter)}
+              >
+                <option value="all">{t("filters.ruleAll")}</option>
+                <option value="daily">{t("form.daily")}</option>
+                <option value="weekly">{t("form.weekly")}</option>
+                <option value="monthly">{t("form.monthly")}</option>
+              </select>
+            </label>
+            <label className="stacked-field">
+              <span>{t("filters.project")}</span>
+              <select
+                value={projectFilter}
+                onChange={(event) => setProjectFilter(event.target.value)}
+              >
+                <option value="all">{t("filters.all")}</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </details>
       </SectionCard>
 
       <SectionCard

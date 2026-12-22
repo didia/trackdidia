@@ -33,7 +33,7 @@
     "missed_other": "{{count}} retards",
     "pause": "Pause",
     "resume": "Reprendre",
-    "cancel": "Annuler"
+    "cancel": "Arrêter la série"
   },
   "form": {
     "title": "Titre",
@@ -73,7 +73,6 @@
   },
   "filters": {
     "title": "Filtres",
-    "subtitle": "Affiner la vue par statut, bucket, contexte ou type de règle.",
     "search": "Recherche",
     "searchPlaceholder": "Filtrer les récurrences",
     "status": "Statut",
@@ -85,7 +84,8 @@
     "context": "Contexte",
     "rule": "Règle",
     "ruleAll": "Toutes",
-    "project": "Projet"
+    "project": "Projet",
+    "more": "Plus de filtres"
   },
   "list": {
     "title": "Séries récurrentes",

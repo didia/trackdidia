@@ -354,29 +354,46 @@ const GtdProjectCard = ({
           >
             {expanded ? t("projects.card.collapse") : t("projects.card.expand")}
           </button>
-          {project.status === "active" ? (
-            <button className="button" type="button" onClick={() => void saveStatus("on_hold")}>
-              {t("projects.card.pause")}
-            </button>
-          ) : null}
-          {project.status === "on_hold" ? (
-            <button className="button" type="button" onClick={() => void saveStatus("active")}>
-              {t("projects.card.resume")}
-            </button>
-          ) : null}
           {project.status === "active" || project.status === "on_hold" ? (
-            <button className="button" type="button" onClick={() => void saveStatus("completed")}>
-              {t("projects.card.complete")}
-            </button>
-          ) : null}
-          {project.status === "active" || project.status === "on_hold" ? (
-            <button
-              className="button button--ghost"
-              type="button"
-              onClick={() => void saveStatus("cancelled")}
-            >
-              {t("projects.card.cancel")}
-            </button>
+            <>
+              <button className="button" type="button" onClick={() => void saveStatus("completed")}>
+                {t("projects.card.complete")}
+              </button>
+              <details className="menu">
+                <summary
+                  className="button button--ghost"
+                  aria-label={t("projects.card.moreAria", { title: project.title })}
+                >
+                  ⋯
+                </summary>
+                <div className="menu__items">
+                  {project.status === "active" ? (
+                    <button
+                      className="button"
+                      type="button"
+                      onClick={() => void saveStatus("on_hold")}
+                    >
+                      {t("projects.card.pause")}
+                    </button>
+                  ) : (
+                    <button
+                      className="button"
+                      type="button"
+                      onClick={() => void saveStatus("active")}
+                    >
+                      {t("projects.card.resume")}
+                    </button>
+                  )}
+                  <button
+                    className="button button--ghost"
+                    type="button"
+                    onClick={() => void saveStatus("cancelled")}
+                  >
+                    {t("projects.card.cancel")}
+                  </button>
+                </div>
+              </details>
+            </>
           ) : null}
         </div>
       </div>
