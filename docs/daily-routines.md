@@ -63,6 +63,9 @@ health suggestions (see [architecture](architecture.md#daily-entry-decoration)).
 
 ## Morning routine (`/routine-matin`)
 
+The day's intention comes first; "Finaliser hier" (shown only when yesterday is incomplete)
+follows it.
+
 The morning screen captures:
 
 - `morningIntention`;

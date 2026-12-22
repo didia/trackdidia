@@ -527,6 +527,9 @@ measurement types lives in `src/pages/MonthlyReviewPage.test.tsx`.
 
 ## Annual goals (`/objectifs-annuels`)
 
+Once a goal exists, the new-goal form opens from a "Nouvel objectif" button instead of always
+sitting above the list.
+
 ### Goal model
 
 An annual goal contains:

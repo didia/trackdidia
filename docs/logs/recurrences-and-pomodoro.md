@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | The idle Pomodoro clock shows 25:00 instead of 00:00 | `docs/recurrences-and-pomodoro.md` | `pomodoro.json` |
 | 2026-12-21 | Stopping a recurrence series can be undone for 6 s before it is cancelled | `docs/recurrences-and-pomodoro.md` | `RecurrencesPage.tsx`, `RecurrencesPage.undo.test.tsx` |
 | 2026-11-03 | Corrected the Pomodoro sync description: terminal history is available when folder sync is enabled. | [recurrences-and-pomodoro.md](../recurrences-and-pomodoro.md) | `src/lib/sync/row-filter.ts` |
 | 2026-10-20 | Documented the multi-device sync behavior of Pomodoro (groundwork, not user-enabled): only terminal sessions and their segments are published, a running or paused timer never leaves its laptop, a pull never changes the local timer, `endedAt` is joined, Pomodoro deletes do not propagate yet. | [recurrences-and-pomodoro.md](../recurrences-and-pomodoro.md), [storage-and-backups.md](../storage-and-backups.md) | `src/lib/sync/merge-pomodoro.ts`, `row-filter.ts`, `apply-rows.ts`, `pomodoro-sync.test.ts` |
