@@ -111,13 +111,16 @@ With **Préparer mes soirées** on (personal profile), `computeEngagement`
 | `active` | A day closed in the last 2 days, or nothing done yet | Nothing |
 | `not_logging` | No day closed for 3 days or more, but work in the last 3 days | The evening page asks for one line and **Clôturer la journée**; **Voir toute la page** opens the rest |
 | `away` | Nothing done or closed for 3 days | The coach speaks once a day at most; an evening run prepares nothing in detail |
-| `returning` | Opening the app while away, or after 10 days without closing one | The app opens on **Reprise** (`/reprise`) once |
+| `returning` | Opening the app while away, or after 10 days without closing one | The app opens on **Reprise** (`/reprise`) once per absence |
 
-**Reprise**: pick up to three tasks that still matter (today's priorities), set others aside to
-"Un jour peut-être" (with an undo while the screen is open), then **Reprendre aujourd'hui**
-(`repriseDoneOn`, device-local). Past days stay empty and are never marked as failed. During an
-absence, one notification on day 3 and one on day 7, then silence; they need the app to be running.
-`get_assistant_context` gives the state as `engagement`.
+**Reprise** is offered once per absence. Pick up to three tasks that still matter (today's priorities),
+set others aside to "Un jour peut-être" (with an undo while the screen is open, which also returns a
+Planned task that had taken the place of one set aside), then **Reprendre aujourd'hui**
+(`repriseDoneOn`, device-local), which ends the absence. Past days stay empty and are never marked as
+failed. During an absence, one notification on day 3 and one on day 7, then silence: sent only while
+you are not looking at the app, within the day's notification cap, and only if the app is running
+(the state is read again every hour). `get_assistant_context` gives the state as `engagement` to a
+client that reads tasks.
 
 ## The assistant screen
 

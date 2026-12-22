@@ -98,7 +98,7 @@ describe("TimeAllocationPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Aucune clé API RescueTime");
     expect(screen.getByRole("link", { name: "Ouvrir les paramètres" })).toHaveAttribute(
       "href",
-      "/parametres",
+      "/parametres?section=connexions",
     );
     expect(screen.getByRole("button", { name: "Remplir ma journée" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remplir la période" })).toBeDisabled();

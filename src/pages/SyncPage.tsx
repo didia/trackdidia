@@ -115,7 +115,7 @@ const PeerRow = ({
         ) : peer.state === "error" && haltedForBackup ? (
           <>
             {t("page.peers.haltedBackup")}{" "}
-            <Link to="/parametres">{t("page.gate.settingsLink")}</Link>
+            <Link to="/parametres?section=sauvegarde">{t("page.gate.settingsLink")}</Link>
           </>
         ) : (
           peer.message
@@ -268,7 +268,8 @@ export const SyncPage = () => {
       <div className="page">
         {header()}
         <div className="banner" role="status">
-          {t("page.gate.disabled")} <Link to="/parametres">{t("page.gate.settingsLink")}</Link>
+          {t("page.gate.disabled")}{" "}
+          <Link to="/parametres?section=sauvegarde">{t("page.gate.settingsLink")}</Link>
         </div>
         {sync.backfill ? (
           <div className="banner" role="status">

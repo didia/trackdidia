@@ -34,7 +34,13 @@ describe("computeEngagement", () => {
   });
 
   it("does not offer the same restart twice", () => {
-    expect(state("2026-03-17", null, { opening: true, repriseDoneOn: today })).toBe("away");
+    // Restarting ends the absence.
+    expect(state("2026-03-17", null, { opening: true, repriseDoneOn: today })).toBe("not_logging");
+    expect(state("2026-03-10", null, { repriseDoneOn: "2026-03-19" })).toBe("not_logging");
+    // Three days after a restart with nothing done is a new absence.
+    expect(state("2026-03-10", null, { opening: true, repriseDoneOn: "2026-03-17" })).toBe(
+      "returning",
+    );
     expect(state("2026-03-10", today, { opening: true, repriseDoneOn: "2026-03-11" })).toBe(
       "not_logging",
     );
@@ -53,6 +59,8 @@ describe("reminderStep", () => {
     expect(step("2026-03-17")).toBe(3);
     expect(step("2026-03-14")).toBe(3);
     expect(step("2026-03-13")).toBe(7);
-    expect(step("2026-02-01")).toBe(7);
+    expect(step("2026-03-11")).toBe(7);
+    expect(step("2026-03-10")).toBeNull();
+    expect(step("2026-02-01")).toBeNull();
   });
 });
