@@ -55,7 +55,6 @@
   },
   "state": {
     "title": "État de la journée",
-    "subtitle": "Point de repère avant de replonger dans la routine.",
     "morningIntention": "Intention du matin",
     "morningPlaceholder": "Quelle est ton intention pour aujourd'hui ?",
     "nightReflection": "Réflexion du soir",
@@ -63,20 +62,13 @@
     "updatedAt": "Mise à jour"
   },
   "pomodoro": {
-    "title": "Pomodoro du jour",
-    "subtitle": "Résumé simple de ce qui a été produit en focus aujourd'hui.",
     "completedCount": "Pomodoris complétés",
     "focusedHours": "Heures de focus",
     "hoursUnit": "{{n}} h",
     "tasksCompleted": "Tâches complétées en pomodoro",
-    "completedPanelTitle": "Tâches complétées pendant une journée avec focus",
-    "completedPanelCopy": "Liste des tâches terminées aujourd'hui qui ont reçu du temps de pomodoro.",
-    "completedPanelEmpty": "Aucune tâche complétée via le flux pomodoro aujourd'hui.",
-    "openPage": "Ouvrir la page Pomodoro"
+    "completedPanelTitle": "Terminées avec du focus"
   },
   "gtd": {
-    "title": "Charge GTD du jour",
-    "subtitle": "Les valeurs viennent du moteur GTD, avec possibilité d'override dans la routine et l'historique.",
     "start": "Début",
     "added": "Ajoutées",
     "completed": "Réalisées",
@@ -87,9 +79,7 @@
     "panelCount_other": "{{count}} tâches dans cette vue.",
     "panelClose": "Fermer",
     "panelEmpty": "Aucune tâche pour ce compteur aujourd'hui.",
-    "openInbox": "Ouvrir l'inbox",
-    "openNextActions": "Voir les next actions",
-    "openScheduled": "Voir le calendrier"
+    "openNextActions": "Voir les next actions"
   },
   "buckets": {
     "inbox": "Inbox",
@@ -123,5 +113,8 @@
   },
   "reminder": {
     "skip": "Passer cette fois"
+  },
+  "progress": {
+    "title": "Ta journée en chiffres"
   }
 }

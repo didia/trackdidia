@@ -89,6 +89,9 @@ export const TodayPage = () => {
     );
   }
 
+  // Morning asks for the intention, evening for the reflection; the other stays one line.
+  const evening = new Date().getHours() >= EVENING_HOUR;
+
   const visibleTasks =
     openTaskPanel === "added"
       ? (taskBreakdown?.addedTasks ?? [])
@@ -176,11 +179,15 @@ export const TodayPage = () => {
         decisions={decisions}
       />
 
-      <SectionCard title={t("state.title")} subtitle={t("state.subtitle")}>
+      <SectionCard title={t("state.title")}>
         <div className="note-stack">
-          <label className="note-field">
-            <span className="note-field__label">{t("state.morningIntention")}</span>
+          <details className="note-fold" open={!evening}>
+            <summary>
+              <span className="note-field__label">{t("state.morningIntention")}</span>
+              <span className="note-fold__preview">{entry.morningIntention.split("\n")[0]}</span>
+            </summary>
             <PersistedTextarea
+              aria-label={t("state.morningIntention")}
               ref={morningIntentionRef}
               rows={7}
               savedValue={entry.morningIntention}
@@ -189,10 +196,14 @@ export const TodayPage = () => {
               }}
               placeholder={t("state.morningPlaceholder")}
             />
-          </label>
-          <label className="note-field">
-            <span className="note-field__label">{t("state.nightReflection")}</span>
+          </details>
+          <details className="note-fold" open={evening}>
+            <summary>
+              <span className="note-field__label">{t("state.nightReflection")}</span>
+              <span className="note-fold__preview">{entry.nightReflection.split("\n")[0]}</span>
+            </summary>
             <PersistedTextarea
+              aria-label={t("state.nightReflection")}
               rows={7}
               savedValue={entry.nightReflection}
               onPersist={(nextValue) => {
@@ -200,7 +211,7 @@ export const TodayPage = () => {
               }}
               placeholder={t("state.nightPlaceholder")}
             />
-          </label>
+          </details>
         </div>
         <div className="status-grid">
           <article className="status-card">
@@ -210,7 +221,7 @@ export const TodayPage = () => {
         </div>
       </SectionCard>
 
-      <SectionCard title={t("pomodoro.title")} subtitle={t("pomodoro.subtitle")}>
+      <SectionCard title={t("progress.title")}>
         <div className="pomodoro-widget__summary">
           <article className="status-card">
             <span>{t("pomodoro.completedCount")}</span>
@@ -226,16 +237,9 @@ export const TodayPage = () => {
           </article>
         </div>
 
-        <div className="daily-task-panel">
-          <div className="daily-task-panel__header">
-            <div>
-              <strong>{t("pomodoro.completedPanelTitle")}</strong>
-              <p>{t("pomodoro.completedPanelCopy")}</p>
-            </div>
-          </div>
-          {completedPomodoroTasks.length === 0 ? (
-            <p className="empty-copy">{t("pomodoro.completedPanelEmpty")}</p>
-          ) : (
+        {completedPomodoroTasks.length > 0 ? (
+          <div className="daily-task-panel">
+            <strong>{t("pomodoro.completedPanelTitle")}</strong>
             <div className="pomodoro-history__segments">
               {completedPomodoroTasks.map((task) => (
                 <span key={task.id} className="tag-chip">
@@ -243,17 +247,9 @@ export const TodayPage = () => {
                 </span>
               ))}
             </div>
-          )}
-        </div>
+          </div>
+        ) : null}
 
-        <div className="section-actions">
-          <Link className="button" to="/pomodoro">
-            {t("pomodoro.openPage")}
-          </Link>
-        </div>
-      </SectionCard>
-
-      <SectionCard title={t("gtd.title")} subtitle={t("gtd.subtitle")}>
         <div className="status-grid">
           <article className="status-card">
             <span>{t("gtd.start")}</span>
@@ -322,18 +318,6 @@ export const TodayPage = () => {
             )}
           </div>
         ) : null}
-
-        <div className="section-actions">
-          <Link className="button" to="/inbox">
-            {t("gtd.openInbox")}
-          </Link>
-          <Link className="button" to="/next-actions">
-            {t("gtd.openNextActions")}
-          </Link>
-          <Link className="button" to="/scheduled">
-            {t("gtd.openScheduled")}
-          </Link>
-        </div>
       </SectionCard>
     </div>
   );
