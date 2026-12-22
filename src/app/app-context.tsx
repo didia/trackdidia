@@ -344,7 +344,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
         {...profileChoice}
         onJoin={() => {
           void profileChoice.choose("personal").then((ok) => {
-            if (ok) navigate("/parametres");
+            if (ok) navigate("/parametres?section=sauvegarde");
           });
         }}
       />
@@ -381,13 +381,16 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
       {isTauriRuntime() && isBackupDestinationMissing(settings) ? (
         <div className="banner">
           {tSettings("backup.destinationMissing")}{" "}
-          <Link to="/parametres">{tSettings("backup.destinationMissingLink")}</Link>
+          <Link to="/parametres?section=sauvegarde">
+            {tSettings("backup.destinationMissingLink")}
+          </Link>
         </div>
       ) : null}
       {isTauriRuntime() ? <BackupOverlapBanner settings={settings} /> : null}
       {calendarPeerWarning ? (
         <div className="banner banner--danger" role="alert">
-          {calendarPeerWarning} <Link to="/parametres">Calendrier et synchronisation</Link>
+          {calendarPeerWarning}{" "}
+          <Link to="/parametres?section=connexions">Calendrier et synchronisation</Link>
         </div>
       ) : null}
       {children}

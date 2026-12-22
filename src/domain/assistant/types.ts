@@ -238,6 +238,8 @@ export interface AssistantAction {
   /** Empty while a creation waits for a decision. */
   entityId: string;
   status: AssistantActionStatus;
+  /** You changed it before accepting: not an acceptance of what was proposed. */
+  edited: boolean;
   /** The model's one-line reason, shown as plain text. */
   reason: string;
   request: AssistantRequest;

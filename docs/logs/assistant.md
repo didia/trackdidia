@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | A routine can earn "apply and report" after enough proposals accepted as they were, confirmed by you; two undos in a week take it back | [assistant.md](../assistant.md#earning-autonomy) | `earned.test.ts`, `EarnedAutonomy.test.tsx`, `assistant-journal.test.ts` |
 | 2026-12-22 | A change refused on a task is not proposed again for 14 days; the context gives refusal counts instead of texts; Settings shows what became of suggestions | [assistant.md](../assistant.md#learning-from-refusals) | `refusals.test.ts`, `AssistantReviewSection.test.tsx` |
 | 2026-12-22 | One notification after the evening run, counts only; a missed run is said on the Evening page with a retry. | [assistant.md](../assistant.md#notice-and-missed-run) | `src/domain/assistant/evening-run.ts`, `LoopNotice.tsx`, `MissedRun.tsx` and their tests |
 | 2026-12-22 | Scheduled evening run: launchd job, Keychain token, Claude Code closed to TrackDidia's tools, one completed run per evening, last result in Settings. | [assistant.md](../assistant.md#the-scheduled-evening-run) | `tools/trackdidia-loop.mjs` and its tests, `src-tauri/src/evening_loop.rs`, `EveningLoopSection.test.tsx` |

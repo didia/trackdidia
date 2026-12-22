@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { useAssistantInbox } from "../app/use-assistant-inbox";
 import { CoachList } from "../components/assistant/CoachList";
+import { EarnedAutonomy } from "../components/assistant/EarnedAutonomy";
 import { HistoryTable } from "../components/assistant/HistoryTable";
 import { PendingList } from "../components/assistant/PendingList";
 import { isDone, RunList } from "../components/assistant/RunList";
@@ -69,6 +70,8 @@ export const AssistantPage = () => {
 
       {data ? (
         <>
+          <EarnedAutonomy />
+
           <SectionCard title={t("decide.title")} subtitle={t("decide.subtitle")}>
             {waiting === 0 ? <p className="muted-copy">{t("decide.empty")}</p> : null}
             <PendingList actions={pending} inbox={inbox} />
@@ -89,7 +92,7 @@ export const AssistantPage = () => {
 
           {data.clients.length === 0 ? (
             <p className="muted-copy">
-              {t("noClient")} <Link to="/parametres">{t("openSettings")}</Link>
+              {t("noClient")} <Link to="/parametres?section=connexions">{t("openSettings")}</Link>
             </p>
           ) : null}
         </>

@@ -307,7 +307,7 @@ describe("FinanceImportPage", () => {
     expect(await screen.findByText(/La catégorisation IA est désactivée/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ouvrir les paramètres" })).toHaveAttribute(
       "href",
-      "/parametres",
+      "/parametres?section=finances",
     );
   });
 

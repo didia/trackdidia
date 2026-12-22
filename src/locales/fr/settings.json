@@ -7,6 +7,15 @@
     "workCopy": "Gère la synchronisation, la connexion LLM, le calendrier et les sauvegardes.",
     "sections": "Sections des paramètres"
   },
+  "sections": {
+    "general": "Général",
+    "quotidien": "Quotidien",
+    "ia": "IA",
+    "finances": "Finances",
+    "connexions": "Connexions",
+    "sauvegarde": "Sauvegarde",
+    "avance": "Avancé"
+  },
   "ai": {
     "title": "Paramètres IA",
     "subtitle": "Coach local par défaut, ou OpenRouter avec ta clé API pour router vers le modèle de ton choix.",

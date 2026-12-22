@@ -39,7 +39,7 @@ beforeEach(() => {
 
 describe("SettingsPage calendar sync card", () => {
   it("is disabled in browser preview", async () => {
-    await renderWithApp(<SettingsPage />);
+    await renderWithApp(<SettingsPage />, { route: "/parametres?section=connexions" });
 
     expect(screen.getByText("Calendrier Google")).toBeInTheDocument();
     expect(
@@ -54,6 +54,7 @@ describe("SettingsPage calendar sync card", () => {
     await repository.initialize();
 
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -83,6 +84,7 @@ describe("SettingsPage calendar sync card", () => {
       .mockResolvedValueOnce(null);
     const publishCalendarState = vi.fn().mockResolvedValue(true);
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: {
         browserPreview: false,
@@ -107,6 +109,7 @@ describe("SettingsPage calendar sync card", () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: {
         browserPreview: false,
@@ -135,6 +138,7 @@ describe("SettingsPage calendar sync card", () => {
     });
 
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -163,6 +167,7 @@ describe("SettingsPage calendar sync card", () => {
     });
 
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -189,6 +194,7 @@ describe("SettingsPage calendar sync card", () => {
         }),
     );
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -205,6 +211,7 @@ describe("SettingsPage calendar sync card", () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -260,6 +267,7 @@ describe("SettingsPage calendar sync card", () => {
     });
     const checkCalendarPeers = vi.fn().mockResolvedValue("Le calendrier est actif sur Maison.");
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false, sync: syncController({ checkCalendarPeers }) },
     });
@@ -284,6 +292,7 @@ describe("SettingsPage calendar sync card", () => {
         }),
     );
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -314,6 +323,7 @@ describe("SettingsPage calendar sync card", () => {
     });
     connectCalendarSyncAccountMock.mockResolvedValue({ ok: false, error });
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -344,6 +354,7 @@ describe("SettingsPage calendar sync card", () => {
     });
 
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -367,6 +378,7 @@ describe("SettingsPage calendar sync card", () => {
       state: "active",
     });
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -400,6 +412,7 @@ describe("SettingsPage calendar sync card", () => {
     });
     syncNowMock.mockResolvedValue({ ok: false, reason });
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -419,6 +432,7 @@ describe("SettingsPage calendar sync card", () => {
       lastError: "calendar_sync_rate_limited",
     });
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -442,6 +456,7 @@ describe("SettingsPage calendar sync card", () => {
     });
     confirmMassDeleteMock.mockResolvedValue({ ok: false, reason: "gated" });
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -470,6 +485,7 @@ describe("SettingsPage calendar sync card", () => {
     });
 
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });
@@ -496,6 +512,7 @@ describe("SettingsPage calendar sync card", () => {
     });
 
     await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
       repository,
       contextOverrides: { browserPreview: false },
     });

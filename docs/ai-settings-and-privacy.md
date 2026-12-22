@@ -1214,5 +1214,7 @@ of silently losing its callback. See [Calendar sync](calendar-sync.md).
 
 ## Finding a setting
 
-Settings opens with a sticky row of jump buttons, one per section card on the page
-(`SectionIndex`); choosing one scrolls to it and moves focus to its heading.
+Settings has a side menu (`SettingsSections`) and shows one group at a time: Général, Quotidien, IA,
+Finances, Connexions, Sauvegarde, Avancé. The group is in the address (`/parametres?section=…`), so
+links elsewhere in the app open the right one. A work device lists only Quotidien, Connexions and
+Sauvegarde. Hidden groups stay mounted, so typed but unsaved fields are kept.
