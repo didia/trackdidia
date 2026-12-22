@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai_cli;
 mod app_nap;
 mod backup;
 mod db;
@@ -48,6 +49,7 @@ fn main() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![]),
         ))
+        .manage(ai_cli::AiCliState::default())
         .manage(db::DbState::default())
         .manage(oauth_loopback::OAuthLoopbackState::default())
         .manage(desktop_shell::DesktopShellState::default())
@@ -84,8 +86,16 @@ fn main() {
             pomodoro_alarm::pomodoro_alarm_set,
             pomodoro_alarm::pomodoro_alarm_clear,
             llm_bridge::llm_bridge_configure,
-            llm_bridge::llm_bridge_respond
+            llm_bridge::llm_bridge_respond,
+            ai_cli::ai_cli_status,
+            ai_cli::ai_cli_models,
+            ai_cli::ai_cli_run
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Trackdidia");
+        .build(tauri::generate_context!())
+        .expect("error while running Trackdidia")
+        .run(|_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                ai_cli::kill_all();
+            }
+        });
 }
