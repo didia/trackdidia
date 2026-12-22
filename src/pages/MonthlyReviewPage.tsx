@@ -300,37 +300,27 @@ export const MonthlyReviewPage = () => {
         copy={t("monthly.hero.copy")}
       />
 
-      <SectionCard title={t("monthly.picker.title")} subtitle={t("monthly.picker.subtitle")}>
-        <div className="history-toolbar">
-          <MonthInput
-            label={t("monthly.picker.monthLabel")}
-            value={selectedMonthKey}
-            onChange={setSelectedMonthKey}
-            onStep={(monthKey) => {
-              setSelectedMonthKey(monthKey);
-              void loadMonth(monthKey);
-            }}
-          />
-          <div className="form-actions">
-            <button
-              className="button"
-              type="button"
-              onClick={() => void loadMonth(selectedMonthKey)}
-            >
-              {t("monthly.picker.load")}
-            </button>
-            <button className="button" type="button" onClick={() => void loadMonth(initialMonth)}>
-              {t("monthly.picker.current")}
-            </button>
-          </div>
-        </div>
-        <p className="empty-copy">
-          {t("monthly.picker.window", {
-            start: getMonthStartDate(selectedMonthKey),
-            end: getMonthEndDate(selectedMonthKey),
-          })}
-        </p>
-      </SectionCard>
+      <div className="period-bar">
+        <MonthInput
+          label={t("monthly.picker.monthLabel")}
+          value={selectedMonthKey}
+          onChange={setSelectedMonthKey}
+          onStep={(monthKey) => {
+            setSelectedMonthKey(monthKey);
+            void loadMonth(monthKey);
+          }}
+        />
+        <button className="button" type="button" onClick={() => void loadMonth(selectedMonthKey)}>
+          {t("monthly.picker.load")}
+        </button>
+        <button
+          className="button button--ghost"
+          type="button"
+          onClick={() => void loadMonth(initialMonth)}
+        >
+          {t("monthly.picker.current")}
+        </button>
+      </div>
 
       <SectionCard title={t("monthly.summary.title")} subtitle={t("monthly.summary.subtitle")}>
         <div className="weekly-overview-grid">

@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | Week and month pickers are a single bar under the title instead of a card | `docs/reviews-and-goals.md` | `WeeklyReviewPage.tsx`, `MonthlyReviewPage.tsx` |
 | 2026-12-21 | Review reminders stay on Today until closed or skipped | `docs/reviews-and-goals.md` | `review-reminders.ts`, `ReviewReminders.tsx` |
 | 2026-12-21 | Yearly review page: the year in figures, a decision per goal, an intention for next year | `docs/reviews-and-goals.md`, `docs/architecture.md` | `YearReviewPage.tsx`, `year-review.ts` |
 | 2026-12-22 | Weekly and monthly rituals can be walked one step at a time | `docs/reviews-and-goals.md` | `RitualSectionList.tsx` |

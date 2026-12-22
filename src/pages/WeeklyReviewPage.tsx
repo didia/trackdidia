@@ -461,83 +461,53 @@ export const WeeklyReviewPage = () => {
           end: formatDateLong(summary.weekEndDate),
         })}
         copy={t("weekly.hero.copy")}
-        actions={
-          <>
-            <button
-              className="button"
-              type="button"
-              disabled={!hasValidSelectedWeek}
-              onClick={() => {
-                if (!hasValidSelectedWeek) {
-                  return;
-                }
-                void loadWeek(addDays(selectedWeekStart, -7));
-              }}
-            >
-              {t("weekly.nav.prev")}
-            </button>
-            <button
-              className="button"
-              type="button"
-              disabled={!hasValidSelectedWeek}
-              onClick={() => {
-                if (!hasValidSelectedWeek) {
-                  return;
-                }
-                void loadWeek(addDays(selectedWeekStart, 7));
-              }}
-            >
-              {t("weekly.nav.next")}
-            </button>
-          </>
-        }
       />
 
-      <SectionCard title={t("weekly.picker.title")} subtitle={t("weekly.picker.subtitle")}>
-        <div className="history-toolbar">
-          <label className="stacked-field">
-            <span>{t("weekly.picker.startLabel")}</span>
-            <input
-              aria-label={t("weekly.picker.startLabel")}
-              type="date"
-              value={selectedWeekStart}
-              onChange={(event) => setSelectedWeekStart(event.target.value)}
-            />
-          </label>
-          <div className="form-actions">
-            <button
-              className="button"
-              type="button"
-              disabled={!hasValidSelectedWeek}
-              onClick={() => {
-                if (!hasValidSelectedWeek) {
-                  return;
-                }
-                void loadWeek(selectedWeekStart);
-              }}
-            >
-              {t("weekly.picker.load")}
-            </button>
-            <button
-              className="button"
-              type="button"
-              onClick={() =>
-                void loadWeek(buildWeekDates(getDefaultWeeklyReviewWeekStart(getTodayDate())))
-              }
-            >
-              {t("weekly.picker.current")}
-            </button>
-          </div>
-        </div>
-        <p className="empty-copy">
-          {hasValidSelectedWeek
-            ? t("weekly.picker.window", {
-                start: formatDateShort(selectedWeekStart),
-                end: formatDateShort(weekEndDate),
-              })
-            : t("weekly.picker.invalid")}
-        </p>
-      </SectionCard>
+      <div className="period-bar">
+        <button
+          className="button"
+          type="button"
+          disabled={!hasValidSelectedWeek}
+          onClick={() => void loadWeek(addDays(selectedWeekStart, -7))}
+        >
+          {t("weekly.nav.prev")}
+        </button>
+        <label className="period-bar__field">
+          <span className="visually-hidden">{t("weekly.picker.startLabel")}</span>
+          <input
+            aria-label={t("weekly.picker.startLabel")}
+            type="date"
+            value={selectedWeekStart}
+            onChange={(event) => setSelectedWeekStart(event.target.value)}
+          />
+        </label>
+        <button
+          className="button"
+          type="button"
+          disabled={!hasValidSelectedWeek}
+          onClick={() => void loadWeek(addDays(selectedWeekStart, 7))}
+        >
+          {t("weekly.nav.next")}
+        </button>
+        <button
+          className="button"
+          type="button"
+          disabled={!hasValidSelectedWeek}
+          onClick={() => void loadWeek(selectedWeekStart)}
+        >
+          {t("weekly.picker.load")}
+        </button>
+        <button
+          className="button button--ghost"
+          type="button"
+          onClick={() =>
+            void loadWeek(buildWeekDates(getDefaultWeeklyReviewWeekStart(getTodayDate())))
+          }
+        >
+          {t("weekly.picker.current")}
+        </button>
+        {hasValidSelectedWeek ? null : <p className="empty-copy">{t("weekly.picker.invalid")}</p>}
+      </div>
 
       <SectionCard title={t("weekly.coach.title")} subtitle={t("weekly.coach.subtitle")}>
         <WeeklySynthesisPanel

@@ -2978,3 +2978,14 @@ button.tag-chip:active:not(:disabled) {
   cursor: pointer;
   margin-bottom: 8px;
 }
+
+.period-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.period-bar__field input {
+  width: auto;
+}
