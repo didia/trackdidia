@@ -350,7 +350,7 @@ const GtdProjectCard = ({
   };
 
   return (
-    <article className="task-card">
+    <article className="task-card" data-project-id={project.id}>
       <div className="task-card__summary">
         <button
           className="task-card__toggle"

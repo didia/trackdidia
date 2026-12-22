@@ -30,13 +30,19 @@
   "navLabel": "Navigation principale",
   "countLabel": "{{label}}, {{count}} en attente",
   "capture": {
-    "button": "Capturer",
+    "button": "Capturer / chercher",
     "title": "Capturer une idée",
     "placeholder": "Quelle idée garder ?",
     "add": "Ajouter à l'Inbox",
     "added": "Ajouté à l'Inbox : {{title}}",
-    "hint": "Entrée ajoute, Échap ferme.",
-    "close": "Fermer"
+    "hint": "Entrée ajoute à l'Inbox. Les résultats correspondants s'ouvrent d'un clic.",
+    "close": "Fermer",
+    "results": "Résultats",
+    "kind": {
+      "page": "Page",
+      "project": "Projet",
+      "task": "Tâche"
+    }
   },
   "completed": "Terminées",
   "principles": "Principes",

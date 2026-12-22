@@ -3063,3 +3063,34 @@ button.tag-chip:active:not(:disabled) {
 .goal-pace--behind strong {
   color: #a44f2d;
 }
+
+.search-hits {
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.search-hits button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-hits button:hover,
+.search-hits button:focus-visible {
+  background: rgba(164, 79, 45, 0.1);
+}
+
+.search-hits small {
+  opacity: 0.6;
+}

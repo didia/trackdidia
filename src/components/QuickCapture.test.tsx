@@ -43,4 +43,15 @@ describe("QuickCapture", () => {
 
     expect(opener).toHaveFocus();
   });
+
+  it("finds an open task and closes on picking it", async () => {
+    const { repository, user } = await setup();
+    await repository.createTask({ title: "Appeler le notaire", bucket: "next_action" });
+
+    await user.keyboard("{Meta>}k{/Meta}");
+    await user.keyboard("notaire");
+    await user.click(await screen.findByRole("button", { name: /appeler le notaire/i }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

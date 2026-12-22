@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The ⌘K window also searches pages, projects and open tasks | `docs/gtd.md` | `search.ts`, `QuickCapture.tsx` |
 | 2026-12-21 | Projects sort by recent activity and flag active ones left 30 days | `docs/gtd.md` | `project-activity.ts`, `ProjectsPage.tsx` |
 | 2026-12-21 | Project cards show Terminer; pause, resume and remove move to a ⋯ menu | `docs/gtd.md` | `ProjectsPage.tsx` |
 | 2026-12-22 | Inbox items can be clarified one at a time with single keys | `docs/gtd.md` | `ClarifyInbox.tsx` |
