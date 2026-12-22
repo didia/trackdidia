@@ -20,6 +20,7 @@ import {
   textResult,
   UNAUTHORIZED,
 } from "./common";
+import { callDetailTool, DETAIL_TOOLS } from "./detail-tools";
 import { callSnapshotTool, SNAPSHOT_TOOLS } from "./snapshot-tools";
 import { loadVisibility } from "./visibility";
 
@@ -203,6 +204,7 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
   },
   ...COACH_TOOLS,
   ...SNAPSHOT_TOOLS,
+  ...DETAIL_TOOLS,
 ];
 
 const asRecord = (value: unknown, label: string): Args => {
@@ -273,6 +275,7 @@ const taskSummary = (task: Task, notesLimit = NOTES_PREVIEW_LENGTH) => ({
   deadline: task.deadline,
   scheduledFor: task.scheduledFor,
   sourceUrl: task.sourceUrl,
+  updatedAt: task.updatedAt,
   notes: task.notes.length > notesLimit ? `${task.notes.slice(0, notesLimit)}…` : task.notes,
 });
 
@@ -688,7 +691,8 @@ export const callBridgeTool = async (
       default: {
         const read =
           callCoachTool(repository, name, args, access) ??
-          callSnapshotTool(repository, name, args, access);
+          callSnapshotTool(repository, name, args, access) ??
+          callDetailTool(repository, name, args, access);
         if (read === null) {
           throw new BridgeRpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
         }
