@@ -2271,61 +2271,70 @@ export class TauriSqliteRepository implements AppRepository {
 
   async promoteDueScheduledTasks(date: string): Promise<number> {
     return this.writeTransaction(async (tx) => {
-      transactionDb(tx);
-
       const snapshot = await this.getAllTasks();
       const updated = selectDueScheduledPromotions(snapshot, date, nowIso());
       if (updated.length === 0) {
         return 0;
       }
-
-      const previousById = new Map(snapshot.map((task) => [task.id, task] as const));
-
-      // Promotion capture (specs/done/calendar-sync.md): the instant before
-      // `scheduledFor` is cleared is the only place it still exists. Goes directly
-      // through `getCalendarSyncStore()`, never through the public repository methods
-      // (those would re-enter `runExclusive`, which is not reentrant).
-      const calendarSyncSettings = await this.getCalendarSyncStore().getSettings();
-      const captureActive = isCalendarSyncCaptureActive(calendarSyncSettings);
-
-      for (const next of updated) {
-        const previous = previousById.get(next.id) ?? null;
-        await this.persistTask(next);
-        const localEventDate = toLocalDateString(next.updatedAt);
-        await this.persistEvents(
-          buildLifecycleEvents(previous, next).map((event) => ({
-            ...event,
-            eventDate: localEventDate,
-          })),
-        );
-
-        if (captureActive && previous) {
-          const occurrenceKey = calendarOccurrenceKeyFor(previous);
-          if (occurrenceKey !== null) {
-            const existingLink = await this.getCalendarSyncStore().getLink(
-              previous.id,
-              occurrenceKey,
-            );
-            const captureLink = buildCalendarSyncCaptureLink(
-              previous,
-              existingLink,
-              calendarSyncSettings,
-              next.updatedAt,
-            );
-            if (captureLink) {
-              await this.getCalendarSyncStore().saveLink(captureLink);
-            }
-          }
-        }
-      }
-
+      await this.persistPromotions(tx, snapshot, updated);
       await this.reconcileProjectsInternal(
         tx,
         updated.map((task) => task.projectId),
       );
-
       return updated.length;
     });
+  }
+
+  private async persistPromotions(
+    tx: TxContext,
+    snapshot: Task[],
+    updated: Task[],
+  ): Promise<string[]> {
+    transactionDb(tx);
+    const previousById = new Map(snapshot.map((task) => [task.id, task] as const));
+
+    // Promotion capture (specs/done/calendar-sync.md): the instant before
+    // `scheduledFor` is cleared is the only place it still exists. Goes directly
+    // through `getCalendarSyncStore()`, never through the public repository methods
+    // (those would re-enter `runExclusive`, which is not reentrant).
+    const calendarSyncSettings = await this.getCalendarSyncStore().getSettings();
+    const captureActive = isCalendarSyncCaptureActive(calendarSyncSettings);
+
+    const eventIds: string[] = [];
+
+    for (const next of updated) {
+      const previous = previousById.get(next.id) ?? null;
+      await this.persistTask(next);
+      const localEventDate = toLocalDateString(next.updatedAt);
+      eventIds.push(
+        ...(await this.persistEvents(
+          buildLifecycleEvents(previous, next).map((event) => ({
+            ...event,
+            eventDate: localEventDate,
+          })),
+        )),
+      );
+
+      if (captureActive && previous) {
+        const occurrenceKey = calendarOccurrenceKeyFor(previous);
+        if (occurrenceKey !== null) {
+          const existingLink = await this.getCalendarSyncStore().getLink(
+            previous.id,
+            occurrenceKey,
+          );
+          const captureLink = buildCalendarSyncCaptureLink(
+            previous,
+            existingLink,
+            calendarSyncSettings,
+            next.updatedAt,
+          );
+          if (captureLink) {
+            await this.getCalendarSyncStore().saveLink(captureLink);
+          }
+        }
+      }
+    }
+    return eventIds;
   }
 
   async listRecurringPreviewOccurrences(rangeStart: string, rangeEnd: string) {
@@ -2675,6 +2684,17 @@ export class TauriSqliteRepository implements AppRepository {
       contextIds: async () => (await this.listContexts()).map((context) => context.id),
       isInUse: (table, id) => this.isReferenced(table, id),
       createTask: (input) => this.createTaskInternal(open(), input),
+      promoteIfDue: async (task) => {
+        const [next] = selectDueScheduledPromotions([task], getTodayDate(), nowIso());
+        if (!next) return { task, eventIds: [], sideEffects: [] };
+        const eventIds = await this.persistPromotions(open(), [task], [next]);
+        const reconciled = await this.reconcileProjectsInternal(open(), [next.projectId]);
+        return {
+          task: (await this.getTaskById(next.id)) ?? next,
+          eventIds: [...eventIds, ...reconciled.eventIds],
+          sideEffects: reconciled.changes.filter((change) => change.after.id !== next.id),
+        };
+      },
       saveTask: (task) => this.saveTaskInternal(open(), task),
       closeTask: (task, status) => this.closeTaskInternal(open(), task, status),
       createProject: (input) => this.saveProjectInternal(open(), createProjectDraft(input)),

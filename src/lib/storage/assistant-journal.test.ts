@@ -213,6 +213,25 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
     );
   });
 
+  it("moves a task dated today to Next Actions inside the same change, and undoes both", async () => {
+    const { repository, submit, task, stats } = await setup();
+    const existing = await repository.createTask({ title: "Today", bucket: "next_action" });
+    const before = await stats();
+
+    const outcome = await submit({
+      type: "update_task",
+      taskId: existing.id,
+      expectedUpdatedAt: existing.updatedAt,
+      changes: { scheduledFor: new Date().toISOString() },
+    });
+
+    expect(await task(existing.id)).toMatchObject({ bucket: "next_action", scheduledFor: null });
+    expect(await repository.undoAssistantActions([actionId(outcome)])).toEqual([
+      { actionId: actionId(outcome), status: "undone" },
+    ]);
+    expect(await stats()).toEqual(before);
+  });
+
   it("undoes a completion together with the Planned task it promoted", async () => {
     const { repository, submit, task, stats } = await setup();
     const project = await repository.saveProject({

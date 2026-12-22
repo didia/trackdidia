@@ -1,4 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
+import { notifyAssistantChange } from "./assistant-change";
+import { requestCalendarSync } from "./use-calendar-sync";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 import { logDebug } from "../lib/debug";
@@ -14,6 +16,13 @@ export type LlmBridgeStatus =
   | { state: "starting" }
   | { state: "running"; port: number }
   | { state: "error"; message: string };
+
+/** What a user change triggers, for a write that came through the bridge. */
+const onBridgeWrite = (): void => {
+  notifyGtdExternalChange();
+  notifyAssistantChange();
+  requestCalendarSync();
+};
 
 export const LLM_BRIDGE_REQUEST_EVENT = "llm-bridge-request";
 const INTERNAL_ERROR = -32603;
@@ -75,7 +84,7 @@ export const useLlmBridge = (
           return;
         }
         try {
-          const result = await handleBridgeRequest(repository, payload, notifyGtdExternalChange);
+          const result = await handleBridgeRequest(repository, payload, onBridgeWrite);
           await respond(payload.id, result, null);
         } catch (error) {
           const rpcError =

@@ -230,8 +230,11 @@ export class AssistantSqliteStore implements AssistantStore {
       ["client_id", filters.clientId ? [filters.clientId] : undefined],
       ["status", filters.status],
     ]);
+    const since = filters.createdAfter
+      ? `${where ? " AND" : " WHERE"} created_at >= $${params.push(filters.createdAfter)}`
+      : "";
     const rows = await db.select<ActionRow[]>(
-      `SELECT ${ACTION_COLUMNS} FROM assistant_actions${where}
+      `SELECT ${ACTION_COLUMNS} FROM assistant_actions${where}${since}
        ORDER BY created_at DESC, rowid DESC${limitClause(filters.limit)}`,
       params,
     );

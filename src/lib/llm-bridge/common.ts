@@ -37,6 +37,8 @@ export interface BridgeAccess {
   decide(action: AssistantActionType): AutonomyDecision;
   /** Which client is calling: for its own history. */
   clientId?: string;
+  /** A scheduled client names its run on every write, so its limits hold. */
+  requiresRun?: boolean;
 }
 
 export type Args = Record<string, unknown>;

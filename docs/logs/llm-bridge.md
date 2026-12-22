@@ -5,6 +5,8 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Changes dated today settle inside the journaled change; reused keys refused; dates only on dated lists; a `work` loop client can still capture | `docs/llm-bridge.md`, `docs/assistant.md` | `lib/assistant/journal.ts`, `change-tools.test.ts` |
+| 2026-12-22 | Runs and `change_tasks`; `add_tasks` and `create_project` go through the journal | `docs/llm-bridge.md` | `lib/llm-bridge/change-tools.ts`, `runs.ts` |
 | 2026-12-22 | `get_finance`, `list_finance_transactions`, hidden accounts | `docs/llm-bridge.md` | `lib/llm-bridge/finance-tools.ts`, `finance-tools.test.ts` |
 | 2026-12-22 | Eight shipped MCP prompts, listed by section, with shared rules | `docs/llm-bridge.md` | `lib/llm-bridge/prompts.ts`, `src-tauri/src/llm_bridge.rs` |
 | 2026-12-22 | `get_task` and `get_project` give full notes and links; lists carry `updatedAt` | `docs/llm-bridge.md` | `lib/llm-bridge/detail-tools.ts`, `detail-tools.test.ts` |

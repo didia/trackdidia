@@ -166,6 +166,7 @@ sections exist.
 | `list_tasks` | section `tasks` |
 | `get_gtd_health`, `get_pomodoro_stats`, `list_pomodoro_sessions`, `get_task_activity` | section `tasks`; project titles and context names also need `names` |
 | `get_finance`, `list_finance_transactions` | section `finance_summary`, `finance_transactions`, [below](#budget-and-transactions) |
+| `start_run`, `change_tasks` and the other run tools | scope `tasks`, [below](#changing-tasks) |
 | `get_task`, `get_project` | section `tasks`; project titles and context names also need `names` |
 | `get_day`, `get_week`, `get_goals`, `get_assistant_context` | their sections, [below](#day-week-goals-and-context) |
 | `add_tasks` | scope `capture`; a list other than the Inbox, or a date, needs a client allowed to sort |
@@ -244,6 +245,29 @@ names are replaced, and no account number, import key or source row is sent. A m
 or a rule chose; without one it is the bank description with its identifiers stripped, which can still
 hold words such as a counterparty's name. A transfer without a chosen name has none. Rows left out of
 the budget or reports say so.
+
+### Changing tasks
+
+Listed with the `tasks` scope (`personal` profile only). Every write goes through the journal, so the
+autonomy table, stale detection, limits and undo of [the assistant](assistant.md) apply.
+
+| Tool | Input | Notes |
+|---|---|---|
+| `start_run` / `finish_run` | `kind`, `scopeKey?` / `runId`, `status?`, `summary?` (≤ 500) | at most 10 runs a day per client, `adhoc` aside |
+| `change_tasks` | `runId`, 1–20 `{ idempotencyKey, taskId, expectedUpdatedAt, reason, change }` | `change.type`: `clarify`, `move`, `schedule`, `edit`, `complete`, `cancel`; each item is `applied`, `proposed`, `stale`, `duplicate`, `suppressed`, `denied` or `invalid` |
+| `list_run_actions` / `undo_run_actions` | `runId`, `actionIds?` | your own runs only; what you accepted yourself cannot be undone by a client |
+
+`add_tasks` and `create_project` take an optional `runId`. Without one, their writes go into an
+automatic `adhoc` run; a scheduled (`loop`) client must pass one, where it can open one (on a
+`work` profile it cannot, and writes as before). A task or project that is only proposed is
+reported as `proposed`. Across runs, a client gets at most 100 applied and 40 proposed changes a
+day, Inbox captures aside.
+
+A change dated today or earlier reaches Next Actions within the same change, so the answer shows
+where the task is and undo takes it back whole. A task moved to a list without dates loses its
+date. An `idempotencyKey` names one change for as long as the journal keeps it: reused for another
+task or another change, it is refused. A project made then undone, closed or renamed can be made
+again the same day in a conversation.
 
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),
 `project` (id or exact title of an **active** project), `contexts` (existing names or
@@ -327,6 +351,7 @@ Settings after upgrading.
 | Coaching reads, hidden contexts | `src/lib/llm-bridge/coach-tools.ts`, `visibility.ts` |
 | Day, week, goals, context | `src/lib/llm-bridge/snapshot-tools.ts`, `snapshots/` |
 | One task or project | `src/lib/llm-bridge/detail-tools.ts` |
+| Runs and task changes | `src/lib/llm-bridge/change-tools.ts`, `runs.ts` |
 | Budget, transactions | `src/lib/llm-bridge/finance-tools.ts` |
 | Prompts | `src/lib/llm-bridge/prompts.ts` |
 | Settings UI | `src/components/settings/LlmBridgeSection.tsx` |
