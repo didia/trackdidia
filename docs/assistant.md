@@ -82,8 +82,12 @@ Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 transaction. The offer appears on the assistant screen and in **Bilan de l'assistant** when, for one of
 these, at least 20 proposals were answered, 90% were accepted without edits, and none of that kind was
 undone in 14 days. Nothing rises until you press **Autoriser** (`assistantAutonomyGrants`,
-device-local). The grant ends by itself after two undos within 7 days, which is said on the same
-screens, or after a year (the history it rests on is kept that long). A level lowered by hand stays.
+device-local). A proposal accepted and then undone does not count as accepted. A grant is listed on
+the same screens with **Reprendre**. It ends by itself after two undos within 7 days, which is said
+there until **Compris**, or after about eleven months (`GRANT_DAYS`, so that the undos that could end
+it are still in the journal). After it is lost or taken back (`assistantAutonomyResets`), only later
+answers count towards a new offer. "Moving a task" includes editing its title, notes, project and
+context, and the offer says so.
 
 ### Learning from refusals
 
@@ -232,7 +236,7 @@ The allowed tools are a fixed list per kind of run in the script. For the evenin
 `loop.log` keeps the time, evening, status and duration of the last runs, never their content. Settings
 shows the last one. What the run reads is sent to Anthropic through your own Claude Code sign-in; untick
 sections on the client to narrow it. The rights and autonomy rules above apply unchanged: changes to
-existing tasks wait for you.
+existing tasks wait for you, unless you granted that kind ([Earning autonomy](#earning-autonomy)).
 
 Checked on macOS with a placeholder server and token (Claude Code 2.1.354): with these flags the session
 lists only the server's tools, a tool outside `--allowedTools` is denied, the token is taken from the

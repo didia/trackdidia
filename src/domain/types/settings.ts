@@ -124,6 +124,8 @@ export interface AppSettings {
   assistantAutonomy: AssistantAutonomyOverrides;
   /** When you let routines do one kind of change by themselves; see `domain/assistant/earned.ts`. */
   assistantAutonomyGrants: AutonomyGrants;
+  /** When you took a kind back: answers from before no longer earn it. */
+  assistantAutonomyResets: AutonomyGrants;
   assistantLoopsEnabled: boolean;
   /** Local `HH:mm` of the evening loop, and of the Sunday one. */
   assistantEveningTime: string;
