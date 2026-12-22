@@ -1,7 +1,8 @@
 import {
   completedEveningRun,
   countRunActions,
-  isEveningRunOverdue,
+  isRunAlive,
+  overdueEvening,
   runToAnnounce,
 } from "./evening-run";
 import type { AssistantAction, AssistantClient, AssistantRun } from "./types";
@@ -35,10 +36,25 @@ describe("the evening run", () => {
     expect(completedEveningRun(runs, clients, "2026-03-11")).toBeNull();
   });
 
-  it("is overdue an hour after the planned time, on the day itself", () => {
-    expect(isEveningRunOverdue(new Date(2026, 2, 10, 21, 29), "20:30", "2026-03-10")).toBe(false);
-    expect(isEveningRunOverdue(new Date(2026, 2, 10, 21, 30), "20:30", "2026-03-10")).toBe(true);
-    expect(isEveningRunOverdue(new Date(2026, 2, 11, 22, 0), "20:30", "2026-03-10")).toBe(false);
+  it("is overdue an hour after the planned time", () => {
+    expect(overdueEvening(new Date(2026, 2, 10, 21, 29), "20:30")).toBeNull();
+    expect(overdueEvening(new Date(2026, 2, 10, 21, 30), "20:30")).toBe("2026-03-10");
+    expect(overdueEvening(new Date(2026, 2, 11, 2, 0), "20:30")).toBe("2026-03-10");
+    expect(overdueEvening(new Date(2026, 2, 11, 3, 0), "20:30")).toBeNull();
+  });
+
+  it("is still said for a time so late that the hour ends after midnight", () => {
+    expect(overdueEvening(new Date(2026, 2, 10, 23, 59), "23:30")).toBeNull();
+    expect(overdueEvening(new Date(2026, 2, 11, 0, 29), "23:30")).toBeNull();
+    expect(overdueEvening(new Date(2026, 2, 11, 0, 30), "23:30")).toBe("2026-03-10");
+  });
+
+  it("takes an open run as working until it stops doing anything", () => {
+    const open = run("a", { startedAt: new Date(2026, 2, 10, 20, 30).toISOString() });
+    expect(isRunAlive(new Date(2026, 2, 10, 20, 50), open, null)).toBe(true);
+    expect(isRunAlive(new Date(2026, 2, 10, 21, 30), open, null)).toBe(false);
+    const acted = new Date(2026, 2, 10, 21, 20).toISOString();
+    expect(isRunAlive(new Date(2026, 2, 10, 21, 30), open, acted)).toBe(true);
   });
 
   it("is announced once, shortly after it ends, also past midnight", () => {
