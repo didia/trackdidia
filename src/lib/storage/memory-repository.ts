@@ -8,6 +8,7 @@ import {
   submitAction,
   sweepActions,
   undoAction,
+  undoOrder,
 } from "../assistant/journal";
 import { createProjectDraft } from "../assistant/project-draft";
 import type {
@@ -1719,7 +1720,9 @@ export class MemoryRepository implements AppRepository {
 
   async undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]> {
     const wanted = new Set(ids);
-    const ordered = (await this.listAssistantActions()).filter((action) => wanted.has(action.id));
+    const ordered = undoOrder(
+      (await this.listAssistantActions()).filter((action) => wanted.has(action.id)),
+    );
     const known = new Set(ordered.map((action) => action.id));
     const results: AssistantUndoResult[] = [];
     for (const action of ordered) {
@@ -1782,8 +1785,28 @@ export class MemoryRepository implements AppRepository {
         const project = this.projects.get(id);
         return project ? cloneProject(project) : null;
       },
-      projectHasTasks: async (projectId) =>
-        [...this.tasks.values()].some((task) => task.projectId === projectId),
+      contextIds: async () => [...this.contexts.keys()],
+      isInUse: async (table, id) => {
+        const everyDay = { from: "0000-01-01", to: "9999-12-31" };
+        const tracked = [
+          ...this.timeAllocation.listEntries(everyDay),
+          ...this.timeAllocation.listRules(),
+        ];
+        if (table === "gtd_projects") {
+          return (
+            [...this.tasks.values()].some((task) => task.projectId === id) ||
+            [...this.recurringTemplates.values()].some((template) => template.projectId === id) ||
+            tracked.some((entry) => entry.projectId === id)
+          );
+        }
+        const { todayPriorities } = await this.getSettings();
+        return (
+          [...this.tasks.values()].some((task) => task.parentTaskId === id) ||
+          [...this.pomodoroSegments.values()].some((segment) => segment.taskId === id) ||
+          tracked.some((entry) => entry.taskId === id) ||
+          (todayPriorities.date === getTodayDate() && todayPriorities.taskIds.includes(id))
+        );
+      },
       createTask: async (input) => this.createTaskInternal(input),
       saveTask: async (task) => this.saveTaskInternal(task),
       closeTask: async (task, status) => this.closeTaskInternal(task, status),

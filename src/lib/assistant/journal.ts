@@ -12,6 +12,7 @@ import {
 } from "../../domain/assistant/limits";
 import { decideAutonomy } from "../../domain/assistant/policy";
 import {
+  applyTaskChanges,
   MAX_IDEMPOTENCY_KEY_LENGTH,
   requestActions,
   requestError,
@@ -20,6 +21,7 @@ import {
 import type {
   AssistantAction,
   AssistantChange,
+  AssistantClient,
   AssistantDecisionInput,
   AssistantEntity,
   AssistantEntityTable,
@@ -33,7 +35,6 @@ import type {
   AssistantUndoResult,
 } from "../../domain/assistant/types";
 import type { AppSettings, CreateTaskInput, Project, Task } from "../../domain/types";
-import { applyScheduleChange } from "../gtd/schedule";
 import { createEntityId, nowIso } from "../gtd/shared";
 import type { TaskChange, TaskWriteResult } from "../gtd/engine";
 import type { AssistantStore } from "../storage/assistant-store";
@@ -44,7 +45,12 @@ export interface AssistantHost {
   settings(): Promise<AppSettings>;
   getTask(id: string): Promise<Task | null>;
   getProject(id: string): Promise<Project | null>;
-  projectHasTasks(projectId: string): Promise<boolean>;
+  contextIds(): Promise<string[]>;
+  /**
+   * Whether something else now points at a row: tracked time, subtasks, rules, today's
+   * priorities, or the tasks and recurrences of a project.
+   */
+  isInUse(table: AssistantEntityTable, id: string): Promise<boolean>;
   /** The writers the interface uses, so lifecycle events and Planned promotion stay right. */
   createTask(input: CreateTaskInput): Promise<TaskWriteResult>;
   saveTask(task: Task): Promise<TaskWriteResult>;
@@ -163,6 +169,18 @@ const dataError = async (
   request: AssistantRequest,
   current: Task | null,
 ): Promise<string | null> => {
+  const contextIds =
+    request.type === "add_task"
+      ? request.task.contextIds
+      : request.type === "create_project"
+        ? request.project.contextIds
+        : request.type === "update_task"
+          ? request.changes.contextIds
+          : undefined;
+  if (contextIds?.length) {
+    const known = new Set(await host.contextIds());
+    if (contextIds.some((id) => !known.has(id))) return "unknown context";
+  }
   if (requestTaskId(request) !== null) {
     if (!current) return "task not found";
     if (current.status !== "active") return "task is not active";
@@ -185,6 +203,17 @@ const dataError = async (
 };
 
 const IGNORED_FIELDS = new Set(["id", "createdAt", "updatedAt"]);
+/** Saved and checked together: one of them rewritten alone can leave a state no screen allows. */
+const LIFECYCLE_FIELDS = [
+  "status",
+  "bucket",
+  "completedAt",
+  "scheduledFor",
+  "projectId",
+  "plannedOrder",
+];
+/** A queue position is renumbered by the app itself: restored, never compared. */
+const DERIVED_FIELDS = new Set(["plannedOrder"]);
 const same = (left: unknown, right: unknown): boolean =>
   JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
 
@@ -202,6 +231,9 @@ const diffTask = ({ before, after: next }: TaskChange): AssistantChange | null =
     (key) => !IGNORED_FIELDS.has(key) && !same(before[key as keyof Task], next[key as keyof Task]),
   );
   if (keys.length === 0) return null;
+  if (keys.some((key) => LIFECYCLE_FIELDS.includes(key))) {
+    keys.push(...LIFECYCLE_FIELDS.filter((key) => !keys.includes(key)));
+  }
   const pick = (task: Task) =>
     Object.fromEntries(keys.map((key) => [key, task[key as keyof Task] ?? null]));
   return { table: "gtd_tasks", id: next.id, before: pick(before), after: pick(next) };
@@ -241,7 +273,19 @@ const execute = async (
   }
 
   if (request.type === "add_task") {
-    const result = await host.createTask(request.task);
+    const { task: input } = request;
+    const result = await host.createTask({
+      title: input.title,
+      notes: input.notes,
+      bucket: input.bucket,
+      contextIds: input.contextIds,
+      projectId: input.projectId,
+      scheduledFor: input.scheduledFor ? new Date(input.scheduledFor).toISOString() : null,
+      deadline: input.deadline,
+      source: "manual",
+      sourceExternalId: input.sourceExternalId,
+      sourceUrl: input.sourceUrl,
+    });
     return {
       entity: taskEntity(result.task),
       changes: [created("gtd_tasks", result.task), ...diffs(result.sideEffects)],
@@ -252,13 +296,7 @@ const execute = async (
   const task = current as Task;
   let result: TaskWriteResult;
   if (request.type === "update_task") {
-    const { scheduledFor, ...rest } = request.changes;
-    const scheduled =
-      scheduledFor === undefined ? task : applyScheduleChange(task, scheduledFor ?? null);
-    const defined = Object.fromEntries(
-      Object.entries(rest).filter(([, value]) => value !== undefined),
-    );
-    result = await host.saveTask({ ...scheduled, ...defined });
+    result = await host.saveTask(applyTaskChanges(task, request.changes));
   } else {
     result = await host.closeTask(
       task,
@@ -276,14 +314,39 @@ const execute = async (
   };
 };
 
+/** A client that may not read tasks gets ids and dates back, never a row. */
+const forClient = (client: AssistantClient, outcome: AssistantOutcome): AssistantOutcome => {
+  if (client.readSections.includes("tasks")) return outcome;
+  switch (outcome.status) {
+    case "applied":
+      return { ...outcome, entity: { ...outcome.entity, value: null } };
+    case "stale":
+      return { ...outcome, current: { ...outcome.current, value: null } };
+    case "duplicate":
+      return { ...outcome, original: forClient(client, outcome.original) };
+    default:
+      return outcome;
+  }
+};
+
 export const submitAction = async (
   host: AssistantHost,
   input: AssistantSubmitInput,
 ): Promise<AssistantOutcome> => {
-  const { clientId, idempotencyKey, request } = input;
-  if (!idempotencyKey || idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+  if (!input.idempotencyKey || input.idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
     return invalid("invalid idempotency key");
   }
+  const client = await host.store.getClient(input.clientId);
+  if (!client || client.revokedAt) return { status: "denied", reason: "unknown or revoked client" };
+  return forClient(client, await submitFor(host, client, input));
+};
+
+const submitFor = async (
+  host: AssistantHost,
+  client: AssistantClient,
+  input: AssistantSubmitInput,
+): Promise<AssistantOutcome> => {
+  const { clientId, idempotencyKey, request } = input;
   const repeated = await host.store.findActionByKey(clientId, idempotencyKey);
   if (repeated) {
     return {
@@ -293,8 +356,6 @@ export const submitAction = async (
     };
   }
 
-  const client = await host.store.getClient(clientId);
-  if (!client || client.revokedAt) return { status: "denied", reason: "unknown or revoked client" };
   const run = await host.store.getRun(input.runId);
   if (!run || run.clientId !== clientId) return invalid("unknown run");
   const now = nowIso();
@@ -308,16 +369,8 @@ export const submitAction = async (
   if (malformed) return invalid(malformed);
   const taskId = requestTaskId(request);
   const current = taskId ? await host.getTask(taskId) : null;
-  const unusable = await dataError(host, request, current);
-  if (unusable) return invalid(unusable);
-  if (
-    current &&
-    "expectedUpdatedAt" in request &&
-    current.updatedAt !== request.expectedUpdatedAt
-  ) {
-    return { status: "stale", current: taskEntity(current) };
-  }
 
+  // Rights come before any answer that says something about the data.
   const settings = await host.settings();
   const actions = requestActions(request, current);
   const decision = decideAutonomy({
@@ -333,6 +386,16 @@ export const submitAction = async (
   if (decision.kind === "denied") return { status: "denied", reason: decision.reason };
   if (decision.kind === "question")
     return { status: "denied", reason: "only a question is allowed" };
+
+  const unusable = await dataError(host, request, current);
+  if (unusable) return invalid(unusable);
+  if (
+    current &&
+    "expectedUpdatedAt" in request &&
+    current.updatedAt !== request.expectedUpdatedAt
+  ) {
+    return { status: "stale", current: taskEntity(current) };
+  }
 
   const action: AssistantAction = {
     id: createEntityId("assistant-action"),
@@ -440,7 +503,7 @@ const conflictsOf = async (
     }
     const current = entity.value as unknown as Record<string, unknown>;
     for (const [field, value] of Object.entries(change.after)) {
-      if (!same(current[field], value)) {
+      if (!DERIVED_FIELDS.has(field) && !same(current[field], value)) {
         conflicts.push({
           table: change.table,
           id: change.id,
@@ -449,15 +512,35 @@ const conflictsOf = async (
         });
       }
     }
-    if (
-      change.before === null &&
-      change.table === "gtd_projects" &&
-      (await host.projectHasTasks(change.id))
-    ) {
-      conflicts.push({ table: change.table, id: change.id, field: "tasks", current: null });
+    if (change.before === null) {
+      if (await host.isInUse(change.table, change.id)) {
+        conflicts.push({ table: change.table, id: change.id, field: "used", current: null });
+      }
+    } else if (change.table === "gtd_tasks") {
+      const restored = { ...(entity.value as Task), ...change.before } as Task;
+      if (restored.status === "active" && restored.bucket === "planned") {
+        const project = restored.projectId ? await host.getProject(restored.projectId) : null;
+        if (project?.status !== "active") {
+          conflicts.push({
+            table: change.table,
+            id: change.id,
+            field: "projectId",
+            current: restored.projectId,
+          });
+        }
+      }
     }
   }
   return conflicts;
+};
+
+/**
+ * The order to undo in: the last change applied first. An accepted proposal was applied when you
+ * accepted it, not when it was made. `newestFirst` breaks ties.
+ */
+export const undoOrder = (newestFirst: AssistantAction[]): AssistantAction[] => {
+  const appliedAt = (action: AssistantAction) => action.decidedAt ?? action.createdAt;
+  return [...newestFirst].sort((a, b) => appliedAt(b).localeCompare(appliedAt(a)));
 };
 
 /** A new write, never a restore: every field must still be what the action left. Never partial. */
