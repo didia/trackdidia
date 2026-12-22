@@ -32,5 +32,28 @@
     "tomorrow": "Demain : {{text}}",
     "home": "Retour à Aujourd'hui",
     "edit": "Revoir la soirée"
+  },
+  "prep": {
+    "known": {
+      "title": "Ce qu'on sait déjà",
+      "summary": "{{facts}} réponses, {{tasks}} tâches faites, {{focus}} séances de focus"
+    },
+    "missing": {
+      "title": "Ce qui manque",
+      "none": "Tout est là."
+    },
+    "open": {
+      "title": "Ce qui reste ouvert",
+      "unfinished": "Pas terminé aujourd'hui",
+      "late": "En retard",
+      "inbox_one": "{{count}} élément dans l'Inbox",
+      "inbox_other": "{{count}} éléments dans l'Inbox"
+    },
+    "focus": {
+      "picked": "Reprendre ta priorité de demain : {{title}}",
+      "due": "Reprendre ce qui est prévu demain : {{title}}",
+      "unfinished": "Reprendre ce qui n'est pas terminé : {{title}}",
+      "late": "Reprendre ce qui est en retard : {{title}}"
+    }
   }
 }

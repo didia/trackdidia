@@ -916,6 +916,15 @@ textarea {
   margin-top: 8px;
 }
 
+.answered-principles > .metric-grid {
+  margin-top: 8px;
+}
+
+.prep-done {
+  margin: 8px 0;
+  padding-left: 1.2em;
+}
+
 .principle-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

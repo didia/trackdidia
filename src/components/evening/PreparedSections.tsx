@@ -1,0 +1,115 @@
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { useAppContext } from "../../app/app-context";
+import { useGtdWorkspace } from "../../app/use-gtd";
+import type { EveningPrep } from "../../domain/assistant/evening-prep";
+import { autoSuggestedMetricKeys } from "../../domain/daily-entry";
+import type { DailyEntry, MetricKey, PrincipleKey, Task } from "../../domain/types";
+import { GtdTaskList } from "../gtd/GtdTaskList";
+import { MetricGrid } from "../MetricGrid";
+import { PrincipleChecklist } from "../PrincipleChecklist";
+import { SectionCard } from "../SectionCard";
+
+interface FactsProps {
+  entry: DailyEntry;
+  metricKeys: MetricKey[];
+  principleKeys: PrincipleKey[];
+  onMetric: (key: MetricKey, value: number | null) => void;
+  onPrinciple: (key: PrincipleKey, value: boolean | null) => void;
+}
+
+const Fields = ({ entry, metricKeys, principleKeys, onMetric, onPrinciple }: FactsProps) => (
+  <>
+    {metricKeys.length > 0 ? (
+      <MetricGrid
+        entry={entry}
+        keys={metricKeys}
+        suggestionKeys={[...autoSuggestedMetricKeys]}
+        suggestedValues={entry.suggestedMetrics}
+        onChange={onMetric}
+      />
+    ) : null}
+    {principleKeys.length > 0 ? (
+      <PrincipleChecklist entry={entry} keys={principleKeys} onChange={onPrinciple} />
+    ) : null}
+  </>
+);
+
+/** What the app already holds about the day, folded: there to check, not to fill. */
+export const KnownFacts = ({ prep, ...fields }: FactsProps & { prep: EveningPrep }) => {
+  const { t } = useTranslation("evening");
+  const { completed, focusSessions } = prep.known;
+  return (
+    <SectionCard title={t("prep.known.title")}>
+      <details className="answered-principles">
+        <summary>
+          {t("prep.known.summary", {
+            facts: fields.metricKeys.length + fields.principleKeys.length,
+            tasks: completed.length,
+            focus: focusSessions,
+          })}
+        </summary>
+        {completed.length > 0 ? (
+          <ul className="prep-done">
+            {completed.map((task) => (
+              <li key={task.id}>{task.title}</li>
+            ))}
+          </ul>
+        ) : null}
+        <Fields {...fields} />
+      </details>
+    </SectionCard>
+  );
+};
+
+export const MissingFacts = (fields: FactsProps) => {
+  const { t } = useTranslation("evening");
+  return (
+    <SectionCard title={t("prep.missing.title")}>
+      {fields.metricKeys.length + fields.principleKeys.length === 0 ? (
+        <p className="empty-copy">{t("prep.missing.none")}</p>
+      ) : (
+        <Fields {...fields} />
+      )}
+    </SectionCard>
+  );
+};
+
+/** What the day leaves open, with the usual task actions. */
+export const OpenWork = ({ prep }: { prep: EveningPrep }) => {
+  const { t } = useTranslation("evening");
+  const { pomodoro } = useAppContext();
+  const workspace = useGtdWorkspace();
+  if (workspace.loading) return null;
+  // The workspace holds only open tasks, so what is handled here leaves the list at once.
+  const open = (tasks: Task[]) =>
+    tasks.flatMap(({ id }) => workspace.tasks.filter((task) => task.id === id));
+  const groups = [
+    { key: "unfinished" as const, tasks: open(prep.unfinished) },
+    { key: "late" as const, tasks: open(prep.late) },
+  ].filter((group) => group.tasks.length > 0);
+  if (groups.length === 0 && prep.inboxCount === 0) return null;
+
+  return (
+    <SectionCard title={t("prep.open.title")}>
+      {groups.map((group) => (
+        <section key={group.key} className="today-tasks__group">
+          <h3 className="schedule-section__title">{t(`prep.open.${group.key}`)}</h3>
+          <GtdTaskList
+            tasks={group.tasks}
+            workspace={workspace}
+            showBucket={false}
+            onFocusPomodoro={async (taskId) => {
+              await pomodoro.focusOnTask(taskId);
+            }}
+          />
+        </section>
+      ))}
+      {prep.inboxCount > 0 ? (
+        <p>
+          <Link to="/inbox">{t("prep.open.inbox", { count: prep.inboxCount })}</Link>
+        </p>
+      ) : null}
+    </SectionCard>
+  );
+};

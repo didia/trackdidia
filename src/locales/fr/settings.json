@@ -608,6 +608,7 @@
       "paused": "Assistant suspendu",
       "listening": "Assistant prêt",
       "notListening": "Assistant injoignable"
-    }
+    },
+    "loops": "Préparer mes soirées (page du soir préparée, routines de l'assistant)"
   }
 }

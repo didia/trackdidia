@@ -184,6 +184,22 @@ Failed or skipped generations are not reused. Due commitments resolve on open ev
 when AI is off. The morning routine screen does not host a coach panel; the
 morning/open thread lives on Today.
 
+### Prepared evening
+
+With **Préparer mes soirées** on (Settings → Présence, `assistantLoopsEnabled`, off by default), the
+page is arranged by `buildEveningPrep` (`src/domain/assistant/evening-prep.ts`), with no model call:
+
+1. **Ce qu'on sait déjà**, folded: metrics and principles that already had a value when the page
+   opened, tasks completed today and the focus session count. Everything stays editable.
+2. **Ce qui manque**: the metrics and principles still without a value.
+3. The questions and proposals an assistant left for the day, then **Ce qui reste ouvert**: tasks
+   picked, due today or worked on and not finished, late tasks, and the Inbox count.
+4. The reflection and tomorrow's focus, then **Clôturer la journée**.
+
+A button under the empty focus offers what tomorrow could start with: tomorrow's first pick, else a
+task due or scheduled tomorrow, else an unfinished or late one. Nothing is written without the tap.
+Off, the page is the one described above.
+
 Evening-specific principles include daily retro, quality time with children, evening
 prayer, attention to spouse, TRC, and goals achieved. Anytime and morning principles
 remain editable so the full day can be corrected before closure.
