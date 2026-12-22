@@ -203,6 +203,18 @@ A button under the empty focus offers what tomorrow could start with: tomorrow's
 task due or scheduled tomorrow, else an unfinished or late one. Nothing is written without the tap.
 Off, the page is the one described above.
 
+**Suggested answers.** Where the app can know, an unanswered principle says what it would answer and
+why, and highlights that button (`principleEvidence`, `src/domain/assistant/principle-evidence.ts`):
+
+| Principle | Suggested from |
+|---|---|
+| Rétro journalier, Écriture | The evening reflection is written |
+| Objectifs atteints | The day's priorities: yes only when every one that was not cancelled is completed |
+| Respect réveil | The end of the night's sleep from a [health source](health-sources.md), against **Heure de réveil visée** (Settings → Présence, `wakeTimeTarget`, empty by default, device-local) |
+
+Nothing is stored until you tap, so the discipline score ignores suggestions. Principles about faith,
+family or your relationship never get one.
+
 Evening-specific principles include daily retro, quality time with children, evening
 prayer, attention to spouse, TRC, and goals achieved. Anytime and morning principles
 remain editable so the full day can be corrected before closure.

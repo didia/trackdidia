@@ -628,7 +628,9 @@
       "listening": "Assistant prêt",
       "notListening": "Assistant injoignable"
     },
-    "loops": "Préparer mes soirées (page du soir préparée, routines de l'assistant)"
+    "loops": "Préparer mes soirées (page du soir préparée, routines de l'assistant)",
+    "wakeTime": "Heure de réveil visée",
+    "wakeTimeHint": "Sert à suggérer « Respect réveil » à partir de tes données de sommeil. Laisse vide pour ne rien suggérer."
   },
   "loop": {
     "title": "Routine du soir",

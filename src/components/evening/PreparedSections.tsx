@@ -1,3 +1,4 @@
+import type { EveningPreparation } from "../../app/use-evening-prep";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../../app/app-context";
@@ -16,9 +17,17 @@ interface FactsProps {
   principleKeys: PrincipleKey[];
   onMetric: (key: MetricKey, value: number | null) => void;
   onPrinciple: (key: PrincipleKey, value: boolean | null) => void;
+  evidence?: EveningPreparation["evidence"];
 }
 
-const Fields = ({ entry, metricKeys, principleKeys, onMetric, onPrinciple }: FactsProps) => (
+const Fields = ({
+  entry,
+  metricKeys,
+  principleKeys,
+  onMetric,
+  onPrinciple,
+  evidence,
+}: FactsProps) => (
   <>
     {metricKeys.length > 0 ? (
       <MetricGrid
@@ -30,7 +39,12 @@ const Fields = ({ entry, metricKeys, principleKeys, onMetric, onPrinciple }: Fac
       />
     ) : null}
     {principleKeys.length > 0 ? (
-      <PrincipleChecklist entry={entry} keys={principleKeys} onChange={onPrinciple} />
+      <PrincipleChecklist
+        entry={entry}
+        keys={principleKeys}
+        suggestions={evidence}
+        onChange={onPrinciple}
+      />
     ) : null}
   </>
 );
