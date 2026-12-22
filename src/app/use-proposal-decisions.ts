@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction, useCallback, useRef, useState } fro
 import type { AiProposal } from "../domain/types";
 import { logDebug } from "../lib/debug";
 import { useAppContext } from "./app-context";
+import { notifyAssistantChange } from "./assistant-change";
 
 /** What a surface's `onAccept` reports back; no `proposal` means nothing was decided. */
 export interface ApplyOutcome {
@@ -90,6 +91,7 @@ export const useProposalDecisions = <T extends ProposalDecisionResult>(
         return;
       }
       setResult((current) => (current ? replaceProposal(current, decided) : current));
+      notifyAssistantChange();
       logDebug("info", "ai.proposals", "Proposal accepted", { id: proposal.id });
     } catch (error) {
       logDebug("error", "ai.proposals", "Failed to accept proposal", error);
@@ -106,6 +108,7 @@ export const useProposalDecisions = <T extends ProposalDecisionResult>(
       setResult((current) =>
         current ? dismissProposal(current, proposal.id, decidedAt) : current,
       );
+      notifyAssistantChange();
       logDebug("info", "ai.proposals", "Proposal dismissed", { id: proposal.id });
     } catch (error) {
       logDebug("error", "ai.proposals", "Failed to dismiss proposal", error);

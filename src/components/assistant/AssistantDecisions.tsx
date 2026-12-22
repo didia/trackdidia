@@ -17,7 +17,7 @@ export const AssistantDecisions = ({ date }: { date: string }) => {
   const pending = data.actions.filter(
     (action) => action.status === "proposed" && runs.has(action.runId),
   );
-  if (pending.length === 0) return null;
+  if (pending.length === 0 && !inbox.expired) return null;
 
   return (
     <SectionCard
@@ -28,6 +28,11 @@ export const AssistantDecisions = ({ date }: { date: string }) => {
         </Link>
       }
     >
+      {inbox.expired ? (
+        <p className="banner" role="status">
+          {t("notice.expired")}
+        </p>
+      ) : null}
       <PendingList actions={pending} inbox={inbox} />
     </SectionCard>
   );

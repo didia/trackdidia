@@ -81,10 +81,12 @@ waiting).
 - **À décider:** proposals grouped by kind, each with what would change (before → after), the
   client's reason, and Accepter / Modifier / Refuser. With a card focused: `A` accepts, `E` edits,
   `R` refuses, arrows move. "Tout accepter" stays within a group. Refusing offers an optional
-  reason. If the task changed since the proposal, the card says so and shows current values; accepting
-  again applies to those.
-- The in-app coach's pending suggestions are listed below, accepted through their usual path; those
-  that need a review's draft link to the review.
+  reason. If the task changed since the proposal, the card says so and shows current values; only the
+  "Accepter avec les valeurs actuelles" button applies to those (not `A`, not "Tout accepter"). An
+  edit form keeps what you typed until the change applies.
+- The in-app coach's pending suggestions are listed below, accepted through their usual path for the
+  date they were made for, showing the note they would replace; those that need a review's draft link
+  to the review.
 - **Fait:** per run, undo one change or the whole run. A refused undo names what changed.
 - **Historique:** who, what, when, why and the outcome, filterable by client.
 - "Suspendre l'assistant" is at the top.

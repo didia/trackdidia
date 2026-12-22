@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import type { AssistantClient, AssistantRequest } from "../domain/assistant/types";
 import { getTodayDate } from "../lib/date";
 import { MemoryRepository } from "../lib/storage/memory-repository";
@@ -143,7 +144,15 @@ describe("AssistantPage", () => {
     expect(await within(proposal).findByText(/a changé depuis la proposition/)).toBeTruthy();
     expect((await find(task.id))?.status).toBe("active");
 
-    fireEvent.click(within(proposal).getByRole("button", { name: "Accepter" }));
+    // Neither the key nor "Tout accepter" confirms what has not been read.
+    proposal.focus();
+    fireEvent.keyDown(proposal, { key: "a" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((await find(task.id))?.status).toBe("active");
+
+    fireEvent.click(
+      within(proposal).getByRole("button", { name: "Accepter avec les valeurs actuelles" }),
+    );
     await waitFor(async () => expect((await find(task.id))?.status).toBe("completed"));
   });
 
@@ -184,6 +193,73 @@ describe("AssistantPage", () => {
     await waitFor(async () => {
       expect((await repository.listTasks()).map((task) => task.title)).toEqual(["Renommée"]);
     });
+  });
+
+  it("keeps what you typed when the task changed under the form", async () => {
+    const { repository, submit, find } = await seed();
+    const task = await repository.createTask({ title: "Planifier", bucket: "next_action" });
+    await submit("rename", {
+      type: "update_task",
+      taskId: task.id,
+      expectedUpdatedAt: task.updatedAt,
+      changes: { title: "Planifier la semaine" },
+    });
+    await renderWithApp(<AssistantPage />, { repository });
+
+    const proposal = await card(/: Planifier/);
+    proposal.focus();
+    fireEvent.keyDown(proposal, { key: "e" });
+    const title = within(proposal).getByLabelText("Titre");
+    expect(document.activeElement).toBe(title);
+    fireEvent.change(title, { target: { value: "Mon titre" } });
+    // The open form ignores the card's shortcuts.
+    proposal.focus();
+    fireEvent.keyDown(proposal, { key: "a" });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await repository.saveTask({ ...task, notes: "ajoutée ailleurs" });
+    fireEvent.click(
+      within(proposal).getByRole("button", { name: "Accepter avec mes changements" }),
+    );
+    expect(await within(proposal).findByText(/a changé depuis la proposition/)).toBeTruthy();
+    expect((within(proposal).getByLabelText("Titre") as HTMLInputElement).value).toBe("Mon titre");
+
+    fireEvent.click(
+      within(proposal).getByRole("button", { name: "Accepter avec mes changements" }),
+    );
+    await waitFor(async () => {
+      expect(await find(task.id)).toMatchObject({
+        title: "Mon titre",
+        notes: "ajoutée ailleurs",
+      });
+    });
+  });
+
+  it("moves the focus to the next card after a decision", async () => {
+    const { repository, propose } = await seed();
+    await propose("Première");
+    await propose("Seconde");
+    await renderWithApp(<AssistantPage />, { repository });
+
+    const newest = await card(/: Seconde/);
+    const oldest = await card(/: Première/);
+    newest.focus();
+    fireEvent.keyDown(newest, { key: "a" });
+
+    await waitFor(() => expect(document.activeElement).toBe(oldest));
+  });
+
+  it("shows the day's proposals on Today and nothing when none waits", async () => {
+    const { repository, propose } = await seed();
+    const empty = await renderWithApp(<AssistantDecisions date="2000-01-01" />, { repository });
+    expect(empty.container.textContent).toBe("");
+    empty.unmount();
+
+    await propose("Ranger");
+    await renderWithApp(<AssistantDecisions date={getTodayDate()} />, { repository });
+
+    expect(await card(/: Ranger/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Tout voir" })).toBeTruthy();
   });
 
   it("suspends the assistant", async () => {

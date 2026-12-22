@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
@@ -14,6 +15,18 @@ export const AssistantPage = () => {
   const { settings, updateSettings } = useAppContext();
   const inbox = useAssistantInbox();
   const { data, failed } = inbox;
+  const [pauseFailed, setPauseFailed] = useState(false);
+  const togglePause = async () => {
+    setPauseFailed(false);
+    try {
+      await updateSettings((current) => ({
+        ...current,
+        assistantPaused: !current.assistantPaused,
+      }));
+    } catch {
+      setPauseFailed(true);
+    }
+  };
   const pending = data?.actions.filter((action) => action.status === "proposed") ?? [];
   const waiting = pending.length + (data?.coach.length ?? 0);
 
@@ -28,18 +41,23 @@ export const AssistantPage = () => {
             className="button"
             type="button"
             aria-pressed={settings.assistantPaused}
-            onClick={() =>
-              void updateSettings((current) => ({
-                ...current,
-                assistantPaused: !current.assistantPaused,
-              }))
-            }
+            onClick={() => void togglePause()}
           >
             {settings.assistantPaused ? t("resume") : t("pause")}
           </button>
         }
       />
       {settings.assistantPaused ? <p className="banner">{t("paused")}</p> : null}
+      {pauseFailed ? (
+        <p className="banner" role="alert">
+          {t("notice.error")}
+        </p>
+      ) : null}
+      {inbox.expired ? (
+        <p className="banner" role="status">
+          {t("notice.expired")}
+        </p>
+      ) : null}
       {failed ? (
         <div className="banner" role="alert">
           <p>{t("loadError")}</p>
