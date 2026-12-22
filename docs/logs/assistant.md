@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | One notification after the evening run, counts only; a missed run is said on the Evening page with a retry. | [assistant.md](../assistant.md#notice-and-missed-run) | `src/domain/assistant/evening-run.ts`, `LoopNotice.tsx`, `MissedRun.tsx` and their tests |
 | 2026-12-22 | Scheduled evening run: launchd job, Keychain token, Claude Code closed to TrackDidia's tools, one completed run per evening, last result in Settings. | [assistant.md](../assistant.md#the-scheduled-evening-run) | `tools/trackdidia-loop.mjs` and its tests, `src-tauri/src/evening_loop.rs`, `EveningLoopSection.test.tsx` |
 | 2026-12-22 | Budget changes go through the journal, with undo of the merchant memory and both envelopes | `docs/assistant.md` | `finance-actions.ts`, `assistant-finance.test.ts`, `finance-change-tools.test.ts` |
 | 2026-12-22 | Review fixes: tomorrow's priorities kept apart, evaluations write only what they give and can be undone, a late answer never overwrites, a newer draft replaces the waiting one | `docs/assistant.md` | `lib/assistant/day-actions.ts`, `day-tools.test.ts` |

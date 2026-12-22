@@ -1,0 +1,59 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultAppSettings } from "../../domain/daily-entry";
+import type { AppSettings } from "../../domain/types";
+import { getTodayDate } from "../../lib/date";
+import { renderWithApp } from "../../test/test-utils";
+import { MissedRun } from "./MissedRun";
+
+const loop = vi.hoisted(() => ({
+  installed: true,
+  again: vi.fn(async () => undefined),
+}));
+
+vi.mock("../../lib/evening-loop", () => ({
+  readEveningLoop: async () => ({
+    supported: true,
+    installed: loop.installed,
+    time: "00:00",
+    clientId: null,
+    last: null,
+  }),
+  runEveningLoopNow: loop.again,
+}));
+
+// Planned at midnight, so that an hour later has passed whenever the test runs after 01:00.
+const settings: AppSettings = { ...defaultAppSettings(), assistantEveningTime: "00:00" };
+
+describe("MissedRun", () => {
+  beforeEach(() => {
+    loop.installed = true;
+    loop.again.mockClear();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date();
+    now.setHours(22, 0, 0, 0);
+    vi.setSystemTime(now);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("says the assistant did not come and starts it again", async () => {
+    await renderWithApp(<MissedRun date={getTodayDate()} />, { contextOverrides: { settings } });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Relancer" }));
+
+    expect(loop.again).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByRole("button")).toBeDisabled());
+    expect(screen.getByRole("status").textContent).toContain("Aucun passage n'a démarré");
+  });
+
+  it("stays quiet without an installed routine", async () => {
+    loop.installed = false;
+    await renderWithApp(<MissedRun date={getTodayDate()} />, { contextOverrides: { settings } });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});

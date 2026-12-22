@@ -8,6 +8,7 @@ import { useEveningPrep } from "../app/use-evening-prep";
 import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
 import { DayRecap } from "../components/DayRecap";
+import { MissedRun } from "../components/evening/MissedRun";
 import { KnownFacts, MissingFacts, OpenWork } from "../components/evening/PreparedSections";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { MetricGrid } from "../components/MetricGrid";
@@ -114,6 +115,8 @@ export const EveningClosurePage = () => {
       />
 
       <EntrySummaryStrip entry={entry} />
+
+      {prepared ? <MissedRun date={entry.date} /> : null}
 
       <CoachPulsePanel
         title={t("coachTitle")}

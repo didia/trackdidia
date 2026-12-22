@@ -55,5 +55,12 @@
       "unfinished": "Reprendre ce qui n'est pas terminé : {{title}}",
       "late": "Reprendre ce qui est en retard : {{title}}"
     }
+  },
+  "missed": {
+    "title": "L'assistant n'est pas passé.",
+    "cause": "Dernier essai : {{result}}.",
+    "notStarted": "Aucun passage n'a démarré ce soir.",
+    "again": "Relancer",
+    "started": "Relancé"
   }
 }

@@ -187,6 +187,17 @@ Checked on macOS with a placeholder server and token (Claude Code 2.1.354): with
 lists only the server's tools, a tool outside `--allowedTools` is denied, the token is taken from the
 environment, the Keychain item is readable from a launchd job and the sign-in works unattended.
 
+### Notice and missed run
+
+When a routine's evening run completes, the app sends one desktop notification with counts only
+(applied, to decide, questions), never a title. It waits for a running focus session to end, says
+nothing once the day's coach notification cap (`aiPulseMaxNotificationsPerDay`) is reached, and only
+announces a run that ended in the last hour.
+
+An hour after the planned time with no completed run, the [prepared evening](daily-routines.md#prepared-evening)
+shows "L'assistant n'est pas passé" with the last attempt's result and **Relancer**, which runs the same
+script once with `--now`. There is no notification for a missed run.
+
 ## Budget changes
 
 Only on the `personal` profile with finance turned on, from a client that reads transactions. A
