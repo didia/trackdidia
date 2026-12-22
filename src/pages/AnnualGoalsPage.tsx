@@ -671,24 +671,7 @@ const AnnualGoalCard = ({
       ) : null}
 
       <details className="goal-details">
-        <summary>{t("card.details")}</summary>
-        <AnnualGoalFields
-          goal={draft}
-          onChange={setDraft}
-          descriptionField={
-            <label className="note-field">
-              <span className="note-field__label">{t("card.fields.description")}</span>
-              <PersistedTextarea
-                key={`${goal.id}-description`}
-                rows={5}
-                debounceMs={0}
-                savedValue={draft.description}
-                onPersist={(value) => setDraft((current) => ({ ...current, description: value }))}
-              />
-            </label>
-          }
-        />
-
+        <summary>{t("card.moments.track")}</summary>
         <AnnualGoalMeasurementReadout goal={goal} snapshot={snapshot} />
 
         <div className="goal-card__tags">
@@ -760,7 +743,9 @@ const AnnualGoalCard = ({
             void applyGoalPatch((current) => removeAnnualGoalMilestone(current, milestoneId))
           }
         />
-
+      </details>
+      <details className="goal-details">
+        <summary>{t("card.moments.evaluate", { monthKey: evaluationMonthKey })}</summary>
         <div className="goal-card__evaluation">
           <div className="task-card__grid">
             <label className="stacked-field">
@@ -821,6 +806,25 @@ const AnnualGoalCard = ({
             />
           </label>
         </div>
+      </details>
+      <details className="goal-details">
+        <summary>{t("card.moments.define")}</summary>
+        <AnnualGoalFields
+          goal={draft}
+          onChange={setDraft}
+          descriptionField={
+            <label className="note-field">
+              <span className="note-field__label">{t("card.fields.description")}</span>
+              <PersistedTextarea
+                key={`${goal.id}-description`}
+                rows={5}
+                debounceMs={0}
+                savedValue={draft.description}
+                onPersist={(value) => setDraft((current) => ({ ...current, description: value }))}
+              />
+            </label>
+          }
+        />
       </details>
     </article>
   );
