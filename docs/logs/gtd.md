@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
 | 2026-12-22 | Inbox items can be clarified one at a time with single keys | `docs/gtd.md` | `ClarifyInbox.tsx` |
+| 2026-12-22 | Week view is a seven-column calendar with drag to reschedule | `docs/gtd.md` | `WeekCalendar.tsx` |
 | 2026-12-22 | Task lists take J/K or arrows, E to complete, F for a Pomodoro | `docs/gtd.md` | `GtdTaskList.tsx`, `GtdTaskList.test.tsx` |
 | 2026-12-22 | Scheduled shows all active deadlines; Next Actions remembers filters and sort | `docs/gtd.md` | `ScheduledPage.tsx`, `NextActionsPage.tsx` |
 | 2026-12-21 | Next Actions groups overdue and due-today work first and highlights actions older than 30 days | `docs/gtd.md` | `NextActionsPage.tsx`, `GtdTaskCard.tsx`, tests |
