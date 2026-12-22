@@ -13,7 +13,12 @@ import type {
   FinanceReportLine,
   FinanceTrendPoint,
 } from "../domain/finance/reports";
-import { getMonthEndDate, getMonthKey, getMonthStartDate } from "../domain/monthly-review";
+import {
+  getMonthEndDate,
+  getMonthKey,
+  getMonthStartDate,
+  getPreviousMonthKey,
+} from "../domain/monthly-review";
 import { addDays, atLocalNoon, getTodayDate } from "../lib/date";
 import { formatMoney } from "../lib/finance/money";
 
@@ -29,6 +34,19 @@ const previousRangeOf = (range: { from: string; to: string }) => {
     1;
   return { from: addDays(range.from, -days), to: addDays(range.from, -1) };
 };
+
+/** A line showing how an amount compares with the largest of its list. */
+const ShareBar = ({ value, largest }: { value: number; largest: number }) => (
+  <div className="finance-meter__track" aria-hidden="true">
+    <div
+      className="finance-meter__fill"
+      style={{ width: `${largest > 0 ? Math.max(0, (value / largest) * 100) : 0}%` }}
+    />
+  </div>
+);
+
+const largestOf = (rows: readonly { totalMinor: number }[]): number =>
+  rows.reduce((max, row) => Math.max(max, row.totalMinor), 0);
 
 export const FinanceReportsPage = () => {
   const { t } = useTranslation("finance");
@@ -54,6 +72,17 @@ export const FinanceReportsPage = () => {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const range = useMemo(() => ({ from: dateFrom, to: dateTo }), [dateFrom, dateTo]);
+  const lastMonthKey = getPreviousMonthKey(today);
+  const year = today.slice(0, 4);
+  const quickPeriods = [
+    {
+      key: "thisMonth",
+      from: getMonthStartDate(currentMonthKey),
+      to: getMonthEndDate(currentMonthKey),
+    },
+    { key: "lastMonth", from: getMonthStartDate(lastMonthKey), to: getMonthEndDate(lastMonthKey) },
+    { key: "thisYear", from: `${year}-01-01`, to: `${year}-12-31` },
+  ] as const;
 
   const rangeIsValid = isValidRange(dateFrom, dateTo);
 
@@ -152,6 +181,22 @@ export const FinanceReportsPage = () => {
       <FinanceTabs />
 
       <SectionCard title={t("reports.rangeTitle")}>
+        <div className="section-actions">
+          {quickPeriods.map((period) => (
+            <button
+              key={period.key}
+              type="button"
+              className="button"
+              aria-pressed={dateFrom === period.from && dateTo === period.to}
+              onClick={() => {
+                setDateFrom(period.from);
+                setDateTo(period.to);
+              }}
+            >
+              {t(`reports.quick.${period.key}`)}
+            </button>
+          ))}
+        </div>
         <div className="field-row">
           <label>
             {t("reports.fields.from")}
@@ -177,7 +222,10 @@ export const FinanceReportsPage = () => {
             <tbody>
               {categorySpend.map((row) => (
                 <tr key={row.key}>
-                  <td>{categoryNameById.get(row.key) ?? row.key}</td>
+                  <td>
+                    {categoryNameById.get(row.key) ?? row.key}
+                    <ShareBar value={row.totalMinor} largest={largestOf(categorySpend)} />
+                  </td>
                   <td>{formatMoney({ amountMinor: row.totalMinor, currency: baseCurrency })}</td>
                   <td>
                     <button
@@ -230,6 +278,7 @@ export const FinanceReportsPage = () => {
             <li key={row.merchantKey}>
               {row.merchantDisplay ?? row.merchantKey} —{" "}
               {formatMoney({ amountMinor: row.totalMinor, currency: baseCurrency })}
+              <ShareBar value={row.totalMinor} largest={largestOf(merchantSpend)} />
             </li>
           ))}
         </ol>
@@ -244,6 +293,7 @@ export const FinanceReportsPage = () => {
                 ? (personNameById.get(row.personId) ?? row.personId)
                 : t("reports.unassignedPerson")}{" "}
               — {formatMoney({ amountMinor: row.totalMinor, currency: baseCurrency })}
+              <ShareBar value={row.totalMinor} largest={largestOf(personSpend)} />
             </li>
           ))}
         </ol>
