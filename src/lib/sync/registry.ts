@@ -1181,7 +1181,12 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   syncDeviceName: device,
   // Priorities are a per-day, per-desk choice.
   todayPriorities: device,
+  favoriteQuotes: lww("personal"),
+  // A running session is timed with these, so they never change under it from another device.
+  pomodoroMinutes: device,
+  upcomingPriorities: device,
   goalProjectLinks: lww("personal"),
+  principles: lww("personal"),
   // Health data is device-local (each laptop fetches from the providers itself), so is its precedence.
   healthMergePreferences: device,
   // Time allocation: entries and rules are device-local, so are the settings that drive them.

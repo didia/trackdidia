@@ -6,14 +6,21 @@ mod backup;
 mod db;
 mod desktop_shell;
 mod device_id;
+mod evening_loop;
 mod git_log;
 mod llm_bridge;
 mod oauth_loopback;
 mod pomodoro_alarm;
 mod provider_http;
+mod restore;
 mod storage_paths;
 mod sync_folder;
 mod vault;
+
+/// Tests that spawn processes take this for reading, tests that bind, release and rebind a fixed
+/// port for writing: until it execs, a forked child holds a copy of every open listener.
+#[cfg(test)]
+pub(crate) static SPAWN_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
 use serde::Serialize;
 
@@ -47,8 +54,17 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec![]),
+            Some(vec![desktop_shell::HIDDEN_ARG]),
         ))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        desktop_shell::open_capture(app);
+                    }
+                })
+                .build(),
+        )
         .manage(ai_cli::AiCliState::default())
         .manage(db::DbState::default())
         .manage(oauth_loopback::OAuthLoopbackState::default())
@@ -57,6 +73,7 @@ fn main() {
         .manage(pomodoro_alarm::PomodoroAlarmState::default())
         .setup(|app| {
             desktop_shell::register_close_handler(app.handle());
+            desktop_shell::open_at_launch(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -69,6 +86,7 @@ fn main() {
             sync_folder::sync_list_peers,
             sync_folder::sync_read_bundle,
             db::db_connect,
+            restore::db_restore_backup,
             db::db_execute,
             db::db_select,
             vault::vault_check_availability,
@@ -81,8 +99,17 @@ fn main() {
             provider_http::provider_http_request,
             git_log::git_log_commits,
             desktop_shell::desktop_set_run_in_tray,
+            desktop_shell::desktop_set_tray_title,
             desktop_shell::desktop_set_exit_handshake,
             desktop_shell::desktop_exit,
+            desktop_shell::desktop_set_presence,
+            evening_loop::evening_loop_status,
+            evening_loop::evening_loop_check,
+            evening_loop::evening_loop_install,
+            evening_loop::evening_loop_uninstall,
+            evening_loop::evening_loop_run_now,
+            desktop_shell::desktop_report_startup,
+            desktop_shell::desktop_tray_exists,
             pomodoro_alarm::pomodoro_alarm_set,
             pomodoro_alarm::pomodoro_alarm_clear,
             llm_bridge::llm_bridge_configure,
@@ -94,8 +121,14 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while running Trackdidia")
         .run(|_app, event| {
+            // Running AI tools must not outlive the app.
             if let tauri::RunEvent::Exit = event {
                 ai_cli::kill_all();
+            }
+            // A click on the Dock icon brings back a window that is hidden.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                desktop_shell::show_main_window(_app);
             }
         });
 }

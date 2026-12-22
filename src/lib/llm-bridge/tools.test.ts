@@ -75,6 +75,12 @@ describe("LLM bridge tools", () => {
       "change_tasks",
       "list_run_actions",
       "undo_run_actions",
+      "set_day_priorities",
+      "record_metrics",
+      "propose_notes",
+      "propose_review_items",
+      "ask_user",
+      "change_finance",
     ]);
     for (const tool of LLM_BRIDGE_TOOLS) {
       expect(tool.inputSchema.type).toBe("object");
@@ -430,6 +436,7 @@ describe("handleBridgeRequest", () => {
   const setup = async (preset: "interactive" | "capture" | "legacy" | "loop" = "interactive") => {
     const repository = new MemoryRepository();
     await repository.initialize();
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
     const { client } = await createAssistantClient(repository, {
       name: "Test",
       preset: preset === "legacy" ? "interactive" : preset,

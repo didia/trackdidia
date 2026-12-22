@@ -10,6 +10,9 @@ export const MAX_PROPOSED_PER_DAY = 40;
 export const MAX_EXISTING_TASKS_APPLIED = 5;
 /** More transactions of one merchant than this with the same new category become a proposal. */
 export const MAX_MERCHANT_TRANSACTIONS_APPLIED = 50;
+/** Transactions categorized in a day, however they group by merchant. */
+export const MAX_CATEGORIZATIONS_APPLIED_PER_DAY = 500;
+export const MAX_CATEGORIZATIONS_PROPOSED_PER_DAY = 100;
 /** An open run with no call for this long is abandoned. */
 export const RUN_IDLE_MINUTES = 30;
 /** The journal keeps old values (which end undo) for this long. */

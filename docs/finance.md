@@ -225,7 +225,8 @@ signal `classifyTransaction` reads for the 90-day suppression window.
 ## Classification pipeline (Phase 4, extended by Phase 8)
 
 `src/lib/finance/classify.ts` exports the pure `classifyTransaction(txn, context)`,
-the single place that decides a transaction's category. Order, highest authority
+the single place that decides a transaction's category.
+The [assistant](assistant.md#budget-changes) writes its own applied categories with source `ai`. Order, highest authority
 first — the first stage that produces a category wins:
 
 1. **User-set** (`categorySource === "user"`) — passthrough, never touched.

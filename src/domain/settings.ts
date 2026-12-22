@@ -91,7 +91,11 @@ export const defaultAppSettings = (): AppSettings => ({
   setupDismissed: false,
   yearIntentions: {},
   todayPriorities: { date: "", taskIds: [] },
+  favoriteQuotes: [],
+  pomodoroMinutes: { focus: 25, short_break: 5, long_break: 25 },
+  upcomingPriorities: { date: "", taskIds: [] },
   goalProjectLinks: {},
+  principles: { names: {}, order: [], hidden: [] },
   financeEnabled: false,
   financeBaseCurrency: "CAD",
   financeAiCategorizationEnabled: false,
@@ -160,13 +164,21 @@ export const normalizeAppSettings = (
   relationshipDrawSpouseActivities: Array.isArray(settings.relationshipDrawSpouseActivities)
     ? settings.relationshipDrawSpouseActivities
     : defaults.relationshipDrawSpouseActivities,
+  principles: { ...defaults.principles, ...settings.principles },
   goalProjectLinks:
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
       ? settings.goalProjectLinks
       : defaults.goalProjectLinks,
+  favoriteQuotes: Array.isArray(settings.favoriteQuotes)
+    ? settings.favoriteQuotes
+    : defaults.favoriteQuotes,
+  pomodoroMinutes: { ...defaults.pomodoroMinutes, ...settings.pomodoroMinutes },
   todayPriorities: Array.isArray(settings.todayPriorities?.taskIds)
     ? (settings.todayPriorities as AppSettings["todayPriorities"])
     : defaults.todayPriorities,
+  upcomingPriorities: Array.isArray(settings.upcomingPriorities?.taskIds)
+    ? (settings.upcomingPriorities as AppSettings["upcomingPriorities"])
+    : defaults.upcomingPriorities,
   yearIntentions:
     settings.yearIntentions && typeof settings.yearIntentions === "object"
       ? settings.yearIntentions

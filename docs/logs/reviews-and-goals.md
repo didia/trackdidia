@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Coach drafts sit inside the ritual section they fill | `docs/reviews-and-goals.md` | `src/components/SectionDraft.tsx` |
 | 2026-12-22 | A goal card separates tracking, evaluating and defining | `docs/reviews-and-goals.md` | `src/pages/AnnualGoalsPage.tsx` |
 | 2026-12-22 | Goals can be linked to a project; the week lists goals with no work | `docs/reviews-and-goals.md` | `src/domain/goal-projects.ts` |
 | 2026-12-22 | The weekly review totals focus time by project | `docs/reviews-and-goals.md` | `src/domain/weekly-focus.ts` |

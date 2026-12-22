@@ -1025,6 +1025,7 @@ describe("settings registry", () => {
   it("keeps the device scope to the reviewed list", () => {
     expect(settingsKeysInScope("device").sort()).toEqual(
       [
+        "pomodoroMinutes",
         "aiApiKey",
         "aiBaseUrl",
         "aiPulseFirstOpenAt",
@@ -1059,6 +1060,7 @@ describe("settings registry", () => {
         "timeAllocationRecentDays",
         "timeAllocationTimeZone",
         "todayPriorities",
+        "upcomingPriorities",
       ].sort(),
     );
   });

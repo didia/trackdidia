@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
+import { DESKTOP_CAPTURE_EVENT, onDesktopEvent } from "../lib/desktop-menu";
 import { notifyGtdExternalChange } from "../app/gtd-external-change";
 import { parseCapture } from "../domain/capture-syntax";
 import { type SearchHit, type SearchPage, searchEverything } from "../domain/search";
-import type { Project, Task, TaskContext } from "../domain/types";
+import type { DailyEntry, Project, Task, TaskContext } from "../domain/types";
 import { buildIsoFromLocalDateAndTime, formatDateShort, getTodayDate } from "../lib/date";
 import { QuickAddForm } from "./QuickAddForm";
 
@@ -27,7 +28,8 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
     projects: Project[];
     tasks: Task[];
     contexts: TaskContext[];
-  }>({ projects: [], tasks: [], contexts: [] });
+    entries: DailyEntry[];
+  }>({ projects: [], tasks: [], contexts: [], entries: [] });
   const parsed = parseCapture(
     title,
     getTodayDate(),
@@ -41,7 +43,9 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
     parsed.project ? t("capture.project", { name: parsed.project.name }) : null,
     ...parsed.contexts.map((context) => context.name),
   ].filter(Boolean);
-  const hits = open ? searchEverything(title, pages, found.projects, found.tasks) : [];
+  const hits = open
+    ? searchEverything(title, pages, found.projects, found.tasks, found.entries)
+    : [];
 
   useEffect(() => {
     if (!open) {
@@ -50,11 +54,12 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
     let cancelled = false;
     void Promise.all([
       repository.listProjects(),
-      repository.listTasks({ includeCompleted: false }),
+      repository.listTasks({ includeCompleted: true }),
       repository.listContexts(),
-    ]).then(([projects, tasks, contexts]) => {
+      repository.listDailyEntries(),
+    ]).then(([projects, tasks, contexts, entries]) => {
       if (!cancelled) {
-        setFound({ projects, tasks, contexts });
+        setFound({ projects, tasks, contexts, entries });
       }
     });
     return () => {
@@ -65,7 +70,9 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
   const openHit = (hit: SearchHit) => {
     setOpen(false);
     setTitle("");
-    navigate(hit.to, { state: hit.focus ? { focus: hit.focus } : null });
+    navigate(hit.to, {
+      state: hit.focus ? { focus: hit.focus } : hit.query ? { query: hit.query } : null,
+    });
   };
 
   const show = () => {
@@ -94,6 +101,9 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // The menu-bar item and the Mac-wide shortcut ask for the same dialog.
+  useEffect(() => onDesktopEvent(DESKTOP_CAPTURE_EVENT, () => showRef.current()), []);
 
   useEffect(() => {
     if (open) {

@@ -21,6 +21,8 @@ export const LlmBridgeSection = () => {
     retryLlmBridge,
   } = useAppContext();
   const [enabledDraft, setEnabledDraft] = useState(settings.llmBridgeEnabled);
+  // Also turned on from the Présence section: a stale draft would turn it off on the next save.
+  useEffect(() => setEnabledDraft(settings.llmBridgeEnabled), [settings.llmBridgeEnabled]);
   const [portDraft, setPortDraft] = useState(String(settings.llmBridgePort));
   const [excludedDraft, setExcludedDraft] = useState(settings.llmBridgeExcludedContextIds);
   const [contexts, setContexts] = useState<TaskContext[]>([]);
@@ -188,7 +190,7 @@ export const LlmBridgeSection = () => {
 
       <div className="form-actions">
         <button
-          className="button button--primary"
+          className="button"
           type="button"
           disabled={browserPreview || save.saving}
           onClick={() => void save.run(t("llmBridge.saved"), t("llmBridge.saveError"))}

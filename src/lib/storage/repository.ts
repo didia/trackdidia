@@ -3,6 +3,7 @@ import type { ReconcileDayResult } from "../gtd/reconcile";
 import type {
   AssistantAction,
   AssistantActionFilters,
+  AssistantAnswer,
   AssistantClient,
   AssistantClientPatch,
   AssistantDecisionInput,
@@ -225,6 +226,8 @@ export interface AppRepository {
     decision: "accept" | "dismiss",
     input?: AssistantDecisionInput,
   ): Promise<AssistantOutcome>;
+  /** Your answer to an assistant question, saved as your own entry. */
+  answerAssistantQuestion(id: string, answer: AssistantAnswer): Promise<AssistantOutcome>;
   /** Undoes the newest first; each one alone, so a conflict leaves the others undone. */
   undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]>;
   listAssistantRuns(filters?: AssistantRunFilters): Promise<AssistantRun[]>;

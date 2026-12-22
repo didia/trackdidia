@@ -1,5 +1,6 @@
 /** What a journalled or waiting change does, field by field, for a card to show. Pure. */
 import type { Task } from "../types";
+import { isFinanceRequest } from "./finance-requests";
 import { applyTaskChanges } from "./requests";
 import type { AssistantAction } from "./types";
 
@@ -56,6 +57,7 @@ export const describeAction = (
   current: Task | null,
 ): ActionDescription => {
   const { request } = action;
+  if (isFinanceRequest(request)) return { subject: "", lines: [] };
   const subject =
     request.type === "add_task"
       ? request.task.title
@@ -94,5 +96,8 @@ export const describeAction = (
           },
         ],
       };
+    // Your day and reviews are shown by their own card, not field by field.
+    default:
+      return { subject, lines: [] };
   }
 };

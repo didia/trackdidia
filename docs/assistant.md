@@ -132,3 +132,112 @@ undo), rows are deleted after 365 days, a run with no call for 30 minutes is `ab
 
 The three tables are device-local: the journal never reaches a sync folder. Changes themselves sync
 as usual, and you undo on the laptop where the assistant ran.
+
+## Your day, reviews and questions
+
+- **Priorities** apply at once only when nothing you picked would be replaced; otherwise they are
+  proposed. Picks for a day to come are kept apart from today's (`upcomingPriorities`, this device
+  only), so planning tomorrow leaves today alone. Undo restores the previous choice.
+- **Metrics** are recorded only by a chatting client, from what you said. A value the app calculates
+  (tasks, Pomodoros, or a health value of that day) is refused.
+- **Drafts** (morning intention, tomorrow's focus, review sections) wait for you, show what they would
+  replace and can be edited before accepting. The night reflection is never proposed.
+- **Weekly objectives, goal evaluations and memories** always wait for you. An evaluation writes only
+  what it gives, shows what it replaces and can be undone. Objectives and memories you change on their
+  own screens once accepted: the journal offers no undo for them.
+- **Questions** (at most three open per run) wait on the assistant screen. Your answer is saved by the
+  app as your own entry: the metric or the principle of that day, or a question and answer line in
+  the task's notes. No model is called. A value entered since the question was asked is never
+  overwritten. A question you skip is dismissed; one nobody answers expires
+  after seven days.
+
+## The scheduled evening run
+
+Settings → **Routine du soir** (personal profile, macOS) installs a launchd job that runs
+`tools/trackdidia-loop.mjs` every day at `assistantEveningTime`. It needs the bridge on, **Préparer mes
+soirées** and **Rester dans la barre** on, and `node` and `claude` on the user's shell path or in a usual
+install folder. Claude Desktop's scheduled tasks are not
+used: they would put your other servers and connectors beside your journal.
+
+Installing creates (or renews) a `loop` client named "Routine du soir". Its token is stored in the macOS
+Keychain through `security -i`, so it is never a process argument, and is shown to nobody. The app writes
+the script and its configuration in `<app data>/loop/` (`loop.dev/` in development) and the job
+(`<identifier>.evening-loop`, `.dev` added in development) in `~/Library/LaunchAgents/`. **Retirer**
+removes the job, those files and the Keychain entry and revokes the client; so does turning **Préparer mes
+soirées** or the bridge off, or switching to the work profile. A failed installation leaves neither a job
+nor a client. Settings asks for a reinstall when the time or port changed, the app ships a newer script,
+or `node` or `claude` moved.
+
+A run:
+
+1. Picks the evening: today from the planned time, yesterday until 03:00, otherwise nothing (a job
+   missed during sleep and fired the next morning does nothing). It checks again after the steps below
+   that can wait.
+2. Reads the token from the Keychain and checks the bridge; if nothing listens and the app is not
+   running, opens it hidden and waits up to 60 seconds.
+3. Opens an `evening` run itself. The app refuses it when the routines are off, when a routine already
+   completed that evening, or while another routine run for it is still active, so Claude is not started.
+4. Starts Claude Code with `--strict-mcp-config --mcp-config <file naming the token variable>
+   --setting-sources "" --tools "" --allowedTools <the tools the run needs, among this client's>
+   --permission-mode dontAsk --no-session-persistence` and the [`evening_run`](llm-bridge.md#prompts)
+   prompt. No shell, file or web tool exists in that session.
+5. Stops it after 5 minutes and closes the run as failed if Claude left it open. Stopping the script
+   stops Claude too.
+
+The allowed tools are a fixed list in the script: `get_assistant_context`, `get_day`, `list_tasks`,
+`change_tasks`, `set_day_priorities`, `propose_notes`, `ask_user` and `finish_run`.
+
+`loop.log` keeps the time, evening, status and duration of the last runs, never their content. Settings
+shows the last one. What the run reads is sent to Anthropic through your own Claude Code sign-in; untick
+sections on the client to narrow it. The rights and autonomy rules above apply unchanged: changes to
+existing tasks wait for you.
+
+Checked on macOS with a placeholder server and token (Claude Code 2.1.354): with these flags the session
+lists only the server's tools, a tool outside `--allowedTools` is denied, the token is taken from the
+environment, the Keychain item is readable from a launchd job and the sign-in works unattended.
+
+### Notice and missed run
+
+When a routine's evening run completes, the app sends one desktop notification with counts only
+(applied, to decide, questions), never a title. It waits for a running focus session to end, says
+nothing once the day's coach notification cap (`aiPulseMaxNotificationsPerDay`) is reached, counts
+toward that cap itself, and only announces a run that ended in the last hour. A notification the
+system does not deliver is tried again at the next signal within that hour.
+
+An hour after the installed job's time with no completed run, the
+[prepared evening](daily-routines.md#prepared-evening) shows "L'assistant n'est pas passé" with the
+last attempt's result and **Relancer**, which runs the same script once with `--now`. After midnight
+and until 03:00 it still speaks of the evening before, so a time set late in the day is covered. It
+says nothing while a run is being written (an open run that did something in the last 30 minutes).
+**Relancer** is offered again once the attempt it started is logged. There is no notification for a
+missed run.
+
+## Budget changes
+
+Only on the `personal` profile with finance turned on, from a client that reads transactions. A
+transaction of a hidden account does not exist for it.
+
+- **A category applied on its own is stored with source `ai`, never `user`.** It locks nothing and
+  teaches the merchant memory nothing. A category you chose, or that a rule or a learned merchant
+  chose, is only ever proposed over.
+- **Accepting a category** saves it as your choice through the screens' path, which teaches the
+  merchant memory. Applying or accepting closes a suggestion waiting on the finance review screen.
+- A merchant and category pair you refused in the last 90 days, there or here, is not proposed again.
+  "Not now" and "already done" are not refusals of the pair, and refusals in a hidden account are
+  ignored.
+- **Assigning** states the full new amount, so a retry never adds it twice. Income categories and
+  closed months are refused. Covering an overspent envelope changes both envelopes at once; a waiting
+  cover shows the amount it would move, and accepting asks again if that amount changed.
+- Up to 50 transactions of one merchant given the same category count as one change. The 50 hold over
+  the client's whole day, not one run; beyond them the change is proposed. A day holds at most 500
+  applied and 100 proposed categorizations.
+- A category or an assignment is proposed when it would leave less than zero to assign, and less than
+  before, in its own month, the next one or the current one.
+- **Rules, splits, transfer links and recurring bills** are always proposed. An accepted rule comes
+  after yours and applies as rules do; it rewrites no past transaction by itself.
+- **Undo** puts back what the change caused: the category, both envelopes, or removes the rule,
+  split, link or bill. It is refused when one of them changed since, once the month is closed, or when
+  the category to restore is archived. The merchant memory is put back only while it still holds what
+  the change taught it.
+- No amount or merchant is written to logs or notifications.
+

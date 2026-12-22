@@ -71,6 +71,8 @@ describe("stampDirtyEntities: field-clock tables", () => {
         "deadline",
         "planned_order",
         "source_url",
+        "waiting_on",
+        "follow_up_on",
         "context_ids_json.context:a",
         "context_ids_json.context:b",
       ].sort(),

@@ -1,5 +1,5 @@
-import { t } from "../i18n";
-import type { MetricKey, PrincipleKey } from "./types";
+import i18n, { t } from "../i18n";
+import type { MetricKey, PrincipleKey, PrincipleSettings } from "./types";
 
 export interface MetricDefinition {
   key: MetricKey;
@@ -53,7 +53,7 @@ export const metricDefinitions: MetricDefinition[] = [
   metric("tachesRealises", { step: 1, min: 0 }),
 ];
 
-export const principleDefinitions: PrincipleDefinition[] = [
+export const allPrincipleDefinitions: readonly PrincipleDefinition[] = [
   principle("priereDuMatin", "morning"),
   principle("oxytocineDuMatin", "morning"),
   principle("avoirLuMesPrincipes", "morning"),
@@ -69,6 +69,38 @@ export const principleDefinitions: PrincipleDefinition[] = [
   principle("respectReveil", "morning"),
   principle("objectifsAtteints", "evening"),
 ];
+
+/** The tracked principles, in the chosen order. Changed only by `applyPrincipleSettings`. */
+export const principleDefinitions: PrincipleDefinition[] = [...allPrincipleDefinitions];
+
+const defaultLabels = new Map(allPrincipleDefinitions.map(({ key, label }) => [key, label]));
+
+/** Principles in the saved order; any the order does not name keep their place at the end. */
+export const orderPrinciples = <T extends { key: PrincipleKey }>(
+  definitions: readonly T[],
+  order: readonly PrincipleKey[],
+): T[] => {
+  const rank = (key: PrincipleKey) => {
+    const index = order.indexOf(key);
+    return index === -1 ? order.length : index;
+  };
+  return [...definitions].sort((left, right) => rank(left.key) - rank(right.key));
+};
+
+/** Applies the chosen names, order and hidden set everywhere principles are listed or scored. */
+export const applyPrincipleSettings = (settings: PrincipleSettings | undefined): void => {
+  for (const definition of allPrincipleDefinitions) {
+    const label = settings?.names[definition.key] ?? defaultLabels.get(definition.key) ?? "";
+    if (definition.label !== label) {
+      definition.label = label;
+      i18n.addResource("fr", "principles", `${definition.key}.label`, label);
+    }
+  }
+  const tracked = orderPrinciples(allPrincipleDefinitions, settings?.order ?? []).filter(
+    ({ key }) => !settings?.hidden.includes(key),
+  );
+  principleDefinitions.splice(0, principleDefinitions.length, ...tracked);
+};
 
 export const morningPrincipleKeys: PrincipleKey[] = [
   "respectReveil",

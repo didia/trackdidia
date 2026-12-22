@@ -267,6 +267,9 @@ mod tests {
 
     #[test]
     fn lists_only_my_commits_authored_inside_the_window() {
+        let _spawning = crate::SPAWN_LOCK
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let dir = repository();
         run(
             dir.path(),
@@ -305,6 +308,9 @@ mod tests {
 
     #[test]
     fn reports_relative_paths_and_non_repositories_as_failed() {
+        let _spawning = crate::SPAWN_LOCK
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let plain = tempfile::tempdir().unwrap();
         let result = collect_commits(
             &[

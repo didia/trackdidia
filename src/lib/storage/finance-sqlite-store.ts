@@ -45,6 +45,8 @@ import {
   hasBudgetEntryMetadata,
   computeCoverOverspending,
   computeFinanceBudgetState,
+  withBudgetPreview,
+  type FinanceBudgetPreview,
   type CoverOverspendingResult,
   type FinanceBudgetComputationInput,
   type FinanceBudgetState,
@@ -546,7 +548,11 @@ const mapBudgetMonth = (row: BudgetMonthRow): FinanceBudgetMonth => ({
 const IMPORT_CHUNK_SIZE = 200;
 
 export class FinanceSqliteStore {
-  constructor(private readonly getDb: () => Promise<Database>) {}
+  constructor(
+    private readonly getDb: () => Promise<Database>,
+    /** `joinsTransaction`: the caller already opened one, so none is opened here. */
+    private readonly options: { joinsTransaction?: boolean } = {},
+  ) {}
 
   // --- people -------------------------------------------------------------
 
@@ -2658,6 +2664,7 @@ export class FinanceSqliteStore {
 
   /** Runs `work` in one BEGIN IMMEDIATE/COMMIT; callers must already hold the repository writer. */
   private async inTransaction<T>(db: Database, work: () => Promise<T>): Promise<T> {
+    if (this.options.joinsTransaction) return work();
     await db.execute("BEGIN IMMEDIATE");
     try {
       const result = await work();
@@ -2906,9 +2913,13 @@ export class FinanceSqliteStore {
     };
   }
 
-  async computeBudgetState(monthKey: string, baseCurrency: string): Promise<FinanceBudgetState> {
+  async computeBudgetState(
+    monthKey: string,
+    baseCurrency: string,
+    preview?: FinanceBudgetPreview,
+  ): Promise<FinanceBudgetState> {
     const input = await this.buildBudgetComputationInput(monthKey, baseCurrency);
-    return computeFinanceBudgetState(input);
+    return computeFinanceBudgetState(preview ? withBudgetPreview(input, preview) : input);
   }
 
   /** Moves the cover amount between both rows in one transaction; callers hold the writer. */
@@ -3149,6 +3160,19 @@ export class FinanceSqliteStore {
   }
 
   // --- recurring series (Phase 6) ---------------------------------------------------------
+
+  async retirePendingSuggestions(transactionId: string): Promise<void> {
+    const db = await this.getDb();
+    await db.execute(
+      "DELETE FROM finance_category_suggestions WHERE transaction_id = $1 AND status = 'pending'",
+      [transactionId],
+    );
+  }
+
+  async deleteRecurringSeries(id: string): Promise<void> {
+    const db = await this.getDb();
+    await db.execute("DELETE FROM finance_recurring_series WHERE id = $1", [id]);
+  }
 
   async listRecurringSeries(
     status?: FinanceRecurringSeries["status"],

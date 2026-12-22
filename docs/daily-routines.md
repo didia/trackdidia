@@ -25,7 +25,9 @@ every metric, principle, or note before a transition.
 
 The card also takes up to three **priorities** for the day ("Choisir mes priorités"), chosen
 from Next Actions; they are listed first and not repeated in the other groups. The choice is
-kept on this device (`todayPriorities`) and ignored on any other day.
+kept on this device (`todayPriorities`) and ignored on any other day. Priorities prepared ahead by
+the [assistant](assistant.md) are kept in `upcomingPriorities` and show on their day until you pick
+your own.
 
 The first card, "À faire aujourd'hui", lists the work of the day with the normal task rows
 (complete with undo, open, Pomodoro): **En retard** (active Next Actions or Scheduled tasks
@@ -78,6 +80,9 @@ backup folder, optional features); "Ne plus afficher" closes it for good.
 Today can show one observation from the last 90 days (`findDailyTruths`): the share of the other
 principles kept on days with a given principle against days without it. It needs 10 answered days
 on each side and a 10-point gap, changes daily, and states no cause.
+
+The quote under the date has a star. A starred quote (`favoriteQuotes`, synced) comes back
+three times as often.
 
 Above the intention, "Hier soir, tu as écrit" quotes yesterday's tomorrow-focus when there is
 one.
@@ -157,7 +162,7 @@ JSON blob merged with `defaultAppSettings()` on read.
 
 ## Evening closure (`/fermeture-soir`)
 
-Closing the day shows a recap (tasks done, focus sessions, principles kept, the first line of
+Closing the day shows a recap (tasks done, focus sessions, principles kept, whether each chosen priority was done, the first line of
 the reflection and tomorrow's focus) with a way back to Today or to the form.
 
 Principles already answered when the page opens are folded under "Déjà répondu"; the rest are
@@ -181,6 +186,22 @@ page is open do not retrigger auto-load; **Régénérer** is the explicit bypass
 Failed or skipped generations are not reused. Due commitments resolve on open even
 when AI is off. The morning routine screen does not host a coach panel; the
 morning/open thread lives on Today.
+
+### Prepared evening
+
+With **Préparer mes soirées** on (Settings → Présence, `assistantLoopsEnabled`, off by default), the
+page is arranged by `buildEveningPrep` (`src/domain/assistant/evening-prep.ts`), with no model call:
+
+1. **Ce qu'on sait déjà**, folded: metrics and principles that already had a value when the page
+   opened, tasks completed today and the focus session count. Everything stays editable.
+2. **Ce qui manque**: the metrics and principles still without a value.
+3. The questions and proposals an assistant left for the day, then **Ce qui reste ouvert**: tasks
+   picked, due today or worked on and not finished, late tasks, and the Inbox count.
+4. The reflection and tomorrow's focus, then **Clôturer la journée**.
+
+A button under the empty focus offers what tomorrow could start with: tomorrow's first pick, else a
+task due or scheduled tomorrow, else an unfinished or late one. Nothing is written without the tap.
+Off, the page is the one described above.
 
 Evening-specific principles include daily retro, quality time with children, evening
 prayer, attention to spouse, TRC, and goals achieved. Anytime and morning principles
@@ -297,10 +318,20 @@ left, so switching days cannot drop them. The explicit save action flushes at on
 Writing a night reflection sets "Rétro journalier" to Oui when it has no answer yet
 (`updateNote`). An answer already given, Non included, is kept.
 
+## Editing the principles
+
+`/principes` ("Modifier la liste") renames, reorders and stops tracking principles (`principles`,
+synced; at least one stays). Keys and past answers never change. A principle that is not tracked
+leaves the checklists, trends and discipline score, so past percentages are recalculated with the
+current list. There is one list, not one per year, and principles cannot be added. Metrics are
+fixed: several formulas depend on them.
+
 ## Journal
 
-Tabs at the top of `/journal` ("Lecture") and `/historique` ("Jour par jour") move between the
-two views of the same days (`JournalTabs`).
+The journal is one area with one sidebar entry. Tabs at the top switch between the reading view
+(`/journal`, "Lecture") and the day view (`/historique`, "Jour par jour"); the entry stays
+highlighted on both. Both show the calendar: in the reading view, choosing a day opens it in the
+day view.
 
 The Journal screen (`/journal`) is a read-only timeline of authored notes across
 daily, weekly, and monthly records. Each card is one period (a calendar day, a

@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
 import { useAsyncResource } from "../../app/use-latest-request";
 import { HEALTH_SOURCES, type HealthSource } from "../../domain/health";
+import { latestHealthValues } from "../../domain/health-latest";
+import { addDays } from "../../lib/date";
 import {
   buildHealthPreviewDays,
   getHealthSectionGate,
@@ -18,9 +20,13 @@ import {
 } from "../../lib/health-sync";
 import { OAUTH_LOCALHOST_REDIRECT_URI } from "../../lib/oauth/loopback-authorization";
 import { SectionCard } from "../SectionCard";
+import { HealthLatestValues } from "./health/HealthLatestValues";
 import { HealthPrecedenceEditor } from "./health/HealthPrecedenceEditor";
 import { HealthPreviewTable } from "./health/HealthPreviewTable";
 import { HealthSourceCard } from "./health/HealthSourceCard";
+
+/** How far back a metric's last value is looked for. */
+const LATEST_DAYS = 30;
 
 export interface HealthSourcesSectionProps {
   /** Test seams; default to the real provider clients and the OS credential vault. */
@@ -44,7 +50,10 @@ const HealthSourcesContent = ({
       const [connections, preferences, records, clientIds] = await Promise.all([
         repository.listHealthConnections(),
         repository.getHealthMergePreferences(),
-        repository.listHealthDailyRecords(healthPreviewRange(calendarDay)),
+        repository.listHealthDailyRecords({
+          from: addDays(calendarDay, -(LATEST_DAYS - 1)),
+          to: calendarDay,
+        }),
         readClientIds(),
       ]);
       return { connections, preferences, records, clientIds };
@@ -92,10 +101,23 @@ const HealthSourcesContent = ({
         ) : null;
       })}
 
+      <HealthLatestValues
+        values={latestHealthValues(
+          data.records,
+          addDays(calendarDay, -(LATEST_DAYS - 1)),
+          calendarDay,
+          data.preferences,
+        )}
+        connections={data.connections}
+        providers={providers}
+        locked={connectingSource !== null}
+        onConnectingChange={setConnectingSource}
+        onChanged={reload}
+      />
       <HealthPrecedenceEditor preferences={data.preferences} onSaved={reload} />
       <HealthPreviewTable
         days={buildHealthPreviewDays(data.records, calendarDay, data.preferences)}
-        empty={data.records.length === 0}
+        empty={!data.records.some((record) => record.date >= healthPreviewRange(calendarDay).from)}
       />
     </div>
   );

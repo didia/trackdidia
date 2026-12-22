@@ -23,6 +23,7 @@ import { PageHeader } from "../components/PageHeader";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
 import { SectionCard } from "../components/SectionCard";
+import { SectionDraft } from "../components/SectionDraft";
 import { IdleGoalsCard } from "../components/IdleGoalsCard";
 import { TrendsCard } from "../components/TrendsCard";
 import { WeeklyFocusCard } from "../components/WeeklyFocusCard";
@@ -1022,36 +1023,45 @@ export const WeeklyReviewPage = () => {
               latestReviewRef.current ?? createEmptyWeeklyReview(review.weekStartDate);
             return saveReview(updateWeeklyReviewNote(currentReview, sectionKey, value));
           }}
-          renderAfterNotes={(section) =>
-            section.key === "budget" ? (
-              <FinanceAccountFreshnessCard embedded />
-            ) : section.key === "dimanche" && notesOnNextWeek ? (
-              <label className="stacked-field">
-                <span>
-                  {t("weekly.ritual.nextWeekNotesLabel", {
-                    start: formatDateShort(notesWeekStart),
-                  })}
-                </span>
-                <PersistedTextarea
-                  key={`${notesWeekStart}-dimanche-next`}
-                  ref={(handle) => {
-                    nextWeekDimancheRef.current = handle;
-                  }}
-                  rows={4}
-                  debounceMs={0}
-                  savedValue={dimancheReview?.notes.dimanche ?? ""}
-                  onPersist={(value) => {
-                    const currentDimanche =
-                      latestDimancheReviewRef.current ?? createEmptyWeeklyReview(notesWeekStart);
-                    return saveDimancheReview(
-                      updateWeeklyReviewNote(currentDimanche, "dimanche", value),
-                    );
-                  }}
-                  placeholder={t("weekly.ritual.nextWeekNotesPlaceholder")}
-                />
-              </label>
-            ) : null
-          }
+          renderAfterNotes={(section) => (
+            <>
+              {section.key === "budget" ? (
+                <FinanceAccountFreshnessCard embedded />
+              ) : section.key === "dimanche" && notesOnNextWeek ? (
+                <label className="stacked-field">
+                  <span>
+                    {t("weekly.ritual.nextWeekNotesLabel", {
+                      start: formatDateShort(notesWeekStart),
+                    })}
+                  </span>
+                  <PersistedTextarea
+                    key={`${notesWeekStart}-dimanche-next`}
+                    ref={(handle) => {
+                      nextWeekDimancheRef.current = handle;
+                    }}
+                    rows={4}
+                    debounceMs={0}
+                    savedValue={dimancheReview?.notes.dimanche ?? ""}
+                    onPersist={(value) => {
+                      const currentDimanche =
+                        latestDimancheReviewRef.current ?? createEmptyWeeklyReview(notesWeekStart);
+                      return saveDimancheReview(
+                        updateWeeklyReviewNote(currentDimanche, "dimanche", value),
+                      );
+                    }}
+                    placeholder={t("weekly.ritual.nextWeekNotesPlaceholder")}
+                  />
+                </label>
+              ) : null}
+              <SectionDraft
+                sectionKey={section.key}
+                surface="weekly"
+                proposals={synthesisResult?.proposals}
+                decisions={decisions}
+                message={synthesisResult?.message}
+              />
+            </>
+          )}
         />
       </SectionCard>
 

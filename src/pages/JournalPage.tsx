@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
+import { HistoryCalendar } from "../components/HistoryCalendar";
 import { JournalTabs } from "../components/JournalTabs";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
@@ -39,8 +40,29 @@ export const JournalPage = () => {
   const { t: tReviews } = useTranslation("reviews");
   const { repository, calendarDay } = useAppContext();
   const [period, setPeriod] = useState<JournalPeriodPreset>("recent");
-  const [query, setQuery] = useState("");
+  const location = useLocation();
+  const requested = (location.state as { query?: string } | null)?.query;
+  const [query, setQuery] = useState(requested ?? "");
+  // A search from the capture window can arrive while this page is already open.
+  useEffect(() => {
+    if (requested) {
+      setQuery(requested);
+    }
+  }, [requested]);
   const searching = query.trim() !== "";
+  const navigate = useNavigate();
+  const [days, setDays] = useState<DailyEntry[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void repository.listDailyEntries(90).then((list) => {
+      if (!cancelled) {
+        setDays(list);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [calendarDay, repository]);
   const [yearAgo, setYearAgo] = useState<DailyEntry | null>(null);
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
@@ -178,6 +200,16 @@ export const JournalPage = () => {
       <PageHeader eyebrow={t("hero.eyebrow")} title={t("hero.title")} copy={t("hero.copy")} />
 
       <JournalTabs />
+
+      {days.length > 0 ? (
+        <SectionCard title={t("calendar.title")} subtitle={t("calendar.subtitle")}>
+          <HistoryCalendar
+            entries={days}
+            selectedDate=""
+            onSelect={(date) => navigate(`/historique?date=${date}`)}
+          />
+        </SectionCard>
+      ) : null}
 
       {memory && yearAgo ? (
         <SectionCard title={t("yearAgo.title")} subtitle={formatDateLong(yearAgo.date)}>
