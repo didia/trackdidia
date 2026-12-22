@@ -54,4 +54,30 @@ describe("drafts inside the weekly review", () => {
     await waitFor(() => expect(card).not.toBeInTheDocument());
     expect(await screen.findByDisplayValue("Brouillon du bilan")).toBeInTheDocument();
   });
+
+  it("adds the draft after what you just typed, without replacing it", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(
+      <Routes>
+        <Route path="*" element={<WeeklyReviewPage />} />
+      </Routes>,
+      { repository, route: `/semaine?date=${week}` },
+    );
+    const card = (await screen.findByText("Brouillon du bilan", {}, { timeout: 10_000 })).closest(
+      "article",
+    ) as HTMLElement;
+    let step = card.parentElement as HTMLElement;
+    while (!step.querySelector("textarea")) step = step.parentElement as HTMLElement;
+    const field = step.querySelector("textarea") as HTMLTextAreaElement;
+
+    await user.type(field, "Mes mots");
+    await user.click(within(card).getByRole("button", { name: "Accepter" }));
+
+    await waitFor(async () =>
+      expect((await repository.getWeeklyReview(week))?.notes.bilan).toBe(
+        "Mes mots\n\nBrouillon du bilan",
+      ),
+    );
+    await waitFor(() => expect(field.value).toBe("Mes mots\n\nBrouillon du bilan"));
+  });
 });

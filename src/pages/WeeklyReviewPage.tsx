@@ -1098,6 +1098,13 @@ export const WeeklyReviewPage = () => {
                   section.key,
                 )}
                 inbox={inbox}
+                field={({ request }) =>
+                  request.type === "draft_note" &&
+                  request.target.review === "weekly" &&
+                  request.target.weekStart !== review.weekStartDate
+                    ? nextWeekDimancheRef.current
+                    : noteRefs.current[section.key]
+                }
               />
             </>
           )}
