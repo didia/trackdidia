@@ -3422,6 +3422,11 @@ button.tag-chip:active:not(:disabled) {
   font-style: italic;
 }
 
+.day-moment {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
 .setup-steps {
   margin: 0 0 10px;
   padding-left: 18px;
