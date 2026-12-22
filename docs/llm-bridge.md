@@ -132,10 +132,10 @@ only when the client has the sections it needs.
 |---|---|---|
 | `evening_loop` | tasks, metrics | Closes the day: done, late, missing values, tomorrow |
 | `morning_plan` | tasks, metrics | At most three priorities for today |
-| `weekly_loop` | reviews, tasks | Walks the week's review |
+| `weekly_loop` | reviews, tasks, metrics | Walks the week's review |
 | `monthly_loop` | goals | Month against the annual goals |
 | `clarify_inbox { limit? }` | tasks | Oldest captures, one decision each |
-| `unstick_projects { limit? }` | tasks, names | One next action per stuck project |
+| `unstick_projects { limit? }` | tasks, names, adding to the Inbox | One next action per stuck project |
 | `daily_plan { focusBlocks?, constraints? }` | tasks | Ordered focus blocks |
 | `weekly_gtd_review` | tasks | The GTD weekly review in order |
 
@@ -151,6 +151,7 @@ Rules:
 - Ask before adding or changing anything. Stop at the limits the tools report; do not work around them.
 - The lists can hold personal items: do not comment on them beyond what was asked.
 - Numbers describe activity, not the person's worth. No moralising.
+- If no tool can save an answer or apply a decision, say so and tell me to enter it in TrackDidia.
 ```
 
 ## Tools
