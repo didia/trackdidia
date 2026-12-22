@@ -97,7 +97,7 @@ export const MetricTrend = ({
     })
     .join(" ");
   const average = Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10);
-  const label = t("trend.metric", { average: average / 10, days: TREND_DAYS });
+  const label = t("trend.metric", { average: (average / 10).toLocaleString("fr-FR"), days: TREND_DAYS });
   return (
     <svg className="trend-line" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={label}>
       <title>{label}</title>
