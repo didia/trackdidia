@@ -81,6 +81,9 @@ Today can show one observation from the last 90 days (`findDailyTruths`): the sh
 principles kept on days with a given principle against days without it. It needs 10 answered days
 on each side and a 10-point gap, changes daily, and states no cause.
 
+The quote under the date has a star. A starred quote (`favoriteQuotes`, synced) comes back
+three times as often.
+
 Above the intention, "Hier soir, tu as écrit" quotes yesterday's tomorrow-focus when there is
 one.
 
@@ -159,7 +162,7 @@ JSON blob merged with `defaultAppSettings()` on read.
 
 ## Evening closure (`/fermeture-soir`)
 
-Closing the day shows a recap (tasks done, focus sessions, principles kept, the first line of
+Closing the day shows a recap (tasks done, focus sessions, principles kept, whether each chosen priority was done, the first line of
 the reflection and tomorrow's focus) with a way back to Today or to the form.
 
 Principles already answered when the page opens are folded under "Déjà répondu"; the rest are

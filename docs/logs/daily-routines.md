@@ -5,6 +5,8 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The daily quote can be starred | `docs/daily-routines.md` | `src/lib/quote-of-the-day.ts` |
+| 2026-12-22 | The closing recap says which priorities were done | `docs/daily-routines.md` | `src/components/DayRecap.tsx` |
 | 2026-12-22 | Priorities prepared for a day to come show on that day without replacing today's | `docs/daily-routines.md` | `lib/assistant/day-actions.ts`, `day-tools.test.ts` |
 | 2026-12-22 | Journal and history are linked by tabs | `docs/daily-routines.md` | `src/components/JournalTabs.tsx` |
 | 2026-12-22 | The top of Today changes with the time of day | `docs/daily-routines.md` | `src/components/DayMoment.tsx` |

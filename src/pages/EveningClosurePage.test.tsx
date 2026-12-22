@@ -5,6 +5,7 @@ import type { AiProposal, AppSettings, CoachPulseResult } from "../domain/types"
 import type { CoachPulseService } from "../lib/ai/coach-pulse-service";
 import { stringifyCommitmentDetail } from "../lib/ai/memory/detail";
 import { getTodayDate } from "../lib/date";
+import { createTaskFromInput } from "../lib/gtd/engine";
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
 import { EveningClosurePage } from "./EveningClosurePage";
@@ -375,5 +376,25 @@ describe("EveningClosurePage coach proposals", () => {
 
     await user.click(screen.getByRole("button", { name: "Revoir la soirée" }));
     expect(screen.queryByTestId("day-recap")).not.toBeInTheDocument();
+  });
+
+  it("recalls in the recap whether the day's priorities were done", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const task = await repository.saveTask(
+      createTaskFromInput({ title: "Appeler la banque", bucket: "next_action" }),
+    );
+    const settings = {
+      ...defaultAppSettings(),
+      todayPriorities: { date: getTodayDate(), taskIds: [task.id] },
+    };
+
+    await renderWithApp(<EveningClosurePage />, { repository, contextOverrides: { settings } });
+    await user.click(await screen.findByRole("button", { name: /clôturer|fermer la journée/i }));
+
+    const list = await screen.findByRole("list", { name: "Priorités du jour" });
+    expect(list).toHaveTextContent("Appeler la banque");
+    expect(list).toHaveTextContent("Pas encore");
   });
 });

@@ -91,6 +91,8 @@ export const defaultAppSettings = (): AppSettings => ({
   setupDismissed: false,
   yearIntentions: {},
   todayPriorities: { date: "", taskIds: [] },
+  favoriteQuotes: [],
+  pomodoroMinutes: { focus: 25, short_break: 5, long_break: 25 },
   upcomingPriorities: { date: "", taskIds: [] },
   goalProjectLinks: {},
   financeEnabled: false,
@@ -165,6 +167,10 @@ export const normalizeAppSettings = (
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
       ? settings.goalProjectLinks
       : defaults.goalProjectLinks,
+  favoriteQuotes: Array.isArray(settings.favoriteQuotes)
+    ? settings.favoriteQuotes
+    : defaults.favoriteQuotes,
+  pomodoroMinutes: { ...defaults.pomodoroMinutes, ...settings.pomodoroMinutes },
   todayPriorities: Array.isArray(settings.todayPriorities?.taskIds)
     ? (settings.todayPriorities as AppSettings["todayPriorities"])
     : defaults.todayPriorities,
