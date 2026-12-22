@@ -1003,6 +1003,10 @@ select {
   color: var(--accent-deep);
 }
 
+.task-card__excerpt {
+  color: var(--muted);
+}
+
 .focus-mode {
   background: var(--bg);
   color: var(--ink);

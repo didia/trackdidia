@@ -245,7 +245,16 @@
       "subtitle_other": "{{count}} éléments visibles dans cette vue."
     },
     "loading": "Chargement de la réserve...",
-    "empty": "Aucune idée pour ce filtre. Note ci-dessus ce que tu aimerais faire un jour."
+    "empty": "Aucune idée pour ce filtre. Note ci-dessus ce que tu aimerais faire un jour.",
+    "pass": {
+      "start": "Faire le tri",
+      "progress": "{{n}} sur {{total}}",
+      "keep": "Garder",
+      "activate": "Activer",
+      "drop": "Abandonner",
+      "close": "Fermer",
+      "done": "Tri terminé."
+    }
   },
   "references": {
     "hero": {

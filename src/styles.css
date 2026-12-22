@@ -3350,6 +3350,22 @@ button.tag-chip:active:not(:disabled) {
   font-size: 0.85rem;
 }
 
+.task-card__excerpt {
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-line;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.someday-pass {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
 .focus-mode {
   position: fixed;
   inset: 0;
