@@ -352,13 +352,14 @@ const listTasks = async (repository: AppRepository, args: Args, access: BridgeAc
     throw new Error("This client may not filter by context.");
   }
 
-  const [tasks, events, { visibility, projects }] = await Promise.all([
+  const [tasks, everyTask, events, { visibility, projects }] = await Promise.all([
     repository.listTasks({
       includeCompleted: false,
       bucket: bucket as TaskBucket | undefined,
       projectId: optionalString(args, "projectId", 200),
       search: optionalString(args, "search", MAX_TITLE_LENGTH),
     }),
+    repository.listTasks({ includeCompleted: false }),
     repository.listTaskEvents(),
     loadVisibility(repository),
   ]);
@@ -387,7 +388,7 @@ const listTasks = async (repository: AppRepository, args: Args, access: BridgeAc
     returned: page.length,
     offset: offsetValue,
     nextOffset: page.length > 0 && nextOffset < active.length ? nextOffset : null,
-    filter: visibility.filterInfo(tasks),
+    filter: visibility.filterInfo(everyTask, names),
     // A context id is made from its name: without the names section, neither is sent.
     tasks: page.map((task) => {
       const { contextIds, ...summary } = taskSummary(task);

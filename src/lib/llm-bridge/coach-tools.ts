@@ -67,7 +67,7 @@ export const COACH_TOOLS: BridgeTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        from: dateProperty("YYYY-MM-DD, defaults to today."),
+        from: dateProperty("YYYY-MM-DD, defaults to 'to'."),
         to: dateProperty("YYYY-MM-DD, defaults to today."),
         kind: { type: "string", enum: ["focus", "break", "all"] },
         limit: { type: "integer", minimum: 1, maximum: 200 },
@@ -160,7 +160,7 @@ const getGtdHealth = async (repository: AppRepository, args: Args, access: Bridg
   return textResult({
     generatedAt: report.generatedAt,
     window: report.window,
-    filter: visibility.filterInfo(input.tasks),
+    filter: visibility.filterInfo(input.tasks, showsNames(access)),
     counts: report.counts,
     top: report.top?.kind ?? null,
     findings: report.findings.map((finding) => ({
@@ -233,7 +233,7 @@ const getPomodoroStats = async (repository: AppRepository, args: Args, access: B
   return textResult({
     from: summary.from,
     to: summary.to,
-    filter: visibility.filterInfo(tasks),
+    filter: visibility.filterInfo(tasks, showsNames(access)),
     totals: summary.totals,
     days: summary.days,
     byTask: summary.byTask.slice(0, top).map((row) => ({
@@ -261,13 +261,26 @@ const getPomodoroStats = async (repository: AppRepository, args: Args, access: B
   });
 };
 
+/** A break has no segment: its time is the clock's, up to its planned end while it runs. */
+const sessionDurationMs = (
+  session: PomodoroSessionDetails,
+  segments: PomodoroSessionDetails["segments"],
+  now: string,
+): number => {
+  if (session.kind === "focus") {
+    return segments.reduce((sum, segment) => sum + segmentDurationMs(segment, now), 0);
+  }
+  const end =
+    session.completedAt ?? session.cancelledAt ?? (now < session.endsAt ? now : session.endsAt);
+  return Math.max(0, Date.parse(end) - Date.parse(session.startedAt));
+};
+
 const listPomodoroSessions = async (
   repository: AppRepository,
   args: Args,
   access: BridgeAccess,
 ) => {
-  const today = getTodayDate();
-  const range = readRange({ from: today, to: today, ...args }, 1, 7);
+  const range = readRange(args, 1, 7);
   const kind = optionalString(args, "kind", 10) ?? "focus";
   if (kind !== "focus" && kind !== "break" && kind !== "all") {
     throw new Error("kind must be focus, break or all");
@@ -289,7 +302,7 @@ const listPomodoroSessions = async (
 
   return textResult({
     ...range,
-    filter: visibility.filterInfo(tasks),
+    filter: visibility.filterInfo(tasks, showsNames(access)),
     total: matching.length,
     returned: Math.min(matching.length, limit),
     sessions: matching.slice(0, limit).map((session) => {
@@ -301,9 +314,7 @@ const listPomodoroSessions = async (
         date: session.date,
         startedAt: session.startedAt,
         endedAt: session.completedAt ?? session.cancelledAt,
-        minutes: minutes(
-          segments.reduce((sum, segment) => sum + segmentDurationMs(segment, now), 0),
-        ),
+        minutes: minutes(sessionDurationMs(session, segments, now)),
         segments: segments.map((segment) => {
           const { title, taskId, projectId } = view(segment);
           return {
@@ -343,7 +354,7 @@ const getTaskActivity = async (repository: AppRepository, args: Args, access: Br
 
   return textResult({
     ...range,
-    filter: visibility.filterInfo(tasks),
+    filter: visibility.filterInfo(tasks, showsNames(access)),
     days: activity.days,
     totals: activity.totals,
     completed: completed.slice(0, limit).map((task) => ({

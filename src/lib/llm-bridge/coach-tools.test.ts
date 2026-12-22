@@ -196,6 +196,50 @@ describe("coaching reads and the exclusion filter", () => {
     expect(text(health)).not.toContain("Caché sans noms");
   });
 
+  it("counts hidden tasks over the whole list, whatever the search", async () => {
+    await repository.createTask({ title: "SENTINEL", bucket: "inbox", contextIds: [PERSONAL] });
+    await excludePersonal();
+
+    for (const args of [{ search: "SENTINEL" }, { search: "absent" }, { bucket: "reference" }]) {
+      expect(parse(await call("list_tasks", args)).filter.hiddenTaskCount).toBe(1);
+    }
+  });
+
+  it("does not name the hidden contexts to a client without names", async () => {
+    await repository.createTask({ title: "x", bucket: "inbox", contextIds: [PERSONAL] });
+    await excludePersonal();
+
+    for (const name of READS.filter((read) => !["list_projects", "list_contexts"].includes(read))) {
+      const outcome = await call(name, {}, { ...access, sections: ["tasks"] });
+      expect(text(outcome), name).not.toContain("Personal");
+    }
+  });
+
+  it("gives a break the time it lasted", async () => {
+    const started = await repository.startPomodoro({ title: "x" });
+    await repository.stopPomodoroSession(started.activeSession?.id as string, "completed");
+    const pause = await repository.startPomodoro();
+    expect(pause.activeSession?.kind).toBe("short_break");
+    const later = new Date(Date.parse(pause.activeSession?.startedAt as string) + 5 * 60_000);
+    await repository.stopPomodoroSession(
+      pause.activeSession?.id as string,
+      "completed",
+      later.toISOString(),
+    );
+
+    const listed = parse(await call("list_pomodoro_sessions", { kind: "break" }));
+
+    expect(listed.sessions).toMatchObject([{ minutes: 5 }]);
+  });
+
+  it("accepts an end date alone", async () => {
+    const yesterday = addDays(getTodayDate(), -1);
+
+    const listed = parse(await call("list_pomodoro_sessions", { to: yesterday }));
+
+    expect(listed).toMatchObject({ from: yesterday, to: yesterday });
+  });
+
   it("refuses arguments outside the documented bounds", async () => {
     const today = getTodayDate();
     const bad: [string, unknown][] = [

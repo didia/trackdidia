@@ -72,7 +72,8 @@ connections. Rights are read again on every request, so a ticked section or a pa
 next call.
 
 The single token that existed before clients became, at the next startup, a `legacy` client with
-exactly the rights it had: the five tools below. `llmBridgeToken` is then cleared. Older backups
+the writing rights it had (`add_tasks`, `create_project`) and the `names` and `tasks` sections, so
+it also gets the [coaching reads](#coaching-reads). `llmBridgeToken` is then cleared. Older backups
 still contain that token in plain text: renew it (Settings says so).
 
 ## Settings
@@ -109,7 +110,8 @@ synced) keeps tagged items out of every client's view. A task is hidden when its
 or its project's when it has none) include one of them, or when its project is hidden.
 
 - Hidden tasks, projects and contexts appear in no read. Task reads carry
-  `filter: { excludedContexts, hiddenTaskCount }`, a count only.
+  `filter: { excludedContexts, hiddenTaskCount }`: a count over the whole active list, never titles,
+  and the context names only for a client with the `names` section.
 - Pomodoro time on a hidden task is merged into `(masqué)`. Titles typed by hand in the timer carry
   no context and are returned as typed.
 - Writes say nothing stored about a hidden row: replaying a `clientId` answers
