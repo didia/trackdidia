@@ -32,6 +32,7 @@ import type { PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
+import { SectionDraft } from "../components/SectionDraft";
 import { TrendsCard } from "../components/TrendsCard";
 import { formatDateLong, getTodayDate, formatDateShort } from "../lib/date";
 import { formatDuration, formatPercent } from "../lib/format";
@@ -548,6 +549,15 @@ export const MonthlyReviewPage = () => {
             }
             return saveReview(updateMonthlyReviewNote(currentReview, sectionKey, value));
           }}
+          renderAfterNotes={(section) => (
+            <SectionDraft
+              sectionKey={section.key}
+              surface="monthly"
+              proposals={synthesisResult?.proposals}
+              decisions={decisions}
+              message={synthesisResult?.message}
+            />
+          )}
         />
       </SectionCard>
 

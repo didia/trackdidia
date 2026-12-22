@@ -784,6 +784,11 @@ A goal can be linked to one project ("Définir" → "Projet lié", stored in `go
 `/semaine` then lists active linked goals whose project had no completed task and no focus time
 that week (`findIdleGoals`).
 
+## Coach drafts
+
+A draft written for one ritual section ("Brouillon du coach") sits folded inside that section,
+under its note. Other suggestions stay in the coach card below the ritual.
+
 ## Guided ritual mode
 
 The weekly and monthly ritual lists offer "Guide-moi, une étape à la fois": one section at a
