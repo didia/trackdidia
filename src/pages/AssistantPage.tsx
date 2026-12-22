@@ -89,7 +89,7 @@ export const AssistantPage = () => {
 
           {data.clients.length === 0 ? (
             <p className="muted-copy">
-              {t("noClient")} <Link to="/parametres">{t("openSettings")}</Link>
+              {t("noClient")} <Link to="/parametres?section=connexions">{t("openSettings")}</Link>
             </p>
           ) : null}
         </>

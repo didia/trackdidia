@@ -9,7 +9,7 @@ import { AiCoachAnalyticsSection } from "../components/AiCoachAnalyticsSection";
 import { AiCostDashboardSection } from "../components/AiCostDashboardSection";
 import { AiMemoryProfileSection } from "../components/AiMemoryProfileSection";
 import { PageHeader } from "../components/PageHeader";
-import { SectionIndex } from "../components/SectionIndex";
+import { SETTINGS_SECTIONS, SettingsGroup, SettingsSections } from "../components/SettingsSections";
 import { RichTextarea } from "../components/RichTextarea";
 import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
@@ -97,7 +97,6 @@ const parseActivityLines = (text: string) =>
     .filter(Boolean);
 
 export const SettingsPage = () => {
-  const pageRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation("settings");
   const {
     repository,
@@ -473,926 +472,995 @@ export const SettingsPage = () => {
   };
 
   return (
-    <div className="page" ref={pageRef}>
+    <div className="page">
       <PageHeader
         eyebrow={t("hero.eyebrow")}
         title={t("hero.title")}
         copy={deviceProfile === "personal" ? t("hero.copy") : t("hero.workCopy")}
       />
 
-      <SectionIndex container={pageRef} label={t("hero.sections")} />
-
-      {deviceProfile === "personal" && (
-        <>
-          <SectionCard title={t("ai.title")} subtitle={t("ai.subtitle")}>
-            <form
-              className="settings-form"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                const parsedSlots = parsePulseSlotHours(pulseSlotsDraft);
-                if (!parsedSlots.ok) {
-                  setPulseSlotsError(parsedSlots.error);
-                  return;
-                }
-
-                setPulseSlotsError("");
-                setSavingSettings(true);
-                const trimmedCostRate = costRateDraft.trim();
-                await savePreferences(
-                  {
-                    ...draftSettings,
-                    aiPulseSlots: parsedSlots.hours,
-                    aiCostPerMillionTokens:
-                      trimmedCostRate === ""
-                        ? settings.aiCostPerMillionTokens
-                        : Math.max(0, Number(trimmedCostRate)),
-                  },
-                  aiPreferenceKeys,
-                );
-                setSavingSettings(false);
-              }}
-            >
-              <label className="switch-row">
-                <input
-                  type="checkbox"
-                  checked={draftSettings.aiEnabled}
-                  onChange={(event) => saveSwitch("aiEnabled", event.target.checked)}
-                />
-                <span>{t("ai.enable")}</span>
-              </label>
-
-              <label className="switch-row">
-                <input
-                  type="checkbox"
-                  checked={debugEnabled}
-                  onChange={(event) => setDebugEnabled(event.target.checked)}
-                />
-                <span>{t("ai.debug")}</span>
-              </label>
-
-              <label>
-                <span>{t("ai.baseUrl")}</span>
-                <input
-                  type="url"
-                  value={draftSettings.aiBaseUrl}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiBaseUrl: event.target.value,
-                    }))
-                  }
-                  placeholder={t("ai.baseUrlPlaceholder")}
-                />
-              </label>
-
-              <label>
-                <span>{t("ai.model")}</span>
-                <input
-                  type="text"
-                  value={draftSettings.aiModel}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiModel: event.target.value,
-                    }))
-                  }
-                  placeholder={t("ai.modelPlaceholder")}
-                />
-              </label>
-
-              <label>
-                <span>{t("ai.apiKey")}</span>
-                <input
-                  type="password"
-                  value={draftSettings.aiApiKey}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiApiKey: event.target.value,
-                    }))
-                  }
-                  placeholder={t("ai.apiKeyPlaceholder")}
-                />
-              </label>
-
-              <label>
-                <span>{t("ai.payloadScopeLabel")}</span>
-                <select
-                  value={draftSettings.aiPayloadScope}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiPayloadScope: event.target.value as AiPayloadScope,
-                    }))
-                  }
-                >
-                  {payloadScopeValues.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`ai.payloadScope.${value}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="switch-row">
-                <input
-                  type="checkbox"
-                  checked={draftSettings.aiMemoryEnabled}
-                  onChange={(event) => saveSwitch("aiMemoryEnabled", event.target.checked)}
-                />
-                <span>{t("ai.memory")}</span>
-              </label>
-
-              <label className="switch-row">
-                <input
-                  type="checkbox"
-                  checked={draftSettings.aiPulseEnabled}
-                  onChange={(event) => saveSwitch("aiPulseEnabled", event.target.checked)}
-                />
-                <span>{t("ai.pulse")}</span>
-              </label>
-
-              <label className="switch-row">
-                <input
-                  type="checkbox"
-                  checked={draftSettings.aiPastorEnabled}
-                  onChange={(event) => saveSwitch("aiPastorEnabled", event.target.checked)}
-                />
-                <span>{t("ai.pastor")}</span>
-              </label>
-              <p className="field-card__helper">{t("ai.pastorHelper")}</p>
-
-              <label className="switch-row">
-                <input
-                  type="checkbox"
-                  checked={draftSettings.aiPulseNotifyEnabled}
-                  onChange={(event) => saveSwitch("aiPulseNotifyEnabled", event.target.checked)}
-                />
-                <span>{t("ai.pulseNotify")}</span>
-              </label>
-
-              <label>
-                <span>{t("ai.pulseSlots")}</span>
-                <input
-                  type="text"
-                  value={pulseSlotsDraft}
-                  onChange={(event) => {
-                    setPulseSlotsDraft(event.target.value);
-                    if (pulseSlotsError) {
-                      setPulseSlotsError("");
+      <SettingsSections
+        available={
+          deviceProfile === "personal"
+            ? SETTINGS_SECTIONS
+            : ["quotidien", "connexions", "sauvegarde"]
+        }
+      >
+        {deviceProfile === "personal" && (
+          <>
+            <SettingsGroup id="ia">
+              <SectionCard title={t("ai.title")} subtitle={t("ai.subtitle")}>
+                <form
+                  className="settings-form"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    const parsedSlots = parsePulseSlotHours(pulseSlotsDraft);
+                    if (!parsedSlots.ok) {
+                      setPulseSlotsError(parsedSlots.error);
+                      return;
                     }
-                  }}
-                  onBlur={() => {
-                    const parsed = parsePulseSlotHours(pulseSlotsDraft);
-                    setPulseSlotsError(parsed.ok ? "" : parsed.error);
-                  }}
-                  placeholder={t("ai.pulseSlotsPlaceholder")}
-                  aria-invalid={pulseSlotsError.length > 0}
-                />
-                {pulseSlotsError ? <span className="field-error">{pulseSlotsError}</span> : null}
-              </label>
 
-              <label>
-                <span>{t("ai.maxNotifications")}</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={draftSettings.aiPulseMaxNotificationsPerDay}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiPulseMaxNotificationsPerDay: Math.max(0, Number(event.target.value || 0)),
-                    }))
-                  }
-                />
-              </label>
-
-              <label>
-                <span>{t("ai.maxTokens")}</span>
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={draftSettings.aiMaxTokens}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      aiMaxTokens: Math.max(1, Math.floor(Number(event.target.value || 1))),
-                    }))
-                  }
-                />
-              </label>
-
-              <label>
-                <span>{t("ai.costRate")}</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={0.1}
-                  value={costRateDraft}
-                  onChange={(event) => setCostRateDraft(event.target.value)}
-                />
-              </label>
-
-              <div className="form-actions">
-                <button
-                  className={`button${aiUnsaved ? " button--primary" : ""}`}
-                  type="submit"
-                  disabled={savingSettings}
-                >
-                  {savingSettings ? t("ai.saving") : t("ai.save")}
-                </button>
-                <UnsavedMark when={aiUnsaved} />
-                <button
-                  className="button button--ghost"
-                  type="button"
-                  onClick={() => {
-                    const defaults = defaultAppSettings();
-                    setDraftSettings((current) => ({
-                      ...current,
-                      ...Object.fromEntries(aiPreferenceKeys.map((key) => [key, defaults[key]])),
-                    }));
-                    setPulseSlotsDraft(formatPulseSlotHours(defaults.aiPulseSlots));
-                    setCostRateDraft(String(defaults.aiCostPerMillionTokens));
                     setPulseSlotsError("");
+                    setSavingSettings(true);
+                    const trimmedCostRate = costRateDraft.trim();
+                    await savePreferences(
+                      {
+                        ...draftSettings,
+                        aiPulseSlots: parsedSlots.hours,
+                        aiCostPerMillionTokens:
+                          trimmedCostRate === ""
+                            ? settings.aiCostPerMillionTokens
+                            : Math.max(0, Number(trimmedCostRate)),
+                      },
+                      aiPreferenceKeys,
+                    );
+                    setSavingSettings(false);
                   }}
                 >
-                  {t("ai.reset")}
-                </button>
-              </div>
-            </form>
-          </SectionCard>
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.aiEnabled}
+                      onChange={(event) => saveSwitch("aiEnabled", event.target.checked)}
+                    />
+                    <span>{t("ai.enable")}</span>
+                  </label>
 
-          <AiMemoryProfileSection
-            repository={repository}
-            memoryEnabled={draftSettings.aiMemoryEnabled}
-          />
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={debugEnabled}
+                      onChange={(event) => setDebugEnabled(event.target.checked)}
+                    />
+                    <span>{t("ai.debug")}</span>
+                  </label>
 
-          <SectionCard title={t("rescuetime.title")} subtitle={t("rescuetime.subtitle")}>
-            {rescuetimeMessage ? <div className="banner">{rescuetimeMessage}</div> : null}
+                  <label>
+                    <span>{t("ai.baseUrl")}</span>
+                    <input
+                      type="url"
+                      value={draftSettings.aiBaseUrl}
+                      onChange={(event) =>
+                        setDraftSettings((current) => ({
+                          ...current,
+                          aiBaseUrl: event.target.value,
+                        }))
+                      }
+                      placeholder={t("ai.baseUrlPlaceholder")}
+                    />
+                  </label>
 
-            <form
-              className="settings-form"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                setSavingRescuetimeSettings(true);
-                setRescuetimeMessage("");
+                  <label>
+                    <span>{t("ai.model")}</span>
+                    <input
+                      type="text"
+                      value={draftSettings.aiModel}
+                      onChange={(event) =>
+                        setDraftSettings((current) => ({
+                          ...current,
+                          aiModel: event.target.value,
+                        }))
+                      }
+                      placeholder={t("ai.modelPlaceholder")}
+                    />
+                  </label>
 
-                try {
-                  await savePreferences(draftSettings, ["rescuetimeApiKey"]);
-                  setRescuetimeMessage(t("rescuetime.saved"));
-                } catch (error) {
-                  setRescuetimeMessage(
-                    error instanceof Error ? error.message : t("rescuetime.saveError"),
-                  );
-                } finally {
-                  setSavingRescuetimeSettings(false);
-                }
-              }}
-            >
-              <label>
-                <span>{t("rescuetime.apiKey")}</span>
-                <input
-                  type="password"
-                  value={draftSettings.rescuetimeApiKey}
-                  onChange={(event) =>
-                    setDraftSettings((current) => ({
-                      ...current,
-                      rescuetimeApiKey: event.target.value,
-                    }))
-                  }
-                  placeholder={t("rescuetime.apiKeyPlaceholder")}
-                />
-              </label>
+                  <label>
+                    <span>{t("ai.apiKey")}</span>
+                    <input
+                      type="password"
+                      value={draftSettings.aiApiKey}
+                      onChange={(event) =>
+                        setDraftSettings((current) => ({
+                          ...current,
+                          aiApiKey: event.target.value,
+                        }))
+                      }
+                      placeholder={t("ai.apiKeyPlaceholder")}
+                    />
+                  </label>
 
-              <div className="form-actions">
-                <button
-                  className={`button${differs(["rescuetimeApiKey"]) ? " button--primary" : ""}`}
-                  type="submit"
-                  disabled={savingRescuetimeSettings}
-                >
-                  {savingRescuetimeSettings ? t("ai.saving") : t("rescuetime.save")}
-                </button>
-                <UnsavedMark when={differs(["rescuetimeApiKey"])} />
-                <button
-                  className="button"
-                  type="button"
-                  disabled={testingRescuetime || !draftSettings.rescuetimeApiKey.trim()}
-                  onClick={async () => {
-                    setTestingRescuetime(true);
+                  <label>
+                    <span>{t("ai.payloadScopeLabel")}</span>
+                    <select
+                      value={draftSettings.aiPayloadScope}
+                      onChange={(event) =>
+                        setDraftSettings((current) => ({
+                          ...current,
+                          aiPayloadScope: event.target.value as AiPayloadScope,
+                        }))
+                      }
+                    >
+                      {payloadScopeValues.map((value) => (
+                        <option key={value} value={value}>
+                          {t(`ai.payloadScope.${value}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.aiMemoryEnabled}
+                      onChange={(event) => saveSwitch("aiMemoryEnabled", event.target.checked)}
+                    />
+                    <span>{t("ai.memory")}</span>
+                  </label>
+
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.aiPulseEnabled}
+                      onChange={(event) => saveSwitch("aiPulseEnabled", event.target.checked)}
+                    />
+                    <span>{t("ai.pulse")}</span>
+                  </label>
+
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.aiPastorEnabled}
+                      onChange={(event) => saveSwitch("aiPastorEnabled", event.target.checked)}
+                    />
+                    <span>{t("ai.pastor")}</span>
+                  </label>
+                  <p className="field-card__helper">{t("ai.pastorHelper")}</p>
+
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.aiPulseNotifyEnabled}
+                      onChange={(event) => saveSwitch("aiPulseNotifyEnabled", event.target.checked)}
+                    />
+                    <span>{t("ai.pulseNotify")}</span>
+                  </label>
+
+                  <label>
+                    <span>{t("ai.pulseSlots")}</span>
+                    <input
+                      type="text"
+                      value={pulseSlotsDraft}
+                      onChange={(event) => {
+                        setPulseSlotsDraft(event.target.value);
+                        if (pulseSlotsError) {
+                          setPulseSlotsError("");
+                        }
+                      }}
+                      onBlur={() => {
+                        const parsed = parsePulseSlotHours(pulseSlotsDraft);
+                        setPulseSlotsError(parsed.ok ? "" : parsed.error);
+                      }}
+                      placeholder={t("ai.pulseSlotsPlaceholder")}
+                      aria-invalid={pulseSlotsError.length > 0}
+                    />
+                    {pulseSlotsError ? (
+                      <span className="field-error">{pulseSlotsError}</span>
+                    ) : null}
+                  </label>
+
+                  <label>
+                    <span>{t("ai.maxNotifications")}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={draftSettings.aiPulseMaxNotificationsPerDay}
+                      onChange={(event) =>
+                        setDraftSettings((current) => ({
+                          ...current,
+                          aiPulseMaxNotificationsPerDay: Math.max(
+                            0,
+                            Number(event.target.value || 0),
+                          ),
+                        }))
+                      }
+                    />
+                  </label>
+
+                  <label>
+                    <span>{t("ai.maxTokens")}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={draftSettings.aiMaxTokens}
+                      onChange={(event) =>
+                        setDraftSettings((current) => ({
+                          ...current,
+                          aiMaxTokens: Math.max(1, Math.floor(Number(event.target.value || 1))),
+                        }))
+                      }
+                    />
+                  </label>
+
+                  <label>
+                    <span>{t("ai.costRate")}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      value={costRateDraft}
+                      onChange={(event) => setCostRateDraft(event.target.value)}
+                    />
+                  </label>
+
+                  <div className="form-actions">
+                    <button
+                      className={`button${aiUnsaved ? " button--primary" : ""}`}
+                      type="submit"
+                      disabled={savingSettings}
+                    >
+                      {savingSettings ? t("ai.saving") : t("ai.save")}
+                    </button>
+                    <UnsavedMark when={aiUnsaved} />
+                    <button
+                      className="button button--ghost"
+                      type="button"
+                      onClick={() => {
+                        const defaults = defaultAppSettings();
+                        setDraftSettings((current) => ({
+                          ...current,
+                          ...Object.fromEntries(
+                            aiPreferenceKeys.map((key) => [key, defaults[key]]),
+                          ),
+                        }));
+                        setPulseSlotsDraft(formatPulseSlotHours(defaults.aiPulseSlots));
+                        setCostRateDraft(String(defaults.aiCostPerMillionTokens));
+                        setPulseSlotsError("");
+                      }}
+                    >
+                      {t("ai.reset")}
+                    </button>
+                  </div>
+                </form>
+              </SectionCard>
+
+              <AiMemoryProfileSection
+                repository={repository}
+                memoryEnabled={draftSettings.aiMemoryEnabled}
+              />
+            </SettingsGroup>
+
+            <SettingsGroup id="connexions">
+              <SectionCard title={t("rescuetime.title")} subtitle={t("rescuetime.subtitle")}>
+                {rescuetimeMessage ? <div className="banner">{rescuetimeMessage}</div> : null}
+
+                <form
+                  className="settings-form"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    setSavingRescuetimeSettings(true);
                     setRescuetimeMessage("");
 
                     try {
-                      const result = await goalsService.testConnection(
-                        draftSettings.rescuetimeApiKey,
-                      );
-                      setRescuetimeMessage(
-                        result.goalCount > 0
-                          ? t("rescuetime.testOkWithGoals", {
-                              count: result.goalCount,
-                              sample: result.sampleGoal,
-                            })
-                          : t("rescuetime.testOkEmpty"),
-                      );
+                      await savePreferences(draftSettings, ["rescuetimeApiKey"]);
+                      setRescuetimeMessage(t("rescuetime.saved"));
                     } catch (error) {
                       setRescuetimeMessage(
-                        error instanceof Error ? error.message : t("rescuetime.testError"),
+                        error instanceof Error ? error.message : t("rescuetime.saveError"),
                       );
                     } finally {
-                      setTestingRescuetime(false);
+                      setSavingRescuetimeSettings(false);
                     }
                   }}
                 >
-                  {testingRescuetime ? t("rescuetime.testing") : t("rescuetime.test")}
-                </button>
-              </div>
-            </form>
-          </SectionCard>
+                  <label>
+                    <span>{t("rescuetime.apiKey")}</span>
+                    <input
+                      type="password"
+                      value={draftSettings.rescuetimeApiKey}
+                      onChange={(event) =>
+                        setDraftSettings((current) => ({
+                          ...current,
+                          rescuetimeApiKey: event.target.value,
+                        }))
+                      }
+                      placeholder={t("rescuetime.apiKeyPlaceholder")}
+                    />
+                  </label>
 
-          <SectionCard title={t("relationship.title")} subtitle={t("relationship.subtitle")}>
-            {relationshipSave.message ? (
-              <div className="banner">{relationshipSave.message}</div>
-            ) : null}
+                  <div className="form-actions">
+                    <button
+                      className={`button${differs(["rescuetimeApiKey"]) ? " button--primary" : ""}`}
+                      type="submit"
+                      disabled={savingRescuetimeSettings}
+                    >
+                      {savingRescuetimeSettings ? t("ai.saving") : t("rescuetime.save")}
+                    </button>
+                    <UnsavedMark when={differs(["rescuetimeApiKey"])} />
+                    <button
+                      className="button"
+                      type="button"
+                      disabled={testingRescuetime || !draftSettings.rescuetimeApiKey.trim()}
+                      onClick={async () => {
+                        setTestingRescuetime(true);
+                        setRescuetimeMessage("");
 
-            <div className="settings-form">
-              <label className="switch-row">
-                <input
-                  type="checkbox"
-                  checked={draftSettings.relationshipDrawsEnabled}
-                  onChange={(event) => saveSwitch("relationshipDrawsEnabled", event.target.checked)}
-                />
-                <span>{t("relationship.enable")}</span>
-              </label>
+                        try {
+                          const result = await goalsService.testConnection(
+                            draftSettings.rescuetimeApiKey,
+                          );
+                          setRescuetimeMessage(
+                            result.goalCount > 0
+                              ? t("rescuetime.testOkWithGoals", {
+                                  count: result.goalCount,
+                                  sample: result.sampleGoal,
+                                })
+                              : t("rescuetime.testOkEmpty"),
+                          );
+                        } catch (error) {
+                          setRescuetimeMessage(
+                            error instanceof Error ? error.message : t("rescuetime.testError"),
+                          );
+                        } finally {
+                          setTestingRescuetime(false);
+                        }
+                      }}
+                    >
+                      {testingRescuetime ? t("rescuetime.testing") : t("rescuetime.test")}
+                    </button>
+                  </div>
+                </form>
+              </SectionCard>
+            </SettingsGroup>
 
-              <label className="stacked-field">
-                <span>{t("relationship.children")}</span>
-                <RichTextarea
-                  rows={10}
-                  value={childrenActivitiesText}
-                  onChange={(event) => {
-                    setChildrenActivitiesText(event.target.value);
-                    setDraftSettings((current) => ({
-                      ...current,
-                      relationshipDrawChildrenActivities: parseActivityLines(event.target.value),
-                    }));
-                  }}
-                />
-              </label>
+            <SettingsGroup id="quotidien">
+              <SectionCard title={t("relationship.title")} subtitle={t("relationship.subtitle")}>
+                {relationshipSave.message ? (
+                  <div className="banner">{relationshipSave.message}</div>
+                ) : null}
 
-              <label className="stacked-field">
-                <span>{t("relationship.spouse")}</span>
-                <RichTextarea
-                  rows={10}
-                  value={spouseActivitiesText}
-                  onChange={(event) => {
-                    setSpouseActivitiesText(event.target.value);
-                    setDraftSettings((current) => ({
-                      ...current,
-                      relationshipDrawSpouseActivities: parseActivityLines(event.target.value),
-                    }));
-                  }}
-                />
-              </label>
-            </div>
+                <div className="settings-form">
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.relationshipDrawsEnabled}
+                      onChange={(event) =>
+                        saveSwitch("relationshipDrawsEnabled", event.target.checked)
+                      }
+                    />
+                    <span>{t("relationship.enable")}</span>
+                  </label>
 
-            <div className="form-actions">
-              <button
-                className={`button${differs(relationshipPreferenceKeys) ? " button--primary" : ""}`}
-                type="button"
-                disabled={relationshipSave.saving}
-                onClick={() =>
-                  void relationshipSave.run(t("relationship.saved"), t("relationship.saveError"))
-                }
-              >
-                {relationshipSave.saving ? t("ai.saving") : t("relationship.save")}
-              </button>
-              <UnsavedMark when={differs(relationshipPreferenceKeys)} />
-            </div>
-          </SectionCard>
-        </>
-      )}
-      <LlmBridgeSection />
+                  <label className="stacked-field">
+                    <span>{t("relationship.children")}</span>
+                    <RichTextarea
+                      rows={10}
+                      value={childrenActivitiesText}
+                      onChange={(event) => {
+                        setChildrenActivitiesText(event.target.value);
+                        setDraftSettings((current) => ({
+                          ...current,
+                          relationshipDrawChildrenActivities: parseActivityLines(
+                            event.target.value,
+                          ),
+                        }));
+                      }}
+                    />
+                  </label>
 
-      {deviceProfile === "personal" && <DesktopShellSection />}
+                  <label className="stacked-field">
+                    <span>{t("relationship.spouse")}</span>
+                    <RichTextarea
+                      rows={10}
+                      value={spouseActivitiesText}
+                      onChange={(event) => {
+                        setSpouseActivitiesText(event.target.value);
+                        setDraftSettings((current) => ({
+                          ...current,
+                          relationshipDrawSpouseActivities: parseActivityLines(event.target.value),
+                        }));
+                      }}
+                    />
+                  </label>
+                </div>
 
-      {deviceProfile === "personal" && <PresenceSection />}
-      {deviceProfile === "personal" && <EveningLoopSection />}
-
-      {deviceProfile === "personal" && (
-        <SectionCard title={t("finance.title")} subtitle={t("finance.subtitle")}>
-          {financeSave.message ? <div className="banner">{financeSave.message}</div> : null}
-
-          <div className="settings-form">
-            <label className="switch-row">
-              <input
-                type="checkbox"
-                checked={draftSettings.financeEnabled}
-                onChange={(event) =>
-                  setDraftSettings((current) => ({
-                    ...current,
-                    financeEnabled: event.target.checked,
-                  }))
-                }
-              />
-              <span>{t("finance.enable")}</span>
-            </label>
-
-            <label>
-              <span>{t("finance.baseCurrency")}</span>
-              <input
-                type="text"
-                value={draftSettings.financeBaseCurrency}
-                onChange={(event) =>
-                  setDraftSettings((current) => ({
-                    ...current,
-                    financeBaseCurrency: event.target.value,
-                  }))
-                }
-                placeholder={t("finance.baseCurrencyPlaceholder")}
-              />
-            </label>
-
-            <label className="switch-row">
-              <input
-                type="checkbox"
-                checked={draftSettings.financeAlertsOnToday}
-                onChange={(event) => saveSwitch("financeAlertsOnToday", event.target.checked)}
-              />
-              <span>{t("finance.alertsOnToday")}</span>
-            </label>
-
-            <label className="switch-row">
-              <input
-                type="checkbox"
-                checked={draftSettings.financeNotifyRunout}
-                onChange={(event) => saveSwitch("financeNotifyRunout", event.target.checked)}
-              />
-              <span>{t("finance.notifyRunout")}</span>
-            </label>
-
-            <label>
-              <span>{t("finance.safetyBufferMinor")}</span>
-              <input
-                type="text"
-                value={financeSafetyBufferDraft}
-                onChange={(event) => setFinanceSafetyBufferDraft(event.target.value)}
-                placeholder={t("finance.safetyBufferMinorPlaceholder")}
-              />
-            </label>
-
-            <label className="switch-row">
-              <input
-                type="checkbox"
-                disabled={!draftSettings.aiEnabled}
-                checked={draftSettings.financeAiCategorizationEnabled}
-                onChange={(event) =>
-                  saveSwitch("financeAiCategorizationEnabled", event.target.checked)
-                }
-              />
-              <span>{t("finance.aiCategorizationEnabled")}</span>
-            </label>
-            <p className="field-card__helper">{t("finance.aiCategorizationPrivacyNote")}</p>
-
-            <label className="switch-row">
-              <input
-                type="checkbox"
-                disabled={!draftSettings.aiEnabled}
-                checked={draftSettings.financeAiStatementEnabled}
-                onChange={(event) => saveSwitch("financeAiStatementEnabled", event.target.checked)}
-              />
-              <span>{t("finance.aiStatementEnabled")}</span>
-            </label>
-            <p className="field-card__helper">{t("finance.aiStatementPrivacyNote")}</p>
-
-            <label className="switch-row">
-              <input
-                type="checkbox"
-                disabled={!draftSettings.aiEnabled}
-                checked={draftSettings.financeAiAutoApplyEnabled}
-                onChange={(event) => saveSwitch("financeAiAutoApplyEnabled", event.target.checked)}
-              />
-              <span>{t("finance.aiAutoApplyEnabled")}</span>
-            </label>
-
-            <label>
-              <span>{t("finance.aiAutoApplyMinConfidence")}</span>
-              <input
-                type="text"
-                disabled={!draftSettings.aiEnabled}
-                value={financeAiAutoApplyMinConfidenceDraft}
-                onChange={(event) => setFinanceAiAutoApplyMinConfidenceDraft(event.target.value)}
-                placeholder={t("finance.aiAutoApplyMinConfidencePlaceholder")}
-              />
-            </label>
-            {!draftSettings.aiEnabled ? (
-              <p className="field-card__helper">{t("finance.aiRequiresAiEnabled")}</p>
-            ) : null}
-          </div>
-
-          <div className="form-actions">
-            <button
-              className={`button${financeUnsaved ? " button--primary" : ""}`}
-              type="button"
-              disabled={financeSave.saving}
-              onClick={() => void financeSave.run(t("finance.saved"), t("finance.saveError"))}
-            >
-              {financeSave.saving ? t("finance.seeding") : t("finance.save")}
-            </button>
-            <UnsavedMark when={financeUnsaved} />
-          </div>
-        </SectionCard>
-      )}
-      <SectionCard title={t("calendar.title")} subtitle={t("calendar.subtitle")}>
-        {browserPreview ? (
-          <div className="banner">{t("calendar.browserPreviewNotice")}</div>
-        ) : !calendarLoaded ? (
-          <div className="banner">
-            {t(calendarLoadError ? "calendar.loadError" : "calendar.loading")}
-            {calendarLoadError ? (
-              <button
-                type="button"
-                className="button"
-                onClick={() => void loadCalendarSyncSettings()}
-              >
-                {t("calendar.retry")}
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <>
-            <ul>
-              <li>{t("calendar.copy.dedicatedCalendar")}</li>
-              <li>{t("calendar.copy.titlesLeaveMachine")}</li>
-              <li>{t("calendar.copy.keptOnCompletion")}</li>
-              <li>{t("calendar.copy.notBackfilled")}</li>
-            </ul>
-
-            <div className="settings-form">
-              <label className="switch-row">
-                <input
-                  type="checkbox"
-                  checked={calendarEnabledDraft}
-                  disabled={calendarBusy}
-                  onChange={(event) => setCalendarEnabledDraft(event.target.checked)}
-                />
-                <span>{t("calendar.enable")}</span>
-              </label>
-
-              <label>
-                <span>{t("calendar.oauthClientId")}</span>
-                <input
-                  type="text"
-                  value={calendarClientIdDraft}
-                  disabled={calendarBusy}
-                  onChange={(event) => setCalendarClientIdDraft(event.target.value)}
-                  placeholder={t("calendar.oauthClientIdPlaceholder")}
-                />
-              </label>
-            </div>
-
-            <div className="form-actions">
-              <button
-                className="button"
-                type="button"
-                disabled={calendarBusy}
-                onClick={() => void handleSaveCalendarSyncSettings()}
-              >
-                {calendarSavingSettings ? t("ai.saving") : t("calendar.save")}
-              </button>
-              <UnsavedMark
-                when={
-                  calendarLoaded &&
-                  (calendarEnabledDraft !== calendarSettings.enabled ||
-                    calendarClientIdDraft.trim() !== calendarSettings.oauthClientId)
-                }
-              />
-              {!calendarSettings.connectedAccountId ? (
-                <button
-                  className="button"
-                  type="button"
-                  disabled={!canConnectCalendar || calendarBusy}
-                  onClick={() => void handleConnectCalendar(false)}
-                >
-                  {calendarConnecting ? t("calendar.connecting") : t("calendar.connect")}
-                </button>
-              ) : (
-                <>
+                <div className="form-actions">
                   <button
-                    className="button"
+                    className={`button${differs(relationshipPreferenceKeys) ? " button--primary" : ""}`}
                     type="button"
-                    disabled={!canConnectCalendar || calendarBusy}
-                    onClick={() => void handleConnectCalendar(true)}
+                    disabled={relationshipSave.saving}
+                    onClick={() =>
+                      void relationshipSave.run(
+                        t("relationship.saved"),
+                        t("relationship.saveError"),
+                      )
+                    }
                   >
-                    {calendarConnecting ? t("calendar.connecting") : t("calendar.reconnect")}
+                    {relationshipSave.saving ? t("ai.saving") : t("relationship.save")}
                   </button>
+                  <UnsavedMark when={differs(relationshipPreferenceKeys)} />
+                </div>
+              </SectionCard>
+            </SettingsGroup>
+          </>
+        )}
+        <SettingsGroup id="connexions">
+          <LlmBridgeSection />
+        </SettingsGroup>
+
+        <SettingsGroup id="general">
+          {deviceProfile === "personal" && <DesktopShellSection />}
+        </SettingsGroup>
+
+        <SettingsGroup id="quotidien">
+          {deviceProfile === "personal" && <PresenceSection />}
+        </SettingsGroup>
+        <SettingsGroup id="quotidien">
+          {deviceProfile === "personal" && <EveningLoopSection />}
+        </SettingsGroup>
+
+        <SettingsGroup id="finances">
+          {deviceProfile === "personal" && (
+            <SectionCard title={t("finance.title")} subtitle={t("finance.subtitle")}>
+              {financeSave.message ? <div className="banner">{financeSave.message}</div> : null}
+
+              <div className="settings-form">
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    checked={draftSettings.financeEnabled}
+                    onChange={(event) =>
+                      setDraftSettings((current) => ({
+                        ...current,
+                        financeEnabled: event.target.checked,
+                      }))
+                    }
+                  />
+                  <span>{t("finance.enable")}</span>
+                </label>
+
+                <label>
+                  <span>{t("finance.baseCurrency")}</span>
+                  <input
+                    type="text"
+                    value={draftSettings.financeBaseCurrency}
+                    onChange={(event) =>
+                      setDraftSettings((current) => ({
+                        ...current,
+                        financeBaseCurrency: event.target.value,
+                      }))
+                    }
+                    placeholder={t("finance.baseCurrencyPlaceholder")}
+                  />
+                </label>
+
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    checked={draftSettings.financeAlertsOnToday}
+                    onChange={(event) => saveSwitch("financeAlertsOnToday", event.target.checked)}
+                  />
+                  <span>{t("finance.alertsOnToday")}</span>
+                </label>
+
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    checked={draftSettings.financeNotifyRunout}
+                    onChange={(event) => saveSwitch("financeNotifyRunout", event.target.checked)}
+                  />
+                  <span>{t("finance.notifyRunout")}</span>
+                </label>
+
+                <label>
+                  <span>{t("finance.safetyBufferMinor")}</span>
+                  <input
+                    type="text"
+                    value={financeSafetyBufferDraft}
+                    onChange={(event) => setFinanceSafetyBufferDraft(event.target.value)}
+                    placeholder={t("finance.safetyBufferMinorPlaceholder")}
+                  />
+                </label>
+
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    disabled={!draftSettings.aiEnabled}
+                    checked={draftSettings.financeAiCategorizationEnabled}
+                    onChange={(event) =>
+                      saveSwitch("financeAiCategorizationEnabled", event.target.checked)
+                    }
+                  />
+                  <span>{t("finance.aiCategorizationEnabled")}</span>
+                </label>
+                <p className="field-card__helper">{t("finance.aiCategorizationPrivacyNote")}</p>
+
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    disabled={!draftSettings.aiEnabled}
+                    checked={draftSettings.financeAiStatementEnabled}
+                    onChange={(event) =>
+                      saveSwitch("financeAiStatementEnabled", event.target.checked)
+                    }
+                  />
+                  <span>{t("finance.aiStatementEnabled")}</span>
+                </label>
+                <p className="field-card__helper">{t("finance.aiStatementPrivacyNote")}</p>
+
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    disabled={!draftSettings.aiEnabled}
+                    checked={draftSettings.financeAiAutoApplyEnabled}
+                    onChange={(event) =>
+                      saveSwitch("financeAiAutoApplyEnabled", event.target.checked)
+                    }
+                  />
+                  <span>{t("finance.aiAutoApplyEnabled")}</span>
+                </label>
+
+                <label>
+                  <span>{t("finance.aiAutoApplyMinConfidence")}</span>
+                  <input
+                    type="text"
+                    disabled={!draftSettings.aiEnabled}
+                    value={financeAiAutoApplyMinConfidenceDraft}
+                    onChange={(event) =>
+                      setFinanceAiAutoApplyMinConfidenceDraft(event.target.value)
+                    }
+                    placeholder={t("finance.aiAutoApplyMinConfidencePlaceholder")}
+                  />
+                </label>
+                {!draftSettings.aiEnabled ? (
+                  <p className="field-card__helper">{t("finance.aiRequiresAiEnabled")}</p>
+                ) : null}
+              </div>
+
+              <div className="form-actions">
+                <button
+                  className={`button${financeUnsaved ? " button--primary" : ""}`}
+                  type="button"
+                  disabled={financeSave.saving}
+                  onClick={() => void financeSave.run(t("finance.saved"), t("finance.saveError"))}
+                >
+                  {financeSave.saving ? t("finance.seeding") : t("finance.save")}
+                </button>
+                <UnsavedMark when={financeUnsaved} />
+              </div>
+            </SectionCard>
+          )}
+        </SettingsGroup>
+
+        <SettingsGroup id="connexions">
+          <SectionCard title={t("calendar.title")} subtitle={t("calendar.subtitle")}>
+            {browserPreview ? (
+              <div className="banner">{t("calendar.browserPreviewNotice")}</div>
+            ) : !calendarLoaded ? (
+              <div className="banner">
+                {t(calendarLoadError ? "calendar.loadError" : "calendar.loading")}
+                {calendarLoadError ? (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => void loadCalendarSyncSettings()}
+                  >
+                    {t("calendar.retry")}
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <ul>
+                  <li>{t("calendar.copy.dedicatedCalendar")}</li>
+                  <li>{t("calendar.copy.titlesLeaveMachine")}</li>
+                  <li>{t("calendar.copy.keptOnCompletion")}</li>
+                  <li>{t("calendar.copy.notBackfilled")}</li>
+                </ul>
+
+                <div className="settings-form">
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={calendarEnabledDraft}
+                      disabled={calendarBusy}
+                      onChange={(event) => setCalendarEnabledDraft(event.target.checked)}
+                    />
+                    <span>{t("calendar.enable")}</span>
+                  </label>
+
+                  <label>
+                    <span>{t("calendar.oauthClientId")}</span>
+                    <input
+                      type="text"
+                      value={calendarClientIdDraft}
+                      disabled={calendarBusy}
+                      onChange={(event) => setCalendarClientIdDraft(event.target.value)}
+                      placeholder={t("calendar.oauthClientIdPlaceholder")}
+                    />
+                  </label>
+                </div>
+
+                <div className="form-actions">
                   <button
                     className="button"
                     type="button"
                     disabled={calendarBusy}
-                    onClick={() => void handleDisconnectCalendar()}
+                    onClick={() => void handleSaveCalendarSyncSettings()}
                   >
-                    {t("calendar.disconnect")}
+                    {calendarSavingSettings ? t("ai.saving") : t("calendar.save")}
                   </button>
-                  <button
-                    className="button"
-                    type="button"
-                    disabled={calendarSyncRunning || calendarBusy || !calendarSettings.enabled}
-                    onClick={() => void handleSyncCalendarNow()}
-                  >
-                    {calendarSyncRunning ? t("calendar.syncing") : t("calendar.syncNow")}
-                  </button>
-                </>
-              )}
-            </div>
-            {calendarSettingsMessage ? <p role="alert">{calendarSettingsMessage}</p> : null}
-            {calendarActionError ? (
-              <p>
-                {t(`calendar.${calendarActionError}`, {
-                  defaultValue: t(
-                    calendarActionError.startsWith("syncErrors.")
-                      ? "calendar.connectErrors.sync_failed"
-                      : "calendar.connectErrors.connect_failed",
-                  ),
-                })}
-              </p>
-            ) : null}
+                  <UnsavedMark
+                    when={
+                      calendarLoaded &&
+                      (calendarEnabledDraft !== calendarSettings.enabled ||
+                        calendarClientIdDraft.trim() !== calendarSettings.oauthClientId)
+                    }
+                  />
+                  {!calendarSettings.connectedAccountId ? (
+                    <button
+                      className="button"
+                      type="button"
+                      disabled={!canConnectCalendar || calendarBusy}
+                      onClick={() => void handleConnectCalendar(false)}
+                    >
+                      {calendarConnecting ? t("calendar.connecting") : t("calendar.connect")}
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={!canConnectCalendar || calendarBusy}
+                        onClick={() => void handleConnectCalendar(true)}
+                      >
+                        {calendarConnecting ? t("calendar.connecting") : t("calendar.reconnect")}
+                      </button>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={calendarBusy}
+                        onClick={() => void handleDisconnectCalendar()}
+                      >
+                        {t("calendar.disconnect")}
+                      </button>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={calendarSyncRunning || calendarBusy || !calendarSettings.enabled}
+                        onClick={() => void handleSyncCalendarNow()}
+                      >
+                        {calendarSyncRunning ? t("calendar.syncing") : t("calendar.syncNow")}
+                      </button>
+                    </>
+                  )}
+                </div>
+                {calendarSettingsMessage ? <p role="alert">{calendarSettingsMessage}</p> : null}
+                {calendarActionError ? (
+                  <p>
+                    {t(`calendar.${calendarActionError}`, {
+                      defaultValue: t(
+                        calendarActionError.startsWith("syncErrors.")
+                          ? "calendar.connectErrors.sync_failed"
+                          : "calendar.connectErrors.connect_failed",
+                      ),
+                    })}
+                  </p>
+                ) : null}
 
-            {calendarSettings.state === "needs_confirmation" ? (
-              <div className="banner">
-                <p>
-                  {calendarMassDeleteCount !== null
-                    ? t("calendar.needsConfirmation.body", { n: calendarMassDeleteCount })
-                    : t("calendar.needsConfirmation.bodyUnknown")}
-                </p>
-                <button
-                  className="button"
-                  type="button"
-                  disabled={
-                    calendarSyncRunning ||
-                    calendarBusy ||
-                    !calendarSettings.enabled ||
-                    calendarMassDeleteCount === null
-                  }
-                  onClick={() => void handleConfirmCalendarMassDelete()}
-                >
-                  {t("calendar.needsConfirmation.confirm")}
-                </button>
-              </div>
-            ) : null}
+                {calendarSettings.state === "needs_confirmation" ? (
+                  <div className="banner">
+                    <p>
+                      {calendarMassDeleteCount !== null
+                        ? t("calendar.needsConfirmation.body", { n: calendarMassDeleteCount })
+                        : t("calendar.needsConfirmation.bodyUnknown")}
+                    </p>
+                    <button
+                      className="button"
+                      type="button"
+                      disabled={
+                        calendarSyncRunning ||
+                        calendarBusy ||
+                        !calendarSettings.enabled ||
+                        calendarMassDeleteCount === null
+                      }
+                      onClick={() => void handleConfirmCalendarMassDelete()}
+                    >
+                      {t("calendar.needsConfirmation.confirm")}
+                    </button>
+                  </div>
+                ) : null}
 
-            {calendarSettings.state === "reconnect_required" ? (
-              <div className="banner">{t("calendar.reconnectPrompt")}</div>
-            ) : null}
+                {calendarSettings.state === "reconnect_required" ? (
+                  <div className="banner">{t("calendar.reconnectPrompt")}</div>
+                ) : null}
 
+                <div className="status-grid">
+                  <article className="status-card">
+                    <span>{t("calendar.connectedAccount")}</span>
+                    <strong>
+                      {calendarSettings.connectedAccountId ?? t("calendar.notConnected")}
+                    </strong>
+                  </article>
+                  <article className="status-card">
+                    <span>{t("calendar.calendarName")}</span>
+                    <strong>
+                      {calendarSettings.calendarId ? calendarSettings.calendarSummary : "—"}
+                    </strong>
+                  </article>
+                  <article className="status-card">
+                    <span>{t("calendar.connectionState")}</span>
+                    <strong>{t(`calendar.state.${calendarSettings.state}`)}</strong>
+                  </article>
+                  <article className="status-card">
+                    <span>{t("calendar.lastSync")}</span>
+                    <strong>
+                      {calendarSettings.lastSyncAt
+                        ? formatDateTimeShort(calendarSettings.lastSyncAt)
+                        : t("calendar.never")}
+                    </strong>
+                  </article>
+                </div>
+                {calendarSettings.lastError &&
+                calendarSettings.state !== "needs_confirmation" &&
+                calendarSettings.state !== "reconnect_required" ? (
+                  <div className="banner">
+                    {t("calendar.lastErrorLabel")}:{" "}
+                    {t(`calendar.syncErrors.${calendarSettings.lastError}`, {
+                      defaultValue: t("calendar.connectErrors.sync_failed"),
+                    })}
+                  </div>
+                ) : null}
+              </>
+            )}
+          </SectionCard>
+
+          <HealthSourcesSection />
+        </SettingsGroup>
+
+        <SettingsGroup id="quotidien">
+          <TimeAllocationSection />
+        </SettingsGroup>
+
+        <SettingsGroup id="sauvegarde">
+          <SectionCard
+            title={t("backup.title")}
+            subtitle={t("backup.subtitle", { n: BACKUP_RETENTION_COUNT })}
+          >
             <div className="status-grid">
               <article className="status-card">
-                <span>{t("calendar.connectedAccount")}</span>
-                <strong>{calendarSettings.connectedAccountId ?? t("calendar.notConnected")}</strong>
-              </article>
-              <article className="status-card">
-                <span>{t("calendar.calendarName")}</span>
+                <span>{t("backup.env.label")}</span>
                 <strong>
-                  {calendarSettings.calendarId ? calendarSettings.calendarSummary : "—"}
+                  {storageInfo?.environment === "development"
+                    ? t("backup.env.development")
+                    : storageInfo?.environment === "production"
+                      ? t("backup.env.production")
+                      : browserPreview
+                        ? t("backup.env.preview")
+                        : t("loadingPlaceholder")}
                 </strong>
               </article>
               <article className="status-card">
-                <span>{t("calendar.connectionState")}</span>
-                <strong>{t(`calendar.state.${calendarSettings.state}`)}</strong>
+                <span>{t("backup.fields.database")}</span>
+                <strong>
+                  {storageInfo?.databasePath ??
+                    (browserPreview ? t("backup.env.preview") : t("loadingPlaceholder"))}
+                </strong>
               </article>
               <article className="status-card">
-                <span>{t("calendar.lastSync")}</span>
+                <span>{t("backup.fields.backupDir")}</span>
                 <strong>
-                  {calendarSettings.lastSyncAt
-                    ? formatDateTimeShort(calendarSettings.lastSyncAt)
-                    : t("calendar.never")}
+                  {browserPreview
+                    ? t("backup.env.preview")
+                    : storageInfo === null
+                      ? t("loadingPlaceholder")
+                      : storageInfo.backupDir || t("backup.notConfigured")}
+                </strong>
+              </article>
+              <article className="status-card">
+                <span>{t("backup.fields.lastBackup")}</span>
+                <strong>
+                  {settings.lastBackupAt
+                    ? formatDateTimeShort(settings.lastBackupAt)
+                    : t("backup.never")}
+                </strong>
+              </article>
+              <article className="status-card">
+                <span>{t("backup.fields.autoBackup")}</span>
+                <strong>
+                  {draftSettings.autoBackupEnabled
+                    ? t("backup.autoInterval", { n: draftSettings.autoBackupIntervalHours })
+                    : t("backup.disabled")}
                 </strong>
               </article>
             </div>
-            {calendarSettings.lastError &&
-            calendarSettings.state !== "needs_confirmation" &&
-            calendarSettings.state !== "reconnect_required" ? (
-              <div className="banner">
-                {t("calendar.lastErrorLabel")}:{" "}
-                {t(`calendar.syncErrors.${calendarSettings.lastError}`, {
-                  defaultValue: t("calendar.connectErrors.sync_failed"),
-                })}
-              </div>
+
+            <p className="hero__copy">{t("backup.folderHint")}</p>
+
+            {!isBackupDestinationConfigured(settings.backupDestinationDir) ? (
+              <div className="banner">{t("backup.missingFolder")}</div>
             ) : null}
-          </>
-        )}
-      </SectionCard>
+            {backupMessage ? <div className="banner">{backupMessage}</div> : null}
 
-      <HealthSourcesSection />
+            <div className="settings-form">
+              <label className="switch-row">
+                <input
+                  type="checkbox"
+                  checked={draftSettings.autoBackupEnabled}
+                  onChange={(event) => saveSwitch("autoBackupEnabled", event.target.checked)}
+                />
+                <span>{t("backup.autoEnable")}</span>
+              </label>
 
-      <TimeAllocationSection />
+              <label>
+                <span>{t("backup.interval")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={draftSettings.autoBackupIntervalHours}
+                  onChange={(event) =>
+                    setDraftSettings((current) => ({
+                      ...current,
+                      autoBackupIntervalHours: Math.max(1, Number(event.target.value || 24)),
+                    }))
+                  }
+                />
+              </label>
+            </div>
 
-      <SectionCard
-        title={t("backup.title")}
-        subtitle={t("backup.subtitle", { n: BACKUP_RETENTION_COUNT })}
-      >
-        <div className="status-grid">
-          <article className="status-card">
-            <span>{t("backup.env.label")}</span>
-            <strong>
-              {storageInfo?.environment === "development"
-                ? t("backup.env.development")
-                : storageInfo?.environment === "production"
-                  ? t("backup.env.production")
-                  : browserPreview
-                    ? t("backup.env.preview")
-                    : t("loadingPlaceholder")}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("backup.fields.database")}</span>
-            <strong>
-              {storageInfo?.databasePath ??
-                (browserPreview ? t("backup.env.preview") : t("loadingPlaceholder"))}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("backup.fields.backupDir")}</span>
-            <strong>
-              {browserPreview
-                ? t("backup.env.preview")
-                : storageInfo === null
-                  ? t("loadingPlaceholder")
-                  : storageInfo.backupDir || t("backup.notConfigured")}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("backup.fields.lastBackup")}</span>
-            <strong>
-              {settings.lastBackupAt
-                ? formatDateTimeShort(settings.lastBackupAt)
-                : t("backup.never")}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("backup.fields.autoBackup")}</span>
-            <strong>
-              {draftSettings.autoBackupEnabled
-                ? t("backup.autoInterval", { n: draftSettings.autoBackupIntervalHours })
-                : t("backup.disabled")}
-            </strong>
-          </article>
-        </div>
+            <div className="form-actions">
+              <button
+                className="button"
+                type="button"
+                disabled={choosingBackupFolder || browserPreview}
+                onClick={async () => {
+                  setChoosingBackupFolder(true);
+                  setBackupMessage("");
 
-        <p className="hero__copy">{t("backup.folderHint")}</p>
+                  try {
+                    const selected = await open({
+                      directory: true,
+                      multiple: false,
+                    });
+                    if (!selected || Array.isArray(selected)) {
+                      return;
+                    }
 
-        {!isBackupDestinationConfigured(settings.backupDestinationDir) ? (
-          <div className="banner">{t("backup.missingFolder")}</div>
-        ) : null}
-        {backupMessage ? <div className="banner">{backupMessage}</div> : null}
+                    // Never accept a destination that is the shared GTD folder, or inside or around it.
+                    if (
+                      backupDestinationOverlap({
+                        backupDestinationDir: selected,
+                        syncGtdFolderDir: settings.syncGtdFolderDir,
+                      }) !== null
+                    ) {
+                      setBackupMessage(t("backup.overlapsSyncFolder"));
+                      return;
+                    }
 
-        <div className="settings-form">
-          <label className="switch-row">
-            <input
-              type="checkbox"
-              checked={draftSettings.autoBackupEnabled}
-              onChange={(event) => saveSwitch("autoBackupEnabled", event.target.checked)}
-            />
-            <span>{t("backup.autoEnable")}</span>
-          </label>
+                    await updateSettings((current) => ({
+                      ...current,
+                      backupDestinationDir: selected,
+                    }));
+                    const nextStorageInfo = await repository.getStorageInfo();
+                    setStorageInfo(nextStorageInfo);
+                    setBackupMessage(t("backup.folderSaved"));
+                  } catch (error) {
+                    setBackupMessage(
+                      error instanceof Error ? error.message : t("backup.folderError"),
+                    );
+                  } finally {
+                    setChoosingBackupFolder(false);
+                  }
+                }}
+              >
+                {choosingBackupFolder ? t("backup.choosingFolder") : t("backup.chooseFolder")}
+              </button>
+              <button
+                className="button"
+                type="button"
+                disabled={savingBackupSettings}
+                onClick={async () => {
+                  setSavingBackupSettings(true);
+                  setBackupMessage("");
 
-          <label>
-            <span>{t("backup.interval")}</span>
-            <input
-              type="number"
-              min={1}
-              step={1}
-              value={draftSettings.autoBackupIntervalHours}
-              onChange={(event) =>
-                setDraftSettings((current) => ({
-                  ...current,
-                  autoBackupIntervalHours: Math.max(1, Number(event.target.value || 24)),
-                }))
-              }
-            />
-          </label>
-        </div>
-
-        <div className="form-actions">
-          <button
-            className="button"
-            type="button"
-            disabled={choosingBackupFolder || browserPreview}
-            onClick={async () => {
-              setChoosingBackupFolder(true);
-              setBackupMessage("");
-
-              try {
-                const selected = await open({
-                  directory: true,
-                  multiple: false,
-                });
-                if (!selected || Array.isArray(selected)) {
-                  return;
-                }
-
-                // Never accept a destination that is the shared GTD folder, or inside or around it.
-                if (
-                  backupDestinationOverlap({
-                    backupDestinationDir: selected,
-                    syncGtdFolderDir: settings.syncGtdFolderDir,
-                  }) !== null
-                ) {
-                  setBackupMessage(t("backup.overlapsSyncFolder"));
-                  return;
-                }
-
-                await updateSettings((current) => ({ ...current, backupDestinationDir: selected }));
-                const nextStorageInfo = await repository.getStorageInfo();
-                setStorageInfo(nextStorageInfo);
-                setBackupMessage(t("backup.folderSaved"));
-              } catch (error) {
-                setBackupMessage(error instanceof Error ? error.message : t("backup.folderError"));
-              } finally {
-                setChoosingBackupFolder(false);
-              }
-            }}
-          >
-            {choosingBackupFolder ? t("backup.choosingFolder") : t("backup.chooseFolder")}
-          </button>
-          <button
-            className="button"
-            type="button"
-            disabled={savingBackupSettings}
-            onClick={async () => {
-              setSavingBackupSettings(true);
-              setBackupMessage("");
-
-              try {
-                await savePreferences(draftSettings, [
+                  try {
+                    await savePreferences(draftSettings, [
+                      "autoBackupEnabled",
+                      "autoBackupIntervalHours",
+                      "backupDestinationDir",
+                    ]);
+                    setBackupMessage(t("backup.prefsSaved"));
+                  } catch (error) {
+                    setBackupMessage(
+                      error instanceof Error ? error.message : t("backup.prefsError"),
+                    );
+                  } finally {
+                    setSavingBackupSettings(false);
+                  }
+                }}
+              >
+                {savingBackupSettings ? t("ai.saving") : t("backup.savePrefs")}
+              </button>
+              <UnsavedMark
+                when={differs([
                   "autoBackupEnabled",
                   "autoBackupIntervalHours",
                   "backupDestinationDir",
-                ]);
-                setBackupMessage(t("backup.prefsSaved"));
-              } catch (error) {
-                setBackupMessage(error instanceof Error ? error.message : t("backup.prefsError"));
-              } finally {
-                setSavingBackupSettings(false);
-              }
-            }}
-          >
-            {savingBackupSettings ? t("ai.saving") : t("backup.savePrefs")}
-          </button>
-          <UnsavedMark
-            when={differs(["autoBackupEnabled", "autoBackupIntervalHours", "backupDestinationDir"])}
-          />
-          <button
-            className="button"
-            type="button"
-            disabled={
-              creatingBackup ||
-              browserPreview ||
-              !isBackupDestinationConfigured(settings.backupDestinationDir)
-            }
-            onClick={async () => {
-              setCreatingBackup(true);
-              setBackupMessage("");
+                ])}
+              />
+              <button
+                className="button"
+                type="button"
+                disabled={
+                  creatingBackup ||
+                  browserPreview ||
+                  !isBackupDestinationConfigured(settings.backupDestinationDir)
+                }
+                onClick={async () => {
+                  setCreatingBackup(true);
+                  setBackupMessage("");
 
-              try {
-                const backup = await repository.createBackup("manual");
-                await updateSettings((current) => ({
-                  ...current,
-                  lastBackupAt: backup.createdAt,
-                  lastBackupPath: backup.backupPath,
-                }));
-                setBackupMessage(t("backup.created", { path: backup.backupPath }));
-              } catch (error) {
-                setBackupMessage(error instanceof Error ? error.message : t("backup.createError"));
-              } finally {
-                setCreatingBackup(false);
-              }
-            }}
-          >
-            {creatingBackup ? t("backup.exporting") : t("backup.export")}
-          </button>
-        </div>
-        <RestoreBackup disabled={browserPreview} />
-      </SectionCard>
+                  try {
+                    const backup = await repository.createBackup("manual");
+                    await updateSettings((current) => ({
+                      ...current,
+                      lastBackupAt: backup.createdAt,
+                      lastBackupPath: backup.backupPath,
+                    }));
+                    setBackupMessage(t("backup.created", { path: backup.backupPath }));
+                  } catch (error) {
+                    setBackupMessage(
+                      error instanceof Error ? error.message : t("backup.createError"),
+                    );
+                  } finally {
+                    setCreatingBackup(false);
+                  }
+                }}
+              >
+                {creatingBackup ? t("backup.exporting") : t("backup.export")}
+              </button>
+            </div>
+            <RestoreBackup disabled={browserPreview} />
+          </SectionCard>
 
-      <MultiDeviceSyncSection />
-      <SyncJoinSection />
+          <MultiDeviceSyncSection />
+          <SyncJoinSection />
+        </SettingsGroup>
 
-      {/* For looking under the hood, not for everyday settings. */}
-      {deviceProfile === "personal" && (
-        <>
-          <AiCostDashboardSection repository={repository} costPerMillionTokens={parsedCostRate} />
-          <AiCoachAnalyticsSection repository={repository} />
-          {debugEnabled ? <AiPayloadPreviewSection repository={repository} /> : null}
-        </>
-      )}
+        {/* For looking under the hood, not for everyday settings. */}
+        <SettingsGroup id="avance">
+          {deviceProfile === "personal" && (
+            <>
+              <AiCostDashboardSection
+                repository={repository}
+                costPerMillionTokens={parsedCostRate}
+              />
+              <AiCoachAnalyticsSection repository={repository} />
+              {debugEnabled ? <AiPayloadPreviewSection repository={repository} /> : null}
+            </>
+          )}
 
-      {deviceProfile === "personal" && (
-        <StorageOverviewSection
-          repository={repository}
-          gtdImportDoneAt={settings.gtdImportDoneAt}
-        />
-      )}
+          {deviceProfile === "personal" && (
+            <StorageOverviewSection
+              repository={repository}
+              gtdImportDoneAt={settings.gtdImportDoneAt}
+            />
+          )}
+        </SettingsGroup>
+      </SettingsSections>
     </div>
   );
 };
