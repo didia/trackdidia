@@ -1,8 +1,8 @@
 {
   "loading": "Chargement du journal...",
   "hero": {
-    "eyebrow": "Journal",
-    "title": "Relire toutes les entrées en une vue.",
+    "eyebrow": "Vie",
+    "title": "Journal",
     "copy": "Quotidien, hebdomadaire et mensuel, filtrés par période et triés par date d'entrée."
   },
   "filters": {

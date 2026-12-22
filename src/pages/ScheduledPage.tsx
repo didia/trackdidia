@@ -15,6 +15,10 @@ import { addDays, getWeekStartSunday } from "../lib/date";
 
 const UPCOMING_DAYS = 30;
 
+/** Deadlines matter wherever the work sits, except in a project's queue. */
+const showsDeadline = (task: Task) =>
+  task.bucket === "scheduled" || task.bucket === "next_action" || task.bucket === "waiting_for";
+
 interface DayGroup {
   date: string;
   plannedTasks: Task[];
@@ -42,7 +46,7 @@ export const ScheduledPage = () => {
     [selectedDate, tasks],
   );
   const deadlineTasks = useMemo(
-    () => tasks.filter((task) => task.bucket === "scheduled" && task.deadline === selectedDate),
+    () => tasks.filter((task) => showsDeadline(task) && task.deadline === selectedDate),
     [selectedDate, tasks],
   );
   const weekStartDate = useMemo(() => getWeekStartSunday(selectedDate), [selectedDate]);
@@ -56,9 +60,7 @@ export const ScheduledPage = () => {
       weekDates.map((date) => ({
         date,
         plannedTasks: tasks.filter((task) => isTaskScheduledForDate(task, date)),
-        deadlineTasks: tasks.filter(
-          (task) => task.bucket === "scheduled" && task.deadline === date,
-        ),
+        deadlineTasks: tasks.filter((task) => showsDeadline(task) && task.deadline === date),
       })),
     [tasks, weekDates],
   );
@@ -70,9 +72,7 @@ export const ScheduledPage = () => {
         (date) => ({
           date,
           plannedTasks: tasks.filter((task) => isTaskScheduledForDate(task, date)),
-          deadlineTasks: tasks.filter(
-            (task) => task.bucket === "scheduled" && task.deadline === date,
-          ),
+          deadlineTasks: tasks.filter((task) => showsDeadline(task) && task.deadline === date),
         }),
       ),
     [tasks, today],

@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Page titles are page names; view filters can use `useSessionState` | `docs/conventions.md` | `use-session-state.ts`, locales |
 | 2026-12-21 | All user-facing French uses "tu" (finance and settings used "vous") | `docs/conventions.md` | `finance.json`, `settings.json` |
 | 2026-12-21 | Accessibility basics: the page title is the one `h1`, toggle buttons expose `aria-pressed`, unnamed fields (finance rows, goal milestone, project search, file input) get names, field borders and placeholders are darker | `docs/conventions.md` | `PageHeader.tsx`, `AppShell.tsx`, `SegmentedToggle.tsx`, `PrincipleChecklist.tsx`, `styles.css` |
 | 2026-12-21 | Undoable removals use `useToast().undoable` with a 6 s window | `docs/conventions.md` | `src/app/toast.tsx`, `use-hidden-ids.ts` |

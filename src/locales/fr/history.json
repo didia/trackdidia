@@ -1,8 +1,8 @@
 {
   "loading": "Chargement de l'historique...",
   "hero": {
-    "eyebrow": "Historique quotidien",
-    "title": "Relire, corriger, réouvrir si nécessaire.",
+    "eyebrow": "Vie",
+    "title": "Historique quotidien",
     "copy": "Une vue compacte des derniers jours avec édition complète sur la date choisie."
   },
   "picker": {

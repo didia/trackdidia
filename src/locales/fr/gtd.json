@@ -11,8 +11,8 @@
   },
   "inbox": {
     "hero": {
-      "eyebrow": "GTD Inbox",
-      "title": "Capturer puis clarifier.",
+      "eyebrow": "Tâches",
+      "title": "Inbox",
       "copy": "Le matin, vide ce bucket et transforme chaque entrée en next action, attente, someday ou tâche planifiée."
     },
     "capture": {
@@ -30,8 +30,8 @@
   },
   "nextActions": {
     "hero": {
-      "eyebrow": "Next Actions",
-      "title": "Le terrain exécutable du moment.",
+      "eyebrow": "Tâches",
+      "title": "Next Actions",
       "copy": "Ici, tu gardes uniquement les prochaines actions réelles, filtrables par contexte."
     },
     "add": {
@@ -78,8 +78,8 @@
       "cancelled": "Retiré"
     },
     "hero": {
-      "eyebrow": "Projects",
-      "title": "Les fronts ouverts qui demandent plusieurs actions.",
+      "eyebrow": "Tâches",
+      "title": "Projects",
       "copy": "Ici, un projet se pilote comme une tâche multi-steps : il peut être actif, en pause, terminé ou retiré."
     },
     "create": {
@@ -144,8 +144,8 @@
   },
   "scheduled": {
     "hero": {
-      "eyebrow": "Scheduled",
-      "title": "Le calendrier interne des tâches.",
+      "eyebrow": "Tâches",
+      "title": "Scheduled",
       "copy": "Cette vue remplace la planification Google Calendar pour V1, avec une date et une heure locales."
     },
     "range": {
@@ -203,8 +203,8 @@
   },
   "waiting": {
     "hero": {
-      "eyebrow": "Waiting For",
-      "title": "Ce qui dépend d'un retour externe.",
+      "eyebrow": "Tâches",
+      "title": "Waiting For",
       "copy": "Cette vue garde visibles les engagements en attente sans les mélanger aux next actions."
     },
     "add": {
@@ -224,8 +224,8 @@
   },
   "someday": {
     "hero": {
-      "eyebrow": "Someday / Maybe",
-      "title": "Le parking des pistes à revisiter plus tard.",
+      "eyebrow": "Tâches",
+      "title": "Someday / Maybe",
       "copy": "Cette vue garde les idées, envies et paris non engagés sans encombrer l'exécution du moment."
     },
     "add": {
@@ -245,8 +245,8 @@
   },
   "references": {
     "hero": {
-      "eyebrow": "References",
-      "title": "Les contenus à consulter sans les traiter comme des next actions.",
+      "eyebrow": "Tâches",
+      "title": "References",
       "copy": "Toutes les tâches de lecture ont été déplacées ici pour séparer les références des actions exécutables."
     },
     "list": {

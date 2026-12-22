@@ -229,7 +229,8 @@
       "person": "Personne",
       "search": "Recherche",
       "uncategorizedOnly": "Non catégorisées seulement",
-      "all": "Toutes"
+      "all": "Toutes",
+      "allAccounts": "Tous"
     },
     "bulkTitle": "{{count}} sélectionnée(s)",
     "bulkApplyCategory": "Appliquer une catégorie",
@@ -473,7 +474,9 @@
       "critical": "Critique",
       "warning": "Avertissement",
       "info": "Info"
-    }
+    },
+    "count_one": "{{count}} alerte à surveiller",
+    "count_other": "{{count}} alertes à surveiller"
   },
   "reports": {
     "hero": {

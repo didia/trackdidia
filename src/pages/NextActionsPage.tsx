@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { useGtdWorkspace } from "../app/use-gtd";
+import { useSessionState } from "../app/use-session-state";
 import { useTaskSelection } from "../app/use-task-selection";
 import { BulkTaskToolbar } from "../components/BulkTaskToolbar";
 import { GtdTaskList } from "../components/gtd/GtdTaskList";
@@ -46,12 +47,18 @@ export const NextActionsPage = () => {
     cancelTasks,
     moveTasksToBucket,
   } = workspace;
-  const [selectedContextId, setSelectedContextId] = useState("all");
+  const [selectedContextId, setSelectedContextId] = useSessionState("next.context", "all");
   const [title, setTitle] = useState("");
-  const [deadlineFilter, setDeadlineFilter] = useState<
+  const [deadlineFilter, setDeadlineFilter] = useSessionState<
     "all" | "with" | "without" | "today" | "overdue"
-  >("all");
-  const [sortMode, setSortMode] = useState<NextActionSortMode>("created");
+  >("next.deadline", "all");
+  const [sortMode, setSortMode] = useSessionState<NextActionSortMode>("next.sort", "created");
+
+  // A remembered context can be deleted meanwhile; fall back to everything.
+  const contextId =
+    selectedContextId !== "all" && !loading && !contexts.some((c) => c.id === selectedContextId)
+      ? "all"
+      : selectedContextId;
 
   const nextActionTasks = useMemo(() => {
     const todayDate = getTodayDate();
@@ -59,9 +66,7 @@ export const NextActionsPage = () => {
     const base = tasks
       .filter((task) => task.bucket === "next_action")
       .filter((task) =>
-        selectedContextId === "all"
-          ? true
-          : effectiveTaskContextIds(task, projects).includes(selectedContextId),
+        contextId === "all" ? true : effectiveTaskContextIds(task, projects).includes(contextId),
       )
       .filter((task) => {
         if (deadlineFilter === "all") {
@@ -83,7 +88,7 @@ export const NextActionsPage = () => {
       });
 
     return sortNextActionTasks(base, sortMode);
-  }, [deadlineFilter, projects, selectedContextId, sortMode, tasks]);
+  }, [contextId, deadlineFilter, projects, sortMode, tasks]);
   // In the default order, what is overdue or due today goes first under its own heading. An explicit
   // sort choice is left as chosen.
   const groups = useMemo(() => {
@@ -127,7 +132,7 @@ export const NextActionsPage = () => {
         <div className="list-toolbar__filters">
           <ContextFilterChips
             contexts={contexts}
-            value={selectedContextId}
+            value={contextId}
             onChange={setSelectedContextId}
             allLabel={t("nextActions.contextFilter.all")}
           />

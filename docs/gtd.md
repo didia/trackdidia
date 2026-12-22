@@ -56,6 +56,10 @@ first under "En retard et aujourd'hui", the others under "Le reste" (no headings
 only one group). Choosing another sort leaves one flat list. An age pill over 30 days is
 highlighted as worth a decision.
 
+The Scheduled screen's deadline lists include every active Scheduled, Next Action and Waiting
+For task with that deadline. Next Actions remembers its context, deadline filter and sort for
+the session.
+
 **Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
 that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and
 returns focus. When a task is completed or removed, keyboard focus moves to the next row.

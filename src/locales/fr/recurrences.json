@@ -62,8 +62,8 @@
     "save": "Enregistrer"
   },
   "hero": {
-    "eyebrow": "Récurrences",
-    "title": "Les tâches qui reviennent sans que tu les recrées à la main.",
+    "eyebrow": "Tâches",
+    "title": "Récurrences",
     "copy": "Définis une série, laisse l'app générer l'occurrence du jour à minuit, et garde de la visibilité sur les dates à venir dans Scheduled."
   },
   "create": {
