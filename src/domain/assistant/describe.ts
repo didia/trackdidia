@@ -86,6 +86,11 @@ export const describeAction = (
       const next = applyTaskChanges(current, request.changes);
       return { subject, lines: changedLines({ ...current }, { ...next }) };
     }
+    case "draft_follow_up":
+      return {
+        subject,
+        lines: createdLines({ notes: request.message, followUpOn: request.followUpOn }),
+      };
     case "complete_task":
     case "cancel_task":
       return {

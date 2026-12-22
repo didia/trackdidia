@@ -50,6 +50,7 @@ suppressed (paused, refused recently, run limit) or denied.
 | Remove a task or change its deadline | propose | propose | no | propose |
 | Record a metric value you gave | report | question | no | report |
 | Draft intention, focus, review notes | propose | propose | no | propose |
+| Draft a follow-up message for a Waiting For task | propose | propose | no | propose |
 | Weekly objective, goal evaluation, memory | propose | propose | no | propose |
 | Principle, night reflection, closing a day or review | question | question | no | question |
 | Stop a recurrence, edit an annual goal's definition | no | no | no | no |
@@ -292,8 +293,9 @@ you chat with the assistant instead (`weekly_loop`, `monthly_loop`), it may stil
 ## One voice
 
 Once a routine completed its evening, week or month, the in-app coach writes nothing of its own for that
-moment: no evening close brief, and no automatic weekly or monthly synthesis. What it wrote before stays,
-and **ask the coach** still works.
+moment: no evening close brief, no evening pulse (`wind_down`) or its notification, and no automatic
+weekly or monthly synthesis. The coach card then says so and offers **ask the coach**; what it wrote
+before stays.
 
 ## Money in the evening and the reviews
 
@@ -320,10 +322,12 @@ With finance off, the steps look as before.
 
 ## Follow-ups
 
-`change_tasks` can set who a task waits on and its follow-up date. The type `draft_follow_up` adds a
-message under the task's notes, headed "Relance à envoyer (brouillon)"; the notes above it are kept.
-It is a change to an existing task, so the [autonomy rules](#rights-and-autonomy) apply, and nothing
-is ever sent: you copy the message yourself.
+`change_tasks` can set who a task waits on and its follow-up date. The type `draft_follow_up` only
+ever proposes a message ([autonomy rules](#autonomy-rules)). Accepted, it is added under the task's
+notes, headed "Relance à envoyer (brouillon du AAAA-MM-JJ)"; the notes are kept as they are at that
+moment. Nothing is ever sent: you copy the message yourself. One draft waits per task (a newer one
+replaces it), none is asked while the notes already hold a draft for the follow-up that is due, and
+refusing one keeps the others away for two weeks.
 
 ## Budget changes
 

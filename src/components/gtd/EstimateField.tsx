@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useOptionalAppContext } from "../../app/app-context";
 import {
   ESTIMATE_CHOICES,
+  MAX_ESTIMATE_MINUTES,
   normalizeEstimate,
   suggestEstimateMinutes,
 } from "../../domain/task-estimate";
@@ -25,6 +26,27 @@ export const EstimateField = ({ task, onChange }: EstimateFieldProps) => {
   const [suggestion, setSuggestion] = useState<number | null>(null);
   const value = task.estimateMinutes ?? null;
   const { id, projectId } = task;
+  /* What is typed, kept apart: "1500" passes through valid values before it goes over a day. */
+  const [text, setText] = useState(value === null ? "" : String(value));
+
+  useEffect(() => {
+    setText(value === null ? "" : String(value));
+  }, [value]);
+
+  const type = (raw: string) => {
+    setText(raw);
+    const minutes = normalizeEstimate(raw);
+    if (minutes !== null || raw === "") onChange(minutes);
+  };
+
+  const settle = () => {
+    if (Number(text) > MAX_ESTIMATE_MINUTES) {
+      setText(String(MAX_ESTIMATE_MINUTES));
+      onChange(MAX_ESTIMATE_MINUTES);
+      return;
+    }
+    setText(value === null ? "" : String(value));
+  };
 
   useEffect(() => {
     setSuggestion(null);
@@ -64,11 +86,13 @@ export const EstimateField = ({ task, onChange }: EstimateFieldProps) => {
         <input
           type="number"
           min={1}
-          step={5}
+          max={MAX_ESTIMATE_MINUTES}
+          step={1}
           aria-label={t("task.estimateOther")}
           placeholder={t("task.estimateOther")}
-          value={value ?? ""}
-          onChange={(event) => onChange(normalizeEstimate(event.target.value))}
+          value={text}
+          onChange={(event) => type(event.target.value)}
+          onBlur={settle}
         />
         {value === null && suggestion !== null ? (
           <button type="button" className="tag-chip" onClick={() => onChange(suggestion)}>

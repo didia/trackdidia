@@ -14,20 +14,24 @@ import { allTaskBuckets, bucketLabelKeys } from "../../lib/gtd/labels";
 const textOf = (request: AssistantRequest): string | null =>
   request.type === "draft_note"
     ? request.text
-    : request.type === "add_weekly_objective"
-      ? request.title
-      : request.type === "add_memory"
-        ? request.statement
-        : null;
+    : request.type === "draft_follow_up"
+      ? request.message
+      : request.type === "add_weekly_objective"
+        ? request.title
+        : request.type === "add_memory"
+          ? request.statement
+          : null;
 
 const withText = (request: AssistantRequest, text: string): AssistantRequest =>
   request.type === "draft_note"
     ? { ...request, text }
-    : request.type === "add_weekly_objective"
-      ? { ...request, title: text }
-      : request.type === "add_memory"
-        ? { ...request, statement: text }
-        : request;
+    : request.type === "draft_follow_up"
+      ? { ...request, message: text }
+      : request.type === "add_weekly_objective"
+        ? { ...request, title: text }
+        : request.type === "add_memory"
+          ? { ...request, statement: text }
+          : request;
 
 /** A new or edited task, a new project and a proposed text have something to adjust. */
 export const canEditRequest = (request: AssistantRequest): boolean =>

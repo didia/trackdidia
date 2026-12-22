@@ -36,6 +36,8 @@ const EFFECT_KEYS = [
   "projectId",
   "scheduledFor",
   "deadline",
+  "waitingOn",
+  "followUpOn",
 ] as const;
 
 /**
@@ -53,6 +55,10 @@ const changeSignature = (request: AssistantRequest, task: Task | null): string =
       ]),
     );
     return stable({ type: request.type, taskId: request.taskId, effect });
+  }
+  // A reworded message is the same draft: a no holds for the task.
+  if (request.type === "draft_follow_up") {
+    return stable({ type: request.type, taskId: request.taskId });
   }
   const { expectedUpdatedAt: _version, ...change } = request as AssistantRequest & {
     expectedUpdatedAt?: string;

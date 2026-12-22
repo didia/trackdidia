@@ -187,6 +187,7 @@ const visibleRequest = (visibility: BridgeVisibility, visibleTaskIds: ReadonlySe
         return visible(request.project);
       case "update_task":
         return visibleTaskIds.has(request.taskId) && visible(request.changes);
+      case "draft_follow_up":
       case "complete_task":
       case "cancel_task":
         return visibleTaskIds.has(request.taskId);

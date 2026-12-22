@@ -8116,6 +8116,25 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
     });
   });
 
+  describe("task duration estimate", () => {
+    it("keeps a whole number of minutes, drops anything else and can be cleared", async () => {
+      const repository = await factory();
+      const task = await repository.createTask({ title: "Trier", bucket: "next_action" });
+      const stored = async () =>
+        (await repository.listTasks({ includeCompleted: true })).find(({ id }) => id === task.id);
+
+      await repository.saveTask({ ...task, estimateMinutes: 45 });
+      expect((await stored())?.estimateMinutes).toBe(45);
+
+      await repository.saveTask({ ...task, estimateMinutes: 5000 });
+      expect((await stored())?.estimateMinutes).toBeUndefined();
+
+      await repository.saveTask({ ...task, estimateMinutes: 30 });
+      await repository.saveTask({ ...task, estimateMinutes: null });
+      expect((await stored())?.estimateMinutes).toBeUndefined();
+    });
+  });
+
   describe("field-level saves", () => {
     it("writes only the given fields of a day, starting it empty when it has no row", async () => {
       const repository = await factory();

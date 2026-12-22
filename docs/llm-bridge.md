@@ -258,7 +258,7 @@ autonomy table, stale detection, limits and undo of [the assistant](assistant.md
 | Tool | Input | Notes |
 |---|---|---|
 | `start_run` / `finish_run` | `kind`, `scopeKey?` / `runId`, `status?`, `summary?` (≤ 500) | at most 10 runs a day per client, `adhoc` aside |
-| `change_tasks` | `runId`, 1–20 `{ idempotencyKey, taskId, expectedUpdatedAt, reason, change }` | `change.type`: `clarify`, `move`, `schedule`, `edit`, `complete`, `cancel`; each item is `applied`, `proposed`, `stale`, `duplicate`, `suppressed`, `denied` or `invalid` |
+| `change_tasks` | `runId`, 1–20 `{ idempotencyKey, taskId, expectedUpdatedAt, reason, change }` | `change.type`: `clarify`, `move`, `schedule`, `edit` (these three may set `waitingOn` and `followUpOn`), `draft_follow_up` (`message`, only ever proposed, [follow-ups](assistant.md#follow-ups)), `complete`, `cancel`; each item is `applied`, `proposed`, `stale`, `duplicate`, `suppressed`, `denied` or `invalid` |
 | `list_run_actions` / `undo_run_actions` | `runId`, `actionIds?` | your own runs only; what you accepted yourself cannot be undone by a client |
 
 `add_tasks` and `create_project` take an optional `runId`. Without one, their writes go into an

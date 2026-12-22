@@ -1,4 +1,5 @@
 import { isPickedFrom } from "../../domain/priorities";
+import { normalizeEstimate } from "../../domain/task-estimate";
 import { AssistantMemoryStore } from "./assistant-memory-store";
 import { createSerialQueue } from "../serial-queue";
 import {
@@ -1635,6 +1636,10 @@ export class MemoryRepository implements AppRepository {
       notes: adjusted.notes.trim(),
       updatedAt: nowIso(),
     };
+    // Stored as SQLite stores it: a whole number of minutes within a day, or nothing.
+    const estimate = normalizeEstimate(nextTask.estimateMinutes);
+    if (estimate === null) delete nextTask.estimateMinutes;
+    else nextTask.estimateMinutes = estimate;
     this.assertPlannedProjectExists(nextTask);
 
     this.ensureContextsByIds(nextTask.contextIds);
