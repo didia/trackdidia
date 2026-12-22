@@ -136,5 +136,8 @@
     "features": "Activer les options : IA, finances, activités en famille",
     "done": "Fait",
     "dismiss": "Ne plus afficher"
+  },
+  "quote": {
+    "favorite": "Citation favorite"
   }
 }
