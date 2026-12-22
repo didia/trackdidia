@@ -560,7 +560,8 @@ call sites that race harmlessly because the seed is `INSERT OR IGNORE`:
 Every `/finances*` page renders `FinanceTabs`
 (`src/components/finance/FinanceTabs.tsx`), a shared in-page nav bar. It only
 lists tabs for screens that exist today (Overview, Transactions, Budget,
-Reports, Import, Accounts, Review, Rules, Categories) — adding a tab that 404s or
+Reports in the bar; Import, Accounts, Review, Rules and Categories folded under
+"Gérer", which names the current one) — adding a tab that 404s or
 redirects would be worse than omitting it.
 
 `FinanceOverviewPage`'s net worth and cash-flow totals only sum accounts/
@@ -1067,10 +1068,12 @@ exponent: currencyExponent(baseCurrency) })` before writing through
 `setFinanceBudgetAssignment`), Activity, and Available columns per leaf
 category. Per-row controls, **all reading an already-computed field off
 `computeFinanceBudgetState`'s result rather than recomputing anything in the
-page**: an overspend-policy select (`setFinanceCategoryOverspendPolicy`),
+page**, folded under an "Options" disclosure (opened automatically while the
+envelope is overspent): an overspend-policy select (`setFinanceCategoryOverspendPolicy`),
 "Mois dernier" (writes `category.lastMonthAssignedMinor`), "Moy. 3 mois"
 (writes `category.average3MonthsAssignedMinor`), "Assigner tout le prêt à
-assigner" (writes `category.assignAllReadyToAssignMinor`), and — only while
+assigner" (asks for confirmation with the resulting amount, then writes
+`category.assignAllReadyToAssignMinor`), and — only while
 a category's `availableMinor` is negative — a source-category picker plus
 "Couvrir" that calls `repository.applyFinanceCoverOverspending` (one atomic
 write of both totals). Parent categories that hold spending or an assignment get
