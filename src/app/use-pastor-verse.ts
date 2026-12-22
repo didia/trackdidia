@@ -2,7 +2,7 @@ import type { SettingsUpdater } from "../domain/settings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppSettings, PastorVerseResult } from "../domain/types";
 import { t } from "../i18n";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { latestPastorFallbackAt, loadLatestPastorVerse } from "../lib/ai/pastor-verse-loader";
 import { PastorVerseService } from "../lib/ai/pastor-verse-service";
 import { logDebug } from "../lib/debug";
@@ -11,6 +11,7 @@ import { buildCustomVerseFromOffListPick, addCustomVerse } from "../lib/pastor/c
 import { pickLocalVerse } from "../lib/pastor/local-pick";
 import { buildCatalogWithCustomVerses } from "../lib/pastor/verse-catalog";
 import type { AppRepository } from "../lib/storage/repository";
+import { isAiConfigured } from "../lib/ai/gateway";
 
 const FALLBACK_COOLDOWN_MS = 60 * 60 * 1000;
 
@@ -86,7 +87,7 @@ export const usePastorVerse = (
   repository: AppRepository,
   updateSettings: (updater: SettingsUpdater) => Promise<AppSettings>,
 ): UsePastorVerseValue => {
-  const service = useMemo(() => new PastorVerseService(new OpenRouterProvider()), []);
+  const service = useMemo(() => new PastorVerseService(new GatewayAiProvider()), []);
   const [result, setResult] = useState<PastorVerseResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [regenerating, setRegenerating] = useState(false);
@@ -101,7 +102,7 @@ export const usePastorVerse = (
   dateRef.current = date;
 
   const aiPastorEnabled = settings.aiPastorEnabled;
-  const aiConfigured = settings.aiEnabled && settings.aiApiKey.trim().length > 0;
+  const aiConfigured = isAiConfigured(settings);
   const payloadScope = settings.aiPayloadScope;
 
   useEffect(() => {

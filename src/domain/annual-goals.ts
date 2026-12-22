@@ -334,14 +334,9 @@ export const annualGoalDirectionOptions: Array<{ value: AnnualGoalDirection; lab
   { value: "decrease", label: t("directions.decrease", { ns: "goals" }) },
 ];
 
-export const annualGoalPrincipleOptions: Array<{ value: PrincipleKey; label: string }> =
-  allPrincipleDefinitions.map((definition) => ({
-    value: definition.key,
-    // Read when shown, so a renamed principle shows its new name.
-    get label() {
-      return definition.label;
-    },
-  }));
+/** Read when shown, so added and renamed principles appear under their current names. */
+export const annualGoalPrincipleOptions = (): Array<{ value: PrincipleKey; label: string }> =>
+  allPrincipleDefinitions.map(({ key, label }) => ({ value: key, label }));
 
 export const createEmptyAnnualGoal = (overrides: Partial<AnnualGoal> = {}): AnnualGoal => {
   const timestamp = new Date().toISOString();

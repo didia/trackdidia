@@ -13,8 +13,8 @@ import {
   buildSystemPrompt,
   DEFAULT_OPENROUTER_BASE_URL,
   normalizeAiBaseUrl,
-  OpenRouterProvider,
-} from "./openrouter-provider";
+  GatewayAiProvider,
+} from "./structured-provider";
 
 describe("normalizeAiBaseUrl", () => {
   it("keeps a bare OpenRouter root", () => {
@@ -31,7 +31,7 @@ describe("normalizeAiBaseUrl", () => {
   });
 });
 
-describe("OpenRouterProvider", () => {
+describe("GatewayAiProvider", () => {
   const originalFetch = globalThis.fetch;
 
   afterEach(() => {
@@ -52,7 +52,7 @@ describe("OpenRouterProvider", () => {
     );
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
     settings.aiTimeoutMs = 20_000;
@@ -126,7 +126,7 @@ describe("OpenRouterProvider", () => {
     );
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
     const base = {
@@ -223,7 +223,7 @@ describe("OpenRouterProvider", () => {
     );
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
 
@@ -293,7 +293,7 @@ describe("OpenRouterProvider", () => {
     );
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
 
@@ -371,7 +371,7 @@ describe("OpenRouterProvider", () => {
     );
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
 
@@ -449,7 +449,7 @@ describe("OpenRouterProvider", () => {
     );
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
     settings.aiSurfaceModels.pastor_verse = "pastor-model";
@@ -510,7 +510,7 @@ describe("OpenRouterProvider", () => {
       );
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
 
@@ -559,7 +559,7 @@ describe("OpenRouterProvider", () => {
       throw new DOMException("The operation was aborted.", "AbortError");
     }) as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
     settings.aiTimeoutMs = 50;
@@ -608,7 +608,7 @@ describe("OpenRouterProvider", () => {
       Response.json({ error: { message: "Insufficient credits" } }, { status: 402 }),
     ) as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
 
@@ -693,7 +693,7 @@ describe("OpenRouterProvider", () => {
       }),
     ) as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
 
@@ -735,7 +735,7 @@ describe("OpenRouterProvider", () => {
       }),
     ) as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
 
@@ -771,7 +771,7 @@ describe("OpenRouterProvider", () => {
       }),
     ) as typeof fetch;
 
-    const provider = new OpenRouterProvider();
+    const provider = new GatewayAiProvider();
     const settings = defaultAppSettings();
     settings.aiApiKey = "sk-or-test";
     settings.aiMaxTokens = 8000;

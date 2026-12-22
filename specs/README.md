@@ -15,7 +15,7 @@ current-product behavior remains documented in [`docs/`](../docs/).
   Claude client prepare the day, evening and week through the LLM bridge, with an action journal, undo,
   per-client rights and limits set in code. Supersedes the "no write tools" rule of `work-coach.md` on
   the personal profile.
-- [`todo/ai-provider-switching.md`](todo/ai-provider-switching.md) — plan, approved on merge: switch in
+- [`todo/ai-provider-switching.md`](todo/ai-provider-switching.md) — approved, in progress: switch in
   one click between Claude, ChatGPT (both through the subscription's own command-line tool) and
   OpenRouter for every in-app AI call.
 - [`todo/mobile-and-sync.md`](todo/mobile-and-sync.md) — approved, unshipped lean iOS

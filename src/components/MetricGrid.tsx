@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { resolveMetricValue } from "../domain/daily-entry";
-import { metricDefinitions } from "../domain/definitions";
+import { metricsFor } from "../domain/definitions";
 import { HEALTH_SOURCE_LABELS } from "../domain/health-suggestions";
 import type { DailyEntry, MetricKey, SuggestedMetrics } from "../domain/types";
 import { t as translate } from "../i18n";
@@ -24,10 +24,10 @@ export const MetricGrid = ({
   const { t } = useTranslation("metrics");
   const definitions = keys
     ? keys.flatMap((key) => {
-        const definition = metricDefinitions.find((item) => item.key === key);
+        const definition = metricsFor(entry.date).find((item) => item.key === key);
         return definition ? [definition] : [];
       })
-    : metricDefinitions;
+    : metricsFor(entry.date);
   const suggestionSet = new Set(suggestionKeys);
   // Fields the person chose to type over; keyed by date so it never carries to another day.
   const [correcting, setCorrecting] = useState<ReadonlySet<string>>(new Set());
@@ -37,7 +37,7 @@ export const MetricGrid = ({
       {definitions.map((definition) => {
         // Provenance is shown only while the health value is the one in effect.
         const health =
-          entry.metrics[definition.key] === null
+          entry.metrics[definition.key] == null
             ? entry.healthSuggestions?.[definition.key]
             : undefined;
         const suggested = suggestionSet.has(definition.key) || health !== undefined;
@@ -48,7 +48,7 @@ export const MetricGrid = ({
           ? translate(`${definition.key}.unit`, { ns: "metrics" })
           : null;
         const known =
-          entry.metrics[definition.key] === null && suggested
+          entry.metrics[definition.key] == null && suggested
             ? (suggestedValues?.[definition.key] ?? resolveMetricValue(entry, definition.key))
             : null;
         // A value the app already has reads as a fact, not as a box left to fill.
