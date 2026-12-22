@@ -124,6 +124,8 @@ export interface AutonomyInput {
   refusedRecently?: boolean;
   /** A finance limit is reached (too many transactions, or less than zero left to assign). */
   financeLimitReached?: boolean;
+  /** What it changes is already yours (priorities you picked): you decide. */
+  replacesYourChoice?: boolean;
 }
 
 export type AutonomyDecision =
@@ -150,7 +152,9 @@ export const decideAutonomy = (input: AutonomyInput): AutonomyDecision => {
   if (input.refusedRecently) return { kind: "suppressed", reason: "recently_dismissed" };
 
   const tooWide =
-    (input.existingTasksTouched ?? 0) > MAX_EXISTING_TASKS_APPLIED || input.financeLimitReached;
+    (input.existingTasksTouched ?? 0) > MAX_EXISTING_TASKS_APPLIED ||
+    input.financeLimitReached ||
+    input.replacesYourChoice;
   if (tooWide && rank(level) > rank("propose")) level = "propose";
 
   const full = (count: number, max: number) => count >= max;

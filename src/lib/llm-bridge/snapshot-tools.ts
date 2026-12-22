@@ -3,6 +3,7 @@
  * each part of an answer is given only for a section the client has; the others are named under
  * `withheld` so the model says "not shared" instead of inventing.
  */
+import { prioritiesFor } from "../../domain/priorities";
 import { ACTION_RULES } from "../../domain/assistant/policy";
 import {
   MAX_APPLIED_PER_RUN,
@@ -175,8 +176,15 @@ const visibleRequest = (visibility: BridgeVisibility, visibleTaskIds: ReadonlySe
         return visible(request.project);
       case "update_task":
         return visibleTaskIds.has(request.taskId) && visible(request.changes);
-      default:
+      case "complete_task":
+      case "cancel_task":
         return visibleTaskIds.has(request.taskId);
+      case "set_priorities":
+        return request.taskIds.every((id) => visibleTaskIds.has(id));
+      case "ask_question":
+        return request.about.kind !== "task" || visibleTaskIds.has(request.about.taskId);
+      default:
+        return true;
     }
   };
 };
@@ -200,6 +208,34 @@ const openProposals = async (
       createdAt: action.createdAt,
     }));
 
+const SUBJECT_SECTIONS = {
+  metric: "metrics",
+  principle: "principles",
+  task: "tasks",
+} as const;
+
+/** Your own questions about one day, with the answers this client may read. */
+const ownQuestions = async (
+  repository: AppRepository,
+  access: BridgeAccess,
+  date: string,
+  isVisible: (request: AssistantRequest) => boolean,
+) =>
+  (await repository.listAssistantActions({ clientId: access.clientId }))
+    .flatMap(({ id, status, request }) =>
+      request.type === "ask_question" && request.date === date && isVisible(request)
+        ? [{ id, status, request }]
+        : [],
+    )
+    .filter(({ request }) => has(access, SUBJECT_SECTIONS[request.about.kind]))
+    .map(({ id, status, request }) => ({
+      id,
+      about: request.about,
+      question: request.question,
+      status,
+      ...(request.answer === undefined ? {} : { answer: request.answer }),
+    }));
+
 const getDay = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   const date = readDate(args, "date");
   const today = getTodayDate();
@@ -220,12 +256,15 @@ const getDay = async (repository: AppRepository, args: Args, access: BridgeAcces
     data.updatedAt = stored ? entry.updatedAt : null;
   }
 
+  // Without the tasks section, a question about a task is not one this client may read.
+  let isVisible = (request: AssistantRequest) =>
+    request.type !== "ask_question" || request.about.kind !== "task";
   if (has(access, "tasks")) {
     const { visibility, tasks, filter } = await loadVisibleTasks(repository, access);
     const { projects, contexts } = names(visibility);
     const view = taskView(access, projects, contexts);
     const day = buildDayTasks(tasks, date);
-    const { todayPriorities } = await repository.getSettings();
+    const settings = await repository.getSettings();
     const byId = new Map(tasks.map((task) => [task.id, task]));
     data.filter = filter;
     data.tasks = {
@@ -233,18 +272,17 @@ const getDay = async (repository: AppRepository, args: Args, access: BridgeAcces
       late: day.late.map(view),
       done: day.done.map(view),
     };
-    data.priorities =
-      todayPriorities.date === date
-        ? todayPriorities.taskIds.flatMap((id) => {
-            const task = byId.get(id);
-            return task ? [view(task)] : [];
-          })
-        : [];
-    data.openProposals = await openProposals(
-      repository,
-      access,
-      visibleRequest(visibility, new Set(byId.keys())),
-    );
+    data.priorities = prioritiesFor(settings, date).flatMap((id) => {
+      const task = byId.get(id);
+      return task ? [view(task)] : [];
+    });
+    isVisible = visibleRequest(visibility, new Set(byId.keys()));
+    data.openProposals = await openProposals(repository, access, isVisible);
+  }
+
+  // A question needs only the section of its subject, so this is not part of the task block.
+  if (access.clientId && Object.values(SUBJECT_SECTIONS).some((section) => has(access, section))) {
+    data.questions = await ownQuestions(repository, access, date, isVisible);
   }
 
   const needed: AssistantSection[] = ["metrics", "principles", notesSection, "tasks"];
