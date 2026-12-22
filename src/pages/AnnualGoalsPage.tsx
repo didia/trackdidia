@@ -808,6 +808,7 @@ export const AnnualGoalsPage = () => {
   const [snapshots, setSnapshots] = useState<AnnualGoalSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAllStatuses, setShowAllStatuses] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [pacingResult, setPacingResult] = useState<GoalPacingResult | null>(null);
   const [pacingLoading, setPacingLoading] = useState(false);
   const pacingRequest = useLatestRequest();
@@ -1005,41 +1006,60 @@ export const AnnualGoalsPage = () => {
         />
       </SectionCard>
 
-      <SectionCard title={t("create.title")} subtitle={t("create.subtitle")}>
-        <div className="note-stack">
-          <AnnualGoalFields
-            goal={draftGoal}
-            onChange={setDraftGoal}
-            descriptionField={
-              <label className="note-field">
-                <span className="note-field__label">{t("card.fields.description")}</span>
-                <PersistedTextarea
-                  key="new-goal-description"
-                  rows={5}
-                  debounceMs={0}
-                  savedValue={draftGoal.description}
-                  onPersist={(value) =>
-                    setDraftGoal((current) => ({ ...current, description: value }))
-                  }
-                />
-              </label>
-            }
-          />
-        </div>
+      {/* The empty form used to sit above the goals; open it on request once there are some. */}
+      {goals.length > 0 && !creating ? (
         <div className="form-actions">
-          <button
-            className="button button--primary"
-            type="button"
-            onClick={async () => {
-              await repository.saveAnnualGoal(draftGoal);
-              setDraftGoal(createEmptyAnnualGoal({ dimension: "global" }));
-              await load();
-            }}
-          >
-            {t("create.button")}
+          <button className="button" type="button" onClick={() => setCreating(true)}>
+            {t("create.open")}
           </button>
         </div>
-      </SectionCard>
+      ) : (
+        <SectionCard title={t("create.title")} subtitle={t("create.subtitle")}>
+          <div className="note-stack">
+            <AnnualGoalFields
+              goal={draftGoal}
+              onChange={setDraftGoal}
+              descriptionField={
+                <label className="note-field">
+                  <span className="note-field__label">{t("card.fields.description")}</span>
+                  <PersistedTextarea
+                    key="new-goal-description"
+                    rows={5}
+                    debounceMs={0}
+                    savedValue={draftGoal.description}
+                    onPersist={(value) =>
+                      setDraftGoal((current) => ({ ...current, description: value }))
+                    }
+                  />
+                </label>
+              }
+            />
+          </div>
+          <div className="form-actions">
+            <button
+              className="button button--primary"
+              type="button"
+              onClick={async () => {
+                await repository.saveAnnualGoal(draftGoal);
+                setDraftGoal(createEmptyAnnualGoal({ dimension: "global" }));
+                setCreating(false);
+                await load();
+              }}
+            >
+              {t("create.button")}
+            </button>
+            {goals.length > 0 ? (
+              <button
+                className="button button--ghost"
+                type="button"
+                onClick={() => setCreating(false)}
+              >
+                {tCommon("actions.cancel")}
+              </button>
+            ) : null}
+          </div>
+        </SectionCard>
+      )}
 
       <SectionCard title={t("list.title")} subtitle={t("list.subtitle")}>
         <label className="switch-row">

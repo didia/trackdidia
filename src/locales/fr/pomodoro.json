@@ -12,7 +12,7 @@
   "sessionCycle": "Session {{n}}/4",
   "pausedSuffix": " • En pause",
   "timerPlaceholder": "--:--",
-  "idleTimer": "00:00",
+  "idleTimer": "25:00",
   "activeTask": "Tâche active",
   "nextStep": "Prochaine étape",
   "hero": {

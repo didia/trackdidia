@@ -47,8 +47,6 @@ export const MorningRoutinePage = () => {
 
       <EntrySummaryStrip entry={entry} />
 
-      <PreviousDayReviewCard date={addDays(getTodayDate(), -1)} />
-
       <SectionCard title={t("intention.title")} subtitle={t("intention.subtitle")}>
         <label className="note-field">
           <span className="note-field__label">{t("intention.label")}</span>
@@ -63,6 +61,8 @@ export const MorningRoutinePage = () => {
           />
         </label>
       </SectionCard>
+
+      <PreviousDayReviewCard date={addDays(getTodayDate(), -1)} />
 
       <SectionCard title={t("metrics.title")} subtitle={t("metrics.subtitle")}>
         <MetricGrid

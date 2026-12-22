@@ -103,7 +103,8 @@
     "title": "Ajouter un objectif",
     "subtitle": "Structure par dimension, cible et source de données.",
     "manualCurrent": "Valeur manuelle actuelle",
-    "button": "Ajouter l'objectif"
+    "button": "Ajouter l'objectif",
+    "open": "Nouvel objectif"
   },
   "list": {
     "title": "Objectifs actifs",

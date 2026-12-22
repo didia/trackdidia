@@ -485,6 +485,22 @@ describe("AnnualGoalsPage", () => {
     });
   });
 
+  it("opens the new goal form on request once goals exist", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveAnnualGoal(
+      createEmptyAnnualGoal({ id: "goal-x", title: "Déjà là", measurementType: "binary" }),
+    );
+
+    await renderWithApp(<AnnualGoalsPage />, { repository, route: "/objectifs-annuels" });
+
+    await user.click(await screen.findByRole("button", { name: "Nouvel objectif" }));
+    expect(screen.getByRole("button", { name: /ajouter l'objectif/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("button", { name: /ajouter l'objectif/i })).not.toBeInTheDocument();
+  });
+
   it("creates a recurring goal, logs adherence with the +1 action, and shows the readout", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
