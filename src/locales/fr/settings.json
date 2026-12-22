@@ -677,6 +677,7 @@
   "review": {
     "title": "Bilan de l'assistant",
     "subtitle": "Les {{days}} derniers jours. Le temps gagné n'est pas estimé.",
+    "applied": "Faites sans demander",
     "accepted": "Acceptées",
     "refused": "Refusées",
     "expired": "Expirées",
