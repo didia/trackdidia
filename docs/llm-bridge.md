@@ -72,7 +72,8 @@ connections. Rights are read again on every request, so a ticked section or a pa
 next call.
 
 The single token that existed before clients became, at the next startup, a `legacy` client with
-exactly the rights it had: the five tools below. `llmBridgeToken` is then cleared. Older backups
+the writing rights it had (`add_tasks`, `create_project`) and the `names` and `tasks` sections, so
+it also gets the [coaching reads](#coaching-reads). `llmBridgeToken` is then cleared. Older backups
 still contain that token in plain text: renew it (Settings says so).
 
 ## Settings
@@ -98,8 +99,28 @@ client's configuration.
   the method and JSON-RPC code.
 - The tool surface is append-only: there is no tool to complete, cancel, move, edit
   or delete existing data.
-- Anything the client reads (`list_*`) is visible to its model provider. Treat the
-  client as a data processor, as with the OpenRouter coach.
+- Anything the client reads is visible to its model provider. Treat the client as a data
+  processor, as with the OpenRouter coach. On a work computer this is the employer's account,
+  under its retention and administration rules, and the list includes personal tasks too.
+
+## Hidden contexts
+
+`llmBridgeExcludedContextIds` (Settings → Connexion LLM, empty by default, per computer and never
+synced) keeps tagged items out of every client's view. A task is hidden when its contexts (its own,
+or its project's when it has none) include one of them, or when its project is hidden.
+
+- Hidden tasks, projects and contexts appear in no read. Task reads carry
+  `filter: { excludedContexts, hiddenTaskCount }`: a count over the whole active list, never titles,
+  and the context names only for a client with the `names` section.
+- Pomodoro time on a hidden task is merged into `(masqué)`. Titles typed by hand in the timer carry
+  no context and are returned as typed.
+- Writes say nothing stored about a hidden row: replaying a `clientId` answers
+  `{ "status": "duplicate", "hidden": true }`, `create_project` with a hidden project's title answers
+  `{ "created": false, "hidden": true }`, a hidden project does not resolve and a hidden context is
+  unknown.
+
+It depends on contexts being set: it keeps tagged items out of a client's view, it is not a
+confidentiality guarantee. One helper decides it (`src/lib/llm-bridge/visibility.ts`).
 
 ## Tools
 
@@ -111,6 +132,7 @@ sections exist.
 |---|---|
 | `list_projects`, `list_contexts` | section `names`; project notes also need `tasks`, otherwise the answer names it under `withheld` |
 | `list_tasks` | section `tasks` |
+| `get_gtd_health`, `get_pomodoro_stats`, `list_pomodoro_sessions`, `get_task_activity` | section `tasks`; project titles and context names also need `names` |
 | `add_tasks` | scope `capture`; a list other than the Inbox, or a date, needs a client allowed to sort |
 | `create_project` | scope `organize` |
 
@@ -126,9 +148,21 @@ malformed arguments are JSON-RPC errors (`-32602`).
 |---|---|
 | `list_projects` | Projects with id, title, status, notes preview, context names. Defaults to `active`; accepts any status or `all` |
 | `list_contexts` | Context ids and names |
-| `list_tasks` | Active tasks only, newest first, optional `bucket`/`projectId`/`search`, `limit` ≤ 200 (default 50); notes truncated to 500 characters |
+| `list_tasks` | Active tasks only, optional `bucket`/`projectId`/`search`/`context`, `order` `newest` (default) or `oldest`, `offset`, `limit` ≤ 200 (default 50); answers `total`, `returned`, `offset`, `nextOffset`; each task has `ageDays`, project title and context names; notes truncated to 500 characters |
 | `add_tasks` | 1–50 tasks per call. Each task succeeds or fails independently and the result lists every outcome |
 | `create_project` | Creates an active project, or returns the existing active project with the same title (case-insensitive) |
+
+### Coaching reads
+
+Read-only; they call only task, project, context, ledger, Pomodoro and settings reads (a test
+enforces it). Dates are local `YYYY-MM-DD`; an argument outside its bounds is an `isError` result.
+
+| Tool | Arguments | Answer |
+|---|---|---|
+| `get_gtd_health` | `windowDays` 7–28 (14), `itemLimit` 0–50 (10) | the [GTD health report](gtd.md#gtd-health) over the visible list: counts, findings with items (no notes), `top` |
+| `get_pomodoro_stats` | `from`/`to` (last 7 days, ≤ 31, not in the future), `top` 1–50 | totals, days, minutes by task and project, and `current` (the timer on this computer) |
+| `list_pomodoro_sessions` | `from`/`to` (today, ≤ 7 days), `kind` `focus`/`break`/`all`, `limit` 1–200 | sessions newest first with their segments |
+| `get_task_activity` | `from`/`to` (≤ 31 days), `completedLimit` 0–200 | daily start/added/completed/remaining (as the daily metrics, over the whole list), totals, completed titles. `cancelled` is approximate |
 
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),
 `project` (id or exact title of an **active** project), `contexts` (existing names or
@@ -209,6 +243,7 @@ Settings after upgrading.
 | Token/endpoint/command helpers | `src/lib/llm-bridge/connection.ts` |
 | Clients (create, renew, revoke, old token) | `src/lib/assistant/clients.ts`, `src/components/settings/AssistantClientsPanel.tsx` |
 | Sections and tool groups | `src/domain/assistant/rights.ts` |
+| Coaching reads, hidden contexts | `src/lib/llm-bridge/coach-tools.ts`, `visibility.ts` |
 | Settings UI | `src/components/settings/LlmBridgeSection.tsx` |
 | stdio adapter | `tools/trackdidia-mcp-stdio.mjs` |
 

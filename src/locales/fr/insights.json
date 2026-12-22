@@ -35,5 +35,20 @@
     "aligned_low": "aligné bas",
     "focus_high_pulse_low": "focus haut, pulse bas",
     "pulse_high_focus_low": "pulse haut, focus bas"
-  }
+  },
+  "report": {
+    "inboxAging_one": "{{count}} élément de l'inbox attend depuis plus de {{days}} jours.",
+    "inboxAging_other": "{{count}} éléments de l'inbox attendent depuis plus de {{days}} jours.",
+    "projectsWithoutNext_one": "{{count}} projet actif sans action suivante ni action planifiée.",
+    "projectsWithoutNext_other": "{{count}} projets actifs sans action suivante ni action planifiée.",
+    "staleNextActions_one": "{{count}} action suivante attend depuis plus de {{days}} jours.",
+    "staleNextActions_other": "{{count}} actions suivantes attendent depuis plus de {{days}} jours.",
+    "deadlineCluster": "{{count}} échéances entre le {{from}} et le {{to}}.",
+    "deadlineClusterNone": "Pas d'échéances groupées dans les prochains jours.",
+    "scheduledOverload_one": "{{count}} jour chargé à venir ({{max}} tâches planifiées ou plus).",
+    "scheduledOverload_other": "{{count}} jours chargés à venir ({{max}} tâches planifiées ou plus)."
+  },
+  "focusFragmentation": "{{value}} changement d'activité par focus en moyenne.",
+  "focusCancelRatio": "{{percent}}% des focus annulés.",
+  "focusOffList": "{{percent}}% du temps de focus hors de la liste."
 }

@@ -198,6 +198,9 @@ settings are capped to the first three unique sorted values at scheduling time.
 engine's top finding with meaningful sample size (`buildLocalCoachPulse`). On Today,
 this renders immediately on page load without waiting for RescueTime or OpenRouter.
 
+The [GTD health report](gtd.md#gtd-health) is the no-model coach for the list and the Pomodoro; it
+does not depend on `aiEnabled`.
+
 When AI is disabled or the API key is empty:
 
 - only the local brief renders, from a persisted pulse or the deterministic fallback;
@@ -705,7 +708,8 @@ Before any model call, `CoachPulseService` builds a typed daily snapshot via
 `buildDailySnapshot`, `WeeklySynthesisService` builds a weekly snapshot via
 `buildWeeklySnapshot`, `MonthlySynthesisService` builds a monthly snapshot via
 `buildMonthlySnapshot`, and `GoalPacingService` builds an annual snapshot via
-`buildGoalPacingSnapshot`. All apply `aiPayloadScope` redaction centrally. Settings
+`buildGoalPacingSnapshot`. GTD findings in these snapshots come from
+`computeGtdHealthFindings`, not from the health report. All apply `aiPayloadScope` redaction centrally. Settings
 can preview the exact payload per scope when debug mode is enabled (see below).
 
 **Finance is not part of the coach (`coach_pulse`) payload.** `AppSettings.financeCoachContextEnabled`
@@ -1045,7 +1049,11 @@ Separate from the OpenRouter coach: when `llmBridgeEnabled` is on, a local MCP e
 lets a client the user configured read what its ticked sections allow and add tasks. The
 bridge itself sends nothing over the network, but whatever the client reads is
 available to that client's model provider. Each client has its own token, stored only
-as a hash. Backups made **before** clients existed still hold the old single token in plain text, and
+as a hash. A client with the `tasks` section also reads the GTD health report, Pomodoro history and
+task activity; [hidden contexts](llm-bridge.md#hidden-contexts) keep tagged items out of every
+client's view. No tool reads daily entries, reviews, journals, goals, AI messages, memories,
+finance, settings or secrets. On a work computer, what a client reads goes to the employer's
+account. Backups made **before** clients existed still hold the old single token in plain text, and
 it stays valid for the `legacy` client until you renew its token or revoke it. See
 [LLM bridge](llm-bridge.md) and [Assistant](assistant.md).
 

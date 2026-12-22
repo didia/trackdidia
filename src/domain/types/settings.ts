@@ -76,6 +76,8 @@ export interface AppSettings {
   llmBridgePort: number;
   /** Bearer token for the local MCP endpoint. Stored in the settings row; never log it. */
   llmBridgeToken: string;
+  /** Contexts whose tasks and projects no bridge client may see. Per computer. */
+  llmBridgeExcludedContextIds: string[];
   /** Refuses every assistant write at once. */
   assistantPaused: boolean;
   /** Autonomy levels the user changed; see `domain/assistant/policy.ts`. */
