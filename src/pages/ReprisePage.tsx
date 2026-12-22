@@ -12,6 +12,15 @@ import { logDebug } from "../lib/debug";
 
 const MAX_KEPT = 3;
 
+/** A task set aside, and where it was. */
+interface SetAside {
+  id: string;
+  bucket: Task["bucket"];
+  scheduledFor: string | null;
+  /** Planned tasks of its project that took its place. */
+  promoted: string[];
+}
+
 /**
  * Coming back after a break: what still matters, what to let go, and on with today. The days in
  * between stay empty; nothing marks them as failed.
@@ -23,8 +32,8 @@ export const ReprisePage = () => {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [kept, setKept] = useState<string[]>([]);
   const [dropped, setDropped] = useState<string[]>([]);
-  /** The tasks set aside, as they were, so that one tap brings them back. */
-  const [aside, setAside] = useState<Task[]>([]);
+  /** What was set aside, so that one tap brings it back. */
+  const [aside, setAside] = useState<SetAside[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -57,12 +66,28 @@ export const ReprisePage = () => {
     }
   };
 
+  /** The task as it is now: the list on screen may be old. */
+  const current = async (id: string) =>
+    (await repository.listTasks()).find((task) => task.id === id);
+  const planned = async () =>
+    new Set(
+      (await repository.listTasks())
+        .filter((task) => task.status === "active" && task.bucket === "planned")
+        .map((task) => task.id),
+    );
+
   const letGo = () =>
     act(async () => {
-      const chosen = (tasks ?? []).filter((task) => dropped.includes(task.id));
-      for (const task of chosen) {
+      for (const id of dropped) {
+        const task = await current(id);
+        if (task?.status !== "active") continue;
+        if (task.bucket !== "next_action" && task.bucket !== "scheduled") continue;
+        const waiting = await planned();
         await repository.saveTask({ ...task, bucket: "someday_maybe", scheduledFor: null });
-        setAside((current) => [...current, task]);
+        const still = await planned();
+        const { bucket, scheduledFor } = task;
+        const promoted = [...waiting].filter((other) => !still.has(other));
+        setAside((list) => [...list, { id, bucket, scheduledFor, promoted }]);
       }
       setDropped([]);
       notifyGtdExternalChange();
@@ -71,7 +96,18 @@ export const ReprisePage = () => {
 
   const bringBack = () =>
     act(async () => {
-      for (const task of aside) await repository.saveTask(task);
+      for (const item of aside) {
+        const task = await current(item.id);
+        // Moved or finished since: left as it is.
+        if (task?.status !== "active" || task.bucket !== "someday_maybe") continue;
+        const { bucket, scheduledFor } = item;
+        await repository.saveTask({ ...task, bucket, scheduledFor });
+        for (const id of item.promoted) {
+          const other = await current(id);
+          if (other?.status !== "active" || other.bucket !== "next_action") continue;
+          await repository.saveTask({ ...other, bucket: "planned" });
+        }
+      }
       setAside([]);
       notifyGtdExternalChange();
       await reload();
@@ -173,11 +209,12 @@ export const ReprisePage = () => {
         </div>
       </SectionCard>
 
+      {dropped.length > 0 ? <p>{t("letGo.pending")}</p> : null}
       <div className="form-actions">
         <button
           type="button"
           className="button button--primary"
-          disabled={busy}
+          disabled={busy || dropped.length > 0}
           onClick={() => void restart()}
         >
           {t("restart")}

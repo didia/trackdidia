@@ -2,8 +2,8 @@ import type { EngagementFacts } from "../../domain/assistant/engagement";
 import { addDays } from "../date";
 import type { AppRepository } from "../storage/repository";
 
-/** Far enough back to tell an absence from a beginning. */
-const CLOSED_LOOKBACK_DAYS = 60;
+/** Written days read to find the last closed one, however long ago it was. */
+const CLOSED_LOOKBACK_ENTRIES = 400;
 const FOCUS_LOOKBACK_DAYS = 10;
 
 export const loadEngagementFacts = async (
@@ -11,7 +11,7 @@ export const loadEngagementFacts = async (
   today: string,
 ): Promise<EngagementFacts> => {
   const [entries, events] = await Promise.all([
-    repository.listDailyEntriesInRange(addDays(today, -CLOSED_LOOKBACK_DAYS), today),
+    repository.listDailyEntriesOnOrBefore(today, CLOSED_LOOKBACK_ENTRIES),
     repository.listTaskEvents(),
   ]);
   const later = (latest: string | null, date: string) =>
@@ -25,13 +25,13 @@ export const loadEngagementFacts = async (
     null,
   );
   // Focus sessions count too; only the recent days can change the answer.
-  for (let back = 0; back < FOCUS_LOOKBACK_DAYS; back += 1) {
-    const date = addDays(today, -back);
-    if (lastActivity && lastActivity >= date) break;
-    const sessions = await repository.listPomodoroSessions(date);
-    if (sessions.some((session) => session.kind === "focus" && session.status === "completed")) {
-      lastActivity = date;
-      break;
+  const sessions = await repository.listPomodoroSessionsBetween(
+    addDays(today, -(FOCUS_LOOKBACK_DAYS - 1)),
+    today,
+  );
+  for (const session of sessions) {
+    if (session.kind === "focus" && session.status === "completed") {
+      lastActivity = later(lastActivity, session.date);
     }
   }
   return { today, lastClosed, lastActivity };
