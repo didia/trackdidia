@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { notifyGtdExternalChange } from "../app/gtd-external-change";
 import { useGtdWorkspace } from "../app/use-gtd";
+import { prioritiesFor } from "../domain/priorities";
 import { selectTodayTasks } from "../domain/today-tasks";
 import { GtdTaskList } from "./gtd/GtdTaskList";
 import { SectionCard } from "./SectionCard";
@@ -34,8 +35,7 @@ export const TodayTasksCard = ({ date }: { date: string }) => {
     previousIds.current = activeIds;
   }, [activeIds, workspace.loading]);
 
-  const priorityIds =
-    settings.todayPriorities.date === date ? settings.todayPriorities.taskIds : [];
+  const priorityIds = prioritiesFor(settings, date);
   const priorities = priorityIds.flatMap((id) => workspace.tasks.filter((task) => task.id === id));
   const candidates = workspace.tasks.filter(
     (task) => task.bucket === "next_action" || priorityIds.includes(task.id),

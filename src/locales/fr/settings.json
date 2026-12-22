@@ -18,7 +18,7 @@
     "modelPlaceholder": "moonshotai/kimi-k2.6",
     "apiKey": "Clé API OpenRouter",
     "apiKeyPlaceholder": "sk-or-...",
-    "payloadScopeLabel": "Portée du payload envoyé à l'IA",
+    "payloadScopeLabel": "Ce que l'IA reçoit",
     "payloadScope": {
       "metrics": "metrics",
       "metrics_and_structure": "metrics_and_structure",
@@ -44,10 +44,10 @@
     "reset": "Réinitialiser"
   },
   "payloadPreview": {
-    "title": "Aperçu du payload IA (debug)",
-    "subtitle": "Rendu exact du snapshot envoyé à l'IA pour chaque portée (quotidien, hebdomadaire ou mensuel), construit à partir des données réelles.",
+    "title": "Aperçu des données envoyées à l'IA",
+    "subtitle": "Exactement ce qui part vers l'IA, calculé avec tes données.",
     "surface": "Surface",
-    "surfaceAria": "Surface aperçu payload IA",
+    "surfaceAria": "Type d'aperçu",
     "surfaceOption": {
       "daily": "Quotidien (coach_pulse)",
       "weekly": "Hebdomadaire (weekly_synthesis)",
@@ -64,17 +64,17 @@
       "pastor": "Date",
       "midweek": "Date (semaine en cours)"
     },
-    "dateAria": "Date aperçu payload IA",
+    "dateAria": "Date de l'aperçu",
     "pulseWarningWeekly": "Pulse RescueTime indisponible pour cet aperçu ({{error}}). L'aperçu affichera \"pas de donnée\" à la place.",
     "goalsWarning": "Goals RescueTime indisponibles pour cet aperçu ({{error}}). L'aperçu affichera \"pas de donnée\" à la place.",
     "pulseWarningDaily": "Pulse RescueTime indisponible pour cet aperçu ({{error}}). L'aperçu ci-dessous affichera \"pas de donnée\" à la place.",
-    "error": "Échec du calcul de l'aperçu du payload IA.",
+    "error": "L'aperçu n'a pas pu être calculé.",
     "computing": "Calcul en cours...",
     "compute": "Calculer l'aperçu pour les 3 portées"
   },
   "rescuetime": {
     "title": "RescueTime",
-    "subtitle": "Clé API stockée localement dans SQLite. Utilise-la pour charger tes goals RescueTime dans la revue hebdomadaire — modifiable à tout moment, y compris dans l'app bundlée.",
+    "subtitle": "La clé reste sur cet ordinateur. Elle sert à charger tes objectifs RescueTime dans la revue hebdomadaire.",
     "saved": "Clé RescueTime enregistrée.",
     "saveError": "Échec de l'enregistrement RescueTime.",
     "apiKey": "Clé API RescueTime",
@@ -187,7 +187,7 @@
   },
   "backup": {
     "title": "Sauvegarde",
-    "subtitle": "Écrit les snapshots SQLite dans un dossier Google Drive (Drive pour ordinateur). Seuls les {{n}} plus récents sont conservés. Les copies déjà présentes dans Application Support ne sont ni déplacées ni supprimées.",
+    "subtitle": "Écrit des copies de ta base dans un dossier Google Drive (Drive pour ordinateur). Seuls les {{n}} plus récents sont conservés. Les copies déjà présentes dans Application Support ne sont ni déplacées ni supprimées.",
     "env": {
       "label": "Environnement",
       "development": "Développement",

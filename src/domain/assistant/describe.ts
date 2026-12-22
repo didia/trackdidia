@@ -94,5 +94,8 @@ export const describeAction = (
           },
         ],
       };
+    // Your day and reviews are shown by their own card, not field by field.
+    default:
+      return { subject, lines: [] };
   }
 };
