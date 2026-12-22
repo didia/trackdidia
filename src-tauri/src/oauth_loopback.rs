@@ -638,6 +638,9 @@ mod tests {
 
     #[test]
     fn fixed_port_is_reusable_after_the_previous_listener_drops() {
+        let _no_spawn = crate::SPAWN_LOCK
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let port = free_port();
         let (first, _) = bind_listeners(RedirectHost::Localhost, port).unwrap();
         drop(first);
@@ -800,6 +803,9 @@ mod tests {
 
     #[test]
     fn immediate_restart_after_a_wait_timeout_never_reports_port_in_use() {
+        let _no_spawn = crate::SPAWN_LOCK
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let port = free_port();
         let state = OAuthLoopbackState::default();
         let first = start(&state, "s1", port).unwrap();
@@ -824,6 +830,9 @@ mod tests {
 
     #[test]
     fn immediate_restart_after_cancel_never_reports_port_in_use() {
+        let _no_spawn = crate::SPAWN_LOCK
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let port = free_port();
         let state = OAuthLoopbackState::default();
         let first = start(&state, "s1", port).unwrap();
@@ -847,6 +856,9 @@ mod tests {
 
     #[test]
     fn superseded_waiter_cannot_consume_or_cancel_the_replacement_session() {
+        let _no_spawn = crate::SPAWN_LOCK
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let port = free_port();
         let state = OAuthLoopbackState::default();
         let old = start(&state, "old", port).unwrap();
@@ -877,6 +889,9 @@ mod tests {
 
     #[test]
     fn replacement_start_waits_for_the_predecessor_to_release_the_port() {
+        let _no_spawn = crate::SPAWN_LOCK
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let port = free_port();
         let state = OAuthLoopbackState::default();
         let first = start(&state, "s1", port).unwrap();
