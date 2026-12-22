@@ -1,3 +1,4 @@
+import type { AssistantAutonomyOverrides } from "../assistant/types";
 import type { HealthMergePreferences } from "../health";
 import type { AiPayloadScope, AiSurface, CatalogVerse } from "./ai";
 
@@ -75,6 +76,14 @@ export interface AppSettings {
   llmBridgePort: number;
   /** Bearer token for the local MCP endpoint. Stored in the settings row; never log it. */
   llmBridgeToken: string;
+  /** Refuses every assistant write at once. */
+  assistantPaused: boolean;
+  /** Autonomy levels the user changed; see `domain/assistant/policy.ts`. */
+  assistantAutonomy: AssistantAutonomyOverrides;
+  assistantLoopsEnabled: boolean;
+  /** Local `HH:mm` of the evening loop, and of the Sunday one. */
+  assistantEveningTime: string;
+  assistantWeeklyTime: string;
   /** Desktop only: closing the window hides it to the system tray instead of quitting. */
   runInTray: boolean;
   /** Desktop only: launch TrackDidia when the user logs in (macOS LaunchAgent). */

@@ -1144,6 +1144,11 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   llmBridgeToken: secret,
   llmBridgeEnabled: device,
   llmBridgePort: device,
+  assistantPaused: device,
+  assistantAutonomy: device,
+  assistantLoopsEnabled: device,
+  assistantEveningTime: device,
+  assistantWeeklyTime: device,
   // Ambiguous (a base URL can embed credentials or name a LAN-only host): the more private scope.
   aiBaseUrl: device,
   aiPulseFirstOpenAt: device,

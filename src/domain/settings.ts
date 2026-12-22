@@ -1,6 +1,7 @@
 import type { AppSettings } from "./types";
 import { tList } from "../i18n";
 import { defaultHealthMergePreferences, normalizeHealthMergePreferences } from "./health";
+import { normalizeAutonomyOverrides } from "./assistant/policy";
 import { DEFAULT_ALLOCATION_TIME_ZONE, isValidTimeZone } from "./time-allocation/timezone";
 
 export type SettingsUpdater = (current: AppSettings) => AppSettings;
@@ -103,6 +104,11 @@ export const defaultAppSettings = (): AppSettings => ({
   llmBridgeEnabled: false,
   llmBridgePort: DEFAULT_LLM_BRIDGE_PORT,
   llmBridgeToken: "",
+  assistantPaused: false,
+  assistantAutonomy: {},
+  assistantLoopsEnabled: false,
+  assistantEveningTime: "20:30",
+  assistantWeeklyTime: "08:00",
   runInTray: false,
   launchAtLogin: false,
   multiDeviceSyncEnabled: false,
@@ -117,6 +123,9 @@ export const defaultAppSettings = (): AppSettings => ({
   timeAllocationGitRepos: [],
   timeAllocationAiEnabled: false,
 });
+
+const isClockTime = (value: unknown): value is string =>
+  typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 export const normalizeAppSettings = (
   settings: Partial<AppSettings>,
@@ -179,6 +188,15 @@ export const normalizeAppSettings = (
   llmBridgePort: isValidLlmBridgePort(settings.llmBridgePort)
     ? settings.llmBridgePort
     : defaults.llmBridgePort,
+  assistantPaused: settings.assistantPaused === true,
+  assistantAutonomy: normalizeAutonomyOverrides(settings.assistantAutonomy),
+  assistantLoopsEnabled: settings.assistantLoopsEnabled === true,
+  assistantEveningTime: isClockTime(settings.assistantEveningTime)
+    ? settings.assistantEveningTime
+    : defaults.assistantEveningTime,
+  assistantWeeklyTime: isClockTime(settings.assistantWeeklyTime)
+    ? settings.assistantWeeklyTime
+    : defaults.assistantWeeklyTime,
   runInTray: settings.runInTray === true,
   launchAtLogin: settings.launchAtLogin === true,
   multiDeviceSyncEnabled: settings.multiDeviceSyncEnabled === true,
