@@ -112,11 +112,11 @@ describe("BucketTaskListPage", () => {
 
       const cards = () => screen.queryAllByText(/^Entree \d$/);
       await waitFor(() => expect(cards()).toHaveLength(2));
-      expect(screen.getByText(/^5 éléments dans l'inbox/)).toBeInTheDocument();
+      expect(screen.getByText(/^5 éléments dans l'Inbox/)).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Charger 40 de plus" }));
       expect(cards()).toHaveLength(4);
-      expect(screen.getByText(/^5 éléments dans l'inbox/)).toBeInTheDocument();
+      expect(screen.getByText(/^5 éléments dans l'Inbox/)).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Charger 40 de plus" }));
       expect(cards()).toHaveLength(5);

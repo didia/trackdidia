@@ -315,3 +315,9 @@ The app follows the system appearance. `src/styles-dark.css` is generated from t
 stylesheets by `node scripts/build-dark-theme.mjs`; never edit it. Run the script after any
 colour change: `src/dark-theme.test.ts` fails when the file is stale. The handful of rules a
 colour transform cannot get right live in `FIXES` inside the script.
+
+## Interface vocabulary
+
+The interface is French, with two borrowed names kept: "Inbox" and "Pomodoro". Use
+Prochaines actions, Planifié, En attente, Un jour peut-être, Références, Projets, échéance,
+sauvegarde, aperçu, liste and passer. Code identifiers, routes and stored values stay in English.

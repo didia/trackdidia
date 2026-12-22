@@ -49,7 +49,7 @@ const newer = buildTask({
 });
 
 describe("sortNextActionTasks", () => {
-  it("puts the oldest createdAt first in created mode even when a newer task has an earlier deadline", () => {
+  it("puts the oldest createdAt first in created mode even when a newer task has an earlier échéance", () => {
     expect(sortNextActionTasks([newer, older], "created").map((task) => task.id)).toEqual([
       "task:older",
       "task:newer",
@@ -66,14 +66,14 @@ describe("sortNextActionTasks", () => {
     ]);
   });
 
-  it("still sorts nearest deadline first in deadline_asc mode", () => {
+  it("still sorts nearest échéance first in échéance_asc mode", () => {
     expect(sortNextActionTasks([older, newer], "deadline_asc").map((task) => task.id)).toEqual([
       "task:newer",
       "task:older",
     ]);
   });
 
-  it("still sorts farthest deadline first in deadline_desc mode", () => {
+  it("still sorts farthest échéance first in échéance_desc mode", () => {
     expect(sortNextActionTasks([newer, older], "deadline_desc").map((task) => task.id)).toEqual([
       "task:older",
       "task:newer",
@@ -95,7 +95,7 @@ describe("NextActionsPage default order", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
-  it("lists next actions oldest-first by default and reorders when nearest deadline is selected", async () => {
+  it("lists prochaines actions oldest-first by default and reorders when nearest échéance is selected", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     const settings = await repository.getSettings();
@@ -132,7 +132,7 @@ describe("NextActionsPage default order", () => {
     });
   });
 
-  it("shows calendar days since each task entered next actions", async () => {
+  it("shows calendar days since each task entered prochaines actions", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 8, 9, 12, 0, 0));
 
@@ -182,7 +182,7 @@ describe("NextActionsPage default order", () => {
     ...overrides,
   });
 
-  it("calls focusOnTask when the Pomodoro button on a next action is clicked", async () => {
+  it("calls focusOnTask when the Pomodoro button on a prochaine action is clicked", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     const settings = await repository.getSettings();
@@ -272,12 +272,12 @@ describe("NextActionsPage default order", () => {
     expect(focusOnTask).not.toHaveBeenCalled();
   });
 
-  it("adds a next action with Enter and keeps the cursor in the field", async () => {
+  it("adds a prochaine action with Enter and keeps the cursor in the field", async () => {
     const user = userEvent.setup();
     const repository = new MemoryRepository();
     await renderWithApp(<NextActionsPage />, { repository });
 
-    const input = await screen.findByPlaceholderText(/nouvelle next action/i);
+    const input = await screen.findByPlaceholderText(/nouvelle prochaine action/i);
     await user.type(input, "Écrire au notaire{Enter}");
 
     await waitFor(async () => {
