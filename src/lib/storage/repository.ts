@@ -410,6 +410,11 @@ export interface AppRepository {
     changedAt?: string,
   ): Promise<PomodoroState>;
   listPomodoroSessions(date: string): Promise<PomodoroSessionDetails[]>;
+  /** Sessions whose local date is in the inclusive range, newest first like the daily read. */
+  listPomodoroSessionsBetween(
+    startDate: string,
+    endDate: string,
+  ): Promise<PomodoroSessionDetails[]>;
   listPomodoroTaskSummaries(date: string, now?: string): Promise<PomodoroTaskSummary[]>;
   computeDailyPomodoroStats(date: string): Promise<DailyPomodoroStats>;
   listRecurringTaskTemplates(filters?: RecurringTemplateFilters): Promise<RecurringTaskTemplate[]>;

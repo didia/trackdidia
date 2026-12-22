@@ -2073,8 +2073,14 @@ export class MemoryRepository implements AppRepository {
   }
 
   async listPomodoroSessions(date: string) {
+    return this.listPomodoroSessionsBetween(date, date);
+  }
+
+  async listPomodoroSessionsBetween(startDate: string, endDate: string) {
     return buildPomodoroSessionDetails(
-      [...this.pomodoroSessions.values()].filter((session) => session.date === date),
+      [...this.pomodoroSessions.values()].filter(
+        (session) => session.date >= startDate && session.date <= endDate,
+      ),
       [...this.pomodoroSegments.values()],
     );
   }

@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | GTD health report, `/gtd-health` page and Next Actions line | `docs/gtd.md` | `lib/gtd/health-report.ts`, `pages/GtdHealthPage.tsx` |
 | 2026-12-22 | Moving a task to another list is confirmed and can be undone | `docs/gtd.md` | `src/components/gtd/GtdTaskList.tsx` |
 | 2026-12-22 | The check circle fills and the row fades before completing; no motion when reduce-motion is on | `docs/gtd.md` | `src/components/GtdTaskCard.tsx` |
 | 2026-12-22 | Lifecycle events can be voided (`event_voided`); counts and views read the effective ledger | `docs/gtd.md` | `engine.ts`, `void-events.test.ts` |

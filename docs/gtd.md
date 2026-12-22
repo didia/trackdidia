@@ -256,7 +256,33 @@ hold, completed, or cancelled projects as new choices.
 - deadline filters (all, with, without, today, overdue);
 - sorting by insertion date (FIFO, oldest first by default), nearest/farthest deadline, or last update;
 - collapsed cards show how many local calendar days the task has been in Next Actions (`Aujourd'hui` / `Depuis N jour(s)`), using the latest `task_moved_to_next_action` event and falling back to `createdAt`;
+- one line above the list when the [health report](#gtd-health)'s top finding needs watching, linking to `/gtd-health`;
 - bulk actions.
+
+### GTD health
+
+`/gtd-health` ("Santé GTD", both profiles) shows a deterministic report, built on the computer with
+no AI (`src/lib/gtd/health-report.ts`): what to watch first, each item linked to its list, and a
+collapsed group for findings without enough data. It never writes. Thresholds are constants in
+`src/domain/insights/constants.ts`.
+
+| Finding | Watched when |
+|---|---|
+| Inbox backlog | more than 10 items |
+| Inbox aging | one item older than 7 days (listed from 3 days) |
+| Projects without a next action | any active project with no Next Action and no Planned task |
+| Stale next actions | older than 7 days in Next Actions |
+| Aging Waiting For | untouched for more than 14 days (by last edit: approximate) |
+| Overdue deadlines | any |
+| Deadline cluster | 4 or more deadlines within 3 days, in the next 14 |
+| Overloaded days | 6 or more Scheduled tasks on one of the next 7 days |
+| Scheduled against completed | information only |
+| Focus fragmentation | 1 or more activity changes per focus, over at least 8 focuses in 14 days |
+| Cancelled focus | 30% or more, over at least 8 |
+| Focus off the list | information only |
+
+The AI snapshots keep the older `computeGtdHealthFindings` definitions, so their payloads are
+unchanged.
 
 ### Scheduled
 

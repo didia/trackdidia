@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { defaultAppSettings } from "../../domain/settings";
+import { MemoryRepository } from "../../lib/storage/memory-repository";
 import { renderWithApp } from "../../test/test-utils";
 import { LlmBridgeSection } from "./LlmBridgeSection";
 
@@ -46,6 +47,39 @@ describe("LlmBridgeSection", () => {
       await screen.findByText("Le port doit être un entier entre 1024 et 65535."),
     ).toBeTruthy();
     expect((await repository.getSettings()).llmBridgeEnabled).toBe(false);
+  });
+
+  it("saves the contexts hidden from clients and shows them again", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveContext({
+      id: "context:personal",
+      name: "Personal",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    const options = {
+      repository,
+      contextOverrides: { browserPreview: false, deviceProfile: "work" as const },
+    };
+    const first = await renderWithApp(<LlmBridgeSection />, options);
+
+    expect(await screen.findByText(/tu peux masquer le contexte Personal/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Personal"));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer la connexion LLM" }));
+    await waitFor(async () => {
+      expect((await repository.getSettings()).llmBridgeExcludedContextIds).toEqual([
+        "context:personal",
+      ]);
+    });
+    first.unmount();
+
+    const settings = await repository.getSettings();
+    await renderWithApp(<LlmBridgeSection />, {
+      repository,
+      contextOverrides: { browserPreview: false, settings },
+    });
+    expect(((await screen.findByLabelText("Personal")) as HTMLInputElement).checked).toBe(true);
   });
 
   it("shows the endpoint and status once enabled", async () => {

@@ -120,6 +120,11 @@
     "copyCommand": "Copier la commande Claude Code",
     "copied": "Copié.",
     "retry": "Réessayer",
+    "excluded": {
+      "title": "Contextes masqués au client LLM",
+      "help": "Les tâches et projets de ces contextes ne sont montrés à aucun client, pour garder des éléments hors de sa vue. Cela dépend des contextes renseignés. Les titres de Pomodoro saisis à la main restent visibles.",
+      "workHint": "Sur un ordinateur de travail, tu peux masquer le contexte Personal."
+    },
     "tokenLocalNotice": "La base ne garde que l'empreinte de chaque jeton : un jeton s'affiche une seule fois. N'expose pas ce port hors de ta machine.",
     "appMustRun": "L'application doit rester ouverte pour répondre aux requêtes.",
     "clients": {
