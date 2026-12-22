@@ -23,14 +23,18 @@
     "monthly": "Mensuel",
     "sort": "Tri",
     "newerFirst": "Plus récent d'abord",
-    "olderFirst": "Plus ancien d'abord"
+    "olderFirst": "Plus ancien d'abord",
+    "recent": "Récentes",
+    "search": "Chercher dans le journal",
+    "searchPlaceholder": "Un mot, un nom…"
   },
   "list": {
     "title": "Entrées",
     "subtitle_one": "{{count}} période avec du texte.",
     "subtitle_other": "{{count}} périodes avec du texte.",
     "empty": "Aucune entrée de journal pour cette période.",
-    "incompleteCustom": "Choisissez une date de début et une date de fin."
+    "incompleteCustom": "Choisissez une date de début et une date de fin.",
+    "noMatch": "Rien ne correspond à cette recherche."
   },
   "card": {
     "daily": "Quotidien",
@@ -39,5 +43,9 @@
     "weekPeriod": "Semaine du {{start}} au {{end}}",
     "open": "Ouvrir",
     "openPeriod": "Ouvrir {{period}}"
+  },
+  "yearAgo": {
+    "title": "Il y a un an, tu écrivais",
+    "open": "Ouvrir ce jour"
   }
 }

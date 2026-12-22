@@ -15,7 +15,13 @@ import {
 
 export type JournalKind = "daily" | "weekly" | "monthly";
 export type JournalKindFilter = "all" | JournalKind;
-export type JournalPeriodPreset = "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth" | "custom";
+export type JournalPeriodPreset =
+  | "recent"
+  | "thisWeek"
+  | "lastWeek"
+  | "thisMonth"
+  | "lastMonth"
+  | "custom";
 export type JournalSortOrder = "olderFirst" | "newerFirst";
 
 export interface JournalDateRange {
@@ -115,11 +121,46 @@ const thisWeekRange = (today: string): JournalDateRange => {
   return { startDate, endDate: addDays(startDate, 6) };
 };
 
+/** How far back the journal looks when opened. */
+const RECENT_DAYS = 60;
+
+/** Everything ever written, for searching. */
+export const JOURNAL_ALL_TIME: JournalDateRange = {
+  startDate: "2000-01-01",
+  endDate: "2999-12-31",
+};
+
+const fold = (value: string): string =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLocaleLowerCase();
+
+/** Keeps the fields containing every word of the query, ignoring accents and case. */
+export const searchJournalFeed = (
+  items: readonly JournalFeedItem[],
+  query: string,
+): JournalFeedItem[] => {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...items];
+  return items.flatMap((item) => {
+    const fields = item.fields.filter((field) => {
+      const text = fold(field.text);
+      return words.every((word) => text.includes(word));
+    });
+    return fields.length > 0 ? [{ ...item, fields }] : [];
+  });
+};
+
 export const resolveJournalDateRange = (
   preset: JournalPeriodPreset,
   today: string,
   custom?: { startDate: string; endDate: string },
 ): JournalDateRange => {
+  if (preset === "recent") {
+    return { startDate: addDays(today, -RECENT_DAYS), endDate: thisWeekRange(today).endDate };
+  }
+
   if (preset === "thisWeek") {
     return thisWeekRange(today);
   }

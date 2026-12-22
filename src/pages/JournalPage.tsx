@@ -8,13 +8,15 @@ import {
   buildJournalFeed,
   isCompleteJournalCustomRange,
   resolveJournalDateRange,
+  JOURNAL_ALL_TIME,
+  searchJournalFeed,
   type JournalFeedItem,
   type JournalKind,
   type JournalKindFilter,
   type JournalPeriodPreset,
   type JournalSortOrder,
 } from "../domain/journal-feed";
-import type { MonthlyReviewSectionKey, WeeklyRitualSectionKey } from "../domain/types";
+import type { DailyEntry, MonthlyReviewSectionKey, WeeklyRitualSectionKey } from "../domain/types";
 import { atLocalNoon, formatDateLong } from "../lib/date";
 
 const formatMonthYear = (date: string): string =>
@@ -23,12 +25,21 @@ const formatMonthYear = (date: string): string =>
     year: "numeric",
   }).format(atLocalNoon(date));
 
+/** 29 February looks back to 28 February. */
+const sameDayLastYear = (date: string): string => {
+  const previous = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
+  return previous.endsWith("-02-29") ? `${previous.slice(0, 4)}-02-28` : previous;
+};
+
 export const JournalPage = () => {
   const { t } = useTranslation("journal");
   const { t: tHistory } = useTranslation("history");
   const { t: tReviews } = useTranslation("reviews");
   const { repository, calendarDay } = useAppContext();
-  const [period, setPeriod] = useState<JournalPeriodPreset>("thisWeek");
+  const [period, setPeriod] = useState<JournalPeriodPreset>("recent");
+  const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
+  const [yearAgo, setYearAgo] = useState<DailyEntry | null>(null);
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
   const [kind, setKind] = useState<JournalKindFilter>("all");
@@ -38,6 +49,10 @@ export const JournalPage = () => {
   const [hasLoaded, setHasLoaded] = useState(false);
 
   const range = useMemo(() => {
+    // A search looks through everything, whatever period is picked.
+    if (searching) {
+      return JOURNAL_ALL_TIME;
+    }
     if (
       period === "custom" &&
       !isCompleteJournalCustomRange({ startDate: customStartDate, endDate: customEndDate })
@@ -49,7 +64,22 @@ export const JournalPage = () => {
       startDate: customStartDate,
       endDate: customEndDate,
     });
-  }, [calendarDay, customEndDate, customStartDate, period]);
+  }, [calendarDay, customEndDate, customStartDate, period, searching]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void repository.getDailyEntry(sameDayLastYear(calendarDay)).then((entry) => {
+      if (!cancelled) {
+        setYearAgo(entry);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [calendarDay, repository]);
+
+  const shown = useMemo(() => searchJournalFeed(items, query), [items, query]);
+  const memory = yearAgo?.nightReflection.trim() || yearAgo?.morningIntention.trim() || "";
 
   useEffect(() => {
     let cancelled = false;
@@ -149,7 +179,25 @@ export const JournalPage = () => {
     <div className="page">
       <PageHeader eyebrow={t("hero.eyebrow")} title={t("hero.title")} copy={t("hero.copy")} />
 
+      {memory && yearAgo ? (
+        <SectionCard title={t("yearAgo.title")} subtitle={formatDateLong(yearAgo.date)}>
+          <p className="journal-feed-card__text">{memory}</p>
+          <Link className="button button--ghost" to={`/historique?date=${yearAgo.date}`}>
+            {t("yearAgo.open")}
+          </Link>
+        </SectionCard>
+      ) : null}
+
       <SectionCard title={t("filters.title")} subtitle={t("filters.subtitle")}>
+        <label className="stacked-field">
+          <span>{t("filters.search")}</span>
+          <input
+            type="search"
+            value={query}
+            placeholder={t("filters.searchPlaceholder")}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
         <div className="task-card__grid">
           <label className="stacked-field">
             <span>{t("filters.period")}</span>
@@ -158,6 +206,7 @@ export const JournalPage = () => {
               value={period}
               onChange={(event) => handlePeriodChange(event.target.value as JournalPeriodPreset)}
             >
+              <option value="recent">{t("filters.recent")}</option>
               <option value="thisWeek">{t("filters.thisWeek")}</option>
               <option value="lastWeek">{t("filters.lastWeek")}</option>
               <option value="thisMonth">{t("filters.thisMonth")}</option>
@@ -214,16 +263,20 @@ export const JournalPage = () => {
         </div>
       </SectionCard>
 
-      <SectionCard title={t("list.title")} subtitle={t("list.subtitle", { count: items.length })}>
+      <SectionCard title={t("list.title")} subtitle={t("list.subtitle", { count: shown.length })}>
         {loading ? (
           <p>{t("loading")}</p>
-        ) : items.length === 0 ? (
+        ) : shown.length === 0 ? (
           <p className="empty-copy">
-            {period === "custom" && !range ? t("list.incompleteCustom") : t("list.empty")}
+            {searching
+              ? t("list.noMatch")
+              : period === "custom" && !range
+                ? t("list.incompleteCustom")
+                : t("list.empty")}
           </p>
         ) : (
           <div className="journal-feed">
-            {items.map((item) => {
+            {shown.map((item) => {
               const periodText = periodLabel(item);
               const periodHeadingId = `journal-period-${item.kind}-${item.id}`;
               return (

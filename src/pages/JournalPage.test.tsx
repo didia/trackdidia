@@ -178,4 +178,22 @@ describe("JournalPage", () => {
     expect(screen.queryByText("Intention du jeudi")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Période")).toHaveValue("custom");
   });
+
+  it("searches everything and recalls the same day a year before", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await seedJournalEntries(repository);
+    await repository.saveDailyEntry(
+      updateNote(createEmptyDailyEntry("2025-04-01"), "nightReflection", "Marche avec Élie"),
+    );
+
+    await renderJournal(repository);
+
+    expect(await screen.findByText("Il y a un an, tu écrivais")).toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox"), "elie");
+
+    await waitFor(() => expect(screen.queryByText("Bilan hebdo")).not.toBeInTheDocument());
+    expect(screen.getAllByText("Marche avec Élie")).toHaveLength(2);
+  });
 });
