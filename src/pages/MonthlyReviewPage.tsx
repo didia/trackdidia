@@ -32,6 +32,7 @@ import type { PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
+import { TrendsCard } from "../components/TrendsCard";
 import { formatDateLong, getTodayDate } from "../lib/date";
 import { formatDuration, formatPercent } from "../lib/format";
 import { formatTimestamp } from "../lib/format";
@@ -331,6 +332,8 @@ export const MonthlyReviewPage = () => {
           {t("monthly.picker.current")}
         </button>
       </div>
+
+      <TrendsCard endDate={summary.monthEndDate} />
 
       <SectionCard title={t("monthly.summary.title")} subtitle={t("monthly.summary.subtitle")}>
         <div className="weekly-overview-grid">

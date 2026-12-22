@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Weekly and monthly reviews show 8-week trend lines | `docs/reviews-and-goals.md` | `trends.ts`, `TrendsCard.tsx` |
 | 2026-12-22 | Weekly and monthly review saves send only the changed sections; an accepted draft writes only its section | `docs/reviews-and-goals.md` | `field-patch.ts`, `use-weekly-review-notes.ts`, `MonthlyReviewPage.tsx` |
 | 2026-12-22 | Each goal card carries its own pace line and the coach panel moves below the list | `docs/reviews-and-goals.md` | `AnnualGoalsPage.tsx` |
 | 2026-12-22 | The yearly review shows the year as one square per day | `docs/reviews-and-goals.md` | `YearGrid.tsx` |

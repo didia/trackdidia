@@ -3126,3 +3126,50 @@ button.tag-chip:active:not(:disabled) {
   font-size: 0.9rem;
   color: var(--success);
 }
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.trend {
+  margin: 0;
+}
+
+.trend figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.trend strong {
+  color: var(--ink);
+}
+
+.sparkline {
+  width: 100%;
+  overflow: visible;
+}
+
+.sparkline__base {
+  stroke: var(--line);
+}
+
+.sparkline__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sparkline__dot {
+  fill: var(--accent);
+}
+
+.sparkline__hit {
+  fill: transparent;
+}
