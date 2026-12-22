@@ -10,6 +10,7 @@
     "subtitle": "Jusqu'à trois : elles deviennent tes priorités du jour."
   },
   "letGo": {
+    "pending": "Mets de côté les tâches cochées, ou décoche-les, avant de reprendre.",
     "title": "Ce qu'on laisse aller",
     "subtitle": "Mis dans « Un jour peut-être », rien n'est supprimé.",
     "choose": "Mettre de côté : {{title}}",

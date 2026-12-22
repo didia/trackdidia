@@ -17,12 +17,12 @@ export const GettingStartedCard = () => {
     {
       key: "backup",
       done: isBackupDestinationConfigured(settings.backupDestinationDir),
-      to: "/parametres",
+      to: "/parametres?section=sauvegarde",
     },
     {
       key: "features",
       done: settings.aiEnabled || settings.financeEnabled || settings.relationshipDrawsEnabled,
-      to: "/parametres",
+      to: "/parametres?section=ia",
     },
   ] as const;
 

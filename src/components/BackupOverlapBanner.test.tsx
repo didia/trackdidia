@@ -22,7 +22,7 @@ describe("SauvegardeOverlapBanner", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Les sauvegardes sont arrêtées");
       expect(screen.getByRole("link", { name: "Ouvrir les paramètres" })).toHaveAttribute(
         "href",
-        "/parametres",
+        "/parametres?section=sauvegarde",
       );
     },
   );
