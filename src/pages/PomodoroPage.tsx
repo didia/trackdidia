@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { usePomodoroTiming } from "../app/use-pomodoro-timing";
+import { FocusMode } from "../components/FocusMode";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import type { PomodoroKind } from "../domain/types";
@@ -260,6 +261,7 @@ export const PomodoroPage = () => {
             ) : null}
 
             <div className="form-actions">
+              <FocusMode />
               {canStartNextSession ? (
                 <button
                   className="button button--primary"

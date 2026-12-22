@@ -7,6 +7,8 @@ import { t as translate } from "../i18n";
 import { formatTimerRemaining } from "../lib/date";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
 
+import { FocusMode } from "./FocusMode";
+
 const isBreakSession = (kind: "focus" | "short_break" | "long_break") =>
   kind === "short_break" || kind === "long_break";
 
@@ -203,6 +205,7 @@ export const FloatingPomodoroTimer = () => {
       </div>
 
       <div className="floating-pomodoro__actions">
+        <FocusMode />
         <Link className="button button--primary" to="/pomodoro">
           {tCommon("actions.open")}
         </Link>
