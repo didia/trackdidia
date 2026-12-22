@@ -74,6 +74,19 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
   };
 };
 
+/** Whether this client may open a run at all, asked before doing work on its behalf. */
+export const mayStartRun = async (
+  repository: AppRepository,
+  clientId: string,
+): Promise<boolean> => {
+  try {
+    const access = await loadAccess(repository, clientId);
+    return toolsFor(access, LLM_BRIDGE_TOOLS).some((tool) => tool.name === "start_run");
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Answers the MCP methods the Rust transport forwards (`tools/*` and `prompts/*`). Rust
  * handles `initialize`, `ping`, and notifications itself. The client's rights are read again for

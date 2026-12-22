@@ -56,7 +56,7 @@ export const EveningClosurePage = () => {
   // Health read again as the prepared evening opens. The page does not wait for it: what arrives
   // later updates through the health revision.
   useEffect(() => {
-    if (prepared) void triggerHealthSync();
+    if (prepared) void triggerHealthSync({ force: false });
   }, [prepared, triggerHealthSync]);
   // What was already answered when the page opened stays folded; frozen so an answer given now
   // does not make its row jump away.
