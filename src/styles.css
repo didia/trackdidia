@@ -2657,3 +2657,43 @@ button.tag-chip:active:not(:disabled) {
   gap: 8px;
   justify-items: start;
 }
+
+/* On wide windows the running timer lives under the sidebar links, where it covers no content. */
+@media (min-width: 1025px) {
+  .floating-pomodoro,
+  .floating-pomodoro--idle {
+    right: auto;
+    left: 10px;
+    bottom: 58px;
+    width: 228px;
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .floating-pomodoro--with-debug {
+    bottom: 58px;
+  }
+
+  .floating-pomodoro__body {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .floating-pomodoro__clock {
+    padding: 8px;
+  }
+
+  .floating-pomodoro__actions .button {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+
+  /* Room to scroll the last links above the timer. */
+  .layout:has(.floating-pomodoro) .sidebar .nav {
+    padding-bottom: 300px;
+  }
+
+  .content--with-floating-pomodoro {
+    padding-bottom: 28px;
+  }
+}

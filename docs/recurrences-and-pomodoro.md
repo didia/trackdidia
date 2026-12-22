@@ -426,3 +426,8 @@ that does not resume within 1.5 seconds falls back to HTML audio.
 - [GTD](gtd.md)
 - [Daily routines](daily-routines.md)
 - [Storage and backups](storage-and-backups.md)
+
+## Floating timer placement
+
+On windows wider than 1024 px the floating timer sits in the sidebar column under the links, so
+it covers no page content; on narrower ones it stays at the bottom right.
