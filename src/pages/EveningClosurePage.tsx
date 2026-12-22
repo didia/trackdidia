@@ -28,6 +28,7 @@ import {
 import { metricDefinitions, principleDefinitions } from "../domain/definitions";
 import type { MetricKey, PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
+import { noteEveningActivity, noteEveningClosed } from "../lib/assistant/evening-timing";
 import { EveningFinanceCard } from "../components/finance/EveningFinanceCard";
 import { DayTime } from "../components/evening/DayTime";
 import { PageLoading } from "../components/PageLoading";
@@ -64,6 +65,20 @@ export const EveningClosurePage = () => {
   useEffect(() => {
     if (prepared) void triggerHealthSync({ force: false });
   }, [prepared, triggerHealthSync]);
+  // Timed for "Bilan de l'assistant", on this device only. Not in the settings: a settings write
+  // would make the coach load again.
+  const timedDate = prepared && entry && entry.status !== "closed" ? entry.date : null;
+  useEffect(() => {
+    if (!timedDate) return;
+    const touched = () => noteEveningActivity(timedDate);
+    touched();
+    window.addEventListener("pointerdown", touched);
+    window.addEventListener("keydown", touched);
+    return () => {
+      window.removeEventListener("pointerdown", touched);
+      window.removeEventListener("keydown", touched);
+    };
+  }, [timedDate]);
   // What was already answered when the page opened stays folded; frozen so an answer given now
   // does not make its row jump away.
   const answeredAtOpenRef = useRef<{
@@ -140,6 +155,7 @@ export const EveningClosurePage = () => {
         "close_day",
       ),
     );
+    if (prepared) noteEveningClosed(current.date);
     setRecap(true);
     window.scrollTo?.(0, 0);
   };

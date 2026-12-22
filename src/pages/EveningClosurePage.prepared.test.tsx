@@ -6,6 +6,7 @@ import { createEmptyDailyEntry, defaultAppSettings } from "../domain/daily-entry
 import type { AppSettings, Task } from "../domain/types";
 import { addDays, getTodayDate } from "../lib/date";
 import { MemoryRepository } from "../lib/storage/memory-repository";
+import { readEveningTimings } from "../lib/assistant/evening-timing";
 import { renderWithApp } from "../test/test-utils";
 import { EveningClosurePage } from "./EveningClosurePage";
 
@@ -67,6 +68,16 @@ describe("EveningClosurePage, prepared", () => {
     expect(screen.getByText("Ce qui manque")).toBeInTheDocument();
     expect(await screen.findByText("Dossier en retard")).toBeInTheDocument();
     expect(screen.queryByText("Métriques du jour")).not.toBeInTheDocument();
+  });
+
+  it("notes when the prepared evening was started and closed", async () => {
+    localStorage.clear();
+    await open(true);
+    const user = userEvent.setup();
+
+    expect(readEveningTimings()).toMatchObject([{ date: today, closedAt: null }]);
+    await user.click(screen.getByRole("button", { name: "Clôturer la journée" }));
+    await waitFor(() => expect(readEveningTimings()[0].closedAt).not.toBeNull());
   });
 
   it("writes tomorrow's focus only on a tap", async () => {
