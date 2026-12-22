@@ -70,7 +70,8 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
 1. Call get_assistant_context, then get_day for today.
 2. Say in a few lines what was done, what is late, and which metrics and principles are still missing.
 3. Ask me for the missing values, one short question at a time, at most three.
-4. Call get_day for tomorrow and list_tasks with bucket "next_action", then propose at most three priorities from existing tasks.`,
+4. Call get_day for tomorrow and list_tasks with bucket "next_action", then propose at most three priorities from existing tasks.
+5. Once I agree, save them, and tomorrow's focus, if you have tools for it. Say which were applied and which only proposed.`,
   },
   {
     name: "morning_plan",
@@ -92,7 +93,8 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
 1. Call get_assistant_context, get_week for that week, and get_gtd_health.
 2. Say what moved and what did not, with the numbers the tools gave and what they rest on.
 3. Go through the review sections still empty, one question at a time.
-4. Finish with projects without a next action and stale tasks, and at most three intentions for the week to come.`,
+4. Finish with projects without a next action and stale tasks, and at most three intentions for the week to come.
+5. If you have tools to propose review notes or weekly objectives, offer the ones I agreed to.`,
   },
   {
     name: "monthly_loop",

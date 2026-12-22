@@ -1,5 +1,14 @@
 /** The assistant: what outside clients may do. See docs/assistant.md. */
-import type { Project, Task, TaskBucket } from "../types";
+import type {
+  MemoryKind,
+  MetricKey,
+  MonthlyReviewSectionKey,
+  PrincipleKey,
+  Project,
+  Task,
+  TaskBucket,
+  WeeklyRitualSectionKey,
+} from "../types";
 import type { AssistantScope, AssistantSection } from "./rights";
 
 export const ASSISTANT_PRESETS = ["interactive", "loop", "capture", "legacy"] as const;
@@ -98,8 +107,45 @@ export interface AssistantTaskFields {
   deadline: string | null;
 }
 
-/** A validated change an assistant asks for. Stored as is while it waits for a decision. */
-export type AssistantRequest =
+/** Where a proposed note goes. The night reflection is never one of them. */
+export type AssistantNoteTarget =
+  | { review: "daily"; date: string; field: "morningIntention" | "tomorrowFocus" }
+  | { review: "weekly"; weekStart: string; section: WeeklyRitualSectionKey }
+  | { review: "monthly"; monthKey: string; section: MonthlyReviewSectionKey };
+
+export type AssistantQuestionSubject =
+  | { kind: "metric"; key: MetricKey }
+  | { kind: "principle"; key: PrincipleKey }
+  | { kind: "task"; taskId: string };
+
+export type AssistantAnswer = string | number | boolean;
+
+/** Changes to the day, the reviews and what you are asked. */
+export type AssistantDayRequest =
+  | { type: "set_priorities"; date: string; taskIds: string[] }
+  | { type: "record_metric"; date: string; metric: MetricKey; value: number }
+  | { type: "draft_note"; target: AssistantNoteTarget; text: string }
+  | { type: "add_weekly_objective"; weekStart: string; title: string }
+  | {
+      type: "evaluate_goal";
+      goalId: string;
+      monthKey: string;
+      /** Only what is given is written; the rest of the month's evaluation stays. */
+      score?: number;
+      notes?: string;
+      blockers?: string;
+    }
+  | { type: "add_memory"; kind: MemoryKind; statement: string }
+  | {
+      type: "ask_question";
+      date: string;
+      about: AssistantQuestionSubject;
+      question: string;
+      /** Yours, once given: the model never sets it. */
+      answer?: AssistantAnswer;
+    };
+
+export type AssistantTaskRequest =
   | {
       type: "add_task";
       task: Partial<AssistantTaskFields> & {
@@ -121,7 +167,19 @@ export type AssistantRequest =
   | { type: "complete_task"; taskId: string; expectedUpdatedAt: string }
   | { type: "cancel_task"; taskId: string; expectedUpdatedAt: string };
 
-export type AssistantEntityTable = "gtd_tasks" | "gtd_projects";
+/** A validated change an assistant asks for. Stored as is while it waits for a decision. */
+export type AssistantRequest = AssistantTaskRequest | AssistantDayRequest;
+
+export type AssistantEntityTable =
+  | "gtd_tasks"
+  | "gtd_projects"
+  | "app_settings"
+  | "daily_entries"
+  | "weekly_reviews"
+  | "monthly_reviews"
+  | "weekly_objectives"
+  | "annual_goals"
+  | "ai_memories";
 
 export interface AssistantEntity {
   table: AssistantEntityTable;

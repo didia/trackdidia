@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AssistantAction,
+  AssistantAnswer,
   AssistantClient,
   AssistantDecisionReason,
   AssistantRequest,
   AssistantRun,
   AssistantUndoConflict,
 } from "../domain/assistant/types";
-import type { AiMessage, AiProposal, Project, Task, TaskContext } from "../domain/types";
+import type {
+  AiMessage,
+  AiProposal,
+  AnnualGoal,
+  Project,
+  Task,
+  TaskContext,
+} from "../domain/types";
+import { prioritiesFor } from "../domain/priorities";
 import { applyCoachProposal } from "../lib/ai/proposals/apply-proposal";
-import { addDays, getTodayDate } from "../lib/date";
+import { addDays, formatDateMedium, getTodayDate } from "../lib/date";
 import { logDebug } from "../lib/debug";
+import type { AppRepository } from "../lib/storage/repository";
 import { useAppContext } from "./app-context";
 import { notifyAssistantChange, subscribeAssistantChange } from "./assistant-change";
 import { notifyGtdExternalChange, subscribeGtdExternalChange } from "./gtd-external-change";
@@ -37,8 +47,9 @@ export interface AssistantData {
   coach: AiProposal[];
   /** The message each coach suggestion came with: its surface and the date it was made for. */
   messages: Map<string, AiMessage>;
-  /** The note a coach draft would replace, by proposal id. */
+  /** What a draft would replace, by coach proposal id or journal action id. */
   replacedNotes: Map<string, string>;
+  goals: Map<string, AnnualGoal>;
 }
 
 const NOTE_DRAFTS: Partial<Record<AiProposal["type"], "morningIntention" | "tomorrowFocus">> = {
@@ -49,6 +60,43 @@ const NOTE_DRAFTS: Partial<Record<AiProposal["type"], "morningIntention" | "tomo
 /** The date a coach suggestion was made for: its message is keyed by it. */
 export const coachProposalDate = (message: AiMessage | undefined): string =>
   /^\d{4}-\d{2}-\d{2}/.exec(message?.scopeKey ?? "")?.[0] ?? getTodayDate();
+
+/** What the screen already holds where a waiting draft or choice of priorities would go. */
+const currentValue = async (
+  repository: AppRepository,
+  request: AssistantRequest,
+): Promise<string | string[] | { date: string; taskIds: string[] }> => {
+  if (request.type === "set_priorities") {
+    const settings = await repository.getSettings();
+    if (request.date <= getTodayDate()) return prioritiesFor(settings, request.date);
+    // The one slot for days to come: another day's picks would be replaced, so they are dated.
+    const { date, taskIds } = settings.upcomingPriorities;
+    if (date <= getTodayDate()) return [];
+    return date === request.date ? taskIds : { date, taskIds };
+  }
+  if (request.type === "evaluate_goal") {
+    const goals = await repository.listAnnualGoals();
+    const held = goals.find((goal) => goal.id === request.goalId)?.evaluations[request.monthKey];
+    if (!held) return "";
+    return [
+      request.score !== undefined && held.score !== null ? String(held.score) : "",
+      request.notes !== undefined ? held.notes : "",
+      request.blockers !== undefined ? held.blockers : "",
+    ]
+      .filter((part) => part.trim())
+      .join(" · ");
+  }
+  if (request.type !== "draft_note") return "";
+  const { target } = request;
+  if (target.review === "daily") {
+    return (await repository.getDailyEntry(target.date))?.[target.field] ?? "";
+  }
+  const review =
+    target.review === "weekly"
+      ? await repository.getWeeklyReview(target.weekStart)
+      : await repository.getMonthlyReview(target.monthKey);
+  return (review?.notes as Record<string, string> | undefined)?.[target.section] ?? "";
+};
 
 const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((row) => [row.id, row]));
 
@@ -73,7 +121,7 @@ export const useAssistantInbox = () => {
           const since = `${addDays(getTodayDate(), -COACH_LOOKBACK_DAYS)}T00:00:00.000Z`;
           // The journal keeps a bounded history, so it is read whole: nothing that waits or can
           // still be undone is cut off.
-          const [actions, runs, clients, tasks, projects, contexts, proposals, messages] =
+          const [actions, runs, clients, tasks, projects, contexts, proposals, messages, goals] =
             await Promise.all([
               repository.listAssistantActions(),
               repository.listAssistantRuns(),
@@ -83,6 +131,7 @@ export const useAssistantInbox = () => {
               repository.listContexts(),
               repository.listAiProposalsSince(since),
               repository.listAiMessagesSince(since),
+              repository.listAnnualGoals(),
             ]);
           const coach = proposals.filter((proposal) => proposal.status === "pending");
           const messagesById = byId(messages);
@@ -93,6 +142,17 @@ export const useAssistantInbox = () => {
             const date = coachProposalDate(messagesById.get(proposal.messageId));
             const note = (await repository.getDailyEntry(date))?.[field];
             if (note?.trim()) replacedNotes.set(proposal.id, note);
+          }
+          const taskTitle = new Map(tasks.map((task) => [task.id, task.title]));
+          for (const action of actions.filter((item) => item.status === "proposed")) {
+            const current = await currentValue(repository, action.request);
+            const titles = (ids: string[]) => ids.map((id) => taskTitle.get(id) ?? id).join(", ");
+            const text = Array.isArray(current)
+              ? titles(current)
+              : typeof current === "string"
+                ? current.trim()
+                : `${formatDateMedium(current.date)} : ${titles(current.taskIds)}`;
+            if (text) replacedNotes.set(action.id, text);
           }
           if (!isLatest()) return;
           setData({
@@ -105,6 +165,7 @@ export const useAssistantInbox = () => {
             coach,
             messages: messagesById,
             replacedNotes,
+            goals: byId(goals),
           });
           setFailed(false);
         } catch (error) {
@@ -214,6 +275,18 @@ export const useAssistantInbox = () => {
     [note, repository, run],
   );
 
+  const answer = useCallback(
+    (action: AssistantAction, value: AssistantAnswer) =>
+      run(action.id, async () => {
+        const outcome = await repository.answerAssistantQuestion(action.id, value);
+        if (outcome.status === "invalid") {
+          note(action.id, { kind: "refused", reason: outcome.reason });
+        } else note(action.id, null);
+        return outcome.status === "applied";
+      }),
+    [note, repository, run],
+  );
+
   const acceptCoach = useCallback(
     (proposal: AiProposal) =>
       run(proposal.id, async () => {
@@ -243,6 +316,7 @@ export const useAssistantInbox = () => {
     notices,
     reload,
     accept,
+    answer,
     dismiss,
     undo,
     acceptCoach,

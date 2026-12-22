@@ -1,3 +1,4 @@
+import { isPickedFrom } from "../../domain/priorities";
 import * as midWeekDecisionsRows from "./sqlite/rows/midWeekDecisions";
 import * as rescueTimeCacheRows from "./sqlite/rows/rescueTimeCache";
 import * as dailyEntriesRows from "./sqlite/rows/dailyEntries";
@@ -19,6 +20,7 @@ import * as aiMemoriesRows from "./sqlite/rows/aiMemories";
 import { AssistantSqliteStore } from "./assistant-sqlite-store";
 import {
   type AssistantHost,
+  answerQuestion,
   decideAction,
   finishRun,
   startRun,
@@ -31,6 +33,7 @@ import { createProjectDraft } from "../assistant/project-draft";
 import type {
   AssistantAction,
   AssistantActionFilters,
+  AssistantAnswer,
   AssistantClient,
   AssistantClientPatch,
   AssistantDecisionInput,
@@ -2634,6 +2637,10 @@ export class TauriSqliteRepository implements AppRepository {
     return this.assistantTransaction((host) => decideAction(host, id, decision, snapshot));
   }
 
+  async answerAssistantQuestion(id: string, answer: AssistantAnswer) {
+    return this.assistantTransaction((host) => answerQuestion(host, id, answer));
+  }
+
   async undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]> {
     const wanted = new Set(ids);
     const ordered = undoOrder(
@@ -2679,6 +2686,32 @@ export class TauriSqliteRepository implements AppRepository {
     return {
       store: new AssistantSqliteStore(() => this.getDb()),
       settings: () => this.getSettings(),
+      getDailyEntry: async (date) => (await this.listDailyEntryViews([date]))[0],
+      patchDailyEntry: async (date, patch) => {
+        await this.patchDailyEntryInternal(open(), date, patch);
+      },
+      getWeeklyReview: (weekStart) => this.getWeeklyReview(weekStart),
+      patchWeeklyNotes: async (weekStart, notes) => {
+        await this.patchWeeklyReviewInternal(open(), weekStart, { notes });
+      },
+      getMonthlyReview: (monthKey) => this.getMonthlyReview(monthKey),
+      patchMonthlyNotes: async (monthKey, notes) => {
+        await this.patchMonthlyReviewInternal(open(), monthKey, { notes });
+      },
+      countWeeklyObjectives: async () => (await this.listWeeklyObjectives()).length,
+      saveWeeklyObjective: (objective) => this.saveWeeklyObjectiveInternal(open(), objective),
+      getAnnualGoal: async (id) =>
+        (await this.listAnnualGoals()).find((goal) => goal.id === id) ?? null,
+      saveAnnualGoal: async (goal) => {
+        await this.saveAnnualGoalInternal(open(), goal);
+      },
+      saveMemory: async (memory) => {
+        await this.saveAiMemoryInternal(open(), memory);
+      },
+      savePriorities: async (slot, priorities) => {
+        const current = await this.getSettings();
+        await this.writeSettingsRow(transactionDb(open()), { ...current, [slot]: priorities });
+      },
       getTask: (id) => this.getTaskById(id),
       getProject: (id) => this.getProjectById(id),
       contextIds: async () => (await this.listContexts()).map((context) => context.id),
@@ -2742,8 +2775,7 @@ export class TauriSqliteRepository implements AppRepository {
       if (rows.length > 0) return true;
     }
     if (table === "gtd_projects") return false;
-    const { todayPriorities } = await this.getSettings();
-    return todayPriorities.date === getTodayDate() && todayPriorities.taskIds.includes(id);
+    return isPickedFrom(await this.getSettings(), id, getTodayDate());
   }
 
   private async closeTaskInternal(
