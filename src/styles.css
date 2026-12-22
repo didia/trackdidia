@@ -251,7 +251,7 @@ a {
   margin-top: auto;
   padding: 8px 0 16px;
   border-top: 1px solid var(--line);
-  background: rgba(247, 237, 221, 0.97);
+  background: rgb(247, 237, 221);
 }
 
 .sync-chip {
