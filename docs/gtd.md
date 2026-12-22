@@ -113,7 +113,9 @@ opened, with its notes, tasks and planned queue.
 30, 60, 120 or any other number of minutes, in the task editor. When it is empty and the task has a
 project, the editor suggests the median focus time of that project's finished tasks over the past
 year, rounded to 5 minutes, once at least five of them have focus time (`suggestEstimateMinutes`,
-`src/domain/task-estimate.ts`). A suggestion is stored only when you tap it.
+`src/domain/task-estimate.ts`). A suggestion is stored only when you tap it. Recurring tasks have
+no estimate: the editor of an occurrence does not show the field (the recurrence template has nowhere
+to keep it), and they are left out of the suggestion, since all occurrences share one task.
 
 **Waiting For** rows show how long ago each item was noted. The task editor also has "En attente de"
 (`waitingOn`) and "Relancer le" (`followUpOn`); the row shows both, and the follow-up date is

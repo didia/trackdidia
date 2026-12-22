@@ -2646,11 +2646,19 @@ button.tag-chip:active:not(:disabled) {
   margin-top: 0;
 }
 
-.allocation-fieldset {
+.allocation-fieldset,
+.task-card__estimate {
   border: 0;
   margin: 0;
   padding: 0;
   min-width: 0;
+}
+
+.task-card__estimate > legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .allocation-lines,
