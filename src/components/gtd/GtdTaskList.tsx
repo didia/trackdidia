@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type KeyboardEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useHiddenIds } from "../../app/use-hidden-ids";
 import { useToast } from "../../app/toast";
@@ -92,8 +92,50 @@ export const GtdTaskList = ({
   };
   const shown = tasks.filter((task) => !leaving.isHidden(task.id));
 
+  // Arrows or J/K move between rows, E completes, F starts a Pomodoro. Enter and Space already
+  // open the focused row. Typing in a field is left alone.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      target.closest("input, textarea, select")
+    ) {
+      return;
+    }
+    const row = target.closest<HTMLElement>(".task-card");
+    if (!row) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    const step = key === "j" || key === "arrowdown" ? 1 : key === "k" || key === "arrowup" ? -1 : 0;
+    if (step !== 0) {
+      // Across every list on the page, so grouped pages move as one.
+      const rows = [...document.querySelectorAll<HTMLElement>(".task-list .task-card")];
+      const next = rows[rows.indexOf(row) + step];
+      if (next) {
+        event.preventDefault();
+        next.querySelector<HTMLElement>(".task-card__toggle")?.focus();
+      }
+      return;
+    }
+    const id = row.dataset.taskId;
+    if (!id) {
+      return;
+    }
+    if (key === "e") {
+      event.preventDefault();
+      leave(id, "completed");
+    } else if (key === "f" && onFocusPomodoro && id !== activePomodoroTaskId) {
+      event.preventDefault();
+      void onFocusPomodoro(id);
+    }
+  };
+
   return (
-    <div className="task-list" ref={listRef}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: shortcuts for the focusable rows inside.
+    <div className="task-list" ref={listRef} onKeyDown={onKeyDown}>
       {shown.map((task, index) => (
         <GtdTaskCard
           key={task.id}

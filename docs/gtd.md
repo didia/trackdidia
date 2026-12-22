@@ -59,6 +59,9 @@ highlighted as worth a decision.
 The Scheduled screen's deadline lists include every active Scheduled, Next Action and Waiting
 For task with that deadline. Next Actions remembers its context, deadline filter and sort for
 the session.
+**Keyboard:** in any task list, J/K or the arrow keys move between rows (across groups), Enter
+opens the focused row, E completes it (with Undo) and F starts a Pomodoro on it where offered.
+Keys typed in fields are left alone.
 
 **Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
 that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and

@@ -200,4 +200,20 @@ describe("GtdTaskList", () => {
       expect(workspace.completeTask).toHaveBeenCalledWith("a");
     });
   });
+
+  it("moves between rows and completes with the keyboard", async () => {
+    const user = userEvent.setup();
+    const workspace = buildWorkspace();
+    render(<GtdTaskList tasks={[buildTask("a"), buildTask("b")]} workspace={workspace} />);
+    const row = (title: string) => screen.getByText(title).closest("button") as HTMLElement;
+
+    row("Task a").focus();
+    await user.keyboard("j");
+    expect(row("Task b")).toHaveFocus();
+    await user.keyboard("k");
+    expect(row("Task a")).toHaveFocus();
+    await user.keyboard("{ArrowDown}e");
+
+    expect(workspace.completeTask).toHaveBeenCalledWith("b");
+  });
 });
