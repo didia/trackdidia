@@ -29,6 +29,7 @@ describe("PresenceSection", () => {
   it("dates the last routine of a scheduled client, not a single call's run", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
     await repository.saveAssistantClient({
       id: "assistant-client:loop",
       name: "Routine",
@@ -49,5 +50,18 @@ describe("PresenceSection", () => {
     await renderWithApp(<PresenceSection />, { repository });
 
     await waitFor(() => expect(row("Dernière routine réussie").textContent).toContain("Aucune"));
+
+    const routine = await repository.startAssistantRun({
+      clientId: "assistant-client:loop",
+      kind: "evening",
+      scopeKey: getTodayDate(),
+    });
+    await repository.finishAssistantRun(routine.id, "completed", "");
+    // Coming back to the window reads it again.
+    fireEvent.focus(window);
+
+    await waitFor(() =>
+      expect(row("Dernière routine réussie").textContent).not.toContain("Aucune"),
+    );
   });
 });

@@ -46,7 +46,7 @@ export const EveningClosurePage = () => {
   const tomorrowFocusRef = useRef<PersistedTextareaHandle>(null);
   latestEntryRef.current = entry;
   const prepared = settings.assistantLoopsEnabled;
-  const prep = useEveningPrep(entry, prepared);
+  const { prep, reload: reloadPrep } = useEveningPrep(entry, prepared);
   // Health read again as the prepared evening opens. The page does not wait for it: what arrives
   // later updates through the health revision.
   useEffect(() => {
@@ -134,7 +134,7 @@ export const EveningClosurePage = () => {
         decisions={decisions}
       />
 
-      {prepared && prep ? (
+      {prepared ? (
         <>
           <KnownFacts
             prep={prep}
@@ -146,7 +146,7 @@ export const EveningClosurePage = () => {
           />
           <MissingFacts
             entry={entry}
-            evidence={prep.evidence}
+            evidence={prep?.evidence}
             metricKeys={metricDefinitions
               .map(({ key }) => key)
               .filter((key) => !knownMetrics.includes(key))}
@@ -161,7 +161,7 @@ export const EveningClosurePage = () => {
 
       {prepared && prep ? (
         <>
-          <OpenWork prep={prep} />
+          <OpenWork prep={prep} onChanged={reloadPrep} />
           <DayTime date={entry.date} />
         </>
       ) : null}
@@ -231,9 +231,9 @@ export const EveningClosurePage = () => {
               type="button"
               className="button button--ghost"
               onClick={() => {
-                const text = suggestedFocus.task.title;
-                tomorrowFocusRef.current?.setDraft(text);
-                void save((current) => updateNote(current, "tomorrowFocus", text));
+                // Through the field's own save, so it follows later changes to the note.
+                tomorrowFocusRef.current?.setDraft(suggestedFocus.task.title);
+                tomorrowFocusRef.current?.flush();
               }}
             >
               {t(`prep.focus.${suggestedFocus.reason}`, { title: suggestedFocus.task.title })}

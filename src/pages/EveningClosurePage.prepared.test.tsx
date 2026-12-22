@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { notifyGtdExternalChange } from "../app/gtd-external-change";
 import { defaultAppSettings } from "../domain/daily-entry";
 import type { AppSettings, Task } from "../domain/types";
 import { getTodayDate } from "../lib/date";
@@ -111,5 +112,60 @@ describe("EveningClosurePage, prepared", () => {
     await waitFor(async () => {
       expect((await repository.getDailyEntry(today))?.principleChecks.objectifsAtteints).toBe(true);
     });
+  });
+
+  it("keeps the focus field following the note after a tap on the offer", async () => {
+    const repository = await open(true);
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Reprendre ce qui est en retard : Dossier en retard",
+      }),
+    );
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(today))?.tomorrowFocus).toBe("Dossier en retard");
+    });
+
+    await repository.patchDailyEntry(today, { tomorrowFocus: "Écrit ailleurs" });
+    act(() => notifyGtdExternalChange());
+
+    expect(await screen.findByDisplayValue("Écrit ailleurs")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clôturer la journée" }));
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(today))?.status).toBe("closed");
+    });
+    expect((await repository.getDailyEntry(today))?.tomorrowFocus).toBe("Écrit ailleurs");
+  });
+
+  it("still shows the fields when the preparation cannot be read", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    vi.spyOn(repository, "listPomodoroSessions").mockRejectedValue(new Error("disk"));
+    await renderWithApp(<EveningClosurePage />, {
+      repository,
+      route: "/fermeture-soir",
+      contextOverrides: { settings: { ...defaultAppSettings(), assistantLoopsEnabled: true } },
+    });
+
+    expect(await screen.findByText("Ce qui manque")).toBeInTheDocument();
+    expect(screen.getByText("Ce qu'on sait déjà")).toBeInTheDocument();
+  });
+
+  it("stops offering a task completed on the page", async () => {
+    await open(true);
+    const user = userEvent.setup();
+    await screen.findByRole("button", {
+      name: "Reprendre ce qui est en retard : Dossier en retard",
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Terminée" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", {
+          name: "Reprendre ce qui est en retard : Dossier en retard",
+        }),
+      ).not.toBeInTheDocument(),
+    );
   });
 });

@@ -10,6 +10,7 @@ import type {
 import {
   buildIsoFromLocalDateAndTime,
   formatDateShort,
+  getTodayDate,
   formatDateTimeShort,
   isPastDueDateTime,
   isPastLocalDate,
@@ -233,6 +234,18 @@ export const GtdTaskCard = ({
                 className={`task-card__date-pill${isDeadlineMissed ? " task-card__date-pill--overdue" : ""}`}
               >
                 {t("task.deadlinePrefix", { date: formatDateShort(task.deadline) })}
+              </span>
+            ) : null}
+            {task.bucket === "waiting_for" && task.waitingOn ? (
+              <span className="task-card__date-pill">
+                {t("task.waitingOnPill", { name: task.waitingOn })}
+              </span>
+            ) : null}
+            {task.bucket === "waiting_for" && task.followUpOn ? (
+              <span
+                className={`task-card__date-pill${task.followUpOn <= getTodayDate() ? " task-card__date-pill--overdue" : ""}`}
+              >
+                {t("task.followUpPill", { date: formatDateShort(task.followUpOn) })}
               </span>
             ) : null}
             {typeof nextActionAgeDays === "number" ? (
@@ -484,6 +497,34 @@ export const GtdTaskCard = ({
                 }
               />
             </label>
+
+            {draft.bucket === "waiting_for" ? (
+              <>
+                <label className="stacked-field">
+                  <span>{t("task.waitingOn")}</span>
+                  <input
+                    type="text"
+                    value={draft.waitingOn ?? ""}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, waitingOn: event.target.value }))
+                    }
+                  />
+                </label>
+                <label className="stacked-field">
+                  <span>{t("task.followUpOn")}</span>
+                  <input
+                    type="date"
+                    value={draft.followUpOn ?? ""}
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        followUpOn: event.target.value || null,
+                      }))
+                    }
+                  />
+                </label>
+              </>
+            ) : null}
           </div>
 
           <div className="task-card__contexts">

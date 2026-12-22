@@ -223,7 +223,13 @@
     "created": "Sauvegarde créée avec succès : {{path}}",
     "createError": "Échec de la sauvegarde manuelle.",
     "exporting": "Export en cours...",
-    "export": "Exporter une sauvegarde maintenant"
+    "export": "Exporter une sauvegarde maintenant",
+    "restore": {
+      "choose": "Restaurer une sauvegarde…",
+      "confirm": "Remplacer tes données par « {{file}} » ? La base actuelle est mise de côté, l'application redémarre et la synchronisation multi-appareils est désactivée.",
+      "go": "Restaurer et redémarrer",
+      "cancel": "Annuler"
+    }
   },
   "gtdImport": {
     "title": "État GTD",
@@ -626,7 +632,8 @@
     "tray": {
       "paused": "Assistant suspendu",
       "listening": "Assistant prêt",
-      "notListening": "Assistant injoignable"
+      "notListening": "Assistant injoignable",
+      "pauseFailed": "La suspension de l'assistant n'a pas été enregistrée. Réessaie depuis Réglages."
     },
     "loops": "Préparer mes soirées (page du soir préparée, routines de l'assistant)",
     "wakeTime": "Heure de réveil visée",
@@ -637,10 +644,10 @@
     "subtitle": "À l'heure choisie, Claude Code prépare ta soirée avec les seuls outils de TrackDidia. Ce qui touche à tes tâches existantes attend ton accord. Ce que le client « Routine du soir » peut lire se règle dans « Connexion LLM ».",
     "clientName": "Routine du soir",
     "time": "Heure",
-    "needs": "Active le pont et « Préparer mes soirées » pour installer la routine.",
+    "needs": "Active le pont, « Rester dans la barre » et « Préparer mes soirées » pour installer la routine.",
     "notInstalled": "La routine n'est pas installée.",
     "installed": "Installée : tous les jours à {{time}}. Si le Mac dort, elle part au réveil, jusqu'à 3 h.",
-    "outdated": "L'heure a changé : réinstalle pour l'appliquer.",
+    "outdated": "L'heure, le port ou l'application ont changé : réinstalle la routine.",
     "last": "Dernier passage : {{when}}, {{result}}.",
     "install": "Installer",
     "reinstall": "Réinstaller",

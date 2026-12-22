@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 const RUNNER: &str = include_str!("../../tools/trackdidia-loop.mjs");
+#[cfg(target_os = "macos")]
 const KEYCHAIN_ACCOUNT: &str = "loop-token";
 const DIRECTORY: &str = "loop";
 
@@ -43,6 +44,10 @@ pub struct LoopStatus {
     installed: bool,
     time: Option<String>,
     client_id: Option<String>,
+    /// The bridge port the job calls.
+    port: Option<u16>,
+    /// The job runs an older script, or a program it was installed with is gone.
+    stale: bool,
     last: Option<LastRun>,
 }
 
@@ -51,8 +56,17 @@ fn label(app: &AppHandle) -> String {
     format!("{}{build}.evening-loop", app.config().identifier)
 }
 
+/// A development build shares the app data folder with the installed app, never the job's files.
+fn directory_name() -> &'static str {
+    if cfg!(debug_assertions) {
+        "loop.dev"
+    } else {
+        DIRECTORY
+    }
+}
+
 fn loop_directory(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(crate::storage_paths::app_data_dir(app)?.join(DIRECTORY))
+    Ok(crate::storage_paths::app_data_dir(app)?.join(directory_name()))
 }
 
 fn plist_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -77,6 +91,7 @@ fn is_token(token: &str) -> bool {
     (16..=256).contains(&token.len()) && token.chars().all(|c| c.is_ascii_hexdigit())
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn escape_xml(value: &str) -> String {
     value
         .replace('&', "&amp;")
@@ -84,6 +99,7 @@ fn escape_xml(value: &str) -> String {
         .replace('>', "&gt;")
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn render_plist(label: &str, program: &[&str], path: &str, hour: u8, minute: u8) -> String {
     let arguments: String = program
         .iter()
@@ -128,6 +144,21 @@ fn read_config(directory: &Path) -> Option<LoopConfig> {
     serde_json::from_str(&text).ok()
 }
 
+fn port_of(url: &str) -> Option<u16> {
+    url.strip_prefix("http://127.0.0.1:")?
+        .split('/')
+        .next()?
+        .parse()
+        .ok()
+}
+
+fn is_stale(directory: &Path, config: &LoopConfig) -> bool {
+    let script = std::fs::read_to_string(directory.join("trackdidia-loop.mjs"));
+    !script.is_ok_and(|text| text == RUNNER)
+        || !Path::new(&config.node).exists()
+        || !Path::new(&config.claude).exists()
+}
+
 fn last_run(directory: &Path) -> Option<LastRun> {
     let text = std::fs::read_to_string(directory.join("loop.log")).ok()?;
     serde_json::from_str(text.lines().rev().find(|line| !line.trim().is_empty())?).ok()
@@ -143,17 +174,32 @@ mod system {
     /// Finder gives the app a bare PATH: the user's shell knows where these are.
     pub fn find_programs() -> Result<(String, String), String> {
         let output = Command::new("/bin/zsh")
-            .args(["-ilc", "command -v node; command -v claude"])
+            // The path only: an alias or a shell function is not something launchd can start.
+            .args(["-ilc", "whence -p node; whence -p claude"])
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .output()
             .map_err(|error| error.to_string())?;
         let text = String::from_utf8_lossy(&output.stdout);
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let usual = [
+            home.join(".claude/local"),
+            home.join(".local/bin"),
+            PathBuf::from("/opt/homebrew/bin"),
+            PathBuf::from("/usr/local/bin"),
+        ];
         let find = |name: &str| {
             text.lines()
                 .map(str::trim)
                 .find(|line| line.starts_with('/') && line.ends_with(&format!("/{name}")))
                 .map(str::to_owned)
+                .or_else(|| {
+                    usual
+                        .iter()
+                        .map(|directory| directory.join(name))
+                        .find(|path| path.is_file())
+                        .map(|path| path.to_string_lossy().into_owned())
+                })
         };
         Ok((
             find("node").ok_or("node_missing")?,
@@ -235,11 +281,15 @@ mod system {
 
     pub fn load(home: &Path, plist: &Path) -> Result<(), String> {
         let plist = plist.to_string_lossy();
-        if launchctl(&["bootstrap", &domain(home)?, &plist]) {
-            Ok(())
-        } else {
-            Err("launchd_failed".into())
+        let domain = domain(home)?;
+        // Right after `bootout`, the old job can still be stopping.
+        for _ in 0..5 {
+            if launchctl(&["bootstrap", &domain, &plist]) {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
         }
+        Err("launchd_failed".into())
     }
 
     pub fn spawn_now(config: &LoopConfig, directory: &Path, path: &str) -> Result<(), String> {
@@ -258,6 +308,7 @@ mod system {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn search_path(node: &str, claude: &str) -> String {
     let parent = |program: &str| {
         Path::new(program)
@@ -273,6 +324,7 @@ fn search_path(node: &str, claude: &str) -> String {
 }
 
 /// The `.app` bundle this process runs from; none in development.
+#[cfg(target_os = "macos")]
 fn app_bundle() -> Option<String> {
     let executable = std::env::current_exe().ok()?;
     executable
@@ -284,11 +336,15 @@ fn app_bundle() -> Option<String> {
 fn status(app: &AppHandle) -> Result<LoopStatus, String> {
     let directory = loop_directory(app)?;
     let installed = plist_path(app)?.exists();
-    let config = read_config(&directory).filter(|_| installed);
+    // Read without the job too: its client must be found to be revoked.
+    let config = read_config(&directory);
+    let running = config.as_ref().filter(|_| installed);
     Ok(LoopStatus {
         supported: cfg!(target_os = "macos"),
         installed,
-        time: config.as_ref().map(|config| config.time.clone()),
+        time: running.map(|config| config.time.clone()),
+        port: running.and_then(|config| port_of(&config.url)),
+        stale: running.is_some_and(|config| is_stale(&directory, config)),
         client_id: config.map(|config| config.client_id),
         last: last_run(&directory),
     })
@@ -390,6 +446,10 @@ pub async fn evening_loop_uninstall(app: AppHandle) -> Result<LoopStatus, String
         if plist.exists() {
             std::fs::remove_file(plist).map_err(|_| "write_failed")?;
         }
+        let directory = loop_directory(&app)?;
+        if directory.exists() {
+            std::fs::remove_dir_all(directory).map_err(|_| "write_failed")?;
+        }
     }
     status(&app)
 }
@@ -424,6 +484,18 @@ mod tests {
         for wrong in ["24:00", "20:60", "8:30", "2030", ""] {
             assert_eq!(parse_time(wrong), None, "{wrong}");
         }
+    }
+
+    #[test]
+    fn reads_the_port_of_the_job() {
+        assert_eq!(port_of("http://127.0.0.1:4545/mcp"), Some(4545));
+        assert_eq!(port_of("http://example.org:4545/mcp"), None);
+    }
+
+    #[test]
+    fn keeps_development_files_apart() {
+        // Tests build in debug.
+        assert_eq!(directory_name(), "loop.dev");
     }
 
     #[test]

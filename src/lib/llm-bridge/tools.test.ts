@@ -436,6 +436,7 @@ describe("handleBridgeRequest", () => {
   const setup = async (preset: "interactive" | "capture" | "legacy" | "loop" = "interactive") => {
     const repository = new MemoryRepository();
     await repository.initialize();
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
     const { client } = await createAssistantClient(repository, {
       name: "Test",
       preset: preset === "legacy" ? "interactive" : preset,
