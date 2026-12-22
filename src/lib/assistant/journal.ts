@@ -1,12 +1,11 @@
-import type { AssistantAutonomyOverrides } from "../../domain/assistant/types";
-import type { AppSettings } from "../../domain/types";
-import { overridesWithGrants } from "../../domain/assistant/earned";
-import { toLocalDateString } from "../date";
 /**
  * The one way in for every assistant write. Both repositories run these functions inside one
  * transaction each, so a change and its journal row are saved or lost together.
  */
-import { sameChangeRefused, TASK_REFUSAL_DAYS } from "../../domain/assistant/refusals";
+import type { AssistantAutonomyOverrides } from "../../domain/assistant/types";
+import type { AppSettings } from "../../domain/types";
+import { overridesWithGrants } from "../../domain/assistant/earned";
+import { toLocalDateString } from "../date";
 import {
   ACTION_RETENTION_DAYS,
   MAX_APPLIED_PER_DAY,
@@ -31,6 +30,7 @@ import {
   isFinanceRequest,
 } from "../../domain/assistant/finance-requests";
 import { decideAutonomy } from "../../domain/assistant/policy";
+import { sameChangeRefused, TASK_REFUSAL_DAYS } from "../../domain/assistant/refusals";
 import {
   applyTaskChanges,
   MAX_IDEMPOTENCY_KEY_LENGTH,
@@ -526,7 +526,6 @@ const execute = async (
   };
 };
 
-/** A client that may not read tasks gets ids and dates back, never a row. */
 /** Your own overrides, plus what routines earned and have not lost since. */
 const standingOverrides = async (
   host: AssistantHost,
@@ -550,6 +549,7 @@ const standingOverrides = async (
 const taskChangeRefused = async (
   host: AssistantHost,
   request: AssistantRequest,
+  task: Task | null,
   now: string,
 ): Promise<boolean> => {
   if (!requestTaskId(request)) return false;
@@ -558,9 +558,10 @@ const taskChangeRefused = async (
     status: ["dismissed"],
     createdAfter: after(now, -(TASK_REFUSAL_DAYS + PROPOSAL_DAYS) * DAY_MS),
   });
-  return sameChangeRefused(request, dismissed, toLocalDateString(now));
+  return sameChangeRefused(request, task, dismissed, toLocalDateString(now));
 };
 
+/** A client that may not read tasks gets ids and dates back, never a row. */
 const forClient = (client: AssistantClient, outcome: AssistantOutcome): AssistantOutcome => {
   if (client.readSections.includes("tasks")) return outcome;
   switch (outcome.status) {
@@ -677,9 +678,10 @@ const submitFor = async (
             ).values(),
           ]),
           refusedRecently:
-            (await refusedRecently(host, request)) || (await taskChangeRefused(host, request, now)),
+            (await refusedRecently(host, request)) ||
+            (await taskChangeRefused(host, request, current, now)),
         }
-      : { refusedRecently: await taskChangeRefused(host, request, now) }),
+      : { refusedRecently: await taskChangeRefused(host, request, current, now) }),
   });
   if (decision.kind === "suppressed") return { status: "suppressed", reason: decision.reason };
   if (decision.kind === "denied") return { status: "denied", reason: decision.reason };
