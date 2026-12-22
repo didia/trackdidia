@@ -70,9 +70,12 @@ be undone), an optional project, and scheduling on a date. Escape leaves.
 scheduled tasks, deadlines and recurrence previews. Dragging a scheduled task to another day
 keeps its time; clicking an item or a date opens that day, where editing happens.
 
-**Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
-that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and
-returns focus. When a task is completed or removed, keyboard focus moves to the next row.
+**Quick capture and search:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer / chercher"
+button, opens a dialog that adds one line to the Inbox on Enter and stays open for the next;
+Escape closes it and returns focus. From two characters, the same text also lists matching
+pages, open projects and active tasks (`searchEverything` in `src/domain/search.ts`, accents and
+case ignored, five per kind). Picking one opens its page and brings the row into view when
+that page shows it (`useFocusTarget`). Journal text and finished tasks are not searched. When a task is completed or removed, keyboard focus moves to the next row.
 
 A task row is compact (about 57 px): a round check completes the task (accessible name
 "Terminée"), the title and its project, contexts, date, deadline and age pills share one line,

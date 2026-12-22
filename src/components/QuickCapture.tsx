@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { notifyGtdExternalChange } from "../app/gtd-external-change";
+import { type SearchHit, type SearchPage, searchEverything } from "../domain/search";
+import type { Project, Task } from "../domain/types";
 import { QuickAddForm } from "./QuickAddForm";
 
 /**
  * Capture to the Inbox from any page: ⌘K (Ctrl+K elsewhere) or the sidebar button, type, Enter.
  * The dialog stays open so several thoughts can be emptied in a row; Escape closes it.
+ * What is typed also searches pages, projects and open tasks; Enter still captures.
  */
-export const QuickCapture = () => {
+export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) => {
   const { t } = useTranslation("nav");
   const { repository } = useAppContext();
   const [open, setOpen] = useState(false);
@@ -16,6 +20,36 @@ export const QuickCapture = () => {
   const [added, setAdded] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const navigate = useNavigate();
+  const [found, setFound] = useState<{ projects: Project[]; tasks: Task[] }>({
+    projects: [],
+    tasks: [],
+  });
+  const hits = open ? searchEverything(title, pages, found.projects, found.tasks) : [];
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([
+      repository.listProjects(),
+      repository.listTasks({ includeCompleted: false }),
+    ]).then(([projects, tasks]) => {
+      if (!cancelled) {
+        setFound({ projects, tasks });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, repository]);
+
+  const openHit = (hit: SearchHit) => {
+    setOpen(false);
+    setTitle("");
+    navigate(hit.to, { state: hit.focus ? { focus: hit.focus } : null });
+  };
 
   const show = () => {
     // A second ⌘K must not replace the element focus goes back to with one inside the dialog.
@@ -79,7 +113,7 @@ export const QuickCapture = () => {
                 // Keep focus inside the dialog.
                 const nodes = [
                   ...event.currentTarget.querySelectorAll<HTMLElement>(
-                    "input, button:not(:disabled)",
+                    "input, a[href], button:not(:disabled)",
                   ),
                 ];
                 const edge = event.shiftKey ? nodes[0] : nodes[nodes.length - 1];
@@ -103,6 +137,18 @@ export const QuickCapture = () => {
                 notifyGtdExternalChange();
               }}
             />
+            {hits.length > 0 ? (
+              <ul className="search-hits" aria-label={t("capture.results")}>
+                {hits.map((hit) => (
+                  <li key={hit.key}>
+                    <button type="button" onClick={() => openHit(hit)}>
+                      <span>{hit.label}</span>
+                      <small>{t(`capture.kind.${hit.kind}`)}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <p className="muted-copy" role="status">
               {added ? t("capture.added", { title: added }) : t("capture.hint")}
             </p>
