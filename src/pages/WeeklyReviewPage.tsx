@@ -24,6 +24,8 @@ import { PersistedTextarea, type PersistedTextareaHandle } from "../components/P
 import { RitualSectionList } from "../components/RitualSectionList";
 import { SectionCard } from "../components/SectionCard";
 import { TrendsCard } from "../components/TrendsCard";
+import { WeeklyScorecard } from "../components/WeeklyScorecard";
+import { buildWeeklyScorecard, type ScorecardAxis } from "../domain/weekly-scorecard";
 import { WeeklySynthesisPanel } from "../components/WeeklySynthesisPanel";
 import { deriveStatusLabel } from "../domain/daily-entry";
 import {
@@ -103,6 +105,7 @@ export const WeeklyReviewPage = () => {
     resolveInitialWeeklyReviewWeek(dateFromQuery, getTodayDate()),
   );
   const [summary, setSummary] = useState<WeeklyReviewSummary | null>(null);
+  const [previousSummary, setPreviousSummary] = useState<WeeklyReviewSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const {
     review,
@@ -225,6 +228,12 @@ export const WeeklyReviewPage = () => {
           setSelectedWeekStart(normalized);
           setSummary(loaded.companion);
           void loadRescueTimeData(normalized);
+          setPreviousSummary(null);
+          void repository.computeWeeklyReviewSummary(addDays(normalized, -7)).then((previous) => {
+            if (signal.isLatest()) {
+              setPreviousSummary(previous);
+            }
+          });
         } finally {
           if (signal.isLatest()) {
             setLoading(false);
@@ -450,6 +459,77 @@ export const WeeklyReviewPage = () => {
   const pulseBusy = pulseLoading || pulseRefreshing;
   const rescueTimeRefreshing = goalsRefreshing || pulseRefreshing;
 
+  const scorecard = buildWeeklyScorecard(summary, previousSummary);
+  const percentOrNone = (score: number | null) =>
+    score === null ? t("weekly.format.none") : formatWholePercent(score);
+  const pulsePending = pulseBusy || !weekMatchedPulseSnapshot;
+  const goalsPending = goalsBusy || !weekMatchedGoalsSnapshot;
+  const scorecardRows = [
+    {
+      key: "sleep",
+      label: t("weekly.axes.sleep"),
+      value: t("weekly.format.score", { n: Math.round(summary.sleepAverage) }),
+    },
+    {
+      key: "respectTrc",
+      label: t("weekly.axes.respectTrc"),
+      value: `${summary.trcDaysRespected} / 7`,
+    },
+    {
+      key: "screenTime",
+      label: t("weekly.axes.screenTimeScore"),
+      value: formatDuration(summary.screenTimeTotalMinutes),
+    },
+    {
+      key: "focusTime",
+      label: t("weekly.axes.focusTimeScore"),
+      value: String(summary.pomodorisTotal),
+    },
+    {
+      key: "physicalActivity",
+      label: t("weekly.axes.physicalActivity"),
+      value: `${Math.round(summary.calorieAverage)} kcal`,
+    },
+    {
+      key: "discipline",
+      label: t("weekly.axes.disciplineScore"),
+      value: formatWholePercent(summary.disciplineAverage * 100),
+    },
+    {
+      key: "completionRate",
+      label: t("weekly.axes.completionRate"),
+      value: `${summary.tasksCompletedTotal} / ${summary.tasksAddedTotal}`,
+    },
+  ].map((row) => {
+    const { score, change } = scorecard[row.key as ScorecardAxis];
+    return { ...row, score: percentOrNone(score), change };
+  });
+  scorecardRows.push(
+    {
+      key: "computerProductivity",
+      label: t("weekly.axes.computerProductivity"),
+      value: pulsePending
+        ? t("weekly.loadingPlaceholder")
+        : formatPulse(displayedSummary.productivityPulse),
+      score: pulsePending
+        ? t("weekly.loadingPlaceholder")
+        : percentOrNone(displayedSummary.productivityPulse),
+      change: null,
+    },
+    {
+      key: "rescueTimeScore",
+      label: t("weekly.axes.rescueTimeScore"),
+      value:
+        goalsPending || weekMatchedGoalsSnapshot.items.length === 0
+          ? t(goalsPending ? "weekly.loadingPlaceholder" : "weekly.format.none")
+          : `${weekMatchedGoalsSnapshot.totalAchievement.toFixed(2)} / ${weekMatchedGoalsSnapshot.items.length}`,
+      score: goalsPending
+        ? t("weekly.loadingPlaceholder")
+        : formatObjectiveScore(displayedSummary.rescueTimeGoalsScore),
+      change: null,
+    },
+  );
+
   return (
     <div className="page">
       <PageHeader
@@ -535,54 +615,20 @@ export const WeeklyReviewPage = () => {
       <SectionCard title={t("weekly.overview.title")} subtitle={t("weekly.overview.subtitle")}>
         <div className="weekly-overview-grid">
           <article className="status-card">
+            <span>{t("weekly.overview.score")}</span>
+            <strong>{formatPercent(displayedSummary.weeklyScore)}</strong>
+          </article>
+          <article className="status-card">
             <span>{t("weekly.overview.status")}</span>
             <strong>
               {review.status === "closed" ? t("weekly.status.closed") : t("weekly.status.draft")}
             </strong>
           </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.score")}</span>
-            <strong>{formatPercent(displayedSummary.weeklyScore)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.sleepAverage")}</span>
-            <strong>{t("weekly.format.score", { n: Math.round(summary.sleepAverage) })}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.trcRespected")}</span>
-            <strong>{summary.trcDaysRespected} / 7</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.screenTime")}</span>
-            <strong>{formatDuration(summary.screenTimeTotalMinutes)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.pomodoris")}</span>
-            <strong>{summary.pomodorisTotal}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.calorieAverage")}</span>
-            <strong>{Math.round(summary.calorieAverage)} kcal</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.computerProductivity")}</span>
-            <strong>
-              {pulseBusy || !weekMatchedPulseSnapshot
-                ? t("weekly.loadingPlaceholder")
-                : formatPulse(displayedSummary.productivityPulse)}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.disciplineAverage")}</span>
-            <strong>{formatWholePercent(summary.disciplineAverage * 100)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.tasks")}</span>
-            <strong>
-              {summary.tasksCompletedTotal} / {summary.tasksAddedTotal}
-            </strong>
-          </article>
         </div>
+        <WeeklyScorecard rows={scorecardRows} />
+        {summary.weekEndDate >= todayDate ? (
+          <p className="empty-copy">{t("weekly.scorecard.running")}</p>
+        ) : null}
       </SectionCard>
 
       <SectionCard
@@ -722,44 +768,13 @@ export const WeeklyReviewPage = () => {
           </p>
         ) : null}
 
-        <div className="weekly-overview-grid">
-          <article className="status-card">
-            <span>{t("weekly.rescueGoals.metrics.score")}</span>
-            <strong>
-              {goalsBusy || !weekMatchedGoalsSnapshot
-                ? t("weekly.loadingPlaceholder")
-                : formatObjectiveScore(weekMatchedGoalsSnapshot.score)}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.rescueGoals.metrics.points")}</span>
-            <strong>
-              {goalsBusy || !weekMatchedGoalsSnapshot
-                ? t("weekly.loadingPlaceholder")
-                : weekMatchedGoalsSnapshot.items.length === 0
-                  ? t("weekly.format.none")
-                  : `${weekMatchedGoalsSnapshot.totalAchievement.toFixed(2)} / ${weekMatchedGoalsSnapshot.items.length}`}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.overview.computerProductivity")}</span>
-            <strong>
-              {pulseBusy || !weekMatchedPulseSnapshot
-                ? t("weekly.loadingPlaceholder")
-                : formatPulse(displayedSummary.productivityPulse)}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.rescueGoals.metrics.source")}</span>
-            <strong>
-              {!settings.rescuetimeApiKey.trim()
-                ? t("weekly.rescueGoals.source.missingKey")
-                : rescueTimeCachedAt
-                  ? t("weekly.rescueGoals.source.cache")
-                  : t("weekly.rescueGoals.source.goals")}
-            </strong>
-          </article>
-        </div>
+        <p className="empty-copy">
+          {!settings.rescuetimeApiKey.trim()
+            ? t("weekly.rescueGoals.source.missingKey")
+            : rescueTimeCachedAt
+              ? t("weekly.rescueGoals.source.cache")
+              : t("weekly.rescueGoals.source.goals")}
+        </p>
 
         <div className="form-actions">
           <button
@@ -919,59 +934,6 @@ export const WeeklyReviewPage = () => {
             })}
           </p>
         ) : null}
-      </SectionCard>
-
-      <SectionCard title={t("weekly.axes.title")} subtitle={t("weekly.axes.subtitle")}>
-        <div className="weekly-overview-grid">
-          <article className="status-card">
-            <span>{t("weekly.axes.sleep")}</span>
-            <strong>{formatWholePercent(summary.sleepQuality)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.axes.respectTrc")}</span>
-            <strong>{formatWholePercent(summary.respectTrc)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.axes.screenTimeScore")}</span>
-            <strong>
-              {hasScreenTimeData(summary)
-                ? formatWholePercent(summary.phoneScreenTime)
-                : t("weekly.format.none")}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.axes.focusTimeScore")}</span>
-            <strong>{formatWholePercent(summary.pomodoris)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.axes.physicalActivity")}</span>
-            <strong>{formatWholePercent(summary.physicalActivity)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.axes.disciplineScore")}</span>
-            <strong>{formatWholePercent(summary.discipline)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.axes.completionRate")}</span>
-            <strong>{formatWholePercent(summary.tasksCompletionRate)}</strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.axes.computerProductivity")}</span>
-            <strong>
-              {pulseBusy || !weekMatchedPulseSnapshot
-                ? t("weekly.loadingPlaceholder")
-                : formatPulse(displayedSummary.productivityPulse)}
-            </strong>
-          </article>
-          <article className="status-card">
-            <span>{t("weekly.axes.rescueTimeScore")}</span>
-            <strong>
-              {goalsBusy || !weekMatchedGoalsSnapshot
-                ? t("weekly.loadingPlaceholder")
-                : formatObjectiveScore(displayedSummary.rescueTimeGoalsScore)}
-            </strong>
-          </article>
-        </div>
       </SectionCard>
 
       <TrendsCard endDate={summary.weekEndDate} />

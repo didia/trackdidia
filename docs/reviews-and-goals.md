@@ -50,6 +50,10 @@ Reading daily, weekly, and monthly notes together lives on
 When a weekly summary is requested, the repository constructs all seven days.
 Missing days become empty daily entries for that calculation. This means weekly
 averages and rates intentionally include zero-valued empty days in several axes.
+The overview on `/semaine` is one scorecard (`WeeklyScorecard`): each measure with its value,
+the share of target reached, and the change in points since the week before
+(`buildWeeklyScorecard`). A change shows only when both weeks measured that axis; the two
+RescueTime rows have no comparison.
 The "Vue 7 jours" cards show "À venir" for days after today instead of those zeros.
 Screen time reads as a duration ("36 h 34", `formatDuration`) on the weekly and monthly pages.
 On `/mi-semaine`, signals without enough data are one folded line naming them, not a card each.
