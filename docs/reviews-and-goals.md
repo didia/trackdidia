@@ -777,8 +777,8 @@ preserve the old formula.
 
 ## Goal cards
 
-A goal card shows its title, actions and a progress bar; its settings, logs, milestones and
-monthly evaluation open from "Détails, suivi et évaluation".
+A goal card shows its title, actions and a progress bar; the rest opens in three separate folds: "Suivre" (progress, logs, milestones), "Évaluer" (the
+month's score, trend and notes) and "Définir" (the goal's settings).
 
 ## Guided ritual mode
 

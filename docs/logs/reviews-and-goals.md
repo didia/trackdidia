@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | A goal card separates tracking, evaluating and defining | `docs/reviews-and-goals.md` | `src/pages/AnnualGoalsPage.tsx` |
 | 2026-12-22 | The weekly review totals focus time by project | `docs/reviews-and-goals.md` | `src/domain/weekly-focus.ts` |
 | 2026-12-22 | The coach card moves below the ritual on the week and month reviews; Accept is a secondary button | `docs/reviews-and-goals.md` | `src/pages/WeeklyReviewPage.tsx` |
 | 2026-12-22 | The three weekly score cards are one scorecard with change from last week | `docs/reviews-and-goals.md` | `src/domain/weekly-scorecard.ts` |
