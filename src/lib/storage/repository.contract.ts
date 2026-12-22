@@ -2830,6 +2830,23 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
       });
     });
 
+    describe("daily entry views", () => {
+      it("gives every date asked, stored or not, decorated like the daily read", async () => {
+        const repository = await factory();
+        await repository.saveDailyEntry({
+          ...createEmptyDailyEntry("2026-04-11"),
+          morningIntention: "Avancer",
+        });
+
+        const views = await repository.listDailyEntryViews(["2026-04-12", "2026-04-11"]);
+
+        expect(views.map((entry) => entry.date)).toEqual(["2026-04-12", "2026-04-11"]);
+        expect(views[1]).toEqual(await repository.getDailyEntry("2026-04-11"));
+        expect(views[0].suggestedMetrics).toMatchObject({ pomodoris: 0, tachesRealises: 0 });
+        await expect(repository.getDailyEntry("2026-04-12")).resolves.toBeNull();
+      });
+    });
+
     describe("planned tasks", () => {
       const makeProject = async (
         repository: AppRepository,

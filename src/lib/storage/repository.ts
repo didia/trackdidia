@@ -239,6 +239,11 @@ export interface AppRepository {
   listDailyEntries(limit?: number): Promise<DailyEntry[]>;
   listDailyEntriesOnOrBefore(endDate: string, limit?: number): Promise<DailyEntry[]>;
   listDailyEntriesInRange(startDate: string, endDate: string): Promise<DailyEntry[]>;
+  /**
+   * One entry per date, in the order given: the stored row, or an empty one for a day without,
+   * both decorated like every daily read. What a screen shows for those days.
+   */
+  listDailyEntryViews(dates: string[]): Promise<DailyEntry[]>;
   getWeeklyReview(weekStartDate: string): Promise<WeeklyReview | null>;
   saveWeeklyReview(review: WeeklyReview): Promise<void>;
   /** Field-level save of one weekly review, like `patchDailyEntry`. */
