@@ -10,20 +10,20 @@
     "browserPreview": "Mode aperçu navigateur : le runtime Tauri n'est pas détecté, donc le stockage utilise une mémoire temporaire."
   },
   "sunday": {
-    "title": "Rituel du dimanche",
+    "title": "Revue de la semaine",
     "subtitle": "Clôture la semaine passée, note les apprentissages et prépare la suivante.",
     "body": "La revue hebdomadaire consolide sommeil, TRC, temps d'écran, pomodoris, discipline et tâches avant ton rituel de reset.",
     "openWeekly": "Ouvrir la revue hebdomadaire"
   },
   "wednesday": {
     "title": "Point de mi-semaine",
-    "subtitle": "Mercredi : un regard sur la semaine en cours, avant le rituel du dimanche.",
+    "subtitle": "Un regard sur la semaine en cours, avant le rituel du dimanche.",
     "body": "Vois où tu en es cette semaine, ce qui est à rattraper, et note ce que tu changes pour la suite.",
     "openMidWeek": "Ouvrir le point de mi-semaine"
   },
   "monthly": {
     "title": "Clôture mensuelle",
-    "subtitle": "Premier samedi du mois : il est temps de relire le mois passé et recalibrer les objectifs.",
+    "subtitle": "Relis le mois passé et recalibre les objectifs.",
     "body": "La revue mensuelle relie tes semaines, tes journaux et tes objectifs annuels pour voir ce qui nourrit vraiment le prochain mois.",
     "openMonthly": "Ouvrir la revue mensuelle",
     "openGoals": "Ouvrir les objectifs annuels"
@@ -120,5 +120,8 @@
     "empty": "Rien n'est dû aujourd'hui. Choisis ta prochaine action.",
     "priorities": "Tes priorités",
     "choose": "Choisir mes priorités ({{count}} sur {{max}})"
+  },
+  "reminder": {
+    "skip": "Passer cette fois"
   }
 }

@@ -32,6 +32,13 @@ week. The Today Sunday prompt links to that previous week via `?date=`. The
 Wednesday prompt links to the dedicated [`/mi-semaine`](#mid-week-check-mi-semaine)
 page; `/semaine` keeps its role of closing the finished week.
 
+Today's three review prompts are reminders (`candidateReviewReminders` in
+`src/domain/review-reminders.ts`): the weekly one appears on Sunday and stays until
+Saturday, the mid-week one from Wednesday until Saturday, the monthly one from the first
+Saturday until the next month's. Each goes away when its review is closed (mid-week: when
+decisions are written) or on "Passer cette fois" (`AppSettings.skippedReviews`). After the
+ritual's own day, a reminder only shows when the period has at least one daily entry.
+
 Reading daily, weekly, and monthly notes together lives on
 [`/journal`](daily-routines.md#journal). That page is read-only;
 `/semaine` remains the editor.

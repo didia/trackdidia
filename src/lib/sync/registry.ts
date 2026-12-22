@@ -1188,6 +1188,7 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   aiPulseMaxNotificationsPerDay: lww("personal"),
   aiPastorEnabled: lww("personal"),
   aiPastorCustomVerses: lww("personal"),
+  skippedReviews: lww("personal"),
   yearIntentions: lww("personal"),
   aiCostPerMillionTokens: lww("personal"),
   dimancheNotesRelocatedAt: nonEmptyWins("personal"),

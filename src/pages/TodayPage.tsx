@@ -14,18 +14,15 @@ import { FinanceAlertsCard } from "../components/FinanceAlertsCard";
 import { PastorVerseCard } from "../components/PastorVerseCard";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { PageHeader } from "../components/PageHeader";
+import { ReviewReminders } from "../components/ReviewReminders";
 import { SectionCard } from "../components/SectionCard";
 import { TodayTasksCard } from "../components/TodayTasksCard";
 import { FillDayLink } from "../components/time-allocation/FillDayLink";
 import { resolveMetricValue, updateNote } from "../domain/daily-entry";
-import { getDefaultMonthlyReviewMonthKey, isFirstSaturdayOfMonth } from "../domain/monthly-review";
-import { getDefaultWeeklyReviewWeekStart } from "../domain/weekly-review";
-
 import { formatDateLong, formatDateTimeShort, getTodayDate } from "../lib/date";
 import { formatTimestamp } from "../lib/format";
 import { getQuoteOfTheDay } from "../lib/quote-of-the-day";
 import { bucketLabelKeys } from "../lib/gtd/labels";
-import { isSunday, isWednesday } from "../lib/date";
 import type { DailyTaskBreakdown } from "../lib/storage/repository";
 
 /** From this hour, closing the day is the next thing to do. */
@@ -151,47 +148,7 @@ export const TodayPage = () => {
 
       <FinanceAlertsCard />
 
-      {isSunday(entry.date) ? (
-        <SectionCard title={t("sunday.title")} subtitle={t("sunday.subtitle")}>
-          <p className="empty-copy">{t("sunday.body")}</p>
-          <div className="section-actions">
-            <Link
-              className="button button--primary"
-              to={`/semaine?date=${getDefaultWeeklyReviewWeekStart(entry.date)}`}
-            >
-              {t("sunday.openWeekly")}
-            </Link>
-          </div>
-        </SectionCard>
-      ) : null}
-
-      {isWednesday(entry.date) ? (
-        <SectionCard title={t("wednesday.title")} subtitle={t("wednesday.subtitle")}>
-          <p className="empty-copy">{t("wednesday.body")}</p>
-          <div className="section-actions">
-            <Link className="button button--primary" to="/mi-semaine">
-              {t("wednesday.openMidWeek")}
-            </Link>
-          </div>
-        </SectionCard>
-      ) : null}
-
-      {isFirstSaturdayOfMonth(entry.date) ? (
-        <SectionCard title={t("monthly.title")} subtitle={t("monthly.subtitle")}>
-          <p className="empty-copy">{t("monthly.body")}</p>
-          <div className="section-actions">
-            <Link
-              className="button button--primary"
-              to={`/mois?month=${getDefaultMonthlyReviewMonthKey(entry.date)}`}
-            >
-              {t("monthly.openMonthly")}
-            </Link>
-            <Link className="button" to="/objectifs-annuels">
-              {t("monthly.openGoals")}
-            </Link>
-          </div>
-        </SectionCard>
-      ) : null}
+      <ReviewReminders date={entry.date} />
 
       {settings.aiPastorEnabled ? (
         <PastorVerseCard
