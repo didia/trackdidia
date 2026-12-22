@@ -141,6 +141,11 @@ export const useLocalDayReconciliation = (
     // ends its suggestions at the next focus.
     const expireSuggestions = async (candidate: AppRepository, today: string) => {
       try {
+        await candidate.sweepAssistantActions(new Date().toISOString());
+      } catch (error) {
+        logDebug("error", "app.localDay", "Echec du ménage du journal de l'assistant", error);
+      }
+      try {
         if ((await candidate.getSettings()).syncProfile !== "personal" || cancelled) return;
         await candidate.expireStaleAiProposals(today);
       } catch (error) {

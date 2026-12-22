@@ -1,4 +1,5 @@
 /** The assistant: what outside clients may do. See docs/assistant.md. */
+import type { Project, Task, TaskBucket } from "../types";
 
 export const ASSISTANT_PRESETS = ["interactive", "loop", "capture", "legacy"] as const;
 export type AssistantPreset = (typeof ASSISTANT_PRESETS)[number];
@@ -43,3 +44,170 @@ export type AutonomyLevel = (typeof AUTONOMY_LEVELS)[number];
 export type AssistantAutonomyOverrides = Partial<
   Record<AssistantPreset, Partial<Record<AssistantActionType, AutonomyLevel>>>
 >;
+
+export type AssistantRunKind = "evening" | "morning" | "weekly" | "monthly" | "adhoc";
+export type AssistantRunStatus = "running" | "completed" | "failed" | "abandoned";
+export type AssistantActionStatus =
+  | "proposed"
+  | "applied"
+  | "accepted"
+  | "dismissed"
+  | "expired"
+  | "undone"
+  | "answered";
+export type AssistantDecisionReason = "not_now" | "wrong" | "not_useful" | "already_done";
+
+export interface AssistantClient {
+  id: string;
+  name: string;
+  preset: AssistantPreset;
+  /** SHA-256 of the client's token; the token itself is never stored. */
+  tokenHash: string;
+  scopes: string[];
+  readSections: string[];
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface AssistantRun {
+  id: string;
+  clientId: string;
+  kind: AssistantRunKind;
+  /** A local date, the Sunday of a week or a month. */
+  scopeKey: string;
+  status: AssistantRunStatus;
+  summary: string;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface AssistantTaskFields {
+  title: string;
+  notes: string;
+  bucket: TaskBucket;
+  contextIds: string[];
+  projectId: string | null;
+  scheduledFor: string | null;
+  deadline: string | null;
+}
+
+/** A validated change an assistant asks for. Stored as is while it waits for a decision. */
+export type AssistantRequest =
+  | {
+      type: "add_task";
+      task: Partial<AssistantTaskFields> & {
+        title: string;
+        sourceExternalId?: string | null;
+        sourceUrl?: string | null;
+      };
+    }
+  | {
+      type: "create_project";
+      project: { title: string; notes?: string; contextIds?: string[] };
+    }
+  | {
+      type: "update_task";
+      taskId: string;
+      expectedUpdatedAt: string;
+      changes: Partial<AssistantTaskFields>;
+    }
+  | { type: "complete_task"; taskId: string; expectedUpdatedAt: string }
+  | { type: "cancel_task"; taskId: string; expectedUpdatedAt: string };
+
+export type AssistantEntityTable = "gtd_tasks" | "gtd_projects";
+
+export interface AssistantEntity {
+  table: AssistantEntityTable;
+  id: string;
+  updatedAt: string;
+  /** Null for a client that may not read tasks. */
+  value: Task | Project | null;
+}
+
+/** The changed fields of one row; `before` is null for a row the action created. */
+export interface AssistantChange {
+  table: AssistantEntityTable;
+  id: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown>;
+}
+
+export interface AssistantAction {
+  id: string;
+  runId: string;
+  clientId: string;
+  idempotencyKey: string;
+  actionType: AssistantActionType;
+  entityType: AssistantEntityTable;
+  /** Empty while a creation waits for a decision. */
+  entityId: string;
+  status: AssistantActionStatus;
+  /** The model's one-line reason, shown as plain text. */
+  reason: string;
+  request: AssistantRequest;
+  /** Null when there is nothing to undo, or no longer. */
+  changes: AssistantChange[] | null;
+  eventIds: string[];
+  decisionReason: AssistantDecisionReason | null;
+  createdAt: string;
+  decidedAt: string | null;
+  undoneAt: string | null;
+  expiresAt: string | null;
+}
+
+export type AssistantOutcome =
+  | { status: "applied"; actionId: string; entity: AssistantEntity; updatedAt: string }
+  | { status: "proposed"; actionId: string; expiresAt: string }
+  | { status: "duplicate"; actionId: string; original: AssistantOutcome }
+  | { status: "stale"; current: AssistantEntity }
+  | { status: "suppressed"; reason: "recently_dismissed" | "run_limit" | "paused" }
+  | { status: "denied"; reason: string }
+  | { status: "invalid"; reason: string }
+  /** The stored result of an action that was decided or undone since. */
+  | { status: "dismissed" | "expired" | "undone"; actionId: string };
+
+export interface AssistantSubmitInput {
+  runId: string;
+  clientId: string;
+  idempotencyKey: string;
+  reason: string;
+  request: AssistantRequest;
+  /** Distinct existing tasks touched by the whole call this change belongs to. */
+  existingTasksInCall?: number;
+}
+
+export interface AssistantDecisionInput {
+  decisionReason?: AssistantDecisionReason;
+  /** What the card showed when accepted; defaults to what the request was based on. */
+  expectedUpdatedAt?: string;
+  /** "Modifier": the same kind of change on the same task, edited by the user. */
+  request?: AssistantRequest;
+}
+
+export interface AssistantUndoConflict {
+  table: AssistantEntityTable;
+  id: string;
+  /** The field changed since; `"missing"` when the row is gone. */
+  field: string;
+  current: unknown;
+}
+
+export type AssistantUndoResult =
+  | { actionId: string; status: "undone" }
+  /** "modifié depuis": nothing was written back. */
+  | { actionId: string; status: "conflict"; conflicts: AssistantUndoConflict[] }
+  | { actionId: string; status: "unavailable" };
+
+export interface AssistantRunFilters {
+  clientId?: string;
+  status?: AssistantRunStatus;
+  limit?: number;
+}
+
+export interface AssistantActionFilters {
+  runId?: string;
+  clientId?: string;
+  status?: AssistantActionStatus[];
+  limit?: number;
+}

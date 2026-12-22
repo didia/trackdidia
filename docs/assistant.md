@@ -50,3 +50,39 @@ run; a request touching more than 5 existing tasks becomes a proposal; so does a
 
 Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 `assistantLoopsEnabled`, `assistantEveningTime` (20:30), `assistantWeeklyTime` (08:00, Sunday).
+
+## Journal and undo
+
+Every assistant write goes through `submitAssistantAction` (`src/lib/assistant/journal.ts`, shared
+by both repositories). No bridge tool calls it yet. In one transaction it:
+
+1. checks the client is known and not revoked, then looks up `(client, idempotency key)`: a repeat
+   returns the first result (`duplicate`);
+2. checks the run and the request: only listed fields, known contexts and projects, real dates,
+   `http(s)` links;
+3. asks `decideAutonomy`, so a client with no right learns nothing about the data;
+4. compares `expectedUpdatedAt` with the task: a difference is `stale`, never an overwrite;
+5. applies with the writers the screens use (lifecycle events, Planned promotion), or stores a
+   proposal that expires after 7 days;
+6. records before and after values of every changed field, side effects included.
+
+A change and its journal row are saved or lost together. A change can add a task, create a project,
+or edit, complete or remove a task. An edit is classified from the task it leads to, and an Inbox
+addition with a date counts as adding into a list. A client that may not read tasks gets ids and
+dates back, never a row. Accepting a proposal rechecks the task; if it changed, the answer is
+`stale` and the proposal stays.
+
+**Undo** is a new write. Every changed field must still hold what the action wrote, otherwise the
+whole action is refused with the current values. Status, list, completion, date and project are
+checked as one group, and a task is not put back in a Planned queue whose project is gone. A row the
+action created is deleted only while nothing else points at it: no tracked time, subtask, allocation
+rule, today's priority, and for a project no task or recurrence. Then the old values are written back
+and the action's lifecycle events are [voided](gtd.md#voided-events). The position in a Planned
+queue is restored but never compared. A run is undone from the last change applied to the first.
+Completing or removing a recurring task also moves its series, so it cannot be undone.
+
+Retention, applied at startup and at each local day: old values are cleared after 30 days (which ends
+undo), rows are deleted after 365 days, a run with no call for 30 minutes is `abandoned`.
+
+The three tables are device-local: the journal never reaches a sync folder. Changes themselves sync
+as usual, and you undo on the laptop where the assistant ran.

@@ -1,3 +1,29 @@
+import { AssistantMemoryStore } from "./assistant-memory-store";
+import { createSerialQueue } from "../serial-queue";
+import {
+  type AssistantHost,
+  decideAction,
+  finishRun,
+  startRun,
+  submitAction,
+  sweepActions,
+  undoAction,
+  undoOrder,
+} from "../assistant/journal";
+import { createProjectDraft } from "../assistant/project-draft";
+import type {
+  AssistantAction,
+  AssistantActionFilters,
+  AssistantClient,
+  AssistantDecisionInput,
+  AssistantOutcome,
+  AssistantRun,
+  AssistantRunFilters,
+  AssistantRunKind,
+  AssistantRunStatus,
+  AssistantSubmitInput,
+  AssistantUndoResult,
+} from "../../domain/assistant/types";
 import {
   applyDailyEntryPatch,
   applyMonthlyReviewPatch,
@@ -111,6 +137,7 @@ import {
   buildDailyTaskBreakdown,
   buildDailyTaskStats,
   buildLifecycleEvents,
+  buildVoidEvents,
   cloneContexts,
   createTaskFromInput,
   filterProjects,
@@ -198,6 +225,8 @@ import { TimeAllocationMemoryStore } from "./time-allocation-memory-store";
 import { FinanceMemoryStore } from "./finance-memory-store";
 
 export class MemoryRepository implements AppRepository {
+  private assistantStore = new AssistantMemoryStore();
+  private assistantQueue = createSerialQueue();
   async relocateDimancheNotesOnce(): Promise<void> {}
   private entries = new Map<string, DailyEntry>();
   private weeklyReviews = new Map<string, WeeklyReview>();
@@ -1328,6 +1357,10 @@ export class MemoryRepository implements AppRepository {
   }
 
   async saveProject(project: Project): Promise<Project> {
+    return this.saveProjectInternal(project);
+  }
+
+  private saveProjectInternal(project: Project): Project {
     const timestamp = nowIso();
     const previous = project.id ? (this.projects.get(project.id) ?? null) : null;
     const nextProject: Project = {
@@ -1554,18 +1587,22 @@ export class MemoryRepository implements AppRepository {
   }
 
   async createTask(input: CreateTaskInput): Promise<Task> {
-    return this.createTaskInternal(input);
+    return this.createTaskInternal(input).task;
   }
 
-  private createTaskInternal(input: CreateTaskInput): Task {
+  private createTaskInternal(input: CreateTaskInput): TaskWriteResult {
     const draft = createTaskFromInput(input);
     const nextTask = this.applyPlannedAdjustments(null, draft);
     this.assertPlannedProjectExists(nextTask);
     this.ensureContextsByIds(nextTask.contextIds);
     this.tasks.set(nextTask.id, cloneTask(nextTask));
-    this.persistEvents(buildLifecycleEvents(null, nextTask));
-    this.reconcileProjects([nextTask.projectId]);
-    return cloneTask(this.tasks.get(nextTask.id) ?? nextTask);
+    const eventIds = this.persistEvents(buildLifecycleEvents(null, nextTask));
+    const reconciled = this.reconcileProjects([nextTask.projectId]);
+    return {
+      task: cloneTask(this.tasks.get(nextTask.id) ?? nextTask),
+      eventIds: [...eventIds, ...reconciled.eventIds],
+      sideEffects: reconciled.changes.filter((change) => change.after.id !== nextTask.id),
+    };
   }
 
   async saveTask(task: Task): Promise<Task> {
@@ -1643,38 +1680,187 @@ export class MemoryRepository implements AppRepository {
     return updates.map((updated) => cloneTask(this.tasks.get(updated.id) ?? updated));
   }
 
-  async completeTask(taskId: string, completedAt = nowIso()): Promise<Task> {
-    const current = this.getExistingTask(taskId);
-    const nextTask = await this.saveTask({
+  listAssistantClients(): Promise<AssistantClient[]> {
+    return this.readAssistant((host) => host.store.listClients());
+  }
+
+  saveAssistantClient(client: AssistantClient): Promise<void> {
+    return this.assistantTransaction((host) => host.store.saveClient(client));
+  }
+
+  startAssistantRun(input: {
+    clientId: string;
+    kind: AssistantRunKind;
+    scopeKey: string;
+  }): Promise<AssistantRun> {
+    return this.assistantTransaction((host) => startRun(host, input));
+  }
+
+  finishAssistantRun(
+    id: string,
+    status: AssistantRunStatus,
+    summary: string,
+  ): Promise<AssistantRun> {
+    return this.assistantTransaction((host) => finishRun(host, id, status, summary));
+  }
+
+  submitAssistantAction(input: AssistantSubmitInput): Promise<AssistantOutcome> {
+    const snapshot = structuredClone(input);
+    return this.assistantTransaction((host) => submitAction(host, snapshot));
+  }
+
+  decideAssistantAction(
+    id: string,
+    decision: "accept" | "dismiss",
+    input?: AssistantDecisionInput,
+  ): Promise<AssistantOutcome> {
+    const snapshot = structuredClone(input);
+    return this.assistantTransaction((host) => decideAction(host, id, decision, snapshot));
+  }
+
+  async undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]> {
+    const wanted = new Set(ids);
+    const ordered = undoOrder(
+      (await this.listAssistantActions()).filter((action) => wanted.has(action.id)),
+    );
+    const known = new Set(ordered.map((action) => action.id));
+    const results: AssistantUndoResult[] = [];
+    for (const action of ordered) {
+      results.push(await this.assistantTransaction((host) => undoAction(host, action.id)));
+    }
+    for (const id of wanted) {
+      if (!known.has(id)) results.push({ actionId: id, status: "unavailable" });
+    }
+    return results;
+  }
+
+  listAssistantRuns(filters?: AssistantRunFilters): Promise<AssistantRun[]> {
+    return this.readAssistant((host) => host.store.listRuns(filters));
+  }
+
+  listAssistantActions(filters?: AssistantActionFilters): Promise<AssistantAction[]> {
+    return this.readAssistant((host) => host.store.listActions(filters));
+  }
+
+  sweepAssistantActions(now: string): Promise<{ expired: number; purged: number }> {
+    return this.assistantTransaction((host) => sweepActions(host, now));
+  }
+
+  private readAssistant<T>(work: (host: AssistantHost) => Promise<T>): Promise<T> {
+    return this.assistantQueue.run(() => work(this.assistantHost()));
+  }
+
+  /** The memory stand-in for a transaction: one at a time, everything restored on failure. */
+  private assistantTransaction<T>(work: (host: AssistantHost) => Promise<T>): Promise<T> {
+    return this.assistantQueue.run(async () => {
+      const tasks = new Map(this.tasks);
+      const projects = new Map(this.projects);
+      const events = new Map(this.events);
+      const contexts = new Map(this.contexts);
+      const templates = new Map(this.recurringTemplates);
+      const restoreJournal = this.assistantStore.snapshot();
+      try {
+        return await work(this.assistantHost());
+      } catch (error) {
+        this.tasks = tasks;
+        this.projects = projects;
+        this.events = events;
+        this.contexts = contexts;
+        this.recurringTemplates = templates;
+        restoreJournal();
+        throw error;
+      }
+    });
+  }
+
+  private assistantHost(): AssistantHost {
+    return {
+      store: this.assistantStore,
+      settings: () => this.getSettings(),
+      getTask: async (id) => {
+        const task = this.tasks.get(id);
+        return task ? cloneTask(task) : null;
+      },
+      getProject: async (id) => {
+        const project = this.projects.get(id);
+        return project ? cloneProject(project) : null;
+      },
+      contextIds: async () => [...this.contexts.keys()],
+      isInUse: async (table, id) => {
+        const everyDay = { from: "0000-01-01", to: "9999-12-31" };
+        const tracked = [
+          ...this.timeAllocation.listEntries(everyDay),
+          ...this.timeAllocation.listRules(),
+        ];
+        if (table === "gtd_projects") {
+          return (
+            [...this.tasks.values()].some((task) => task.projectId === id) ||
+            [...this.recurringTemplates.values()].some((template) => template.projectId === id) ||
+            tracked.some((entry) => entry.projectId === id)
+          );
+        }
+        const { todayPriorities } = await this.getSettings();
+        return (
+          [...this.tasks.values()].some((task) => task.parentTaskId === id) ||
+          [...this.pomodoroSegments.values()].some((segment) => segment.taskId === id) ||
+          tracked.some((entry) => entry.taskId === id) ||
+          (todayPriorities.date === getTodayDate() && todayPriorities.taskIds.includes(id))
+        );
+      },
+      createTask: async (input) => this.createTaskInternal(input),
+      saveTask: async (task) => this.saveTaskInternal(task),
+      closeTask: async (task, status) => this.closeTaskInternal(task, status),
+      createProject: async (input) => this.saveProjectInternal(createProjectDraft(input)),
+      restoreTask: async (task) => {
+        this.tasks.set(task.id, cloneTask(task));
+      },
+      restoreProject: async (project) => {
+        this.saveProjectInternal(project);
+      },
+      deleteTask: async (id) => {
+        this.tasks.delete(id);
+      },
+      deleteProject: async (id) => {
+        this.projects.delete(id);
+      },
+      voidEvents: async (eventIds) => {
+        const wanted = new Set(eventIds);
+        this.persistEvents(
+          buildVoidEvents([...this.events.values()].filter((event) => wanted.has(event.id))),
+        );
+      },
+      reconcileProjects: async (projectIds) => {
+        this.reconcileProjects(projectIds);
+      },
+    };
+  }
+
+  private closeTaskInternal(
+    current: Task,
+    status: "completed" | "cancelled",
+    completedAt = nowIso(),
+  ): TaskWriteResult {
+    const result = this.saveTaskInternal({
       ...current,
-      status: "completed",
-      completedAt,
+      status,
+      completedAt: status === "completed" ? completedAt : null,
     });
     if (current.recurringTemplateId) {
       const template = this.getExistingRecurringTemplate(current.recurringTemplateId);
       this.recurringTemplates.set(
         current.recurringTemplateId,
-        planTemplateUpdateOnTaskClose(template, current, "completed", nowIso()),
+        planTemplateUpdateOnTaskClose(template, current, status, nowIso()),
       );
     }
-    return nextTask;
+    return result;
+  }
+
+  async completeTask(taskId: string, completedAt = nowIso()): Promise<Task> {
+    return this.closeTaskInternal(this.getExistingTask(taskId), "completed", completedAt).task;
   }
 
   async cancelTask(taskId: string): Promise<Task> {
-    const current = this.getExistingTask(taskId);
-    const nextTask = await this.saveTask({
-      ...current,
-      status: "cancelled",
-      completedAt: null,
-    });
-    if (current.recurringTemplateId) {
-      const template = this.getExistingRecurringTemplate(current.recurringTemplateId);
-      this.recurringTemplates.set(
-        current.recurringTemplateId,
-        planTemplateUpdateOnTaskClose(template, current, "cancelled", nowIso()),
-      );
-    }
-    return nextTask;
+    return this.closeTaskInternal(this.getExistingTask(taskId), "cancelled").task;
   }
 
   async clearPastRecurrences(taskId: string): Promise<Task> {

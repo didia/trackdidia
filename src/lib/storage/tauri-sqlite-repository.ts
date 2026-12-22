@@ -16,6 +16,32 @@ import * as pomodoroSegmentsRows from "./sqlite/rows/pomodoroSegments";
 import * as aiMessagesRows from "./sqlite/rows/aiMessages";
 import * as aiProposalsRows from "./sqlite/rows/aiProposals";
 import * as aiMemoriesRows from "./sqlite/rows/aiMemories";
+import { AssistantSqliteStore } from "./assistant-sqlite-store";
+import {
+  type AssistantHost,
+  decideAction,
+  finishRun,
+  startRun,
+  submitAction,
+  sweepActions,
+  undoAction,
+  undoOrder,
+} from "../assistant/journal";
+import { createProjectDraft } from "../assistant/project-draft";
+import type {
+  AssistantAction,
+  AssistantActionFilters,
+  AssistantClient,
+  AssistantDecisionInput,
+  AssistantEntityTable,
+  AssistantOutcome,
+  AssistantRun,
+  AssistantRunFilters,
+  AssistantRunKind,
+  AssistantRunStatus,
+  AssistantSubmitInput,
+  AssistantUndoResult,
+} from "../../domain/assistant/types";
 import {
   applyDailyEntryPatch,
   applyMonthlyReviewPatch,
@@ -133,6 +159,7 @@ import {
   buildDailyTaskBreakdown,
   buildDailyTaskStats,
   buildLifecycleEvents,
+  buildVoidEvents,
   createTaskFromInput,
   filterProjects,
   filterTasks,
@@ -2065,30 +2092,30 @@ export class TauriSqliteRepository implements AppRepository {
   }
 
   async saveProject(project: Project): Promise<Project> {
-    return this.writeTransaction(async (tx) => {
-      const db = transactionDb(tx);
+    return this.writeTransaction((tx) => this.saveProjectInternal(tx, project));
+  }
 
-      const timestamp = nowIso();
-      const previous = project.id ? await this.getProjectById(project.id) : null;
-      const nextProject: Project = {
-        ...cloneProject(project),
-        id: project.id || createEntityId("project"),
-        title: project.title.trim(),
-        notes: project.notes.trim(),
-        statusChangedAt:
-          previous && previous.status !== project.status
-            ? timestamp
-            : project.statusChangedAt ||
-              previous?.statusChangedAt ||
-              project.createdAt ||
-              timestamp,
-        updatedAt: timestamp,
-        createdAt: project.createdAt || timestamp,
-      };
+  private async saveProjectInternal(tx: TxContext, project: Project): Promise<Project> {
+    const db = transactionDb(tx);
 
-      await this.ensureContextsExist(nextProject.contextIds);
-      await db.execute(
-        `INSERT INTO gtd_projects (${projectsRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+    const timestamp = nowIso();
+    const previous = project.id ? await this.getProjectById(project.id) : null;
+    const nextProject: Project = {
+      ...cloneProject(project),
+      id: project.id || createEntityId("project"),
+      title: project.title.trim(),
+      notes: project.notes.trim(),
+      statusChangedAt:
+        previous && previous.status !== project.status
+          ? timestamp
+          : project.statusChangedAt || previous?.statusChangedAt || project.createdAt || timestamp,
+      updatedAt: timestamp,
+      createdAt: project.createdAt || timestamp,
+    };
+
+    await this.ensureContextsExist(nextProject.contextIds);
+    await db.execute(
+      `INSERT INTO gtd_projects (${projectsRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
           ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             status = excluded.status,
@@ -2098,15 +2125,14 @@ export class TauriSqliteRepository implements AppRepository {
             source = excluded.source,
             source_external_id = excluded.source_external_id,
             updated_at = excluded.updated_at`,
-        projectsRows.toParams(nextProject),
-      );
+      projectsRows.toParams(nextProject),
+    );
 
-      // A status change (e.g. resuming a paused project) can make it eligible for
-      // auto-promotion; pausing/completing/cancelling it must stop future auto-promotion.
-      await this.reconcileProjectsInternal(tx, [nextProject.id]);
+    // A status change (e.g. resuming a paused project) can make it eligible for
+    // auto-promotion; pausing/completing/cancelling it must stop future auto-promotion.
+    await this.reconcileProjectsInternal(tx, [nextProject.id]);
 
-      return nextProject;
-    });
+    return nextProject;
   }
 
   async listTasks(filters = {}): Promise<Task[]> {
@@ -2319,14 +2345,14 @@ export class TauriSqliteRepository implements AppRepository {
   }
 
   async createTask(input: Parameters<AppRepository["createTask"]>[0]): Promise<Task> {
-    return this.writeTransaction((tx) => this.createTaskInternal(tx, input));
+    return this.writeTransaction(async (tx) => (await this.createTaskInternal(tx, input)).task);
   }
 
   /** Reuses the caller's transaction so generation checks and inserts share one writer slot. */
   private async createTaskInternal(
     tx: TxContext,
     input: Parameters<AppRepository["createTask"]>[0],
-  ): Promise<Task> {
+  ): Promise<TaskWriteResult> {
     transactionDb(tx);
 
     const draft = createTaskFromInput(input);
@@ -2335,11 +2361,15 @@ export class TauriSqliteRepository implements AppRepository {
     await this.assertPlannedProjectExists(tx, nextTask);
 
     await this.persistTask(nextTask);
-    await this.persistEvents(buildLifecycleEvents(null, nextTask));
-    await this.reconcileProjectsInternal(tx, [nextTask.projectId]);
+    const eventIds = await this.persistEvents(buildLifecycleEvents(null, nextTask));
+    const reconciled = await this.reconcileProjectsInternal(tx, [nextTask.projectId]);
 
     const stored = await this.getTaskById(nextTask.id);
-    return cloneTask(stored ?? nextTask);
+    return {
+      task: cloneTask(stored ?? nextTask),
+      eventIds: [...eventIds, ...reconciled.eventIds],
+      sideEffects: reconciled.changes.filter((change) => change.after.id !== nextTask.id),
+    };
   }
 
   async saveTask(task: Task): Promise<Task> {
@@ -2528,47 +2558,178 @@ export class TauriSqliteRepository implements AppRepository {
     return result;
   }
 
+  listAssistantClients(): Promise<AssistantClient[]> {
+    return this.readAssistant((host) => host.store.listClients());
+  }
+
+  saveAssistantClient(client: AssistantClient): Promise<void> {
+    return this.assistantTransaction((host) => host.store.saveClient(client));
+  }
+
+  startAssistantRun(input: {
+    clientId: string;
+    kind: AssistantRunKind;
+    scopeKey: string;
+  }): Promise<AssistantRun> {
+    return this.assistantTransaction((host) => startRun(host, input));
+  }
+
+  finishAssistantRun(
+    id: string,
+    status: AssistantRunStatus,
+    summary: string,
+  ): Promise<AssistantRun> {
+    return this.assistantTransaction((host) => finishRun(host, id, status, summary));
+  }
+
+  submitAssistantAction(input: AssistantSubmitInput): Promise<AssistantOutcome> {
+    const snapshot = structuredClone(input);
+    return this.assistantTransaction((host) => submitAction(host, snapshot));
+  }
+
+  decideAssistantAction(
+    id: string,
+    decision: "accept" | "dismiss",
+    input?: AssistantDecisionInput,
+  ): Promise<AssistantOutcome> {
+    const snapshot = structuredClone(input);
+    return this.assistantTransaction((host) => decideAction(host, id, decision, snapshot));
+  }
+
+  async undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]> {
+    const wanted = new Set(ids);
+    const ordered = undoOrder(
+      (await this.listAssistantActions()).filter((action) => wanted.has(action.id)),
+    );
+    const known = new Set(ordered.map((action) => action.id));
+    const results: AssistantUndoResult[] = [];
+    for (const action of ordered) {
+      results.push(await this.assistantTransaction((host) => undoAction(host, action.id)));
+    }
+    for (const id of wanted) {
+      if (!known.has(id)) results.push({ actionId: id, status: "unavailable" });
+    }
+    return results;
+  }
+
+  listAssistantRuns(filters?: AssistantRunFilters): Promise<AssistantRun[]> {
+    return this.readAssistant((host) => host.store.listRuns(filters));
+  }
+
+  listAssistantActions(filters?: AssistantActionFilters): Promise<AssistantAction[]> {
+    return this.readAssistant((host) => host.store.listActions(filters));
+  }
+
+  sweepAssistantActions(now: string): Promise<{ expired: number; purged: number }> {
+    return this.assistantTransaction((host) => sweepActions(host, now));
+  }
+
+  private readAssistant<T>(work: (host: AssistantHost) => Promise<T>): Promise<T> {
+    return this.writeQueue.runBehindWriters(() => work(this.assistantHost(null)));
+  }
+
+  private assistantTransaction<T>(work: (host: AssistantHost) => Promise<T>): Promise<T> {
+    return this.writeTransaction((tx) => work(this.assistantHost(tx)));
+  }
+
+  /** `tx` is null for reads, which only use the store. */
+  private assistantHost(tx: TxContext | null): AssistantHost {
+    const open = (): TxContext => {
+      if (!tx) throw new Error("This assistant operation needs a transaction");
+      return tx;
+    };
+    return {
+      store: new AssistantSqliteStore(() => this.getDb()),
+      settings: () => this.getSettings(),
+      getTask: (id) => this.getTaskById(id),
+      getProject: (id) => this.getProjectById(id),
+      contextIds: async () => (await this.listContexts()).map((context) => context.id),
+      isInUse: (table, id) => this.isReferenced(table, id),
+      createTask: (input) => this.createTaskInternal(open(), input),
+      saveTask: (task) => this.saveTaskInternal(open(), task),
+      closeTask: (task, status) => this.closeTaskInternal(open(), task, status),
+      createProject: (input) => this.saveProjectInternal(open(), createProjectDraft(input)),
+      restoreTask: (task) => this.persistTask(task),
+      restoreProject: async (project) => {
+        await this.saveProjectInternal(open(), project);
+      },
+      deleteTask: (id) => this.deleteTasksByIds([id]),
+      deleteProject: async (id) => {
+        const db = await this.getDb();
+        await db.execute("DELETE FROM gtd_projects WHERE id = $1", [id]);
+      },
+      voidEvents: async (eventIds) => {
+        const wanted = new Set(eventIds);
+        const events = (await this.getRawEvents()).filter((event) => wanted.has(event.id));
+        await this.persistEvents(buildVoidEvents(events));
+      },
+      reconcileProjects: async (projectIds) => {
+        await this.reconcileProjectsInternal(open(), projectIds);
+      },
+    };
+  }
+
+  private async isReferenced(table: AssistantEntityTable, id: string): Promise<boolean> {
+    const db = await this.getDb();
+    const references =
+      table === "gtd_projects"
+        ? [
+            ["gtd_tasks", "project_id"],
+            ["recurring_task_templates", "project_id"],
+            ["time_entries", "project_id"],
+            ["time_allocation_rules", "project_id"],
+          ]
+        : [
+            ["gtd_tasks", "parent_task_id"],
+            ["pomodoro_segments", "task_id"],
+            ["time_entries", "task_id"],
+            ["time_allocation_rules", "task_id"],
+          ];
+    for (const [referencing, column] of references) {
+      const rows = await db.select<unknown[]>(
+        `SELECT 1 FROM ${referencing} WHERE ${column} = $1 LIMIT 1`,
+        [id],
+      );
+      if (rows.length > 0) return true;
+    }
+    if (table === "gtd_projects") return false;
+    const { todayPriorities } = await this.getSettings();
+    return todayPriorities.date === getTodayDate() && todayPriorities.taskIds.includes(id);
+  }
+
+  private async closeTaskInternal(
+    tx: TxContext,
+    current: Task,
+    status: "completed" | "cancelled",
+    completedAt = nowIso(),
+  ): Promise<TaskWriteResult> {
+    const result = await this.saveTaskInternal(tx, {
+      ...current,
+      status,
+      completedAt: status === "completed" ? completedAt : null,
+    });
+
+    if (current.recurringTemplateId) {
+      const template = await this.requireRecurringTemplate(current.recurringTemplateId);
+      await this.persistRecurringTemplate(
+        planTemplateUpdateOnTaskClose(template, current, status, nowIso()),
+      );
+    }
+
+    return result;
+  }
+
   async completeTask(taskId: string, completedAt = nowIso()): Promise<Task> {
     return this.writeTransaction(async (tx) => {
-      transactionDb(tx);
-
       const current = await this.requireTask(taskId);
-      const { task: nextTask } = await this.saveTaskInternal(tx, {
-        ...current,
-        status: "completed",
-        completedAt,
-      });
-
-      if (current.recurringTemplateId) {
-        const template = await this.requireRecurringTemplate(current.recurringTemplateId);
-        await this.persistRecurringTemplate(
-          planTemplateUpdateOnTaskClose(template, current, "completed", nowIso()),
-        );
-      }
-
-      return nextTask;
+      return (await this.closeTaskInternal(tx, current, "completed", completedAt)).task;
     });
   }
 
   async cancelTask(taskId: string): Promise<Task> {
     return this.writeTransaction(async (tx) => {
-      transactionDb(tx);
-
       const current = await this.requireTask(taskId);
-      const { task: nextTask } = await this.saveTaskInternal(tx, {
-        ...current,
-        status: "cancelled",
-        completedAt: null,
-      });
-
-      if (current.recurringTemplateId) {
-        const template = await this.requireRecurringTemplate(current.recurringTemplateId);
-        await this.persistRecurringTemplate(
-          planTemplateUpdateOnTaskClose(template, current, "cancelled", nowIso()),
-        );
-      }
-
-      return nextTask;
+      return (await this.closeTaskInternal(tx, current, "cancelled")).task;
     });
   }
 

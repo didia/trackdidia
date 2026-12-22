@@ -1,5 +1,5 @@
 import type { CreateTaskInput, Project, ProjectStatus, Task, TaskBucket } from "../../domain/types";
-import { buildIsoFromLocalDateAndTime, getTodayDate } from "../date";
+import { buildIsoFromLocalDateAndTime, getTodayDate, isValidLocalDate } from "../date";
 import { buildContextId, createEntityId, nowIso } from "../gtd/shared";
 import { isWebUrl } from "../open-external";
 import type { AppRepository } from "../storage/repository";
@@ -204,15 +204,6 @@ const requiredTitle = (args: Args): string => {
     throw new Error("title is required");
   }
   return title;
-};
-
-const isValidLocalDate = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 };
 
 const isValidLocalTime = (value: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
