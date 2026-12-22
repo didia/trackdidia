@@ -1036,6 +1036,19 @@ select {
   color: var(--accent);
 }
 
+.txn-table th,
+.txn-table td {
+  border-bottom: 1px solid var(--line);
+}
+
+.txn-table th {
+  color: var(--muted);
+}
+
+.txn-table__meta {
+  color: var(--muted);
+}
+
 .trend-dots i {
   border: 1px solid var(--line);
 }
