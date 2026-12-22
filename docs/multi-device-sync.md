@@ -9,7 +9,7 @@ and merge details are in [storage and backups](storage-and-backups.md); the desi
 [`specs/done/multi-laptop-sync.md`](../specs/done/multi-laptop-sync.md).
 
 Automatic triggers and the work isolation boundary are covered by simulations; a real multi-laptop
-desktop smoke test has not been performed. Keep recent backups: there is no restore UI.
+desktop smoke test has not been performed. Keep recent backups ([restoring](storage-and-backups.md#recovery) one switches sync off).
 
 ## What is and is not available
 
@@ -271,7 +271,7 @@ merge with a peer) the engine requires a **safety backup**, taken by `createBack
 into this laptop's backup folder with the per-device name `trackdidia-auto-backup-<deviceTag>-<timestamp>.db`
 (retention per device, `prune_backups` given the same id; see
 [Backup behavior](storage-and-backups.md#backup-behavior)). A verified empty joiner may skip the first backup; otherwise a missing backup folder prevents the merge. The backup path is shown in the run report and recorded as `lastBackupPath`. There is
-no restore UI: recovery stays the manual procedure in [Recovery](storage-and-backups.md#recovery).
+no sync-aware restore: [Recovery](storage-and-backups.md#recovery) restores one device and switches sync off.
 
 While sync is enabled, every backup of this laptop (manual, automatic, safety) is named and pruned per device, using the
 id in the native device-id file (not the database's `sync_identity` row, which a copied database inherits from another
@@ -411,7 +411,7 @@ balance snapshots; ordinary eligible conflicts remain available locally and sync
 ## Limits
 
 - The automatic triggers are described above and are untested in a real desktop window; with the gate closed nothing
-  automatic exists. There is still no restore UI, and nothing runs while the app is fully closed (a laptop that is
+  automatic exists. Nothing runs while the app is fully closed (a laptop that is
   off does not sync; the other one publishes and the next start pulls).
 - Work isolation depends on folder permissions: use a separate Google account shared only the GTD
   folder. Bundles are plaintext and this boundary cannot prevent someone sharing the personal folder
