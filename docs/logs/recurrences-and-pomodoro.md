@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | The timer is a round progress ring that fills as the session runs | `docs/recurrences-and-pomodoro.md` | `PomodoroPage.tsx` |
 | 2026-12-21 | "Annuler" is now "Arrêter la série"; only search stays visible among recurrence filters | `docs/recurrences-and-pomodoro.md` | `RecurrencesPage.tsx` |
 | 2026-12-21 | The floating timer moves into the sidebar column on wide windows instead of covering task rows | `docs/recurrences-and-pomodoro.md` | `styles.css` |
 | 2026-12-21 | The idle Pomodoro clock shows 25:00 instead of 00:00 | `docs/recurrences-and-pomodoro.md` | `pomodoro.json` |

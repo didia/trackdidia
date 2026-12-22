@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { usePomodoroTiming } from "../app/use-pomodoro-timing";
@@ -12,6 +12,7 @@ import {
   formatTimerRemaining,
   getTodayDate,
 } from "../lib/date";
+import { getPomodoroDurationMs } from "../lib/pomodoro/engine";
 
 export const PomodoroPage = () => {
   const { t } = useTranslation("pomodoro");
@@ -66,6 +67,11 @@ export const PomodoroPage = () => {
   const activeSession = pomodoro.state.activeSession;
   const timing = usePomodoroTiming(activeSession);
   const hasActiveSession = Boolean(activeSession);
+  // Share of the session already spent, drawn as the ring around the clock.
+  const progress =
+    activeSession && timing.valid
+      ? 1 - timing.remainingMs / getPomodoroDurationMs(activeSession.kind)
+      : 0;
   const hasRunningSession = Boolean(hasActiveSession && activeSession?.status === "running");
   const hasPausedSession = Boolean(hasActiveSession && activeSession?.status === "paused");
   const hasLiveFocusSession = Boolean(hasRunningSession && activeSession?.kind === "focus");
@@ -129,6 +135,7 @@ export const PomodoroPage = () => {
         <div className="pomodoro-panel">
           <div
             className={`pomodoro-clock${activeSession ? ` pomodoro-clock--${activeSession.kind}` : ""}`}
+            style={{ "--progress": `${Math.round(progress * 1000) / 10}%` } as CSSProperties}
           >
             <span className="pomodoro-clock__label">{sessionLabel}</span>
             <strong>

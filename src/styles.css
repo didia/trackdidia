@@ -1811,15 +1811,29 @@ button.tag-chip:active:not(:disabled) {
 
 .pomodoro-widget__clock,
 .pomodoro-clock {
+  --ring: rgba(164, 79, 45, 0.85);
+  position: relative;
+  isolation: isolate;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
   gap: 10px;
-  padding: 22px;
-  min-height: 220px;
-  border-radius: 999px;
-  border: 8px solid rgba(164, 79, 45, 0.25);
-  background: rgba(255, 255, 255, 0.66);
+  width: min(280px, 100%);
+  aspect-ratio: 1;
+  justify-self: center;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring) var(--progress, 0%), rgba(164, 79, 45, 0.16) 0);
   text-align: center;
+}
+
+/* The disc that turns the filled circle into a ring. */
+.pomodoro-clock::before {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  z-index: -1;
+  border-radius: 50%;
+  background: #fffdf8;
 }
 
 .pomodoro-widget__clock strong,
@@ -1828,19 +1842,24 @@ button.tag-chip:active:not(:disabled) {
   line-height: 1;
 }
 
-.pomodoro-widget__clock--focus,
-.pomodoro-clock--focus {
+.pomodoro-widget__clock--focus {
   border-color: rgba(164, 79, 45, 0.45);
 }
 
-.pomodoro-widget__clock--short_break,
-.pomodoro-clock--short_break {
+.pomodoro-widget__clock--short_break {
   border-color: rgba(45, 106, 79, 0.35);
 }
 
-.pomodoro-widget__clock--long_break,
-.pomodoro-clock--long_break {
+.pomodoro-clock--short_break {
+  --ring: rgba(45, 106, 79, 0.75);
+}
+
+.pomodoro-widget__clock--long_break {
   border-color: rgba(91, 122, 155, 0.35);
+}
+
+.pomodoro-clock--long_break {
+  --ring: rgba(91, 122, 155, 0.8);
 }
 
 .pomodoro-clock__label,
