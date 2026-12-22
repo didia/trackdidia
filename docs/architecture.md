@@ -158,6 +158,7 @@ for the session). A query-string change on the same path keeps the position.
 | `/scheduled` | Scheduled | Day/week planning, deadlines, recurrence previews |
 | `/waiting-for` | Waiting For | Work awaiting external action |
 | `/someday-maybe` | Someday / Maybe | Deferred possibilities |
+| `/terminees` | Terminées | Search finished tasks and redo one |
 | `/sync` | Synchronisation (experimental) | Peers, pending changes, "Synchroniser maintenant", last run and errors; always registered, shows a gate message unless `multiDeviceSyncEnabled` is on ([Multi-device sync](multi-device-sync.md)) |
 | `/parametres` | Settings | AI, debug, relationship draws, backup, GTD import, calendar sync, multi-device sync card |
 | `/waiting-someday` | Redirect | Legacy alias redirected to `/waiting-for` |
