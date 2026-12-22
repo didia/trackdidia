@@ -787,6 +787,9 @@ fn finishes_within<T: Send + 'static>(
 
 #[cfg(unix)]
 fn make_fifo(path: &Path) -> bool {
+    let _spawning = crate::SPAWN_LOCK
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     matches!(
         std::process::Command::new("mkfifo").arg(path).status(),
         Ok(status) if status.success()
