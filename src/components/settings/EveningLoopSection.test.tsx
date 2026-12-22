@@ -17,8 +17,8 @@ vi.mock("@tauri-apps/api/core", () => ({
     host.calls.push([command, args]);
     if (command === host.fail) throw new Error("node_missing");
     if (command === "evening_loop_install") {
-      const { time, clientId } = args as { time: string; clientId: string };
-      host.status = { ...host.status, installed: true, time, clientId };
+      const { time, port, clientId } = args as { time: string; port: number; clientId: string };
+      host.status = { ...host.status, installed: true, time, port, clientId };
     }
     if (command === "evening_loop_uninstall") {
       host.status = { ...host.status, installed: false, time: null, clientId: null };
@@ -36,6 +36,7 @@ const render = async () => {
     ...defaultAppSettings(),
     assistantLoopsEnabled: true,
     llmBridgeEnabled: true,
+    runInTray: true,
   };
   await renderWithApp(<EveningLoopSection />, { repository, contextOverrides: { settings } });
   return repository;
@@ -77,6 +78,19 @@ describe("EveningLoopSection", () => {
     expect(await repository.listAssistantClients()).toEqual([]);
   });
 
+  it("leaves no live client when the job is not installed", async () => {
+    host.fail = "evening_loop_install";
+    const repository = await render();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Installer" }));
+
+    await screen.findByRole("alert");
+    const clients = await repository.listAssistantClients();
+    expect(clients).toHaveLength(1);
+    expect(clients[0].revokedAt).not.toBeNull();
+    expect(host.calls.map(([command]) => command)).toContain("evening_loop_uninstall");
+  });
+
   it("shows the last result", async () => {
     host.status = {
       ...host.status,
@@ -87,6 +101,6 @@ describe("EveningLoopSection", () => {
     await render();
 
     expect(await screen.findByText(/arrêté après 5 minutes/)).toBeInTheDocument();
-    expect(screen.getByText(/L'heure a changé/)).toBeInTheDocument();
+    expect(screen.getByText(/réinstalle la routine/)).toBeInTheDocument();
   });
 });
