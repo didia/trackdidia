@@ -27,7 +27,8 @@
   },
   "list": {
     "title": "Entrées",
-    "subtitle": "{{count}} période(s) avec du texte.",
+    "subtitle_one": "{{count}} période avec du texte.",
+    "subtitle_other": "{{count}} périodes avec du texte.",
     "empty": "Aucune entrée de journal pour cette période.",
     "incompleteCustom": "Choisissez une date de début et une date de fin."
   },

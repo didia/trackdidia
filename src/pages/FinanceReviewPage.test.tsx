@@ -213,11 +213,9 @@ describe("FinanceReviewPage", () => {
       contextOverrides: { settings: { ...defaultAppSettings(), financeEnabled: true } },
     });
 
-    expect(
-      await screen.findByText(/3 transaction\(s\) · confiance 20–30% · IA/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/3 transactions · confiance 20–30% · IA/)).toBeInTheDocument();
     expect(screen.getAllByText("Accepter")).toHaveLength(1);
-    expect(screen.getByText("Voir les 3 transaction(s)")).toBeInTheDocument();
+    expect(screen.getByText("Voir les 3 transactions")).toBeInTheDocument();
 
     await user.click(screen.getByText("Accepter"));
     await screen.findByText("Aucune suggestion en attente.");

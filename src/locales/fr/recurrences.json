@@ -20,8 +20,7 @@
     "scheduled": "Scheduled"
   },
   "rule": {
-    "daily": "Tous les {{n}} jour(s)",
-    "daily_one": "Tous les {{count}} jour",
+    "daily_one": "Tous les jours",
     "daily_other": "Tous les {{count}} jours",
     "weekly": "Chaque {{n}} sem • {{days}}",
     "monthlyDay": "Chaque mois • jour {{n}}",
