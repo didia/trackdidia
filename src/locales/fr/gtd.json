@@ -64,11 +64,12 @@
       "subtitle_other": "{{count}} actions visibles dans cette vue."
     },
     "loading": "Chargement des prochaines actions...",
-    "empty": "Aucune prochaine action pour ce filtre.",
+    "empty": "Aucune prochaine action pour ce filtre. Clarifie l'Inbox pour décider de la suite.",
     "groups": {
       "urgent": "En retard et aujourd'hui",
       "rest": "Le reste"
-    }
+    },
+    "emptyAction": "Ouvrir l'Inbox"
   },
   "projects": {
     "status": {
@@ -111,7 +112,7 @@
       "subtitle_other": "{{count}} projets visibles dans cette vue."
     },
     "loading": "Chargement des projets...",
-    "empty": "Aucun projet ne correspond à ces filtres.",
+    "empty": "Aucun projet ne correspond à ces filtres. Change les filtres ou crée un projet.",
     "card": {
       "noContext": "Sans contexte",
       "activeActions_one": "{{count}} action active",
@@ -223,7 +224,7 @@
       "subtitle_other": "{{count}} éléments visibles dans cette vue."
     },
     "loading": "Chargement des attentes...",
-    "empty": "Aucune tâche en attente pour ce filtre."
+    "empty": "Rien en attente pour ce filtre. Note ci-dessus ce que tu attends de quelqu'un."
   },
   "someday": {
     "hero": {
@@ -244,7 +245,7 @@
       "subtitle_other": "{{count}} éléments visibles dans cette vue."
     },
     "loading": "Chargement de la réserve...",
-    "empty": "Aucune idée pour un jour avec ce filtre."
+    "empty": "Aucune idée pour ce filtre. Note ci-dessus ce que tu aimerais faire un jour."
   },
   "references": {
     "hero": {
@@ -258,7 +259,7 @@
       "subtitle_other": "{{count}} éléments dans cette liste."
     },
     "loading": "Chargement des références...",
-    "empty": "Aucune référence pour le moment."
+    "empty": "Aucune référence. En clarifiant l'Inbox, range ici ce que tu veux retrouver."
   },
   "task": {
     "selectAria": "Sélectionner {{title}}",

@@ -42,6 +42,7 @@ import { MonthlySynthesisService } from "../lib/ai/monthly-synthesis-service";
 import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
 import { applyCoachProposal } from "../lib/ai/proposals/apply-proposal";
 import { diffMonthlyReview } from "../domain/field-patch";
+import { PageLoading } from "../components/PageLoading";
 
 interface MonthlySynthesisRunOptions {
   monthKey: string;
@@ -293,11 +294,7 @@ export const MonthlyReviewPage = () => {
   );
 
   if (loading || !review || !summary) {
-    return (
-      <div className="page">
-        <p>{t("monthly.loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("monthly.loading")} />;
   }
 
   return (

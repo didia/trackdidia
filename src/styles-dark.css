@@ -970,6 +970,10 @@ select {
   color: var(--muted);
 }
 
+.skeleton__block {
+  background: rgba(55, 42, 28, 0.08);
+}
+
 .assistant-card {
   border: 1px solid var(--line);
 }
