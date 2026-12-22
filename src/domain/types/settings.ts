@@ -59,6 +59,8 @@ export interface AppSettings {
   yearIntentions: Record<string, string>;
   /** Up to three tasks picked for `date`; ignored on any other day. Kept on this device. */
   todayPriorities: { date: string; taskIds: string[] };
+  /** Texts of the daily quotes marked as favourites. */
+  favoriteQuotes: string[];
   /** Pomodoro lengths in minutes. Kept on this device. */
   pomodoroMinutes: { focus: number; short_break: number; long_break: number };
   /** Picked ahead for a day to come (see `prioritiesFor`). Kept on this device. */
