@@ -72,7 +72,8 @@ connections. Rights are read again on every request, so a ticked section or a pa
 next call.
 
 The single token that existed before clients became, at the next startup, a `legacy` client with
-exactly the rights it had: the five tools below. `llmBridgeToken` is then cleared.
+exactly the rights it had: the five tools below. `llmBridgeToken` is then cleared. Older backups
+still contain that token in plain text: renew it (Settings says so).
 
 ## Settings
 

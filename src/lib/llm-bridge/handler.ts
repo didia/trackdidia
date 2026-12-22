@@ -1,5 +1,5 @@
 import { decideAutonomy } from "../../domain/assistant/policy";
-import { effectiveSections } from "../../domain/assistant/rights";
+import { effectiveScopes, effectiveSections } from "../../domain/assistant/rights";
 import type { AssistantActionType } from "../../domain/assistant/types";
 import { nowIso } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
@@ -37,7 +37,7 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
   }
   const settings = await repository.getSettings();
   return {
-    scopes: client.scopes,
+    scopes: effectiveScopes(client, settings.syncProfile),
     sections: effectiveSections(client, settings.syncProfile),
     decide: (action: AssistantActionType) =>
       decideAutonomy({

@@ -477,6 +477,7 @@ describe("handleBridgeRequest", () => {
     await expect(call("list_tasks")).rejects.toMatchObject({ code: -32602 });
     await expect(call("create_project", { title: "x" })).rejects.toMatchObject({ code: -32602 });
 
+    expect(isError({ result: await call("list_projects", { status: "all" }) })).toBe(true);
     const projects = (await call("list_projects")) as { content: { text: string }[] };
     expect(JSON.parse(projects.content[0].text)[0]).not.toHaveProperty("notes");
     expect(JSON.parse(projects.content[1].text)).toEqual({ withheld: ["tasks"] });
@@ -511,6 +512,17 @@ describe("handleBridgeRequest", () => {
     expect(
       await body(call("add_tasks", { tasks: [{ title: "Sorted", bucket: "next_action" }] })),
     ).toMatchObject({ created: 1 });
+  });
+
+  it("sends no context without the names section", async () => {
+    const { repository, client, call } = await setup();
+    await repository.createTask({ title: "T", contextIds: ["context:personal"] });
+    await repository.updateAssistantClient(client.id, { readSections: ["tasks"] });
+
+    const result = await body(call("list_tasks"));
+
+    expect(result.tasks).toHaveLength(1);
+    expect(result.tasks[0]).not.toHaveProperty("contextIds");
   });
 
   it("writes nothing while the assistant is paused, and still reads", async () => {
@@ -550,13 +562,21 @@ describe("handleBridgeRequest", () => {
       inputSchema: { type: "object" },
       requires: { section: "metrics" },
     };
-    const tools = [...LLM_BRIDGE_TOOLS, personal];
+    const writer: BridgeTool = {
+      name: "record_metrics",
+      description: "A personal writing tool",
+      inputSchema: { type: "object" },
+      requires: { scope: "day" },
+    };
+    const tools = [...LLM_BRIDGE_TOOLS, personal, writer];
     await repository.updateAssistantClient(client.id, { readSections: ["names", "metrics"] });
     expect(await names(tools)).toContain("read_metrics");
+    expect(await names(tools)).toContain("record_metrics");
 
     await repository.updateSettings((current) => ({ ...current, syncProfile: "work" }));
 
     expect(await names(tools)).not.toContain("read_metrics");
+    expect(await names(tools)).not.toContain("record_metrics");
     await expect(call("read_metrics")).rejects.toMatchObject({ code: -32602 });
   });
 });

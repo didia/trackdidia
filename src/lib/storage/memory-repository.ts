@@ -1689,10 +1689,14 @@ export class MemoryRepository implements AppRepository {
     return this.assistantTransaction((host) => host.store.saveClient(client));
   }
 
-  updateAssistantClient(id: string, patch: AssistantClientPatch): Promise<AssistantClient | null> {
+  updateAssistantClient(
+    id: string,
+    change: AssistantClientPatch | ((current: AssistantClient) => AssistantClientPatch),
+  ): Promise<AssistantClient | null> {
     return this.assistantTransaction(async (host) => {
       const current = await host.store.getClient(id);
       if (!current) return null;
+      const patch = typeof change === "function" ? change(current) : change;
       const next = { ...current, ...patch };
       await host.store.saveClient(next);
       return next;

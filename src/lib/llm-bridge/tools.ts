@@ -304,6 +304,10 @@ const listProjects = async (repository: AppRepository, args: Args, access: Bridg
   if (status !== "all" && !projectStatusValues.includes(status as ProjectStatus)) {
     throw new Error(`status must be one of ${[...projectStatusValues, "all"].join(", ")}`);
   }
+  // The `names` section is the names of active projects: the past ones need the tasks section.
+  if (status !== "active" && !access.sections.includes("tasks")) {
+    throw new Error("This client may only list active projects.");
+  }
   const [projects, contexts] = await Promise.all([
     repository.listProjects(status === "all" ? undefined : { status: status as ProjectStatus }),
     repository.listContexts(),
@@ -334,7 +338,7 @@ const listContexts = async (repository: AppRepository) =>
     (await repository.listContexts()).map((context) => ({ id: context.id, name: context.name })),
   );
 
-const listTasks = async (repository: AppRepository, args: Args) => {
+const listTasks = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   const bucket = optionalString(args, "bucket", 20);
   if (bucket !== undefined && !bucketValues.includes(bucket as TaskBucket)) {
     throw new Error(`bucket must be one of ${bucketValues.join(", ")}`);
@@ -359,7 +363,11 @@ const listTasks = async (repository: AppRepository, args: Args) => {
   return textResult({
     total: active.length,
     returned: Math.min(active.length, limit),
-    tasks: active.slice(0, limit).map((task) => taskSummary(task)),
+    // A context id is made from its name: without the names section, neither is sent.
+    tasks: active.slice(0, limit).map((task) => {
+      const { contextIds, ...summary } = taskSummary(task);
+      return access.sections.includes("names") ? { ...summary, contextIds } : summary;
+    }),
   });
 };
 
@@ -614,7 +622,7 @@ export const callBridgeTool = async (
       case "list_contexts":
         return { result: await listContexts(repository), mutated: false };
       case "list_tasks":
-        return { result: await listTasks(repository, args), mutated: false };
+        return { result: await listTasks(repository, args, access), mutated: false };
       case "add_tasks": {
         const { created, result } = await addTasks(repository, args, access);
         return { result, mutated: created > 0 };

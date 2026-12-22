@@ -120,7 +120,7 @@
     "copyCommand": "Copier la commande Claude Code",
     "copied": "Copié.",
     "retry": "Réessayer",
-    "tokenLocalNotice": "Seule l'empreinte de chaque jeton est conservée : un jeton s'affiche une seule fois. N'expose pas ce port hors de ta machine.",
+    "tokenLocalNotice": "La base ne garde que l'empreinte de chaque jeton : un jeton s'affiche une seule fois. N'expose pas ce port hors de ta machine.",
     "appMustRun": "L'application doit rester ouverte pour répondre aux requêtes.",
     "clients": {
       "title": "Clients",
@@ -159,7 +159,8 @@
         "memories": "Mémoires du coach",
         "finance_summary": "Finances : enveloppes et soldes (montants exacts)",
         "finance_transactions": "Finances : transactions (marchands et montants)"
-      }
+      },
+      "legacyHint": "Les sauvegardes faites avant contiennent ce jeton en clair : demande un nouveau jeton."
     }
   },
   "desktopShell": {
