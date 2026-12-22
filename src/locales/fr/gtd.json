@@ -329,5 +329,17 @@
     "saveContext": "Impossible d'enregistrer le contexte.",
     "createContext": "Impossible de créer le contexte.",
     "saveTask": "Impossible d'enregistrer la tâche."
+  },
+  "completed": {
+    "eyebrow": "Tâches",
+    "title": "Terminées",
+    "list_one": "{{count}} tâche terminée",
+    "list_other": "{{count}} tâches terminées",
+    "search": "Chercher dans les tâches terminées",
+    "empty": "Rien à montrer pour l'instant.",
+    "redo": "Refaire",
+    "redoAria": "Refaire {{title}}",
+    "redone": "« {{title}} » est de retour dans Next Actions.",
+    "more": "Voir plus"
   }
 }

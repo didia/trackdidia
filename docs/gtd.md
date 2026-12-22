@@ -46,6 +46,11 @@ project filter still lists every project.
 as the weekly health check) carries a "Sans prochaine action" pill in the list, and its open
 card has a one-line field that creates that Next Action in the project.
 
+**Terminées (`/terminees`):** completed tasks, newest first, grouped by completion day,
+searchable by title, 50 at a time. A finished task is never reopened, because its completion
+is already in the daily counts; "Refaire" creates a new Next Action with the same title,
+notes, contexts and project.
+
 **Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
 that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and
 returns focus. When a task is completed or removed, keyboard focus moves to the next row.

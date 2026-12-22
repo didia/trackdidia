@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-21 | New Terminées page: search finished tasks and redo one as a fresh Next Action | `docs/gtd.md` | `CompletedPage.tsx`, `CompletedPage.test.tsx` |
 | 2026-12-21 | Projects flag "Sans prochaine action" and add one from the card | `docs/gtd.md` | `ProjectsPage.tsx`, `ProjectsPage.test.tsx` |
 | 2026-12-21 | ⌘K quick capture from any page; focus moves to the next row after a completion or removal | `docs/gtd.md` | `QuickCapture.tsx`, `GtdTaskList.tsx`, tests |
 | 2026-12-21 | Compact task rows (round check, one-line meta, actions on hover), one toolbar instead of three cards on Inbox, Next Actions, Waiting For and Someday, quieter bulk bar; the first Next Actions task moved from 1,093 px to 587 px | `docs/gtd.md` | `GtdTaskCard.tsx`, `GtdTaskList.tsx`, `NextActionsPage.tsx`, `BucketTaskListPage.tsx`, `styles.css` |
