@@ -320,6 +320,67 @@ describe("AssistantPage", () => {
     });
   });
 
+  it("shows a budget change by its transaction and applies it once accepted", async () => {
+    const { repository, submit } = await seed();
+    await repository.updateSettings((current) => ({ ...current, financeEnabled: true }));
+    const stamp = new Date().toISOString();
+    await repository.saveFinanceCategory({
+      id: "cat:food",
+      name: "Épicerie",
+      parentId: null,
+      kind: "expense",
+      archived: false,
+      isSystem: false,
+      defersToNextMonth: false,
+      sortOrder: 0,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    await repository.saveFinanceTransaction({
+      id: "txn:a",
+      accountId: "account:a",
+      postedDate: getTodayDate(),
+      amountMinor: -2_500,
+      currency: "CAD",
+      descriptionRaw: "raw",
+      descriptionOriginal: null,
+      merchantKey: "MARCHE TEST",
+      merchantDisplay: "Marché test",
+      categoryId: "fincat:non-categorise",
+      categorySource: "default",
+      categoryConfidence: null,
+      categorizedAt: null,
+      personId: null,
+      notes: null,
+      labelsJson: null,
+      pending: false,
+      isTransfer: false,
+      transferGroupId: null,
+      excludedFromBudget: false,
+      excludedFromReports: false,
+      hasSplits: false,
+      importBatchId: null,
+      dedupeHash: "hash",
+      sourceRowJson: "{}",
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    await submit("categorize", {
+      type: "categorize_transaction",
+      transactionId: "txn:a",
+      categoryId: "cat:food",
+    });
+    await renderWithApp(<AssistantPage />, { repository });
+
+    const proposal = await card(/Marché test/);
+    expect(within(proposal).getByText("Catégorie : Épicerie")).toBeTruthy();
+    fireEvent.click(within(proposal).getByRole("button", { name: /Accepter/ }));
+
+    await waitFor(async () => {
+      expect((await repository.getFinanceTransaction("txn:a"))?.categoryId).toBe("cat:food");
+    });
+  });
+
   it("suspends the assistant", async () => {
     const { repository } = await renderWithApp(<AssistantPage />);
 

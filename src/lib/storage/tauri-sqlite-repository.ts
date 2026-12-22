@@ -2685,6 +2685,8 @@ export class TauriSqliteRepository implements AppRepository {
     };
     return {
       store: new AssistantSqliteStore(() => this.getDb()),
+      // Its own transactions would nest in the journal's: it joins that one instead.
+      finance: new FinanceSqliteStore(() => this.getDb(), { joinsTransaction: true }),
       settings: () => this.getSettings(),
       getDailyEntry: async (date) => (await this.listDailyEntryViews([date]))[0],
       patchDailyEntry: async (date, patch) => {

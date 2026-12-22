@@ -80,6 +80,7 @@ describe("LLM bridge tools", () => {
       "propose_notes",
       "propose_review_items",
       "ask_user",
+      "change_finance",
     ]);
     for (const tool of LLM_BRIDGE_TOOLS) {
       expect(tool.inputSchema.type).toBe("object");

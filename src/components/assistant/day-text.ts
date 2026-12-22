@@ -2,6 +2,7 @@
 import type { TFunction } from "i18next";
 import type { AssistantData } from "../../app/use-assistant-inbox";
 import { isDayRequest } from "../../domain/assistant/day-requests";
+import { isFinanceRequest } from "../../domain/assistant/finance-requests";
 import { describeAction } from "../../domain/assistant/describe";
 import type {
   AssistantAction,
@@ -11,6 +12,7 @@ import type {
 import { metricDefinitions, principleDefinitions } from "../../domain/definitions";
 import { t } from "../../i18n";
 import { formatDateMedium } from "../../lib/date";
+import { financeContent, financeSubject } from "./finance-text";
 
 const metricLabel = (key: string): string =>
   metricDefinitions.find((definition) => definition.key === key)?.label ?? key;
@@ -125,6 +127,17 @@ export const actionSubject = (
   action: AssistantAction,
 ): string => {
   if (isDayRequest(action.request)) return daySubject(t, data, action.request);
+  if (isFinanceRequest(action.request)) return financeSubject(t, data, action.request);
   const taskId = action.entityType === "gtd_tasks" ? action.entityId : "";
   return describeAction(action, data.tasks.get(taskId) ?? null).subject;
+};
+
+/** The lines under the title of a change that is not to a task; none for a task change. */
+export const actionContent = (
+  t: TFunction<"assistant">,
+  data: AssistantData,
+  action: AssistantAction,
+): string[] => {
+  if (isDayRequest(action.request)) return dayContent(t, data, action.request);
+  return isFinanceRequest(action.request) ? financeContent(t, data, action.request) : [];
 };

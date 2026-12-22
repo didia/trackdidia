@@ -1,4 +1,5 @@
 /** The assistant: what outside clients may do. See docs/assistant.md. */
+import type { FinanceRecurringCadence } from "../finance";
 import type {
   MemoryKind,
   MetricKey,
@@ -167,8 +168,32 @@ export type AssistantTaskRequest =
   | { type: "complete_task"; taskId: string; expectedUpdatedAt: string }
   | { type: "cancel_task"; taskId: string; expectedUpdatedAt: string };
 
+/** Changes to the household budget. Amounts are minor units, as the finance tools give them. */
+export type AssistantFinanceRequest =
+  | { type: "categorize_transaction"; transactionId: string; categoryId: string }
+  /** The full new amount, never a difference: a retry cannot add it twice. */
+  | { type: "assign_budget"; monthKey: string; categoryId: string; assignedMinor: number }
+  | {
+      type: "cover_overspending";
+      monthKey: string;
+      /** The envelope that gives. */
+      fromCategoryId: string;
+      /** The overspent envelope. */
+      toCategoryId: string;
+      /** Set by the app on a waiting proposal: the amount its card shows. */
+      quotedMinor?: number;
+    }
+  | { type: "add_finance_rule"; merchant: string; categoryId: string }
+  | {
+      type: "split_transaction";
+      transactionId: string;
+      splits: Array<{ amountMinor: number; categoryId: string }>;
+    }
+  | { type: "link_transfer"; transactionId: string; otherTransactionId: string }
+  | { type: "add_recurring_bill"; transactionId: string; cadence: FinanceRecurringCadence };
+
 /** A validated change an assistant asks for. Stored as is while it waits for a decision. */
-export type AssistantRequest = AssistantTaskRequest | AssistantDayRequest;
+export type AssistantRequest = AssistantTaskRequest | AssistantDayRequest | AssistantFinanceRequest;
 
 export type AssistantEntityTable =
   | "gtd_tasks"
@@ -179,7 +204,13 @@ export type AssistantEntityTable =
   | "monthly_reviews"
   | "weekly_objectives"
   | "annual_goals"
-  | "ai_memories";
+  | "ai_memories"
+  | "finance_transactions"
+  | "finance_transaction_splits"
+  | "finance_merchant_memory"
+  | "finance_budget_entries"
+  | "finance_rules"
+  | "finance_recurring_series";
 
 export interface AssistantEntity {
   table: AssistantEntityTable;

@@ -3,6 +3,7 @@
  * each part of an answer is given only for a section the client has; the others are named under
  * `withheld` so the model says "not shared" instead of inventing.
  */
+import { isFinanceRequest } from "../../domain/assistant/finance-requests";
 import { prioritiesFor } from "../../domain/priorities";
 import { ACTION_RULES } from "../../domain/assistant/policy";
 import {
@@ -200,6 +201,7 @@ const openProposals = async (
 ) =>
   (await repository.listAssistantActions({ status: ["proposed"] }))
     .filter((action) => isVisible(action.request))
+    .filter((action) => !isFinanceRequest(action.request) || has(access, "finance_transactions"))
     .map((action: AssistantAction) => ({
       id: action.id,
       actionType: action.actionType,

@@ -1801,6 +1801,7 @@ export class MemoryRepository implements AppRepository {
       const memories = new Map(this.aiMemories);
       const settings = this.settings;
       const restoreJournal = this.assistantStore.snapshot();
+      const restoreFinance = this.finance.snapshot();
       try {
         return await work(this.assistantHost());
       } catch (error) {
@@ -1817,6 +1818,7 @@ export class MemoryRepository implements AppRepository {
         this.aiMemories = memories;
         this.settings = settings;
         restoreJournal();
+        restoreFinance();
         throw error;
       }
     });
@@ -1825,6 +1827,7 @@ export class MemoryRepository implements AppRepository {
   private assistantHost(): AssistantHost {
     return {
       store: this.assistantStore,
+      finance: this.finance,
       settings: () => this.getSettings(),
       getDailyEntry: async (date) => (await this.listDailyEntryViews([date]))[0],
       patchDailyEntry: async (date, patch) => {

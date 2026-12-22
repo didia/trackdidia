@@ -4,6 +4,7 @@ import { applyScheduleChange } from "../../lib/gtd/schedule";
 import { isWebUrl } from "../../lib/open-external";
 import type { Task, TaskBucket } from "../types";
 import { dayRequestAction, dayRequestError, isDayRequest } from "./day-requests";
+import { financeRequestAction, financeRequestError, isFinanceRequest } from "./finance-requests";
 import type { AssistantActionType, AssistantRequest, AssistantTaskFields } from "./types";
 
 export const MAX_TITLE_LENGTH = 300;
@@ -118,6 +119,7 @@ export const requestError = (request: AssistantRequest): string | null => {
     case "cancel_task":
       return request.taskId && request.expectedUpdatedAt ? null : "incomplete change";
     default:
+      if (isFinanceRequest(request)) return financeRequestError(request);
       return isDayRequest(request) ? dayRequestError(request) : "unknown change";
   }
 };
@@ -182,6 +184,8 @@ export const requestActions = (
       return actions;
     }
     default:
+      // The journal reads the transaction first: it decides between the two category rights.
+      if (isFinanceRequest(request)) return [financeRequestAction(request, null)];
       return [dayRequestAction(request)];
   }
 };

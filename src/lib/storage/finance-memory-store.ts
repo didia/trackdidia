@@ -45,6 +45,8 @@ import {
   hasBudgetEntryMetadata,
   computeCoverOverspending,
   computeFinanceBudgetState,
+  withBudgetPreview,
+  type FinanceBudgetPreview,
   type CoverOverspendingResult,
   type FinanceBudgetComputationInput,
   type FinanceBudgetState,
@@ -152,6 +154,21 @@ export class FinanceMemoryStore {
     string,
     { alertKey: string; notifiedOnDate: string; notifiedAt: string }
   >();
+
+  /** Puts every row back as it is now: the memory stand-in for a rolled back transaction. */
+  snapshot(): () => void {
+    const maps = Object.values(this).filter((value) => value instanceof Map) as Map<
+      string,
+      unknown
+    >[];
+    const held = maps.map((map) => new Map(map));
+    return () => {
+      maps.forEach((map, index) => {
+        map.clear();
+        for (const [key, value] of held[index]) map.set(key, value);
+      });
+    };
+  }
 
   // --- people -------------------------------------------------------------
 
@@ -1046,7 +1063,7 @@ export class FinanceMemoryStore {
   }
 
   /** Deletes pending proposals a newer decision supersedes; `keepAi` spares AI-origin rows. */
-  private retirePendingSuggestions(transactionId: string, keepAi = false): void {
+  retirePendingSuggestions(transactionId: string, keepAi = false): void {
     for (const [id, suggestion] of [...this.categorySuggestions.entries()]) {
       if (
         suggestion.transactionId === transactionId &&
@@ -1854,8 +1871,13 @@ export class FinanceMemoryStore {
     };
   }
 
-  computeBudgetState(monthKey: string, baseCurrency: string): FinanceBudgetState {
-    return computeFinanceBudgetState(this.buildBudgetComputationInput(monthKey, baseCurrency));
+  computeBudgetState(
+    monthKey: string,
+    baseCurrency: string,
+    preview?: FinanceBudgetPreview,
+  ): FinanceBudgetState {
+    const input = this.buildBudgetComputationInput(monthKey, baseCurrency);
+    return computeFinanceBudgetState(preview ? withBudgetPreview(input, preview) : input);
   }
 
   /** Moves the cover amount between both rows in one synchronous step. */
@@ -2079,6 +2101,10 @@ export class FinanceMemoryStore {
     };
     this.recurringSeries.set(id, saved);
     return saved;
+  }
+
+  deleteRecurringSeries(id: string): void {
+    this.recurringSeries.delete(id);
   }
 
   /** Re-runs detection over the full history; preserves `confirmedByUser` series. See repository contract. */

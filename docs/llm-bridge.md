@@ -321,6 +321,25 @@ defaults to `09:00`), `sourceUrl`, `clientId`. Rules:
   `clientId` returns `duplicate` with the existing task instead of creating another,
   so retries are safe.
 
+### Changing finances
+
+`change_finance { runId, changes: [{ idempotencyKey, reason, change }] }`, 1 to 20 changes. Listed
+with the `finance` scope for a client that reads `finance_transactions` (`personal` profile, finance
+turned on). Each change succeeds or fails alone; answers carry a status and ids, never an amount or a
+merchant. Amounts are sent as whole minor units.
+
+| `change.type` | Fields | Notes |
+|---|---|---|
+| `categorize` | `transactionId`, `categoryId` | not a transfer or a split |
+| `assign_budget` | `month`, `categoryId`, `assignedMinor` | the full new amount; expense envelopes, open months |
+| `cover_overspending` | `month`, `fromCategoryId`, `toCategoryId` | moves what `from` can give to the overspent one |
+| `propose_rule` | `merchant`, `categoryId` | at least 3 characters matching a known merchant |
+| `propose_split` | `transactionId`, `splits: [{ amountMinor, categoryId }]` | 2 to 10 parts adding up to the amount |
+| `propose_transfer` | `transactionId`, `otherTransactionId` | two accounts, opposite amounts |
+| `propose_recurring` | `transactionId`, `cadence` | the bill is read from the transaction |
+
+What applies and what waits is in [assistant.md](assistant.md#budget-changes).
+
 ## Triaging email through the bridge
 
 Register the bridge in a client that also has a mail connector, then ask it to go through
@@ -369,6 +388,7 @@ Settings after upgrading.
 | Token/endpoint/command helpers | `src/lib/llm-bridge/connection.ts` |
 | Clients (create, renew, revoke, old token) | `src/lib/assistant/clients.ts`, `src/components/settings/AssistantClientsPanel.tsx` |
 | Sections and tool groups | `src/domain/assistant/rights.ts` |
+| Budget changes | `src/lib/llm-bridge/finance-change-tools.ts`, `src/lib/assistant/finance-actions.ts` |
 | Coaching reads, hidden contexts | `src/lib/llm-bridge/coach-tools.ts`, `visibility.ts` |
 | Day, week, goals, context | `src/lib/llm-bridge/snapshot-tools.ts`, `snapshots/` |
 | One task or project | `src/lib/llm-bridge/detail-tools.ts` |

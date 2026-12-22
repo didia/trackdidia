@@ -5,6 +5,9 @@
 import {
   ACTION_RETENTION_DAYS,
   MAX_APPLIED_PER_DAY,
+  MAX_MERCHANT_TRANSACTIONS_APPLIED,
+  MAX_CATEGORIZATIONS_PROPOSED_PER_DAY,
+  MAX_CATEGORIZATIONS_APPLIED_PER_DAY,
   MAX_PROPOSED_PER_DAY,
   MAX_REASON_LENGTH,
   MAX_RUN_SUMMARY_LENGTH,
@@ -17,6 +20,11 @@ import {
   dayRequestTarget,
   isDayRequest,
 } from "../../domain/assistant/day-requests";
+import {
+  financeRequestEntity,
+  financeRequestTarget,
+  isFinanceRequest,
+} from "../../domain/assistant/finance-requests";
 import { decideAutonomy } from "../../domain/assistant/policy";
 import {
   applyTaskChanges,
@@ -54,9 +62,23 @@ import {
   writeAnswer,
   writeDayFields,
 } from "./day-actions";
+import {
+  executeFinance,
+  type FinanceHost,
+  financeActions,
+  financeDataError,
+  financeLimitReached,
+  isArchivedCategory,
+  quoteFinanceRequest,
+  isFinanceTable,
+  merchantGroup,
+  readFinanceFields,
+  refusedRecently,
+  writeFinanceFields,
+} from "./finance-actions";
 
 /** What the journal needs from a repository, all inside the current transaction. */
-export interface AssistantHost extends DayHost {
+export interface AssistantHost extends DayHost, FinanceHost {
   getTask(id: string): Promise<Task | null>;
   getProject(id: string): Promise<Project | null>;
   contextIds(): Promise<string[]>;
@@ -133,17 +155,64 @@ const lastActivity = async (host: AssistantHost, run: AssistantRun): Promise<str
 const isIdle = async (host: AssistantHost, run: AssistantRun, now: string): Promise<boolean> =>
   after(await lastActivity(host, run), RUN_IDLE_MINUTES * 60_000) < now;
 
+const groupOf = (host: AssistantHost, request: AssistantRequest): Promise<string | null> =>
+  isFinanceRequest(request) ? merchantGroup(host, request) : Promise.resolve(null);
+
+/**
+ * How many changes a list of actions amounts to: up to 50 transactions of one merchant given one
+ * category count once, and the lot the decided change still fits in does not count.
+ */
+const countChanges = async (
+  host: AssistantHost,
+  actions: readonly AssistantAction[],
+  joining: string | null,
+): Promise<number> => {
+  const groups = new Map<string, number>();
+  let count = 0;
+  for (const action of actions) {
+    const group = await groupOf(host, action.request);
+    if (group === null) count += 1;
+    else groups.set(group, (groups.get(group) ?? 0) + 1);
+  }
+  for (const size of groups.values()) {
+    count += Math.ceil(size / MAX_MERCHANT_TRANSACTIONS_APPLIED);
+  }
+  const joined = joining === null ? 0 : (groups.get(joining) ?? 0);
+  return joined % MAX_MERCHANT_TRANSACTIONS_APPLIED === 0 ? count : count - 1;
+};
+
 /** Undone actions still count: undoing does not give a run more room. */
-const runCounters = async (host: AssistantHost, runId: string) => {
-  const actions = await host.store.listActions({ runId });
+const runCounters = async (
+  host: AssistantHost,
+  actions: readonly AssistantAction[],
+  joining: string | null,
+) => {
   const changes = actions.filter((action) => action.actionType !== "ask_question");
-  const applied = changes.filter(
-    (action) => action.status === "applied" || (action.status === "undone" && !action.decidedAt),
-  ).length;
+  const isApplied = (action: AssistantAction) =>
+    action.status === "applied" || (action.status === "undone" && !action.decidedAt);
   const openQuestions = actions.filter(
     (action) => action.actionType === "ask_question" && action.status === "proposed",
   ).length;
-  return { applied, proposed: changes.length - applied, openQuestions };
+  return {
+    applied: await countChanges(host, changes.filter(isApplied), joining),
+    proposed: await countChanges(
+      host,
+      changes.filter((action) => !isApplied(action)),
+      joining,
+    ),
+    openQuestions,
+  };
+};
+
+const CATEGORIZATION_ACTIONS: readonly string[] = [
+  "categorize_transaction",
+  "recategorize_user_transaction",
+];
+
+const startOfDay = (now: string): string => {
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  return midnight.toISOString();
 };
 
 /** Whether the day's room is used up, whatever the run. A capture in the Inbox never is. */
@@ -153,17 +222,27 @@ const dayIsFull = async (
   actionType: string,
   kind: "apply" | "propose",
   now: string,
+  joining: string | null,
 ): Promise<boolean> => {
   if (actionType === "add_to_inbox") return false;
-  const midnight = new Date(now);
-  midnight.setHours(0, 0, 0, 0);
   const actions = (
-    await host.store.listActions({ clientId, createdAfter: midnight.toISOString() })
+    await host.store.listActions({ clientId, createdAfter: startOfDay(now) })
   ).filter((action) => action.actionType !== "add_to_inbox");
-  const proposed = actions.filter((action) => action.expiresAt !== null).length;
-  return kind === "propose"
-    ? proposed >= MAX_PROPOSED_PER_DAY
-    : actions.length - proposed >= MAX_APPLIED_PER_DAY;
+  const waited = (action: AssistantAction) => action.expiresAt !== null;
+  const same = actions.filter((action) => waited(action) === (kind === "propose"));
+  if (
+    CATEGORIZATION_ACTIONS.includes(actionType) &&
+    same.filter((action) => action.request.type === "categorize_transaction").length >=
+      (kind === "propose"
+        ? MAX_CATEGORIZATIONS_PROPOSED_PER_DAY
+        : MAX_CATEGORIZATIONS_APPLIED_PER_DAY)
+  ) {
+    return true;
+  }
+  return (
+    (await countChanges(host, same, joining)) >=
+    (kind === "propose" ? MAX_PROPOSED_PER_DAY : MAX_APPLIED_PER_DAY)
+  );
 };
 
 const taskEntity = (task: Task): AssistantEntity => ({
@@ -214,17 +293,30 @@ const stable = (value: unknown): string =>
       : inner,
   );
 
+/** What a change is about: a task, a value of your day or a row of the budget. */
+const requestTarget = (request: AssistantRequest): string | null => {
+  if (isDayRequest(request)) return dayRequestTarget(request);
+  return isFinanceRequest(request) ? financeRequestTarget(request) : requestTaskId(request);
+};
+
 /** A key names one change. An addition is named by its key alone: that is how a retry is found. */
+/** The request as the client sent it: the amount a card quotes is the app's. */
+const unquoted = (request: AssistantRequest): AssistantRequest => {
+  if (request.type !== "cover_overspending") return request;
+  const { quotedMinor: _, ...sent } = request;
+  return sent;
+};
+
 const isOtherChange = (stored: AssistantAction, request: AssistantRequest): boolean => {
   if (stored.request.type !== request?.type) return true;
   if (isDayRequest(request) && isDayRequest(stored.request)) {
     return dayRequestTarget(request) !== dayRequestTarget(stored.request);
   }
-  if (requestTaskId(request) === null) return false;
-  if (requestTaskId(stored.request) !== requestTaskId(request)) return true;
+  if (requestTarget(request) === null) return false;
+  if (requestTarget(stored.request) !== requestTarget(request)) return true;
   // What you edited before accepting replaced the original: nothing left to compare.
   const accepted = stored.status === "accepted" || (stored.status === "undone" && stored.decidedAt);
-  return !accepted && stable(stored.request) !== stable(request);
+  return !accepted && stable(unquoted(stored.request)) !== stable(request);
 };
 
 /** Checks a request against the data: what it names exists and can still be changed. */
@@ -234,6 +326,7 @@ const dataError = async (
   current: Task | null,
 ): Promise<string | null> => {
   if (isDayRequest(request)) return dayDataError(host, request);
+  if (isFinanceRequest(request)) return financeDataError(host, request);
   const contextIds =
     request.type === "add_task"
       ? request.task.contextIds
@@ -328,7 +421,9 @@ const execute = async (
   host: AssistantHost,
   request: AssistantRequest,
   current: Task | null,
+  accepted: boolean,
 ): Promise<Executed> => {
+  if (isFinanceRequest(request)) return executeFinance(host, request, accepted);
   if (isDayRequest(request)) {
     // A question is answered, never applied.
     if (request.type === "ask_question") throw new Error("A question has nothing to apply");
@@ -416,6 +511,13 @@ const ONE_VALUE: readonly AssistantRequest["type"][] = [
   "set_priorities",
   "draft_note",
   "evaluate_goal",
+  "categorize_transaction",
+  "assign_budget",
+  "cover_overspending",
+  "add_finance_rule",
+  "split_transaction",
+  "link_transfer",
+  "add_recurring_bill",
 ];
 
 /** Accepting two of them would keep the last without a word, so the older one is withdrawn. */
@@ -425,10 +527,10 @@ const supersede = async (
   request: AssistantRequest,
   now: string,
 ): Promise<void> => {
-  if (!isDayRequest(request) || !ONE_VALUE.includes(request.type)) return;
-  const target = dayRequestTarget(request);
+  if (!ONE_VALUE.includes(request.type)) return;
+  const target = requestTarget(request);
   for (const action of await host.store.listActions({ clientId, status: ["proposed"] })) {
-    if (isDayRequest(action.request) && dayRequestTarget(action.request) === target) {
+    if (action.request.type === request.type && requestTarget(action.request) === target) {
       await host.store.saveAction({ ...action, status: "expired", decidedAt: now });
     }
   }
@@ -480,7 +582,11 @@ const submitFor = async (
 
   // Rights come before any answer that says something about the data.
   const settings = await host.settings();
-  const actions = requestActions(request, current);
+  const actions = isFinanceRequest(request)
+    ? await financeActions(host, request)
+    : requestActions(request, current);
+  const group = await groupOf(host, request);
+  const earlier = await host.store.listActions({ runId: run.id });
   const decision = decideAutonomy({
     actions,
     preset: client.preset,
@@ -488,8 +594,22 @@ const submitFor = async (
     paused: settings.assistantPaused,
     overrides: settings.assistantAutonomy,
     existingTasksTouched: Math.max(input.existingTasksInCall ?? 0, taskId ? 1 : 0),
-    run: await runCounters(host, run.id),
+    run: await runCounters(host, earlier, group),
     replacesYourChoice: replacesPickedPriorities(request, settings),
+    ...(isFinanceRequest(request)
+      ? {
+          // The merchant limit holds over the day, so that more runs give no more room.
+          financeLimitReached: await financeLimitReached(host, request, [
+            ...new Map(
+              [
+                ...earlier,
+                ...(await host.store.listActions({ clientId, createdAfter: startOfDay(now) })),
+              ].map((action) => [action.id, action]),
+            ).values(),
+          ]),
+          refusedRecently: await refusedRecently(host, request),
+        }
+      : {}),
   });
   if (decision.kind === "suppressed") return { status: "suppressed", reason: decision.reason };
   if (decision.kind === "denied") return { status: "denied", reason: decision.reason };
@@ -500,7 +620,7 @@ const submitFor = async (
   // A question waits for you like a proposal does.
   const waits = question || decision.kind === "propose";
 
-  if (await dayIsFull(host, clientId, actions[0], waits ? "propose" : "apply", now)) {
+  if (await dayIsFull(host, clientId, actions[0], waits ? "propose" : "apply", now, group)) {
     return { status: "suppressed", reason: "day_limit" };
   }
 
@@ -516,11 +636,13 @@ const submitFor = async (
 
   const entity = isDayRequest(request)
     ? dayRequestEntity(request)
-    : {
-        table:
-          request.type === "create_project" ? ("gtd_projects" as const) : ("gtd_tasks" as const),
-        id: taskId ?? "",
-      };
+    : isFinanceRequest(request)
+      ? financeRequestEntity(request)
+      : {
+          table:
+            request.type === "create_project" ? ("gtd_projects" as const) : ("gtd_tasks" as const),
+          id: taskId ?? "",
+        };
   const action: AssistantAction = {
     id: createEntityId("assistant-action"),
     runId: run.id,
@@ -544,11 +666,12 @@ const submitFor = async (
   if (waits) {
     await supersede(host, clientId, request, now);
     const expiresAt = after(now, PROPOSAL_DAYS * DAY_MS);
-    await host.store.saveAction({ ...action, expiresAt });
+    const shown = isFinanceRequest(request) ? await quoteFinanceRequest(host, request) : request;
+    await host.store.saveAction({ ...action, request: shown, expiresAt });
     return { status: "proposed", actionId: action.id, expiresAt };
   }
 
-  const executed = await execute(host, request, current);
+  const executed = await execute(host, request, current, false);
   await host.store.saveAction({
     ...action,
     status: "applied",
@@ -591,11 +714,10 @@ export const decideAction = async (
 
   if (action.request.type === "ask_question") return invalid("answer the question instead");
   const request = input.request ?? action.request;
-  const sameTarget =
-    isDayRequest(request) && isDayRequest(action.request)
-      ? dayRequestTarget(request) === dayRequestTarget(action.request)
-      : requestTaskId(request) === requestTaskId(action.request);
-  if (request.type !== action.request.type || !sameTarget) {
+  if (
+    request.type !== action.request.type ||
+    requestTarget(request) !== requestTarget(action.request)
+  ) {
     return invalid("a modified proposal keeps its kind and its task");
   }
   const malformed = requestError(request);
@@ -609,7 +731,16 @@ export const decideAction = async (
     if (current.updatedAt !== expected) return { status: "stale", current: taskEntity(current) };
   }
 
-  const { entity, changes, eventIds } = await execute(host, request, current);
+  if (request.type === "cover_overspending") {
+    const quote = await quoteFinanceRequest(host, request);
+    if (action.request.type === "cover_overspending" && stable(quote) !== stable(action.request)) {
+      // Shown again with what would move now; accepting that is a new yes.
+      await host.store.saveAction({ ...action, request: quote });
+      return invalid("the amount changed");
+    }
+  }
+
+  const { entity, changes, eventIds } = await execute(host, request, current, true);
   await host.store.saveAction({
     ...action,
     request,
@@ -654,8 +785,18 @@ const conflictsOf = async (
 ): Promise<AssistantUndoConflict[]> => {
   const conflicts: AssistantUndoConflict[] = [];
   for (const change of changes) {
+    // The merchant memory follows your later choices: it never holds an undo back.
+    if (change.table === "finance_merchant_memory") continue;
+    if (
+      change.table === "finance_transactions" &&
+      (await isArchivedCategory(host, change.before?.categoryId))
+    ) {
+      conflicts.push({ table: change.table, id: change.id, field: "categoryId", current: null });
+    }
     if (!isTaskTable(change.table)) {
-      const fields = await readDayFields(host, change.table, change.id);
+      const fields = isFinanceTable(change.table)
+        ? await readFinanceFields(host, change.table, change.id)
+        : await readDayFields(host, change.table, change.id);
       for (const [field, value] of Object.entries(change.after)) {
         const held = fields?.[field] ?? null;
         if (!same(held, value)) {
@@ -725,6 +866,21 @@ export const undoAction = async (
 
   const projectIds: Array<string | null> = [];
   for (const change of [...action.changes].reverse()) {
+    if (change.table === "finance_merchant_memory") {
+      // Put back only while it still holds what this change taught it.
+      const held = await readFinanceFields(host, change.table, change.id);
+      const untouched = Object.entries(change.after).every(([field, value]) =>
+        same(held?.[field] ?? null, value),
+      );
+      if (untouched && !(await isArchivedCategory(host, change.before?.categoryId))) {
+        await writeFinanceFields(host, change.table, change.id, change.before);
+      }
+      continue;
+    }
+    if (isFinanceTable(change.table)) {
+      await writeFinanceFields(host, change.table, change.id, change.before);
+      continue;
+    }
     if (!isTaskTable(change.table)) {
       await writeDayFields(host, change.table, change.id, change.before ?? {});
       continue;

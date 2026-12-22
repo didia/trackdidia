@@ -5,6 +5,8 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Tightened budget changes: merchant limit over the day, raw daily caps, proposal when less than zero would remain to assign, rule and memory categories protected, cover amount shown and re-checked, undo refused on an archived category. | [assistant.md](../assistant.md#budget-changes) | `src/lib/assistant/finance-actions.ts`, `journal.ts`, `src/lib/storage/assistant-finance.test.ts` |
+| 2026-12-22 | Budget changes go through the journal, with undo of the merchant memory and both envelopes | `docs/assistant.md` | `finance-actions.ts`, `assistant-finance.test.ts`, `finance-change-tools.test.ts` |
 | 2026-12-22 | Review fixes: tomorrow's priorities kept apart, evaluations write only what they give and can be undone, a late answer never overwrites, a newer draft replaces the waiting one | `docs/assistant.md` | `lib/assistant/day-actions.ts`, `day-tools.test.ts` |
 | 2026-12-22 | Priorities, metrics, drafts and review items go through the journal; questions are answered on the assistant screen | `docs/assistant.md` | `lib/assistant/day-actions.ts`, `assistant-journal.test.ts`, `AssistantPage.test.tsx` |
 | 2026-12-22 | Bridge writes are journaled; daily limits across runs | `docs/assistant.md` | `lib/assistant/journal.ts`, `lib/llm-bridge/change-tools.ts` |

@@ -338,6 +338,43 @@ export const computeFinanceReadyToAssign = (
   input: FinanceBudgetComputationInput,
 ): number => computeFinanceBudgetState({ ...input, monthKey }).readyToAssignMinor;
 
+/** One write not made yet, to see what the budget would be with it. */
+export interface FinanceBudgetPreview {
+  transaction?: { id: string; categoryId: string };
+  assignment?: { monthKey: string; categoryId: string; assignedMinor: number };
+}
+
+export const withBudgetPreview = (
+  input: FinanceBudgetComputationInput,
+  { transaction, assignment }: FinanceBudgetPreview,
+): FinanceBudgetComputationInput => ({
+  ...input,
+  transactions: transaction
+    ? input.transactions.map((row) =>
+        row.id === transaction.id ? { ...row, categoryId: transaction.categoryId } : row,
+      )
+    : input.transactions,
+  entries: assignment
+    ? [
+        ...input.entries.filter(
+          (entry) =>
+            entry.monthKey !== assignment.monthKey || entry.categoryId !== assignment.categoryId,
+        ),
+        {
+          overspendPolicy:
+            input.entries.find(
+              (entry) =>
+                entry.monthKey === assignment.monthKey &&
+                entry.categoryId === assignment.categoryId,
+            )?.overspendPolicy ?? "reduce_next_ready_to_assign",
+          note: null,
+          updatedAt: "",
+          ...assignment,
+        },
+      ]
+    : input.entries,
+});
+
 /** Envelope grid + Ready to Assign for one month — the one function both repositories call. */
 export const computeFinanceBudgetState = (
   input: FinanceBudgetComputationInput,

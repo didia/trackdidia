@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | `change_finance`: categories, envelopes and proposals of rules, splits, transfers and bills | `docs/llm-bridge.md` | `finance-actions.ts`, `assistant-finance.test.ts`, `finance-change-tools.test.ts` |
 | 2026-12-22 | Review fixes: asking again after an undo is a new change, `get_day` questions without the tasks section, no question about a day to come | `docs/llm-bridge.md` | `lib/assistant/day-actions.ts`, `day-tools.test.ts` |
 | 2026-12-22 | Day and week tools: priorities, recorded values, drafts, review items, questions | `docs/llm-bridge.md`, `docs/assistant.md` | `lib/llm-bridge/day-tools.ts`, `day-tools.test.ts` |
 | 2026-12-22 | Changes dated today settle inside the journaled change; reused keys refused; dates only on dated lists; a `work` loop client can still capture | `docs/llm-bridge.md`, `docs/assistant.md` | `lib/assistant/journal.ts`, `change-tools.test.ts` |

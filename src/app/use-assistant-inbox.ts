@@ -16,10 +16,13 @@ import type {
   Task,
   TaskContext,
 } from "../domain/types";
+import type { FinanceTransaction } from "../domain/finance";
 import { prioritiesFor } from "../domain/priorities";
+import { isFinanceRequest } from "../domain/assistant/finance-requests";
 import { applyCoachProposal } from "../lib/ai/proposals/apply-proposal";
 import { addDays, formatDateMedium, getTodayDate } from "../lib/date";
 import { logDebug } from "../lib/debug";
+import { formatMoney } from "../lib/finance/money";
 import type { AppRepository } from "../lib/storage/repository";
 import { useAppContext } from "./app-context";
 import { notifyAssistantChange, subscribeAssistantChange } from "./assistant-change";
@@ -50,6 +53,12 @@ export interface AssistantData {
   /** What a draft would replace, by coach proposal id or journal action id. */
   replacedNotes: Map<string, string>;
   goals: Map<string, AnnualGoal>;
+  /** What budget changes name. Empty when the journal holds none. */
+  finance: {
+    currency: string;
+    categories: Map<string, string>;
+    transactions: Map<string, FinanceTransaction>;
+  };
 }
 
 const NOTE_DRAFTS: Partial<Record<AiProposal["type"], "morningIntention" | "tomorrowFocus">> = {
@@ -86,6 +95,19 @@ const currentValue = async (
       .filter((part) => part.trim())
       .join(" · ");
   }
+  if (request.type === "categorize_transaction") {
+    const txn = await repository.getFinanceTransaction(request.transactionId);
+    const categories = await repository.listFinanceCategories(true);
+    return categories.find((category) => category.id === txn?.categoryId)?.name ?? "";
+  }
+  if (request.type === "assign_budget") {
+    const { financeBaseCurrency } = await repository.getSettings();
+    const state = await repository.computeFinanceBudgetState(request.monthKey, financeBaseCurrency);
+    const envelope = state.categories.find((item) => item.categoryId === request.categoryId);
+    return envelope
+      ? formatMoney({ amountMinor: envelope.assignedMinor, currency: financeBaseCurrency })
+      : "";
+  }
   if (request.type !== "draft_note") return "";
   const { target } = request;
   if (target.review === "daily") {
@@ -96,6 +118,36 @@ const currentValue = async (
       ? await repository.getWeeklyReview(target.weekStart)
       : await repository.getMonthlyReview(target.monthKey);
   return (review?.notes as Record<string, string> | undefined)?.[target.section] ?? "";
+};
+
+/** Reads only what the budget changes of the journal name. */
+const loadFinance = async (
+  repository: AppRepository,
+  actions: AssistantAction[],
+): Promise<AssistantData["finance"]> => {
+  const requests = actions.flatMap(({ request }) => (isFinanceRequest(request) ? [request] : []));
+  if (requests.length === 0) {
+    return { currency: "CAD", categories: new Map(), transactions: new Map() };
+  }
+  const ids = new Set(
+    requests.flatMap((request) =>
+      request.type === "link_transfer"
+        ? [request.transactionId, request.otherTransactionId]
+        : "transactionId" in request
+          ? [request.transactionId]
+          : [],
+    ),
+  );
+  const [settings, categories, transactions] = await Promise.all([
+    repository.getSettings(),
+    repository.listFinanceCategories(true),
+    Promise.all([...ids].map((id) => repository.getFinanceTransaction(id))),
+  ]);
+  return {
+    currency: settings.financeBaseCurrency,
+    categories: new Map(categories.map((category) => [category.id, category.name])),
+    transactions: new Map(transactions.flatMap((txn) => (txn ? [[txn.id, txn]] : []))),
+  };
 };
 
 const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((row) => [row.id, row]));
@@ -154,6 +206,7 @@ export const useAssistantInbox = () => {
                 : `${formatDateMedium(current.date)} : ${titles(current.taskIds)}`;
             if (text) replacedNotes.set(action.id, text);
           }
+          const finance = await loadFinance(repository, actions);
           if (!isLatest()) return;
           setData({
             actions,
@@ -166,6 +219,7 @@ export const useAssistantInbox = () => {
             messages: messagesById,
             replacedNotes,
             goals: byId(goals),
+            finance,
           });
           setFailed(false);
         } catch (error) {
