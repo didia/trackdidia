@@ -41,12 +41,17 @@ export const TodayTasksCard = ({ date }: { date: string }) => {
     (task) => task.bucket === "next_action" || priorityIds.includes(task.id),
   );
   const togglePriority = (id: string) => {
-    // Only tasks still open count towards the three.
+    // Only tasks still open count towards the three; those already done stay picked, so that the
+    // day can say how many of them were.
     const open = priorities.map((task) => task.id);
-    const taskIds = open.includes(id)
+    const closed = priorityIds.filter((other) => !open.includes(other));
+    const next = open.includes(id)
       ? open.filter((other) => other !== id)
       : [...open, id].slice(0, MAX_PRIORITIES);
-    void updateSettings((current) => ({ ...current, todayPriorities: { date, taskIds } }));
+    void updateSettings((current) => ({
+      ...current,
+      todayPriorities: { date, taskIds: [...closed, ...next] },
+    }));
   };
 
   const activeTaskId =

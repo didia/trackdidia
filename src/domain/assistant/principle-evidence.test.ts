@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyDailyEntry, updatePrinciple } from "../daily-entry";
+import { applyDefinitionSettings, builtInNamedPrinciples } from "../definitions";
 import type { Task } from "../types";
 import { principleEvidence } from "./principle-evidence";
 
@@ -10,6 +11,7 @@ const input = {
   priorityTasks: [],
   sleepEnd: null,
   wakeTimeTarget: "",
+  keys: builtInNamedPrinciples("2026-03-10"),
 };
 // Local time on purpose: the target is compared with the clock of this computer.
 const wokeAt = (hours: number, minutes: number) =>
@@ -22,6 +24,7 @@ describe("principleEvidence", () => {
 
   it("answers from the reflection, the priorities and the wake time", () => {
     const evidence = principleEvidence({
+      ...input,
       entry: { ...entry(), nightReflection: "Une phrase." },
       priorityTasks: [task("completed"), task("active"), task("cancelled")],
       sleepEnd: wokeAt(6, 0),
@@ -54,6 +57,7 @@ describe("principleEvidence", () => {
 
   it("never suggests anything about faith, family or a relationship", () => {
     const evidence = principleEvidence({
+      ...input,
       entry: { ...entry(), nightReflection: "Une phrase.", morningIntention: "Une autre." },
       priorityTasks: [task("completed")],
       sleepEnd: wokeAt(5, 30),
@@ -69,5 +73,20 @@ describe("principleEvidence", () => {
     ] as const) {
       expect(evidence[key]).toBeUndefined();
     }
+  });
+
+  it("assumes nothing about a principle you renamed", () => {
+    applyDefinitionSettings(
+      { names: { ecriture: "Lecture" }, order: [], hidden: [] },
+      {},
+      "2026-03-10",
+    );
+    const keys = builtInNamedPrinciples("2026-03-10");
+    applyDefinitionSettings(undefined, {}, "2026-03-10");
+
+    expect(keys).not.toContain("ecriture");
+    expect(
+      principleEvidence({ ...input, keys, entry: { ...entry(), nightReflection: "Une phrase." } }),
+    ).toEqual({ retroJournalier: { answer: true, reason: "reflectionWritten" } });
   });
 });

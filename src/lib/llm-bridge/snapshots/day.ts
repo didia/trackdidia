@@ -14,7 +14,7 @@ import { isTaskScheduledForDate } from "../../gtd/shared";
 export type MetricSource = "explicit" | "pomodoro" | "gtd" | "oura" | "google_health" | "missing";
 
 const metricSource = (entry: DailyEntry, key: MetricKey): MetricSource => {
-  if (entry.metrics[key] !== null) return "explicit";
+  if (entry.metrics[key] != null) return "explicit";
   if ((entry.suggestedMetrics?.[key] ?? null) === null) return "missing";
   if ((gtdMetricKeys as readonly string[]).includes(key)) return "gtd";
   if (key === "pomodoris") return "pomodoro";
@@ -36,7 +36,7 @@ export const buildDayMetrics = (entry: DailyEntry, today: string) => {
   const upcoming = entry.date > today;
   return {
     metrics: metricDefinitions.map(({ key, label, unit }) => {
-      const derived = upcoming && entry.metrics[key] === null;
+      const derived = upcoming && entry.metrics[key] == null;
       return {
         key,
         label,
