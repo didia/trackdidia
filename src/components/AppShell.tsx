@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { DESKTOP_FOCUS_EVENT, onDesktopEvent } from "../lib/desktop-menu";
 import { TrayTimer } from "./TrayTimer";
@@ -125,17 +125,8 @@ export const AppShell = () => {
     const count =
       item.badge === "inbox" ? inboxCount : item.badge === "assistant" ? assistantCount : 0;
     const label = t(item.labelKey);
-    return (
-      <NavLink
-        key={item.to}
-        end={item.end}
-        to={item.to}
-        aria-label={count > 0 ? t("countLabel", { label, count }) : undefined}
-        aria-current={pathname === item.alsoActiveOn ? "page" : undefined}
-        className={({ isActive }) =>
-          `nav__link${isActive || pathname === item.alsoActiveOn ? " nav__link--active" : ""}`
-        }
-      >
+    const content = (
+      <>
         <NavIcon name={item.labelKey} />
         <span>{label}</span>
         {count > 0 ? (
@@ -143,6 +134,30 @@ export const AppShell = () => {
             {count}
           </span>
         ) : null}
+      </>
+    );
+    // `NavLink` marks only its own route, so the area's other route is marked here.
+    if (pathname === item.alsoActiveOn) {
+      return (
+        <Link
+          key={item.to}
+          to={item.to}
+          aria-current="page"
+          className="nav__link nav__link--active"
+        >
+          {content}
+        </Link>
+      );
+    }
+    return (
+      <NavLink
+        key={item.to}
+        end={item.end}
+        to={item.to}
+        aria-label={count > 0 ? t("countLabel", { label, count }) : undefined}
+        className={({ isActive }) => `nav__link${isActive ? " nav__link--active" : ""}`}
+      >
+        {content}
       </NavLink>
     );
   };
