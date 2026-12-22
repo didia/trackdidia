@@ -646,151 +646,170 @@ const AnnualGoalCard = ({
         </div>
       </div>
 
-      <AnnualGoalFields
-        goal={draft}
-        onChange={setDraft}
-        descriptionField={
-          <label className="note-field">
-            <span className="note-field__label">{t("card.fields.description")}</span>
-            <PersistedTextarea
-              key={`${goal.id}-description`}
-              rows={5}
-              debounceMs={0}
-              savedValue={draft.description}
-              onPersist={(value) => setDraft((current) => ({ ...current, description: value }))}
+      {/* One line per goal; settings, logs and the monthly evaluation open on demand. */}
+      {snapshot?.progressRatio != null ? (
+        <div className="goal-card__summary">
+          <div className="goal-bar">
+            <span
+              style={{ width: `${Math.min(100, Math.max(0, snapshot.progressRatio * 100))}%` }}
             />
-          </label>
-        }
-      />
+          </div>
+          <span>{formatPercent(snapshot.progressRatio, t("format.none"))}</span>
+        </div>
+      ) : null}
 
-      <AnnualGoalMeasurementReadout goal={goal} snapshot={snapshot} />
+      <details className="goal-details">
+        <summary>{t("card.details")}</summary>
+        <AnnualGoalFields
+          goal={draft}
+          onChange={setDraft}
+          descriptionField={
+            <label className="note-field">
+              <span className="note-field__label">{t("card.fields.description")}</span>
+              <PersistedTextarea
+                key={`${goal.id}-description`}
+                rows={5}
+                debounceMs={0}
+                savedValue={draft.description}
+                onPersist={(value) => setDraft((current) => ({ ...current, description: value }))}
+              />
+            </label>
+          }
+        />
 
-      <div className="goal-card__tags">
-        {snapshot?.linkedWeeklyMetricLabels.map((label) => (
-          <span key={`weekly-${label}`} className="tag-chip">
-            {label}
-          </span>
-        ))}
-        {snapshot?.linkedDailyHabitLabels.map((label) => (
-          <span key={`daily-${label}`} className="tag-chip">
-            {label}
-          </span>
-        ))}
-      </div>
+        <AnnualGoalMeasurementReadout goal={goal} snapshot={snapshot} />
 
-      {goal.measurementType === "numeric" ? (
-        <div className="goal-card__progress">
-          {(snapshot?.monthlyProgress ?? []).map((point) => (
-            <article
-              key={point.monthKey}
-              className={`goal-progress-pill${point.monthKey === evaluationMonthKey ? " goal-progress-pill--active" : ""}`}
-            >
-              <span>{point.monthKey.slice(5)}</span>
-              <strong>{point.value === null ? t("format.none") : Math.round(point.value)}</strong>
-            </article>
+        <div className="goal-card__tags">
+          {snapshot?.linkedWeeklyMetricLabels.map((label) => (
+            <span key={`weekly-${label}`} className="tag-chip">
+              {label}
+            </span>
+          ))}
+          {snapshot?.linkedDailyHabitLabels.map((label) => (
+            <span key={`daily-${label}`} className="tag-chip">
+              {label}
+            </span>
           ))}
         </div>
-      ) : null}
 
-      {draft.measurementType === "cumulative" ? (
-        <CumulativeLogEditor
+        {goal.measurementType === "numeric" ? (
+          <div className="goal-card__progress">
+            {(snapshot?.monthlyProgress ?? []).map((point) => (
+              <article
+                key={point.monthKey}
+                className={`goal-progress-pill${point.monthKey === evaluationMonthKey ? " goal-progress-pill--active" : ""}`}
+              >
+                <span>{point.monthKey.slice(5)}</span>
+                <strong>{point.value === null ? t("format.none") : Math.round(point.value)}</strong>
+              </article>
+            ))}
+          </div>
+        ) : null}
+
+        {draft.measurementType === "cumulative" ? (
+          <CumulativeLogEditor
+            goal={draft}
+            year={year}
+            snapshot={snapshot}
+            onLogChange={(periodKey, value) =>
+              void applyGoalPatch((current) =>
+                setAnnualGoalProgressLogEntry(current, periodKey, value),
+              )
+            }
+          />
+        ) : null}
+
+        {draft.measurementType === "recurring" ? (
+          <RecurringLogEditor
+            goal={draft}
+            year={year}
+            snapshot={snapshot}
+            onLogChange={(periodKey, value) =>
+              void applyGoalPatch((current) =>
+                setAnnualGoalProgressLogEntry(current, periodKey, value),
+              )
+            }
+          />
+        ) : null}
+
+        <AnnualGoalMilestonesEditor
           goal={draft}
-          year={year}
-          snapshot={snapshot}
-          onLogChange={(periodKey, value) =>
+          onAdd={(title) =>
+            void applyGoalPatch((current) => addAnnualGoalMilestone(current, title))
+          }
+          onToggle={(milestoneId, completed) =>
             void applyGoalPatch((current) =>
-              setAnnualGoalProgressLogEntry(current, periodKey, value),
+              updateAnnualGoalMilestone(current, milestoneId, {
+                completedAt: completed ? getTodayDate() : null,
+              }),
             )
           }
-        />
-      ) : null}
-
-      {draft.measurementType === "recurring" ? (
-        <RecurringLogEditor
-          goal={draft}
-          year={year}
-          snapshot={snapshot}
-          onLogChange={(periodKey, value) =>
-            void applyGoalPatch((current) =>
-              setAnnualGoalProgressLogEntry(current, periodKey, value),
-            )
+          onRemove={(milestoneId) =>
+            void applyGoalPatch((current) => removeAnnualGoalMilestone(current, milestoneId))
           }
         />
-      ) : null}
 
-      <AnnualGoalMilestonesEditor
-        goal={draft}
-        onAdd={(title) => void applyGoalPatch((current) => addAnnualGoalMilestone(current, title))}
-        onToggle={(milestoneId, completed) =>
-          void applyGoalPatch((current) =>
-            updateAnnualGoalMilestone(current, milestoneId, {
-              completedAt: completed ? getTodayDate() : null,
-            }),
-          )
-        }
-        onRemove={(milestoneId) =>
-          void applyGoalPatch((current) => removeAnnualGoalMilestone(current, milestoneId))
-        }
-      />
+        <div className="goal-card__evaluation">
+          <div className="task-card__grid">
+            <label className="stacked-field">
+              <span>{t("card.scoreLabel", { monthKey: evaluationMonthKey })}</span>
+              <input
+                type="number"
+                value={scoreDraft}
+                onChange={(event) => setScoreDraft(event.target.value)}
+                onBlur={() =>
+                  void onSaveEvaluation(goal, evaluationMonthKey, {
+                    score: scoreDraft.trim() === "" ? null : Number(scoreDraft),
+                  })
+                }
+              />
+            </label>
+            <label className="stacked-field">
+              <span>{t("card.trend")}</span>
+              <select
+                value={evaluation.trend ?? ""}
+                onChange={(event) =>
+                  void onSaveEvaluation(goal, evaluationMonthKey, {
+                    trend: event.target.value
+                      ? (event.target.value as NonNullable<typeof evaluation.trend>)
+                      : null,
+                  })
+                }
+              >
+                <option value="">{t("card.trendNone")}</option>
+                {annualGoalTrendOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
-      <div className="goal-card__evaluation">
-        <div className="task-card__grid">
-          <label className="stacked-field">
-            <span>{t("card.scoreLabel", { monthKey: evaluationMonthKey })}</span>
-            <input
-              type="number"
-              value={scoreDraft}
-              onChange={(event) => setScoreDraft(event.target.value)}
-              onBlur={() =>
-                void onSaveEvaluation(goal, evaluationMonthKey, {
-                  score: scoreDraft.trim() === "" ? null : Number(scoreDraft),
-                })
+          <label className="note-field">
+            <span className="note-field__label">{t("card.notes")}</span>
+            <PersistedTextarea
+              key={`${goal.id}-${evaluationMonthKey}-notes`}
+              rows={5}
+              savedValue={evaluation.notes}
+              onPersist={(value) =>
+                void onSaveEvaluation(goal, evaluationMonthKey, { notes: value })
               }
             />
           </label>
-          <label className="stacked-field">
-            <span>{t("card.trend")}</span>
-            <select
-              value={evaluation.trend ?? ""}
-              onChange={(event) =>
-                void onSaveEvaluation(goal, evaluationMonthKey, {
-                  trend: event.target.value
-                    ? (event.target.value as NonNullable<typeof evaluation.trend>)
-                    : null,
-                })
+          <label className="note-field">
+            <span className="note-field__label">{t("card.blockers")}</span>
+            <PersistedTextarea
+              key={`${goal.id}-${evaluationMonthKey}-blockers`}
+              rows={5}
+              savedValue={evaluation.blockers}
+              onPersist={(value) =>
+                void onSaveEvaluation(goal, evaluationMonthKey, { blockers: value })
               }
-            >
-              <option value="">{t("card.trendNone")}</option>
-              {annualGoalTrendOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </div>
-
-        <label className="note-field">
-          <span className="note-field__label">{t("card.notes")}</span>
-          <PersistedTextarea
-            key={`${goal.id}-${evaluationMonthKey}-notes`}
-            rows={5}
-            savedValue={evaluation.notes}
-            onPersist={(value) => void onSaveEvaluation(goal, evaluationMonthKey, { notes: value })}
-          />
-        </label>
-        <label className="note-field">
-          <span className="note-field__label">{t("card.blockers")}</span>
-          <PersistedTextarea
-            key={`${goal.id}-${evaluationMonthKey}-blockers`}
-            rows={5}
-            savedValue={evaluation.blockers}
-            onPersist={(value) =>
-              void onSaveEvaluation(goal, evaluationMonthKey, { blockers: value })
-            }
-          />
-        </label>
-      </div>
+      </details>
     </article>
   );
 };

@@ -2747,3 +2747,38 @@ button.tag-chip:active:not(:disabled) {
     padding-bottom: 28px;
   }
 }
+
+.goal-card__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.goal-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.goal-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.goal-details > summary,
+.txn-more > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.goal-details[open] > summary,
+.txn-more[open] > summary {
+  margin-bottom: 12px;
+}
+
+.goal-details[open] > * + * {
+  margin-top: 14px;
+}

@@ -727,3 +727,8 @@ preserve the old formula.
 - [Daily routines](daily-routines.md)
 - [GTD](gtd.md)
 - [Storage and backups](storage-and-backups.md)
+
+## Goal cards
+
+A goal card shows its title, actions and a progress bar; its settings, logs, milestones and
+monthly evaluation open from "Détails, suivi et évaluation".
