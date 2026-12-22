@@ -24,6 +24,6 @@ export const dayTotalsByProject = (
     .sort((a, b) => b.minutes - a.minutes);
 };
 
-/** The blocks safe to confirm without looking: the engine is sure of them. */
+/** The blocks safe to confirm without looking: the engine guessed nothing in them. */
 export const safeBlocks = (proposal: DayProposal): ProposedBlock[] =>
-  proposal.blocks.filter((block) => block.confidence === "high");
+  proposal.blocks.filter((block) => block.certain);
