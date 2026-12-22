@@ -17,6 +17,7 @@ vi.mock("../lib/pomodoro/sound", async (original) => ({
 const finishedRun = async () => {
   const repository = new MemoryRepository();
   await repository.initialize();
+  await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
   await repository.saveAssistantClient({
     id: "assistant-client:loop",
     name: "Routine",

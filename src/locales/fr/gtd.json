@@ -320,7 +320,11 @@
     "plannedDateLabel": "Date planifiée (optionnelle)",
     "nextActionAge_zero": "Aujourd'hui",
     "nextActionAge_one": "Depuis {{count}} jour",
-    "nextActionAge_other": "Depuis {{count}} jours"
+    "nextActionAge_other": "Depuis {{count}} jours",
+    "waitingOn": "En attente de",
+    "followUpOn": "Relancer le",
+    "waitingOnPill": "Attend {{name}}",
+    "followUpPill": "Relancer : {{date}}"
   },
   "bulk": {
     "selectedCount_one": "{{count}} tâche sélectionnée sur {{total}}",

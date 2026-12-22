@@ -41,7 +41,9 @@
     "kind": {
       "page": "Page",
       "project": "Projet",
-      "task": "Tâche"
+      "task": "Tâche",
+      "done": "Terminée",
+      "journal": "Journal"
     },
     "scheduled": "planifié {{date}}",
     "project": "projet {{name}}"

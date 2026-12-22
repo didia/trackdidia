@@ -9,7 +9,7 @@ and merge details are in [storage and backups](storage-and-backups.md); the desi
 [`specs/done/multi-laptop-sync.md`](../specs/done/multi-laptop-sync.md).
 
 Automatic triggers and the work isolation boundary are covered by simulations; a real multi-laptop
-desktop smoke test has not been performed. Keep recent backups: there is no restore UI.
+desktop smoke test has not been performed. Keep recent backups ([restoring](storage-and-backups.md#recovery) one switches sync off).
 
 ## What is and is not available
 
@@ -231,7 +231,7 @@ still load when opened.
   The record is never cleared: a first merge that stalls for weeks (a peer that keeps failing) later continues
   against the old pre-merge backup, which is stale by then; take a manual backup before resuming such a merge.
 - **Schema skew.** A peer on a newer schema is refused until this device is updated. Merging an older
-  schema takes a `schema_skew` safety backup. This release uses schema 49 and format 3.
+  schema takes a `schema_skew` safety backup. This release uses schema 53 and format 3.
 - **Automatic publishing is per domain.** A task edit rebuilds the `gtd` bundle only; a periodic manifest
   heartbeat (30 days) keeps the untouched folder from looking absent
   ([details](storage-and-backups.md#per-domain-change-detection-and-the-manifest-heartbeat)).
@@ -271,7 +271,7 @@ merge with a peer) the engine requires a **safety backup**, taken by `createBack
 into this laptop's backup folder with the per-device name `trackdidia-auto-backup-<deviceTag>-<timestamp>.db`
 (retention per device, `prune_backups` given the same id; see
 [Backup behavior](storage-and-backups.md#backup-behavior)). A verified empty joiner may skip the first backup; otherwise a missing backup folder prevents the merge. The backup path is shown in the run report and recorded as `lastBackupPath`. There is
-no restore UI: recovery stays the manual procedure in [Recovery](storage-and-backups.md#recovery).
+no sync-aware restore: [Recovery](storage-and-backups.md#recovery) restores one device and switches sync off.
 
 While sync is enabled, every backup of this laptop (manual, automatic, safety) is named and pruned per device, using the
 id in the native device-id file (not the database's `sync_identity` row, which a copied database inherits from another
@@ -314,7 +314,7 @@ values of the deleted row** next to its clocks. Consequences you can rely on:
 - **Row-clock data** (finance, Pomodoro history, AI proposals) keeps a tombstone without values: they are compared
   as whole rows, which needs none. Pomodoro tombstones are still never published.
 
-**Updating devices.** Tombstone values arrived in schema 48 and format 2; this release writes format 3 and schema 49. A laptop that is
+**Updating devices.** Tombstone values arrived in schema 48 and format 2; this release writes format 3 and schema 53. A laptop that is
 already on the new version reads format 1 and 2 bundles and manifests. An older laptop refuses format 3 and shows an update warning and merges nothing from it until it is updated (its own
 changes keep being published and the updated laptop keeps reading them); update both within the same few days. The first
 merge after the update takes the usual safety backup because the schema differs. Details and the format decision:
@@ -411,7 +411,7 @@ balance snapshots; ordinary eligible conflicts remain available locally and sync
 ## Limits
 
 - The automatic triggers are described above and are untested in a real desktop window; with the gate closed nothing
-  automatic exists. There is still no restore UI, and nothing runs while the app is fully closed (a laptop that is
+  automatic exists. Nothing runs while the app is fully closed (a laptop that is
   off does not sync; the other one publishes and the next start pulls).
 - Work isolation depends on folder permissions: use a separate Google account shared only the GTD
   folder. Bundles are plaintext and this boundary cannot prevent someone sharing the personal folder

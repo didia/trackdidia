@@ -1,5 +1,6 @@
 import type { ProposalDecisions } from "../app/use-proposal-decisions";
 import { ProposalList } from "./ProposalList";
+import { outsideSections } from "./SectionDraft";
 import { useTranslation } from "react-i18next";
 import type { AppSettings, WeeklySynthesisResult } from "../domain/types";
 import { t as translate } from "../i18n";
@@ -70,7 +71,7 @@ export const WeeklySynthesisPanel = ({
 
       <ProposalList
         surface="weekly"
-        proposals={result?.proposals ?? []}
+        proposals={outsideSections(result?.proposals)}
         decisions={decisions}
         message={result?.message}
       />

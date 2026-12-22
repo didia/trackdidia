@@ -104,4 +104,15 @@ describe("buildEveningPrep", () => {
     expect(focus({ tasks: rest })).toEqual(["late", "late"]);
     expect(focus({ tasks: [] })).toBeNull();
   });
+
+  it("does not offer what is waited on or set aside, even due tomorrow", () => {
+    const result = prep({
+      tasks: [
+        task("waiting", { bucket: "waiting_for", deadline: "2026-03-11" }),
+        task("someday", { bucket: "someday_maybe", deadline: "2026-03-11" }),
+        task("open", { deadline: DATE }),
+      ],
+    });
+    expect(result.defaultFocus).toMatchObject({ reason: "unfinished", task: { id: "open" } });
+  });
 });
