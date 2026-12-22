@@ -61,6 +61,8 @@ export interface AppSettings {
   todayPriorities: { date: string; taskIds: string[] };
   /** Texts of the daily quotes marked as favourites. */
   favoriteQuotes: string[];
+  /** Pomodoro lengths in minutes. Kept on this device. */
+  pomodoroMinutes: { focus: number; short_break: number; long_break: number };
   /** Picked ahead for a day to come (see `prioritiesFor`). Kept on this device. */
   upcomingPriorities: { date: string; taskIds: string[] };
   /** Annual goal id to the project that moves it forward. */

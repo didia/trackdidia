@@ -12,7 +12,6 @@
   "sessionCycle": "Session {{n}}/4",
   "pausedSuffix": " • En pause",
   "timerPlaceholder": "--:--",
-  "idleTimer": "25:00",
   "activeTask": "Tâche active",
   "nextStep": "Prochaine étape",
   "hero": {
@@ -21,7 +20,7 @@
   },
   "timer": {
     "title": "Timer principal",
-    "subtitle": "25 min de focus, 5 min de pause, puis 25 min de grande pause après 4 sessions.",
+    "subtitle": "{{focus}} min de focus, {{short_break}} min de pause, puis {{long_break}} min de grande pause après 4 sessions.",
     "refresh": "Rafraîchir les tâches",
     "linkedTask": "Tâche liée au focus",
     "noTaskOption": "Sans tâche assignée",
@@ -78,5 +77,10 @@
     "open": "Mode concentration",
     "title": "Mode concentration",
     "close": "Quitter (Échap)"
+  },
+  "lengths": {
+    "title": "Durées",
+    "minutes": "{{kind}} (min)",
+    "locked": "Termine ou annule la session en cours pour changer les durées."
   }
 }

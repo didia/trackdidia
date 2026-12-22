@@ -4,8 +4,13 @@ use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 const TRAY_ID: &str = "desktop-tray";
+/// Opens quick capture from any app, while the menu-bar icon is enabled.
+const CAPTURE_SHORTCUT: &str = "CmdOrCtrl+Shift+K";
+const CAPTURE_EVENT: &str = "desktop-capture";
+const FOCUS_EVENT: &str = "desktop-open-focus";
 /// Emitted to the webview when the tray's Quit is chosen while the webview has asked to publish first.
 const QUIT_REQUESTED_EVENT: &str = "desktop-quit-requested";
 /// How long the host waits for the webview to answer with `desktop_exit` before it exits anyway. A bit
@@ -37,6 +42,16 @@ fn show_main_window(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+}
+
+/// Brings the window forward and asks the webview to open something.
+fn open_from_menu(app: &AppHandle, event: &str) {
+    show_main_window(app);
+    let _ = app.emit(event, ());
+}
+
+pub fn open_capture(app: &AppHandle) {
+    open_from_menu(app, CAPTURE_EVENT);
 }
 
 /// Exits the app from the main thread (the tray menu already runs there; the timer thread does not).
@@ -71,9 +86,13 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
     }
     let show_item = MenuItem::with_id(app, "show", "Afficher", true, None::<&str>)
         .map_err(|error| format!("Impossible de creer le menu Afficher: {error}"))?;
+    let capture_item = MenuItem::with_id(app, "capture", "Capture rapide", true, None::<&str>)
+        .map_err(|error| format!("Impossible de creer le menu Capture: {error}"))?;
+    let focus_item = MenuItem::with_id(app, "focus", "Pomodoro", true, None::<&str>)
+        .map_err(|error| format!("Impossible de creer le menu Pomodoro: {error}"))?;
     let quit_item = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)
         .map_err(|error| format!("Impossible de creer le menu Quitter: {error}"))?;
-    let menu = Menu::with_items(app, &[&show_item, &quit_item])
+    let menu = Menu::with_items(app, &[&capture_item, &focus_item, &show_item, &quit_item])
         .map_err(|error| format!("Impossible de creer le menu barre systeme: {error}"))?;
     let icon = app
         .default_window_icon()
@@ -85,6 +104,8 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main_window(app),
+            "capture" => open_capture(app),
+            "focus" => open_from_menu(app, FOCUS_EVENT),
             "quit" => request_quit(app),
             _ => {}
         })
@@ -134,7 +155,12 @@ pub fn desktop_set_run_in_tray(
             .run_in_tray
             .lock()
             .map_err(|_| "Etat bureau verrouille".to_string())? = true;
+        // Another app may hold the shortcut; the menu item still works without it.
+        if !app.global_shortcut().is_registered(CAPTURE_SHORTCUT) {
+            let _ = app.global_shortcut().register(CAPTURE_SHORTCUT);
+        }
     } else {
+        let _ = app.global_shortcut().unregister(CAPTURE_SHORTCUT);
         *state
             .run_in_tray
             .lock()
@@ -142,6 +168,17 @@ pub fn desktop_set_run_in_tray(
         sync_tray_visibility(&app, false)?;
     }
     Ok(())
+}
+
+/// Text beside the menu-bar icon (the running countdown); empty clears it.
+#[tauri::command]
+pub fn desktop_set_tray_title(app: AppHandle, title: String) -> Result<(), String> {
+    match app.tray_by_id(TRAY_ID) {
+        Some(tray) => tray
+            .set_title(Some(title))
+            .map_err(|error| format!("Impossible de modifier la barre systeme: {error}")),
+        None => Ok(()),
+    }
 }
 
 /// The webview calls this when it starts listening for `QUIT_REQUESTED_EVENT` (sync automation on) and

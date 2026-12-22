@@ -31,6 +31,9 @@
     "principles": "Principes tenus",
     "tomorrow": "Demain : {{text}}",
     "home": "Retour à Aujourd'hui",
-    "edit": "Revoir la soirée"
+    "edit": "Revoir la soirée",
+    "priorities": "Priorités du jour",
+    "priorityDone": "Faite",
+    "priorityOpen": "Pas encore"
   }
 }
