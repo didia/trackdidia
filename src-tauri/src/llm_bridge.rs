@@ -37,7 +37,9 @@ const LATEST_PROTOCOL: &str = "2025-06-18";
 const SUPPORTED_PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INSTRUCTIONS: &str = "TrackDidia is the user's local-first GTD app. Tasks you add \
 land in the Inbox by default so the user can clarify them later. Call list_projects and \
-list_contexts before attaching tasks to a project or context. The desktop app must be running.";
+list_contexts before attaching tasks to a project or context. For coaching, start with \
+get_gtd_health; suggestions the user accepts are added with add_tasks to the Inbox. The desktop \
+app must be running.";
 
 #[derive(Debug, Clone)]
 pub struct RpcError {

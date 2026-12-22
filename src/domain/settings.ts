@@ -104,6 +104,7 @@ export const defaultAppSettings = (): AppSettings => ({
   llmBridgeEnabled: false,
   llmBridgePort: DEFAULT_LLM_BRIDGE_PORT,
   llmBridgeToken: "",
+  llmBridgeExcludedContextIds: [],
   assistantPaused: false,
   assistantAutonomy: {},
   assistantLoopsEnabled: false,
@@ -190,6 +191,15 @@ export const normalizeAppSettings = (
     : defaults.llmBridgePort,
   assistantPaused: settings.assistantPaused === true,
   assistantAutonomy: normalizeAutonomyOverrides(settings.assistantAutonomy),
+  llmBridgeExcludedContextIds: Array.isArray(settings.llmBridgeExcludedContextIds)
+    ? [
+        ...new Set(
+          settings.llmBridgeExcludedContextIds.filter(
+            (id): id is string => typeof id === "string" && id !== "",
+          ),
+        ),
+      ]
+    : [],
   assistantLoopsEnabled: settings.assistantLoopsEnabled === true,
   assistantEveningTime: isClockTime(settings.assistantEveningTime)
     ? settings.assistantEveningTime

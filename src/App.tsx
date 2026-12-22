@@ -14,6 +14,7 @@ import { FinanceReviewPage } from "./pages/FinanceReviewPage";
 import { FinanceRulesPage } from "./pages/FinanceRulesPage";
 import { FinanceTransactionsPage } from "./pages/FinanceTransactionsPage";
 import { HistoryPage } from "./pages/HistoryPage";
+import { GtdHealthPage } from "./pages/GtdHealthPage";
 import { InboxPage } from "./pages/InboxPage";
 import { JournalPage } from "./pages/JournalPage";
 import { MonthlyReviewPage } from "./pages/MonthlyReviewPage";
@@ -92,6 +93,7 @@ export const AppRoutes = () => {
         <Route path="waiting-for" element={<WaitingForPage />} />
         <Route path="someday-maybe" element={<SomedayMaybePage />} />
         <Route path="terminees" element={<CompletedPage />} />
+        <Route path="gtd-health" element={<GtdHealthPage />} />
         {personal && (
           <Route path="waiting-someday" element={<Navigate to="/waiting-for" replace />} />
         )}

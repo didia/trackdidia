@@ -1041,6 +1041,7 @@ describe("settings registry", () => {
         "lastBackupPath",
         "launchAtLogin",
         "llmBridgeEnabled",
+        "llmBridgeExcludedContextIds",
         "llmBridgePort",
         "llmBridgeToken",
         "rescuetimeApiKey",

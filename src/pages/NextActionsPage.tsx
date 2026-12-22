@@ -6,6 +6,7 @@ import { useGtdWorkspace } from "../app/use-gtd";
 import { useSessionState } from "../app/use-session-state";
 import { useTaskSelection } from "../app/use-task-selection";
 import { BulkTaskToolbar } from "../components/BulkTaskToolbar";
+import { GtdHealthStrip } from "../components/gtd/GtdHealthStrip";
 import { GtdTaskList } from "../components/gtd/GtdTaskList";
 import { PageHeader } from "../components/PageHeader";
 import { QuickAddForm } from "../components/QuickAddForm";
@@ -118,6 +119,8 @@ export const NextActionsPage = () => {
         title={t("nextActions.hero.title")}
         copy={t("nextActions.hero.copy")}
       />
+
+      <GtdHealthStrip revision={tasks} />
 
       <div className="list-toolbar">
         <QuickAddForm

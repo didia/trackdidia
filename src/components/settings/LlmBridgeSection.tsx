@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
 import { isValidLlmBridgePort } from "../../domain/settings";
+import type { TaskContext } from "../../domain/types";
 import { buildLlmBridgeEndpoint } from "../../lib/llm-bridge/connection";
 import { SectionCard } from "../SectionCard";
 import { AssistantClientsPanel } from "./AssistantClientsPanel";
@@ -9,10 +10,32 @@ import { useSectionSave } from "./useSectionSave";
 
 export const LlmBridgeSection = () => {
   const { t } = useTranslation("settings");
-  const { settings, updateSettings, browserPreview, llmBridgeStatus, retryLlmBridge } =
-    useAppContext();
+  const {
+    repository,
+    settings,
+    deviceProfile,
+    updateSettings,
+    browserPreview,
+    llmBridgeStatus,
+    retryLlmBridge,
+  } = useAppContext();
   const [enabledDraft, setEnabledDraft] = useState(settings.llmBridgeEnabled);
   const [portDraft, setPortDraft] = useState(String(settings.llmBridgePort));
+  const [excludedDraft, setExcludedDraft] = useState(settings.llmBridgeExcludedContextIds);
+  const [contexts, setContexts] = useState<TaskContext[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void repository
+      .listContexts()
+      .then((rows) => {
+        if (!cancelled) setContexts(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [repository]);
 
   const save = useSectionSave(async () => {
     const port = Number(portDraft.trim());
@@ -23,6 +46,7 @@ export const LlmBridgeSection = () => {
       ...current,
       llmBridgeEnabled: enabledDraft,
       llmBridgePort: port,
+      llmBridgeExcludedContextIds: excludedDraft,
     }));
     // Saving unchanged settings must still re-attempt a failed start (e.g. the port was freed).
     if (llmBridgeStatus.state === "error") {
@@ -86,6 +110,34 @@ export const LlmBridgeSection = () => {
             <span>{t("llmBridge.endpoint")}</span>
             <input type="text" readOnly value={buildLlmBridgeEndpoint(settings.llmBridgePort)} />
           </label>
+        ) : null}
+
+        {contexts.length > 0 ? (
+          <fieldset>
+            <legend>{t("llmBridge.excluded.title")}</legend>
+            <p className="muted">{t("llmBridge.excluded.help")}</p>
+            {deviceProfile === "work" &&
+            excludedDraft.length === 0 &&
+            contexts.some((context) => context.name.trim().toLowerCase() === "personal") ? (
+              <p className="banner">{t("llmBridge.excluded.workHint")}</p>
+            ) : null}
+            {contexts.map((context) => (
+              <label className="switch-row" key={context.id}>
+                <input
+                  type="checkbox"
+                  checked={excludedDraft.includes(context.id)}
+                  onChange={(event) =>
+                    setExcludedDraft((current) =>
+                      event.target.checked
+                        ? [...current, context.id]
+                        : current.filter((id) => id !== context.id),
+                    )
+                  }
+                />
+                <span>{context.name}</span>
+              </label>
+            ))}
+          </fieldset>
         ) : null}
 
         <p className="muted">{t("llmBridge.tokenLocalNotice")}</p>
