@@ -47,10 +47,10 @@ describe("health suggestions on the daily screens", () => {
 
     await renderWithApp(<EveningClosurePage />, { repository });
 
-    await screen.findByRole("spinbutton", { name: /^marche/i });
-    expect(steps()).toHaveValue(null);
-    expect(steps()).toHaveAttribute("placeholder", "9000");
-    expect(steps()).toHaveAccessibleName(/Source : Google Health\. Désaccord entre les sources\./);
+    expect(await screen.findByTestId("fact-marche")).toHaveTextContent("9000");
+    expect(
+      screen.getByText(/Source : Google Health\. Désaccord entre les sources\./),
+    ).toBeVisible();
   });
 
   it("drops the provenance once an explicit value is typed", async () => {
@@ -60,6 +60,7 @@ describe("health suggestions on the daily screens", () => {
     await renderWithApp(<EveningClosurePage />, { repository });
 
     await screen.findByText(/Source : Oura/);
+    await user.click(screen.getByRole("button", { name: /corriger marche/i }));
     await user.type(steps(), "1200");
     expect(steps()).toHaveValue(1200);
     expect(screen.queryByText(/Source : Oura/)).not.toBeInTheDocument();
@@ -87,9 +88,8 @@ describe("health suggestions on the daily screens", () => {
       },
     });
 
-    const field = await screen.findByRole("spinbutton", { name: /^qualité du sommeil/i });
-    expect(field).toHaveAttribute("placeholder", "82");
-    expect(field).toHaveAccessibleName(/Source : Oura/);
+    expect(await screen.findByTestId("fact-qualiteSommeil")).toHaveTextContent("82");
+    expect(screen.getByText(/Source : Oura/)).toBeInTheDocument();
   });
 
   it("covers a history day with no entry and keeps unsaved edits across a health sync", async () => {
@@ -107,7 +107,7 @@ describe("health suggestions on the daily screens", () => {
     );
 
     await screen.findByText(/Source : Oura/);
-    expect(steps()).toHaveAttribute("placeholder", "4000");
+    expect(screen.getByTestId("fact-marche")).toHaveTextContent("4000");
     await user.type(screen.getByRole("spinbutton", { name: /^pushups/i }), "15");
 
     await repository.upsertHealthDailyRecords([
@@ -115,7 +115,7 @@ describe("health suggestions on the daily screens", () => {
     ]);
     notify();
 
-    await waitFor(() => expect(steps()).toHaveAttribute("placeholder", "5000"));
+    await waitFor(() => expect(screen.getByTestId("fact-marche")).toHaveTextContent("5000"));
     expect(screen.getByRole("spinbutton", { name: /^pushups/i })).toHaveValue(15);
   });
 
@@ -133,7 +133,7 @@ describe("health suggestions on the daily screens", () => {
     await repository.upsertHealthDailyRecords([makeRecord("oura", today, { steps: 4321 })]);
     notify();
 
-    await waitFor(() => expect(steps()).toHaveAttribute("placeholder", "4321"));
+    await waitFor(() => expect(screen.getByTestId("fact-marche")).toHaveTextContent("4321"));
     expect(screen.getByText(/Source : Oura/)).toBeInTheDocument();
   });
 

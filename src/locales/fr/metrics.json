@@ -56,5 +56,7 @@
     "label": "Tâches réalisées",
     "helper": "Tâches complétées.",
     "unit": "nb"
-  }
+  },
+  "correct": "Corriger",
+  "correctAria": "Corriger {{label}}"
 }

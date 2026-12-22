@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { resolveMetricValue } from "../domain/daily-entry";
 import { metricDefinitions } from "../domain/definitions";
@@ -28,6 +29,8 @@ export const MetricGrid = ({
       })
     : metricDefinitions;
   const suggestionSet = new Set(suggestionKeys);
+  // Fields the person chose to type over; keyed by date so it never carries to another day.
+  const [correcting, setCorrecting] = useState<ReadonlySet<string>>(new Set());
 
   return (
     <div className="metric-grid">
@@ -39,11 +42,22 @@ export const MetricGrid = ({
             : undefined;
         const suggested = suggestionSet.has(definition.key) || health !== undefined;
 
+        const fieldId = `${entry.date}:${definition.key}`;
+        const label = translate(`${definition.key}.label`, { ns: "metrics" });
+        const unit = definition.unit
+          ? translate(`${definition.key}.unit`, { ns: "metrics" })
+          : null;
+        const known =
+          entry.metrics[definition.key] === null && suggested
+            ? (suggestedValues?.[definition.key] ?? resolveMetricValue(entry, definition.key))
+            : null;
+        // A value the app already has reads as a fact, not as a box left to fill.
+        const asFact = known !== null && known !== undefined && !correcting.has(fieldId);
+        const Card = asFact ? "div" : "label";
+
         return (
-          <label key={definition.key} className="field-card">
-            <span className="field-card__label">
-              {translate(`${definition.key}.label`, { ns: "metrics" })}
-            </span>
+          <Card key={definition.key} className="field-card">
+            <span className="field-card__label">{label}</span>
             <span className="field-card__helper">
               {translate(`${definition.key}.helper`, { ns: "metrics" })}
               {suggested ? t("suggestionHint") : ""}
@@ -55,31 +69,40 @@ export const MetricGrid = ({
               </span>
             ) : null}
             <div className="field-card__control">
-              <input
-                type="number"
-                value={entry.metrics[definition.key] ?? ""}
-                min={definition.min}
-                max={definition.max}
-                step={definition.step ?? 1}
-                placeholder={
-                  suggested
-                    ? String(
-                        suggestedValues?.[definition.key] ??
-                          resolveMetricValue(entry, definition.key) ??
-                          "",
-                      )
-                    : undefined
-                }
-                onChange={(event) => {
-                  const value = event.target.value.trim();
-                  onChange(definition.key, value === "" ? null : Number(value));
-                }}
-              />
-              {definition.unit ? (
-                <small>{translate(`${definition.key}.unit`, { ns: "metrics" })}</small>
-              ) : null}
+              {asFact ? (
+                <>
+                  <strong className="field-card__fact" data-testid={`fact-${definition.key}`}>
+                    {known}
+                  </strong>
+                  {unit ? <small>{unit}</small> : null}
+                  <button
+                    type="button"
+                    className="field-card__correct"
+                    aria-label={t("correctAria", { label })}
+                    onClick={() => setCorrecting((current) => new Set(current).add(fieldId))}
+                  >
+                    {t("correct")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <input
+                    type="number"
+                    value={entry.metrics[definition.key] ?? ""}
+                    min={definition.min}
+                    max={definition.max}
+                    step={definition.step ?? 1}
+                    placeholder={suggested ? String(known ?? "") : undefined}
+                    onChange={(event) => {
+                      const value = event.target.value.trim();
+                      onChange(definition.key, value === "" ? null : Number(value));
+                    }}
+                  />
+                  {unit ? <small>{unit}</small> : null}
+                </>
+              )}
             </div>
-          </label>
+          </Card>
         );
       })}
     </div>
