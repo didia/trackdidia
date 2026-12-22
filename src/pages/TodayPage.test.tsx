@@ -80,7 +80,7 @@ describe("TodayPage coach proposals", () => {
 
     await repository.saveAiMessage(buildCoachResult(proposal).message);
     await repository.saveAiProposal(proposal);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -145,7 +145,7 @@ describe("TodayPage coach proposals", () => {
 
     await repository.saveAiMessage(buildCoachResult(proposal).message);
     await repository.saveAiProposal(proposal);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
     const decideAiProposal = vi.spyOn(repository, "decideAiProposal");
 
     const user = userEvent.setup();
@@ -308,7 +308,7 @@ describe("TodayPage", () => {
     const seeded = createEmptyDailyEntry(today);
     seeded.nightReflection = "Reflexion initiale";
     await repository.saveDailyEntry(seeded);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
 
     const coachService = {
       buildPulse: vi.fn(async () => ({
@@ -365,14 +365,14 @@ describe("TodayPage", () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     const today = getTodayDate();
-    const originalSave = repository.saveDailyEntry.bind(repository);
+    const originalPatch = repository.patchDailyEntry.bind(repository);
     const saveDailyEntry = vi
-      .spyOn(repository, "saveDailyEntry")
-      .mockImplementation(async (entry) => {
+      .spyOn(repository, "patchDailyEntry")
+      .mockImplementation(async (...args) => {
         await new Promise((resolve) => {
           window.setTimeout(resolve, 120);
         });
-        return originalSave(entry);
+        return originalPatch(...args);
       });
 
     const coachService = {
@@ -452,7 +452,7 @@ describe("TodayPage", () => {
     stored.source = "cache";
     await repository.saveAiMessage(stored.message);
     await repository.saveAiProposal(proposal);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
 
     const coachService = {
       resultFromMessage: vi.fn(async () => stored),
@@ -501,7 +501,7 @@ describe("TodayPage", () => {
     stored.source = "cache";
     await repository.saveAiMessage(stored.message);
     await repository.saveAiProposal(proposal);
-    const saveDailyEntry = vi.spyOn(repository, "saveDailyEntry");
+    const saveDailyEntry = vi.spyOn(repository, "patchDailyEntry");
 
     const coachService = {
       resultFromMessage: vi.fn(async () => stored),

@@ -3,6 +3,8 @@ import { createSerialQueue } from "../lib/serial-queue";
 
 interface SaveState<V> {
   value: V;
+  /** The version last read or written: a save can send only what changed since. */
+  base?: V;
   version: number;
   savedVersion: number;
   inFlight: number;
@@ -11,7 +13,7 @@ interface SaveState<V> {
 }
 
 /** A separate queue per key, reading the latest snapshot when each write starts. */
-export const createLatestValueSaver = <K, V>(save: (value: V) => Promise<void>) => {
+export const createLatestValueSaver = <K, V>(save: (value: V, base?: V) => Promise<void>) => {
   const states = new Map<K, SaveState<V>>();
   const remember = (key: K, value: V): V => {
     const state = states.get(key);
@@ -34,9 +36,29 @@ export const createLatestValueSaver = <K, V>(save: (value: V) => Promise<void>) 
     const state = states.get(key);
     if (state) state.savedVersion = Math.max(state.savedVersion, savedVersion);
   };
-  const hydrate = (key: K, value: V): void => {
+  /** `base` differs from `value` when the shown value carries something not stored yet. */
+  const hydrate = (key: K, value: V, base: V = value): void => {
     remember(key, value);
     markSaved(key, version(key));
+    const state = states.get(key);
+    if (state) state.base = base;
+  };
+  /** Records a write of some fields made outside `save`, so it is not sent again as a change. */
+  const rebase = (key: K, update: (base: V) => V): void => {
+    const state = states.get(key);
+    if (state?.base !== undefined) state.base = update(state.base);
+  };
+  const write = async (key: K, value: V): Promise<void> => {
+    const state = states.get(key);
+    const writtenVersion = version(key);
+    await save(value, state?.base);
+    if (state) state.base = value;
+    markSaved(key, writtenVersion);
+  };
+  /** Writes what a failed save left behind. Only call it from inside `run`. */
+  const flush = async (key: K): Promise<void> => {
+    const state = states.get(key);
+    if (state && state.version > state.savedVersion) await write(key, state.value);
   };
   const run = <R>(key: K, work: (value: V) => Promise<R>, propagateFailure = false): Promise<R> => {
     const state = states.get(key);
@@ -60,15 +82,7 @@ export const createLatestValueSaver = <K, V>(save: (value: V) => Promise<void>) 
   };
   const set = (key: K, value: V): Promise<void> => {
     remember(key, value);
-    return run(
-      key,
-      async (snapshot) => {
-        const snapshotVersion = version(key);
-        await save(snapshot);
-        markSaved(key, snapshotVersion);
-      },
-      true,
-    );
+    return run(key, (snapshot) => write(key, snapshot), true);
   };
   const settled = async (key: K): Promise<void> => {
     let pending = states.get(key)?.lastSave;
@@ -91,11 +105,13 @@ export const createLatestValueSaver = <K, V>(save: (value: V) => Promise<void>) 
     settled,
     remember,
     hydrate,
+    rebase,
+    flush,
     version,
     markSaved,
   };
 };
 
 /** Pass a stable save callback; changing it starts a new repository's saver. */
-export const useLatestValueSaver = <K, V>(save: (value: V) => Promise<void>) =>
+export const useLatestValueSaver = <K, V>(save: (value: V, base?: V) => Promise<void>) =>
   useMemo(() => createLatestValueSaver<K, V>(save), [save]);

@@ -351,6 +351,13 @@ and always write that latest snapshot. Evening closure (`nightReflection` +
 `tomorrowFocus`) uses the same hook, so overlapping journal writes on that screen
 are covered by the same queue.
 
+Saves are field-level. A screen keeps the version it last read or wrote and sends only the status,
+notes, metrics and principle checks that changed since (`src/domain/field-patch.ts`,
+`patchDailyEntry`, which reads, merges and writes in one transaction). A value written by someone
+else while the page is open therefore survives a save of another field; in the same field, what you
+typed wins. The open page shows the other value at its next load. Accepting a coach draft writes only
+that note, after any save that had failed.
+
 ## Consumers
 
 Daily entries feed:

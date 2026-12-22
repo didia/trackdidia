@@ -2,7 +2,6 @@ import { createEmptyDailyEntry, updateNote } from "../../domain/daily-entry";
 import { createEmptyAnnualGoal } from "../../domain/annual-goals";
 // @vitest-environment node
 import type { AiProposal } from "../../domain/types";
-import { createEmptyWeeklyReview } from "../../domain/weekly-review";
 import { createNodeSqliteDatabase } from "../../test/mocks/node-sqlite-database";
 import { MemoryRepository } from "./memory-repository";
 import { TauriSqliteRepository } from "./tauri-sqlite-repository";
@@ -71,7 +70,8 @@ for (const fixture of fixtures) {
       await repository.saveAiProposal(row);
       const effect = {
         kind: "dailyEntry" as const,
-        entry: updateNote(before!, "morningIntention", "Focus"),
+        date: original.date,
+        patch: { morningIntention: "Focus" },
       };
       const restore = failDecision();
       await expect(repository.acceptAiProposal(row.id, effect)).rejects.toThrow("decision failed");
@@ -124,7 +124,8 @@ for (const fixture of fixtures) {
       await repository.decideAiProposal(row.id, "dismissed");
       const result = await repository.acceptAiProposal(row.id, {
         kind: "dailyEntry",
-        entry: createEmptyDailyEntry("2026-08-02"),
+        date: "2026-08-02",
+        patch: { morningIntention: "Never written" },
       });
       expect(result.appliedEntityId).toBeNull();
       expect(await repository.getDailyEntry("2026-08-02")).toBeNull();
@@ -166,7 +167,8 @@ for (const fixture of fixtures) {
       await expect(
         repository.acceptAiProposal(row.id, {
           kind: "weeklyReview",
-          review: createEmptyWeeklyReview("2026-08-02"),
+          weekStartDate: "2026-08-02",
+          patch: { notes: { bilan: "Never written" } },
         }),
       ).rejects.toThrow("decision failed");
       restore();
@@ -178,12 +180,14 @@ for (const fixture of fixtures) {
       const { repository } = await fixture.create();
       const row = { ...proposal("proposal:repeat"), type: "review_section_draft" as const };
       await repository.saveAiProposal(row);
-      const original = createEmptyWeeklyReview("2026-08-02");
-      original.notes.bilan = "accepted first";
-      const changed = { ...original, notes: { ...original.notes, bilan: "should not replace" } };
+      const draft = (bilan: string) => ({
+        kind: "weeklyReview" as const,
+        weekStartDate: "2026-08-02",
+        patch: { notes: { bilan } },
+      });
       const [first, second] = await Promise.all([
-        repository.acceptAiProposal(row.id, { kind: "weeklyReview", review: original }),
-        repository.acceptAiProposal(row.id, { kind: "weeklyReview", review: changed }),
+        repository.acceptAiProposal(row.id, draft("accepted first")),
+        repository.acceptAiProposal(row.id, draft("should not replace")),
       ]);
       expect(first.effectApplied).toBe(true);
       expect(second).toEqual({ ...first, effectApplied: false });

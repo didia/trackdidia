@@ -154,7 +154,7 @@ describe("WeeklyReviewPage", () => {
       await repository.saveWeeklyReview(
         updateWeeklyReviewNote(createEmptyWeeklyReview(notesWeek), section, "Stored notes"),
       );
-      const originalSave = repository.saveWeeklyReview.bind(repository);
+      const originalPatch = repository.patchWeeklyReview.bind(repository);
       let releaseSave!: () => void;
       const gate = new Promise<void>((resolve) => {
         releaseSave = resolve;
@@ -162,14 +162,14 @@ describe("WeeklyReviewPage", () => {
       let failWrites = true;
       let failedWrites = 0;
       const saveSpy = vi
-        .spyOn(repository, "saveWeeklyReview")
-        .mockImplementation(async (review) => {
+        .spyOn(repository, "patchWeeklyReview")
+        .mockImplementation(async (...args) => {
           if (failWrites) {
             await gate;
             failedWrites += 1;
             throw new Error("disk full");
           }
-          return originalSave(review);
+          return originalPatch(...args);
         });
       await renderWithApp(<WeeklyReviewPage />, {
         repository,
@@ -264,21 +264,21 @@ describe("WeeklyReviewPage", () => {
 
     const repository = new MemoryRepository();
     await repository.initialize();
-    const originalSave = repository.saveWeeklyReview.bind(repository);
+    const originalPatch = repository.patchWeeklyReview.bind(repository);
     let startedSaves = 0;
     let settledSaves = 0;
     let releaseFirstSave: () => void = () => undefined;
     const firstSaveGate = new Promise<void>((resolve) => {
       releaseFirstSave = resolve;
     });
-    repository.saveWeeklyReview = async (review) => {
+    repository.patchWeeklyReview = async (...args) => {
       startedSaves += 1;
       const call = startedSaves;
       try {
         if (call === 1) {
           await firstSaveGate;
         }
-        return await originalSave(review);
+        return await originalPatch(...args);
       } finally {
         settledSaves += 1;
       }
@@ -1163,18 +1163,18 @@ describe("WeeklyReviewPage", () => {
       await repository.saveDailyEntry(createEmptyDailyEntry(addDays(weekStartDate, index)));
     }
 
-    const originalSave = repository.saveWeeklyReview.bind(repository);
+    const originalPatch = repository.patchWeeklyReview.bind(repository);
     let startedSaves = 0;
     let releaseFirstSave: () => void = () => undefined;
     const firstSaveGate = new Promise<void>((resolve) => {
       releaseFirstSave = resolve;
     });
-    repository.saveWeeklyReview = async (review) => {
+    repository.patchWeeklyReview = async (...args) => {
       startedSaves += 1;
       if (startedSaves === 1) {
         await firstSaveGate;
       }
-      return originalSave(review);
+      return originalPatch(...args);
     };
 
     const user = userEvent.setup();

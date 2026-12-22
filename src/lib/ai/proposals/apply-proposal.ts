@@ -74,7 +74,7 @@ export const applyCoachProposal = async (
         (await repository.getDailyEntry(context.acceptedDate)) ??
         createEmptyDailyEntry(context.acceptedDate);
       const next = updateNote(entry, field, decoded.payload.text);
-      effect = { kind: "dailyEntry", entry: next };
+      effect = { kind: "dailyEntry", date: next.date, patch: { [field]: decoded.payload.text } };
       result.text = decoded.payload.text;
       result.dailyNote = { field, text: decoded.payload.text, entry: next };
       break;
@@ -87,7 +87,11 @@ export const applyCoachProposal = async (
           return acceptEffect(
             repository,
             proposal,
-            { kind: "weeklyReview", review },
+            {
+              kind: "weeklyReview",
+              weekStartDate: review.weekStartDate,
+              patch: { notes: { [sectionKey]: text } },
+            },
             { sectionKey, text, reviewScope: review.weekStartDate, weeklyReview: review },
             context,
           );
@@ -99,7 +103,11 @@ export const applyCoachProposal = async (
           return acceptEffect(
             repository,
             proposal,
-            { kind: "monthlyReview", review },
+            {
+              kind: "monthlyReview",
+              monthKey: review.monthKey,
+              patch: { notes: { [sectionKey]: text } },
+            },
             { sectionKey, text, reviewScope: review.monthKey, monthlyReview: review },
             context,
           );

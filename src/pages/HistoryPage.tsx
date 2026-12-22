@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLatestValueSaver } from "../app/use-latest-value-saver";
+import { diffDailyEntry } from "../domain/field-patch";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -70,6 +72,16 @@ export const HistoryPage = () => {
   const pendingEntryRef = useRef<DailyEntry | null>(null);
   const saveTimerRef = useRef<number | null>(null);
 
+  const persistEntry = useCallback(
+    async (value: DailyEntry, base?: DailyEntry) => {
+      if (base) await repository.patchDailyEntry(value.date, diffDailyEntry(base, value));
+      else await repository.saveDailyEntry(value);
+    },
+    [repository],
+  );
+  // Serialized per day, and sends only the fields changed on this screen.
+  const saver = useLatestValueSaver<string, DailyEntry>(persistEntry);
+
   const flushPendingEntry = async () => {
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
@@ -80,7 +92,7 @@ export const HistoryPage = () => {
       return;
     }
     pendingEntryRef.current = null;
-    await repository.saveDailyEntry(pending);
+    await saver.set(pending.date, pending);
     await loadEntries();
   };
 
@@ -99,8 +111,11 @@ export const HistoryPage = () => {
     }
 
     await flushPendingEntry();
+    await saver.settled(date).catch(() => undefined);
     setSelectedDate(date);
-    setSelectedEntry(await readEntry(date));
+    const loaded = await readEntry(date);
+    saver.hydrate(date, loaded);
+    setSelectedEntry(loaded);
   };
 
   const persistNoteDraft = (key: DailyNoteKey, value: string) => {
@@ -121,7 +136,7 @@ export const HistoryPage = () => {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    await repository.saveDailyEntry(next);
+    await saver.set(next.date, next);
     await loadEntries();
   };
 

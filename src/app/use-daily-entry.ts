@@ -8,6 +8,7 @@ import {
   prefillMorningIntentionFromYesterday,
 } from "../domain/daily-entry";
 import type { AiProposal, DailyEntry, DailyPomodoroStats, DailyTaskStats } from "../domain/types";
+import { diffDailyEntry } from "../domain/field-patch";
 import { copyHealthSuggestions } from "../domain/health-suggestions";
 import { getTodayDate } from "../lib/date";
 import { addDays } from "../lib/date";
@@ -36,8 +37,10 @@ export const useDailyEntry = (date: string) => {
   };
 
   const persistEntry = useCallback(
-    async (snapshot: DailyEntry) => {
-      await repository.saveDailyEntry(snapshot);
+    async (snapshot: DailyEntry, base?: DailyEntry) => {
+      // Only the fields changed here are sent, so a value written by someone else survives.
+      if (base) await repository.patchDailyEntry(snapshot.date, diffDailyEntry(base, snapshot));
+      else await repository.saveDailyEntry(snapshot);
       if (snapshot.date === getTodayDate()) {
         await repository.generateDailyRelationshipTasks(snapshot.date);
       }
@@ -109,7 +112,7 @@ export const useDailyEntry = (date: string) => {
             ? prefillMorningIntentionFromYesterday(decorated, yesterday)
             : decorated;
           const keepLocal = saver.version(date) !== loadVersion || saver.isDirty(date);
-          if (!keepLocal) saver.hydrate(date, nextEntry);
+          if (!keepLocal) saver.hydrate(date, nextEntry, decorated);
           const local = keepLocal ? saver.get(date) : undefined;
           // An unsaved edit stays as typed but still takes the freshly read health suggestions.
           publishEntry(local ? copyHealthSuggestions(local, nextEntry) : nextEntry);
@@ -157,6 +160,8 @@ export const useDailyEntry = (date: string) => {
       if (!current) return {};
       if (!saver.get(current.date)) saver.hydrate(current.date, current);
       return saver.run(current.date, async (snapshot) => {
+        // A failed save is written first: the acceptance below only writes the note.
+        await saver.flush(snapshot.date);
         const beforeVersion = saver.version(snapshot.date);
         const applied = await applyCoachProposal(repository, proposal, {
           acceptedDate: snapshot.date,
@@ -169,6 +174,7 @@ export const useDailyEntry = (date: string) => {
         // Later journal edits stay in the queue. A later edit of this note itself wins.
         const next = latest[field] === snapshot[field] ? updateNote(latest, field, text) : latest;
         saver.remember(snapshot.date, next);
+        saver.rebase(snapshot.date, (base) => updateNote(base, field, text));
         if (unchanged) saver.markSaved(snapshot.date, saver.version(snapshot.date));
         if (dateRef.current === snapshot.date) publishEntry(next);
         return {
