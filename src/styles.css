@@ -3601,3 +3601,38 @@ button.tag-chip:active:not(:disabled) {
   stroke: var(--accent);
   stroke-width: 1.5;
 }
+
+.goal-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(120px, 1fr) 110px 90px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.goal-row .goal-card__summary,
+.goal-row .goal-pace {
+  margin: 0;
+}
+
+.goal-row .goal-bar {
+  display: block;
+}
+
+.goal-back {
+  justify-self: start;
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  .goal-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

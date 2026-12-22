@@ -74,7 +74,7 @@ export const AppRoutes = () => {
             <Route path="semaine" element={<WeeklyReviewPage />} />
             <Route path="mi-semaine" element={<MidWeekReviewPage />} />
             <Route path="mois" element={<MonthlyReviewPage />} />
-            <Route path="objectifs-annuels" element={<AnnualGoalsPage />} />
+            <Route path="objectifs-annuels/:goalId?" element={<AnnualGoalsPage />} />
             <Route path="historique" element={<HistoryPage />} />
             <Route path="principes" element={<PrinciplesPage />} />
             <Route path="annee" element={<YearReviewPage />} />
