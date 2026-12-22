@@ -6,6 +6,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
 | 2026-12-22 | Weekly and monthly review steps show what the assistant drafted for them, below your notes. | [assistant.md](../assistant.md#sunday-and-the-month-prepared) | `src/domain/assistant/review-drafts.ts`, `review-drafts.test.tsx` |
+| 2026-12-22 | change | `reviews-and-goals` | One line per goal in the list; details on a page per goal (`AnnualGoalsPage`) |
 | 2026-12-22 | Coach drafts sit inside the ritual section they fill | `docs/reviews-and-goals.md` | `src/components/SectionDraft.tsx` |
 | 2026-12-22 | A goal card separates tracking, evaluating and defining | `docs/reviews-and-goals.md` | `src/pages/AnnualGoalsPage.tsx` |
 | 2026-12-22 | Goals can be linked to a project; the week lists goals with no work | `docs/reviews-and-goals.md` | `src/domain/goal-projects.ts` |

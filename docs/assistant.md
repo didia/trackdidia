@@ -275,7 +275,9 @@ reviews must be reinstalled; Settings says so.
 A run drafts notes ([`weekly_run`, `monthly_run`](llm-bridge.md#prompts)) and, for the week, at most
 three objectives. Everything waits for you: it appears in its step of the guided review, below your own
 notes, with the Sunday step holding what prepares the week to come. A scheduled run is refused a section
-you already wrote in, skips a closed review and never scores a goal. You close the review yourself. When
+you already wrote in or one whose review is closed, keeps at most three objectives waiting over all
+its tries, and never scores a goal. Accepting a draft in its step adds it after what you wrote there.
+You close the review yourself. When
 you chat with the assistant instead (`weekly_loop`, `monthly_loop`), it may still propose a rewrite.
 
 ## Money in the evening and the reviews

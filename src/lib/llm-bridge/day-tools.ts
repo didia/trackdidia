@@ -356,28 +356,32 @@ const noteTarget = (item: Args): AssistantNoteTarget => {
   throw new Error("review must be daily, weekly or monthly");
 };
 
-/** Whether a review section already holds words. A target that cannot be read holds none. */
-const isWritten = async (repository: AppRepository, item: Args): Promise<boolean> => {
+/**
+ * Why a scheduled run leaves a review section alone, or null: its review is closed or it already
+ * holds words. A target that cannot be read is judged when it is built.
+ */
+const leftAlone = async (repository: AppRepository, item: Args): Promise<string | null> => {
   let target: AssistantNoteTarget;
   try {
     target = noteTarget(item);
   } catch {
-    return false;
+    return null;
   }
-  if (target.review === "daily") return false;
+  if (target.review === "daily") return null;
   const review =
     target.review === "weekly"
       ? await repository.getWeeklyReview(target.weekStart)
       : await repository.getMonthlyReview(target.monthKey);
+  if (review?.status === "closed") return "This review is closed.";
   const notes = review?.notes as Record<string, string> | undefined;
-  return Boolean(notes?.[target.section]?.trim());
+  return notes?.[target.section]?.trim() ? "The user already wrote this section." : null;
 };
 
 const proposeNotes = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   const notes = readList(args, "notes", MAX_CHANGES_PER_CALL);
   // A scheduled run prepares what is empty: what you wrote is not offered for replacement.
-  const written = await Promise.all(
-    notes.map((item) => (access.requiresRun ? isWritten(repository, item) : false)),
+  const skipped = await Promise.all(
+    notes.map((item) => (access.requiresRun ? leftAlone(repository, item) : null)),
   );
   return submitItems(
     repository,
@@ -386,7 +390,8 @@ const proposeNotes = async (repository: AppRepository, args: Args, access: Bridg
     notes.map((item, index) => ({
       label: { review: item.review, field: item.field },
       build: () => {
-        if (written[index]) throw new Error("The user already wrote this section.");
+        const why = skipped[index];
+        if (why) throw new Error(why);
         const target = noteTarget(item);
         const text = requiredString(item, "text", MAX_DRAFT_LENGTH);
         return {
@@ -445,19 +450,39 @@ const reviewItem = (
   throw new Error("type must be weekly_objective, goal_evaluation or memory");
 };
 
-const proposeReviewItems = async (repository: AppRepository, args: Args, access: BridgeAccess) =>
-  submitItems(
+/** Objectives a routine may leave waiting for one week, over all its tries. */
+const MAX_WAITING_OBJECTIVES = 3;
+
+const proposeReviewItems = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
+  const waiting = access.requiresRun
+    ? await repository.listAssistantActions({ status: ["proposed"] })
+    : [];
+  const perWeek = new Map<string, number>();
+  for (const { request } of waiting) {
+    if (request.type !== "add_weekly_objective") continue;
+    perWeek.set(request.weekStart, (perWeek.get(request.weekStart) ?? 0) + 1);
+  }
+  return submitItems(
     repository,
     access,
     args,
     readList(args, "items", MAX_CHANGES_PER_CALL).map((item) => ({
       label: { type: item.type },
-      build: () => ({
-        ...reviewItem(item, access),
-        reason: optionalString(item, "reason", 2_000) ?? "",
-      }),
+      build: () => {
+        const built = reviewItem(item, access);
+        if (access.requiresRun && built.request.type === "add_weekly_objective") {
+          const { weekStart } = built.request;
+          const count = perWeek.get(weekStart) ?? 0;
+          if (count >= MAX_WAITING_OBJECTIVES) {
+            throw new Error("Three objectives already wait for that week.");
+          }
+          perWeek.set(weekStart, count + 1);
+        }
+        return { ...built, reason: optionalString(item, "reason", 2_000) ?? "" };
+      },
     })),
   );
+};
 
 /** What a question is about. Asking needs the section that would show the answer. */
 const subject = (

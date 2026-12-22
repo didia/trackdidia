@@ -599,6 +599,7 @@ export const MonthlyReviewPage = () => {
                   section.key,
                 )}
                 inbox={inbox}
+                field={() => noteRefs.current[section.key]}
               />
             </>
           )}
