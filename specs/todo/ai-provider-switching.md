@@ -153,10 +153,14 @@ codex exec --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check
   --disable <each of: shell_tool unified_exec apps plugins goals sleep_tool browser_use
              browser_use_external computer_use image_generation view_image code_mode_host>
   -c web_search="disabled" -c approval_policy="never"
-  -c model_reasoning_effort="low" [-m <id>] [-i <private file>] -
+  -c model_reasoning_effort="low" -c cli_auth_credentials_store="file" [-m <id>] [-i <private file>] -
 ```
 
 Both start in an empty private folder. The runner then checks, and refuses the answer if a check fails:
+
+- **Both, before any input is sent:** the tool is signed in with a personal subscription (Claude Pro or Max,
+  or ChatGPT), and no administrator's configuration is installed. Codex's `forced_login_method` is not used,
+  because it signs out a login that does not match.
 
 - **Claude:** the `init` event must list no tools and no MCP servers, and report no API key source. A tool
   request in an answer is refused.

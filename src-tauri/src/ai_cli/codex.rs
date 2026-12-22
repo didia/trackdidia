@@ -5,15 +5,19 @@
 
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use serde_json::Value;
 
 use super::process::{self, Invocation, Scratch, Tool, MAX_OUTPUT_BYTES};
-use super::{AiCliError, AiCliPart, AiCliReply, AiCliRunRequest, AiCliStatus};
+use super::{AiCliError, AiCliPart, AiCliReply, AiCliRunRequest, AiCliStatus, SignIn};
 
-pub(super) const DISABLED_FEATURES: &[&str] = &[
+/// Where the sign-in is read from. `exec` ignores the user's configuration, so the sign-in check is
+/// told the same, or the two could read different logins.
+const CREDENTIALS_STORE: &str = "cli_auth_credentials_store=\"file\"";
+
+const DISABLED_FEATURES: &[&str] = &[
     "shell_tool",
     "unified_exec",
     "apps",
@@ -47,7 +51,7 @@ fn disable_args() -> impl Iterator<Item = String> {
         .flat_map(|feature| ["--disable".to_string(), feature.to_string()])
 }
 
-pub(super) fn closed_args() -> Vec<String> {
+fn closed_args() -> Vec<String> {
     let mut args: Vec<String> = [
         "exec",
         "--ephemeral",
@@ -67,6 +71,7 @@ pub(super) fn closed_args() -> Vec<String> {
         "web_search=\"disabled\"",
         "approval_policy=\"never\"",
         "model_reasoning_effort=\"low\"",
+        CREDENTIALS_STORE,
     ] {
         args.extend(["-c".to_string(), setting.to_string()]);
     }
@@ -203,6 +208,11 @@ pub(super) fn run(
     }
     args.push("-".to_string());
 
+    // Last before the call. `forced_login_method` is not used: Codex signs out a login that does
+    // not match it.
+    let probe_time = super::time_left(deadline)?.min(super::PROBE_TIMEOUT);
+    super::require_subscription(sign_in(tool, probe_time))?;
+
     let mut events = Events::default();
     let cwd = scratch.cwd();
     let finished = process::run(
@@ -259,22 +269,28 @@ pub(super) fn run(
 }
 
 /// Makes no model call.
+fn sign_in(tool: &Tool, timeout: Duration) -> Result<SignIn, AiCliError> {
+    let args = ["login", "status", "-c", CREDENTIALS_STORE];
+    let finished = super::capture(tool, &args, MAX_OUTPUT_BYTES, timeout)?;
+    if !finished.success {
+        return Ok(SignIn::SignedOut);
+    }
+    let report = format!("{}\n{}", finished.stdout, finished.stderr);
+    let says = |wanted: fn(&str) -> bool| report.lines().any(|line| wanted(line.trim()));
+    Ok(if says(|line| line == "Logged in using ChatGPT") {
+        SignIn::Subscription
+    } else if says(|line| line.starts_with("Logged in")) {
+        SignIn::Unsupported
+    } else {
+        SignIn::SignedOut
+    })
+}
+
+/// Makes no model call.
 pub(super) fn status(tool: &Tool) -> AiCliStatus {
     let version = super::version(tool, super::PROBE_TIMEOUT).ok().flatten();
-    let report = super::capture(
-        tool,
-        &["login", "status"],
-        MAX_OUTPUT_BYTES,
-        super::PROBE_TIMEOUT,
-    )
-    .ok()
-    .filter(|finished| finished.success)
-    .map(|finished| format!("{}{}", finished.stdout, finished.stderr));
-    let logged_in = report
-        .as_ref()
-        .is_some_and(|text| text.contains("Logged in"));
-    let subscription = report.as_ref().is_some_and(|text| text.contains("ChatGPT"));
-    AiCliStatus::installed(version, logged_in, subscription)
+    let sign_in = sign_in(tool, super::PROBE_TIMEOUT).unwrap_or(SignIn::SignedOut);
+    AiCliStatus::installed(version, sign_in)
 }
 
 /// The models this account is offered, from the installed tool's catalog.

@@ -141,6 +141,8 @@ pub struct Tool {
     pub path: PathBuf,
     pub env: Vec<(String, String)>,
     pub registry: &'static Registry,
+    /// An administrator's configuration: when one of these exists, nothing is run.
+    pub managed: Vec<PathBuf>,
 }
 
 pub struct Invocation<'a> {

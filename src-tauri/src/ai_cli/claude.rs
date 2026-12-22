@@ -1,15 +1,15 @@
 //! The closed `claude -p` setup and the reading of its event stream.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 use super::process::{self, Invocation, Scratch, Tool, MAX_OUTPUT_BYTES};
-use super::{AiCliError, AiCliPart, AiCliReply, AiCliRunRequest, AiCliStatus};
+use super::{AiCliError, AiCliPart, AiCliReply, AiCliRunRequest, AiCliStatus, SignIn};
 
 /// Everything but the model and the system prompt file. No tools, MCP servers, settings files,
 /// customizations or saved session.
-pub(super) const CLOSED_ARGS: &[&str] = &[
+const CLOSED_ARGS: &[&str] = &[
     "-p",
     "--safe-mode",
     "--tools",
@@ -115,6 +115,9 @@ pub(super) fn run(
         },
     });
 
+    let probe_time = super::time_left(deadline)?.min(super::PROBE_TIMEOUT);
+    super::require_subscription(sign_in(tool, probe_time))?;
+
     let mut events = Events::default();
     let cwd = scratch.cwd();
     let finished = process::run(
@@ -162,23 +165,28 @@ pub(super) fn run(
     })
 }
 
+/// Makes no model call. A Console sign-in bills per token, and an organization's plan can carry
+/// settings the organization controls: neither is used.
+fn sign_in(tool: &Tool, timeout: Duration) -> Result<SignIn, AiCliError> {
+    let finished = super::capture(tool, &["auth", "status"], MAX_OUTPUT_BYTES, timeout)?;
+    let report: Value = serde_json::from_str(finished.stdout.trim()).unwrap_or_default();
+    if report["loggedIn"] != true {
+        return Ok(SignIn::SignedOut);
+    }
+    let personal = finished.success
+        && report["authMethod"] == "claude.ai"
+        && report["apiProvider"] == "firstParty"
+        && matches!(report["subscriptionType"].as_str(), Some("pro" | "max"));
+    Ok(if personal {
+        SignIn::Subscription
+    } else {
+        SignIn::Unsupported
+    })
+}
+
 /// Makes no model call.
 pub(super) fn status(tool: &Tool) -> AiCliStatus {
     let version = super::version(tool, super::PROBE_TIMEOUT).ok().flatten();
-    let report = super::capture(
-        tool,
-        &["auth", "status"],
-        MAX_OUTPUT_BYTES,
-        super::PROBE_TIMEOUT,
-    )
-    .ok()
-    .and_then(|finished| serde_json::from_str::<Value>(finished.stdout.trim()).ok());
-    let logged_in = report
-        .as_ref()
-        .is_some_and(|value| value["loggedIn"] == true);
-    // A Console sign-in bills per token, which this provider must never do.
-    let subscription = report
-        .as_ref()
-        .is_some_and(|value| value["authMethod"] == "claude.ai");
-    AiCliStatus::installed(version, logged_in, subscription)
+    let sign_in = sign_in(tool, super::PROBE_TIMEOUT).unwrap_or(SignIn::SignedOut);
+    AiCliStatus::installed(version, sign_in)
 }

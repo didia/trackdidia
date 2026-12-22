@@ -80,19 +80,19 @@ pub struct AiCliReply {
 pub struct AiCliStatus {
     pub installed: bool,
     pub version: Option<String>,
-    /// Signed in with a subscription.
+    /// Signed in with a personal subscription.
     pub signed_in: bool,
-    /// Signed in with something that bills per token, which is not used.
-    pub api_key_only: bool,
+    /// Signed in with something that is not used: a paid API login or an organization's plan.
+    pub unsupported_sign_in: bool,
 }
 
 impl AiCliStatus {
-    fn installed(version: Option<String>, logged_in: bool, subscription: bool) -> Self {
+    fn installed(version: Option<String>, sign_in: SignIn) -> Self {
         Self {
             installed: true,
             version,
-            signed_in: logged_in && subscription,
-            api_key_only: logged_in && !subscription,
+            signed_in: sign_in == SignIn::Subscription,
+            unsupported_sign_in: sign_in == SignIn::Unsupported,
         }
     }
 
@@ -101,9 +101,17 @@ impl AiCliStatus {
             installed: false,
             version: None,
             signed_in: false,
-            api_key_only: false,
+            unsupported_sign_in: false,
         }
     }
+}
+
+/// How a tool says it is signed in. Only a personal subscription is ever used.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum SignIn {
+    Subscription,
+    Unsupported,
+    SignedOut,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -225,7 +233,49 @@ fn tool_for(provider: AiCliProvider) -> Result<Tool, AiCliError> {
         path,
         env,
         registry: Registry::app(),
+        managed: managed_paths(provider, &std::env::var("USER").unwrap_or_default()),
     })
+}
+
+/// Where an administrator installs configuration. It applies whatever the options say, and can add
+/// hooks or send calls elsewhere, so such a computer cannot be vouched for.
+fn managed_paths(provider: AiCliProvider, user: &str) -> Vec<PathBuf> {
+    let (folders, files, preferences): (&[&str], &[&str], &str) = match provider {
+        AiCliProvider::Claude => (
+            &[
+                "/Library/Application Support/ClaudeCode",
+                "/etc/claude-code",
+            ],
+            &[
+                "managed-settings.json",
+                "managed-settings.d",
+                "managed-mcp.json",
+            ],
+            "com.anthropic.claudecode.plist",
+        ),
+        AiCliProvider::Chatgpt => (
+            &["/etc/codex"],
+            &["config.toml", "managed_config.toml", "requirements.toml"],
+            "com.openai.codex.plist",
+        ),
+    };
+    let managed = Path::new("/Library/Managed Preferences");
+    folders
+        .iter()
+        .flat_map(|folder| files.iter().map(|file| Path::new(folder).join(file)))
+        .chain([
+            managed.join(preferences),
+            managed.join(user).join(preferences),
+        ])
+        .collect()
+}
+
+/// Checked before every call, so a changed login cannot turn it into a paid one.
+fn require_subscription(sign_in: Result<SignIn, AiCliError>) -> Result<(), AiCliError> {
+    match sign_in? {
+        SignIn::Subscription => Ok(()),
+        SignIn::Unsupported | SignIn::SignedOut => Err(AiCliError::SignedOut),
+    }
 }
 
 /// A short command that makes no model call.
@@ -264,6 +314,10 @@ fn time_left(deadline: Instant) -> Result<Duration, AiCliError> {
 
 fn run_with(tool: &Tool, request: &AiCliRunRequest) -> Result<AiCliReply, AiCliError> {
     validate(request)?;
+    let managed = |path: &PathBuf| !matches!(path.try_exists(), Ok(false));
+    if tool.managed.iter().any(managed) {
+        return Err(AiCliError::Unsafe);
+    }
     let timeout = Duration::from_millis(
         request
             .timeout_ms

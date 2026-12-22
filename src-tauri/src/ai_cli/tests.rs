@@ -42,6 +42,7 @@ impl Fake {
                 path,
                 env,
                 registry: Box::leak(Box::default()),
+                managed: Vec::new(),
             },
             dir,
         }
@@ -86,9 +87,90 @@ const INIT: &str =
     r#"{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"apiKeySource":"none"}"#;
 const RESULT: &str = r#"{"type":"result","is_error":false,"result":"{\"ok\":true}","usage":{"input_tokens":2,"cache_creation_input_tokens":10,"cache_read_input_tokens":5,"output_tokens":7}}"#;
 
+const SUBSCRIBED: &str = r#"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","subscriptionType":"pro"}"#;
+
+/// Written out rather than taken from the runner, so a flag it drops fails a test.
+const CLAUDE_ARGS: &[&str] = &[
+    "-p",
+    "--safe-mode",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--no-session-persistence",
+    "--input-format",
+    "stream-json",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--effort",
+    "low",
+];
+
+const CODEX_FEATURES: &[&str] = &[
+    "shell_tool",
+    "unified_exec",
+    "apps",
+    "plugins",
+    "goals",
+    "sleep_tool",
+    "browser_use",
+    "browser_use_external",
+    "computer_use",
+    "image_generation",
+    "view_image",
+    "code_mode_host",
+];
+
+fn codex_disable_args() -> Vec<&'static str> {
+    CODEX_FEATURES
+        .iter()
+        .flat_map(|feature| ["--disable", feature])
+        .collect()
+}
+
+fn codex_exec_args() -> Vec<&'static str> {
+    let mut args = vec![
+        "exec",
+        "--ephemeral",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "--skip-git-repo-check",
+        "-s",
+        "read-only",
+        "--json",
+        "--no-subagents",
+    ];
+    args.extend(codex_disable_args());
+    for setting in [
+        "web_search=\"disabled\"",
+        "approval_policy=\"never\"",
+        "model_reasoning_effort=\"low\"",
+        "cli_auth_credentials_store=\"file\"",
+    ] {
+        args.extend(["-c", setting]);
+    }
+    args
+}
+
+/// A fake `claude` answering `--version`, `auth status` and the call itself.
+fn claude_body(sign_in: &str, events: &[&str]) -> String {
+    let call = recording(events);
+    format!(
+        r#"case "$1" in
+--version) echo '9 (fake)' ;;
+auth) echo '{sign_in}' ;;
+*)
+{call}
+;;
+esac"#
+    )
+}
+
 #[cfg(unix)]
 fn run_claude(events: &[&str]) -> (Fake, Result<AiCliReply, AiCliError>) {
-    let fake = Fake::new(&recording(events));
+    let fake = Fake::new(&claude_body(SUBSCRIBED, events));
     let reply = run_with(
         &fake.tool,
         &request(AiCliProvider::Claude, "claude-opus-5-6"),
@@ -113,8 +195,9 @@ fn claude_is_started_closed_and_answers() {
     );
     let args = fake.read("args");
     let args: Vec<&str> = args.lines().collect();
-    let closed = claude::CLOSED_ARGS;
+    let closed = CLAUDE_ARGS;
     assert_eq!(&args[..closed.len()], closed);
+    assert_eq!(args.len(), closed.len() + 4);
     assert_eq!(
         &args[closed.len()..closed.len() + 3],
         ["--model", "claude-opus-5-6", "--system-prompt-file"]
@@ -133,8 +216,8 @@ fn claude_is_started_closed_and_answers() {
 #[test]
 fn only_four_variables_reach_the_tool() {
     let _spawning = spawning();
-    std::env::set_var("ANTHROPIC_API_KEY", "not-a-real-key");
-    std::env::set_var("OPENAI_API_KEY", "not-a-real-key");
+    // Cargo gives this process many other variables, none of which may be passed on.
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
     let (fake, _) = run_claude(&[INIT, RESULT]);
 
     let names: Vec<String> = fake
@@ -200,9 +283,9 @@ fn claude_failures_become_codes() {
     }
 }
 
-/// A fake `codex` answering `--version`, `features list` and `exec`.
+/// A fake `codex` answering `--version`, `features list`, `login status` and `exec`.
 fn codex_body(feature_value: &str, events: &[&str]) -> String {
-    let features = codex::DISABLED_FEATURES
+    let features = CODEX_FEATURES
         .iter()
         .map(|feature| format!("echo '{feature}    stable    {feature_value}'"))
         .collect::<Vec<_>>()
@@ -212,7 +295,12 @@ fn codex_body(feature_value: &str, events: &[&str]) -> String {
         r#"case "$1" in
 --version) echo 'codex-cli fake-{feature_value}' ;;
 features)
+printf '%s\n' "$@" > "$OUT/features-args"
 {features}
+;;
+login)
+printf '%s\n' "$@" > "$OUT/login-args"
+echo 'Logged in using ChatGPT' >&2
 ;;
 *)
 {exec}
@@ -255,8 +343,23 @@ fn codex_is_started_closed_and_answers() {
     );
     let args = fake.read("args");
     let args: Vec<&str> = args.lines().collect();
-    let closed = codex::closed_args();
+    let closed = codex_exec_args();
     assert_eq!(&args[..closed.len()], closed.as_slice());
+    assert_eq!(args.len(), closed.len() + 3);
+    let features_args = fake.read("features-args");
+    assert_eq!(
+        features_args.lines().collect::<Vec<_>>(),
+        [vec!["features", "list"], codex_disable_args()].concat()
+    );
+    assert_eq!(
+        fake.read("login-args").lines().collect::<Vec<_>>(),
+        [
+            "login",
+            "status",
+            "-c",
+            "cli_auth_credentials_store=\"file\""
+        ]
+    );
     assert_eq!(args[closed.len()], "-i");
     assert!(args[closed.len() + 1].ends_with("image-1.png"));
     assert_eq!(args.last(), Some(&"-"));
@@ -436,15 +539,15 @@ fn a_crash_is_reported_not_hidden() {
 #[test]
 fn status_tells_a_subscription_from_a_paid_key() {
     let _spawning = spawning();
-    let claude_with = |method: &str| {
-        Fake::new(&format!(
-            "case \"$1\" in --version) echo '9 (fake)' ;; *) echo '{{\"loggedIn\":true,\"authMethod\":\"{method}\"}}' ;; esac"
-        ))
-    };
-    let plan = claude::status(&claude_with("claude.ai").tool);
-    assert!(plan.signed_in && !plan.api_key_only);
-    let key = claude::status(&claude_with("console").tool);
-    assert!(!key.signed_in && key.api_key_only);
+    let claude_with = |report: &str| Fake::new(&claude_body(report, &[]));
+    let plan = claude::status(&claude_with(SUBSCRIBED).tool);
+    assert!(plan.signed_in && !plan.unsupported_sign_in);
+    for other in UNSUPPORTED_CLAUDE {
+        let status = claude::status(&claude_with(other).tool);
+        assert!(!status.signed_in && status.unsupported_sign_in, "{other}");
+    }
+    let out = claude::status(&claude_with(r#"{"loggedIn":false}"#).tool);
+    assert!(out.installed && !out.signed_in && !out.unsupported_sign_in);
 
     let codex_with = |line: &str, exit: u8| {
         Fake::new(&format!(
@@ -452,9 +555,84 @@ fn status_tells_a_subscription_from_a_paid_key() {
         ))
     };
     assert!(codex::status(&codex_with("Logged in using ChatGPT", 0).tool).signed_in);
-    assert!(codex::status(&codex_with("Logged in using an API key", 0).tool).api_key_only);
+    let key = codex::status(&codex_with("Logged in using an API key", 0).tool);
+    assert!(!key.signed_in && key.unsupported_sign_in);
     let out = codex::status(&codex_with("Not logged in", 1).tool);
-    assert!(out.installed && !out.signed_in && !out.api_key_only);
+    assert!(out.installed && !out.signed_in && !out.unsupported_sign_in);
+}
+
+/// Sign-ins that bill per token, go through another service or belong to an organization.
+const UNSUPPORTED_CLAUDE: &[&str] = &[
+    r#"{"loggedIn":true,"authMethod":"console","apiProvider":"firstParty"}"#,
+    r#"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"bedrock","subscriptionType":"pro"}"#,
+    r#"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","subscriptionType":"team"}"#,
+    r#"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}"#,
+];
+
+#[cfg(unix)]
+#[test]
+fn nothing_is_sent_without_a_subscription() {
+    let _spawning = spawning();
+    let signed_out = r#"{"loggedIn":false}"#;
+    for report in UNSUPPORTED_CLAUDE.iter().chain([&signed_out]) {
+        let fake = Fake::new(&claude_body(report, &[INIT, RESULT]));
+        let reply = run_with(
+            &fake.tool,
+            &request(AiCliProvider::Claude, "claude-opus-5-6"),
+        );
+        assert_eq!(reply.unwrap_err(), AiCliError::SignedOut, "{report}");
+        assert_eq!(fake.read("stdin"), "", "the model is never started");
+    }
+
+    for line in ["Logged in using an API key - sk-fake", "Not logged in"] {
+        let body = codex_body("false", &[ANSWER, DONE]).replace("Logged in using ChatGPT", line);
+        let (fake, reply) = run_codex(&body, "gpt-test");
+        assert_eq!(reply.unwrap_err(), AiCliError::SignedOut, "{line}");
+        assert_eq!(fake.read("args"), "", "the model is never started");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_login_that_changes_is_seen_on_the_next_call() {
+    let _spawning = spawning();
+    // ChatGPT the first time it is asked, an API key afterwards.
+    let body = codex_body("false", &[ANSWER, DONE]).replace(
+        "echo 'Logged in using ChatGPT' >&2",
+        "if [ -e \"$OUT/asked\" ]; then echo 'Logged in using an API key' >&2; \
+         else touch \"$OUT/asked\"; echo 'Logged in using ChatGPT' >&2; fi",
+    );
+    let fake = Fake::new(&body);
+    let request = request(AiCliProvider::Chatgpt, "gpt-test");
+    assert!(run_with(&fake.tool, &request).is_ok());
+    std::fs::remove_file(fake.dir.path().join("args")).unwrap();
+
+    let reply = run_with(&fake.tool, &request);
+
+    assert_eq!(reply.unwrap_err(), AiCliError::SignedOut);
+    assert_eq!(fake.read("args"), "", "the model is not started again");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_managed_computer_is_refused() {
+    let _spawning = spawning();
+    let mut fake = Fake::new(&claude_body(SUBSCRIBED, &[INIT, RESULT]));
+    let settings = fake.dir.path().join("managed-settings.json");
+    fake.tool.managed = vec![settings.clone()];
+    let request = request(AiCliProvider::Claude, "claude-opus-5-6");
+    assert!(run_with(&fake.tool, &request).is_ok());
+    std::fs::write(&settings, "{}").unwrap();
+    std::fs::remove_file(fake.dir.path().join("args")).unwrap();
+
+    assert_eq!(
+        run_with(&fake.tool, &request).unwrap_err(),
+        AiCliError::Unsafe
+    );
+    assert_eq!(fake.read("args"), "");
+    for provider in [AiCliProvider::Claude, AiCliProvider::Chatgpt] {
+        assert!(!managed_paths(provider, "me").is_empty());
+    }
 }
 
 #[cfg(unix)]
@@ -519,7 +697,8 @@ fn shutdown_kills_a_running_tool_and_removes_its_folder() {
 #[test]
 fn a_tool_that_fails_after_its_answer_has_not_answered() {
     let _spawning = spawning();
-    let fake = Fake::new(&format!("{}\nexit 3", recording(&[INIT, RESULT])));
+    let body = claude_body(SUBSCRIBED, &[INIT, RESULT]).replace("\n;;\nesac", "\nexit 3\n;;\nesac");
+    let fake = Fake::new(&body);
     let reply = run_with(
         &fake.tool,
         &request(AiCliProvider::Claude, "claude-opus-5-6"),
