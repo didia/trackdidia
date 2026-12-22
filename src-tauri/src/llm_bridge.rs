@@ -6,12 +6,14 @@
 //! lives in TypeScript (`src/lib/llm-bridge/`) because the repository, lifecycle events and
 //! statistics are there; the webview answers through [`llm_bridge_respond`].
 //!
-//! Security model: loopback bind only, a random bearer token compared in constant time, a `Host`
-//! allow-list (DNS-rebinding defence), and any request carrying an `Origin` header (a browser) is
-//! refused. The token and request bodies are never logged.
+//! Security model: loopback bind only, one random bearer token per client (only its SHA-256 is
+//! known here, compared in constant time), a `Host` allow-list (DNS-rebinding defence), and any
+//! request carrying an `Origin` header (a browser) is refused. The webview is told which client
+//! sent each request. Tokens, hashes and request bodies are never logged.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -27,7 +29,7 @@ const REQUEST_EVENT: &str = "llm-bridge-request";
 const MCP_PATH: &str = "/mcp";
 const MAX_HEAD_BYTES: usize = 16 * 1024;
 const MAX_BODY_BYTES: usize = 256 * 1024;
-const MIN_TOKEN_LEN: usize = 32;
+const TOKEN_HASH_LEN: usize = 64;
 const MAX_CONNECTIONS: usize = 16;
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
 const FORWARD_TIMEOUT: Duration = Duration::from_secs(25);
@@ -58,13 +60,21 @@ impl RpcError {
 
 type ForwardResult = Result<Value, RpcError>;
 type ForwardFuture = Pin<Box<dyn Future<Output = ForwardResult> + Send>>;
-/// `(method, params)` -> the webview's answer.
-type Forwarder = Arc<dyn Fn(String, Value) -> ForwardFuture + Send + Sync>;
+/// `(client id, method, params)` -> the webview's answer.
+type Forwarder = Arc<dyn Fn(String, String, Value) -> ForwardFuture + Send + Sync>;
 type PendingMap = Arc<Mutex<HashMap<String, oneshot::Sender<ForwardResult>>>>;
+
+/// One allowed client: its id and the hex SHA-256 of its token.
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct BridgeClient {
+    client_id: String,
+    token_hash: String,
+}
 
 struct ServerConfig {
     port: u16,
-    token: String,
+    clients: Vec<BridgeClient>,
     forward: Forwarder,
 }
 
@@ -194,7 +204,30 @@ fn parse_head(head: &str) -> Result<HttpHead, HttpError> {
     })
 }
 
-fn authorize(head: &HttpHead, port: u16, token: &str) -> Result<(), HttpError> {
+fn token_hash(token: &str) -> String {
+    Sha256::digest(token.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// The client whose token was presented. Every entry is compared, so timing does not tell which
+/// one matched.
+fn match_client<'a>(clients: &'a [BridgeClient], token: &str) -> Option<&'a str> {
+    if token.is_empty() {
+        return None;
+    }
+    let presented = token_hash(token);
+    let mut found = None;
+    for client in clients {
+        if constant_time_eq(presented.as_bytes(), client.token_hash.as_bytes()) {
+            found = Some(client.client_id.as_str());
+        }
+    }
+    found
+}
+
+fn authorize(head: &HttpHead, port: u16, clients: &[BridgeClient]) -> Result<String, HttpError> {
     let host = head
         .headers
         .get("host")
@@ -217,12 +250,14 @@ fn authorize(head: &HttpHead, port: u16, token: &str) -> Result<(), HttpError> {
                 .then_some(credentials.trim())
         })
         .unwrap_or_default();
-    if token.is_empty() || !constant_time_eq(presented.as_bytes(), token.as_bytes()) {
-        let mut error = HttpError::new(401, "missing or invalid bearer token");
-        error.www_authenticate = true;
-        return Err(error);
+    match match_client(clients, presented) {
+        Some(client_id) => Ok(client_id.to_string()),
+        None => {
+            let mut error = HttpError::new(401, "missing or invalid bearer token");
+            error.www_authenticate = true;
+            Err(error)
+        }
     }
-    Ok(())
 }
 
 async fn read_head(stream: &mut TcpStream) -> Result<(HttpHead, Vec<u8>), HttpError> {
@@ -308,7 +343,7 @@ fn negotiate_protocol(params: &Value) -> &'static str {
         .unwrap_or(LATEST_PROTOCOL)
 }
 
-async fn handle_rpc(body: &[u8], config: &ServerConfig) -> HttpResponse {
+async fn handle_rpc(body: &[u8], client_id: String, config: &ServerConfig) -> HttpResponse {
     let Ok(message) = serde_json::from_slice::<Value>(body) else {
         return rpc_response(&Value::Null, Err(RpcError::new(-32700, "Parse error")));
     };
@@ -339,7 +374,9 @@ async fn handle_rpc(body: &[u8], config: &ServerConfig) -> HttpResponse {
             "instructions": SERVER_INSTRUCTIONS,
         })),
         "ping" => Ok(json!({})),
-        "tools/list" | "tools/call" => (config.forward)(method.to_string(), params).await,
+        "tools/list" | "tools/call" => {
+            (config.forward)(client_id, method.to_string(), params).await
+        }
         _ => Err(RpcError::new(-32601, "Method not found")),
     };
     rpc_response(id, outcome)
@@ -353,9 +390,10 @@ async fn route(stream: &mut TcpStream, config: &ServerConfig) -> HttpResponse {
         Ok(Err(error)) => return HttpResponse::from_error(&error),
         Err(_) => return timed_out(),
     };
-    if let Err(error) = authorize(&head, config.port, &config.token) {
-        return HttpResponse::from_error(&error);
-    }
+    let client_id = match authorize(&head, config.port, &config.clients) {
+        Ok(client_id) => client_id,
+        Err(error) => return HttpResponse::from_error(&error),
+    };
     if head.path != MCP_PATH {
         return HttpResponse::from_error(&HttpError::new(404, "not found"));
     }
@@ -365,7 +403,7 @@ async fn route(stream: &mut TcpStream, config: &ServerConfig) -> HttpResponse {
         return response;
     }
     match tokio::time::timeout(READ_TIMEOUT, read_body(stream, &head, leftover)).await {
-        Ok(Ok(body)) => handle_rpc(&body, config).await,
+        Ok(Ok(body)) => handle_rpc(&body, client_id, config).await,
         Ok(Err(error)) => HttpResponse::from_error(&error),
         Err(_) => timed_out(),
     }
@@ -424,7 +462,7 @@ pub struct LlmBridgeStatus {
 }
 
 fn build_forwarder(app: AppHandle, pending: PendingMap, counter: Arc<AtomicU64>) -> Forwarder {
-    Arc::new(move |method, params| {
+    Arc::new(move |client_id, method, params| {
         let app = app.clone();
         let pending = pending.clone();
         let id = format!("llm-{}", counter.fetch_add(1, Ordering::Relaxed));
@@ -433,7 +471,8 @@ fn build_forwarder(app: AppHandle, pending: PendingMap, counter: Arc<AtomicU64>)
             if let Ok(mut map) = pending.lock() {
                 map.insert(id.clone(), sender);
             }
-            let payload = json!({ "id": id, "method": method, "params": params });
+            let payload =
+                json!({ "id": id, "clientId": client_id, "method": method, "params": params });
             if app.emit(REQUEST_EVENT, payload).is_err() {
                 if let Ok(mut map) = pending.lock() {
                     map.remove(&id);
@@ -460,7 +499,7 @@ pub async fn llm_bridge_configure(
     state: State<'_, LlmBridgeState>,
     enabled: bool,
     port: u16,
-    token: String,
+    clients: Vec<BridgeClient>,
 ) -> Result<LlmBridgeStatus, String> {
     // Holding the lock for the whole call serializes start/stop requests.
     let mut server = state.server.lock().await;
@@ -478,8 +517,11 @@ pub async fn llm_bridge_configure(
             port: None,
         });
     }
-    if token.len() < MIN_TOKEN_LEN {
-        return Err("Le jeton MCP est trop court.".to_string());
+    if clients
+        .iter()
+        .any(|client| client.token_hash.len() != TOKEN_HASH_LEN || client.client_id.is_empty())
+    {
+        return Err("Un client MCP est invalide.".to_string());
     }
     if port < 1024 {
         return Err("Le port MCP doit etre superieur ou egal a 1024.".to_string());
@@ -489,7 +531,7 @@ pub async fn llm_bridge_configure(
         .map_err(|error| format!("Impossible d'ouvrir 127.0.0.1:{port}: {error}"))?;
     let config = Arc::new(ServerConfig {
         port,
-        token,
+        clients,
         forward: build_forwarder(app, state.pending.clone(), state.next_request_id.clone()),
     });
     let task = tauri::async_runtime::spawn(accept_loop(listener, config));
@@ -547,6 +589,37 @@ mod tests {
         }
     }
 
+    fn client(id: &str, token: &str) -> BridgeClient {
+        BridgeClient {
+            client_id: id.to_string(),
+            token_hash: token_hash(token),
+        }
+    }
+
+    #[test]
+    fn token_hash_is_lowercase_hex_sha256() {
+        // The webview hashes with Web Crypto: both sides must produce the same text.
+        assert_eq!(
+            token_hash("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn match_client_names_the_owner_of_the_token() {
+        let other = "fedcba9876543210fedcba9876543210";
+        let clients = [client("first", TOKEN), client("second", other)];
+        assert_eq!(match_client(&clients, TOKEN), Some("first"));
+        assert_eq!(match_client(&clients, other), Some("second"));
+        assert_eq!(match_client(&clients, "wrong"), None);
+        assert_eq!(match_client(&clients, ""), None);
+        // The hash itself is not a token.
+        assert_eq!(match_client(&clients, &token_hash(TOKEN)), None);
+        // A revoked client is simply no longer in the list.
+        assert_eq!(match_client(&clients[1..], TOKEN), None);
+        assert_eq!(match_client(&[], TOKEN), None);
+    }
+
     #[test]
     fn constant_time_eq_compares_content_and_length() {
         assert!(constant_time_eq(b"abc", b"abc"));
@@ -568,31 +641,37 @@ mod tests {
     #[test]
     fn authorize_requires_host_no_origin_and_the_exact_token() {
         let bearer = format!("Bearer {TOKEN}");
+        let clients = [client("one", TOKEN)];
         let ok = head(&[("host", "127.0.0.1:4000"), ("authorization", &bearer)]);
-        assert!(authorize(&ok, 4000, TOKEN).is_ok());
+        assert!(authorize(&ok, 4000, &clients).is_ok());
 
         let localhost = head(&[("host", "LocalHost:4000"), ("authorization", &bearer)]);
-        assert!(authorize(&localhost, 4000, TOKEN).is_ok());
+        assert!(authorize(&localhost, 4000, &clients).is_ok());
 
         let rebinding = head(&[("host", "evil.example:4000"), ("authorization", &bearer)]);
-        assert_eq!(authorize(&rebinding, 4000, TOKEN).unwrap_err().status, 403);
+        assert_eq!(
+            authorize(&rebinding, 4000, &clients).unwrap_err().status,
+            403
+        );
 
         let browser = head(&[
             ("host", "127.0.0.1:4000"),
             ("origin", "https://evil.example"),
             ("authorization", &bearer),
         ]);
-        assert_eq!(authorize(&browser, 4000, TOKEN).unwrap_err().status, 403);
+        assert_eq!(authorize(&browser, 4000, &clients).unwrap_err().status, 403);
 
         let wrong = head(&[("host", "127.0.0.1:4000"), ("authorization", "Bearer nope")]);
-        assert_eq!(authorize(&wrong, 4000, TOKEN).unwrap_err().status, 401);
+        assert_eq!(authorize(&wrong, 4000, &clients).unwrap_err().status, 401);
 
         let missing = head(&[("host", "127.0.0.1:4000")]);
-        assert_eq!(authorize(&missing, 4000, TOKEN).unwrap_err().status, 401);
+        assert_eq!(authorize(&missing, 4000, &clients).unwrap_err().status, 401);
 
-        // An empty configured token must never authenticate an empty credential.
+        // No client, or a client of the empty token, never authenticates an empty credential.
         let empty = head(&[("host", "127.0.0.1:4000"), ("authorization", "Bearer ")]);
-        assert_eq!(authorize(&empty, 4000, "").unwrap_err().status, 401);
+        let blank = [client("blank", "")];
+        assert_eq!(authorize(&empty, 4000, &blank).unwrap_err().status, 401);
+        assert_eq!(authorize(&ok, 4000, &[]).unwrap_err().status, 401);
     }
 
     #[test]
@@ -609,12 +688,12 @@ mod tests {
     }
 
     fn echo_forwarder() -> Forwarder {
-        Arc::new(|method, params| {
+        Arc::new(|client_id, method, params| {
             Box::pin(async move {
                 if method == "tools/call" && params.get("name") == Some(&json!("boom")) {
                     return Err(RpcError::new(-32602, "Unknown tool: boom"));
                 }
-                Ok(json!({ "method": method, "params": params }))
+                Ok(json!({ "client": client_id, "method": method, "params": params }))
             })
         })
     }
@@ -624,7 +703,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let config = Arc::new(ServerConfig {
             port,
-            token: TOKEN.to_string(),
+            clients: vec![client("one", TOKEN)],
             forward: echo_forwarder(),
         });
         tokio::spawn(accept_loop(listener, config));
@@ -684,6 +763,7 @@ mod tests {
         let list = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#;
         let (_, body) = send(port, authed(port, list)).await;
         assert_eq!(body["result"]["method"], json!("tools/list"));
+        assert_eq!(body["result"]["client"], json!("one"));
 
         let boom = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"boom"}}"#;
         let (status, body) = send(port, authed(port, boom)).await;
@@ -740,7 +820,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let config = Arc::new(ServerConfig {
             port,
-            token: TOKEN.to_string(),
+            clients: vec![client("one", TOKEN)],
             forward: echo_forwarder(),
         });
         let server = tokio::spawn(accept_loop(listener, config));
