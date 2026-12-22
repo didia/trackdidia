@@ -73,6 +73,25 @@ run; a request touching more than 5 existing tasks becomes a proposal; so does a
 Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 `assistantLoopsEnabled`, `assistantEveningTime` (20:30), `assistantWeeklyTime` (08:00, Sunday).
 
+## The assistant screen
+
+`/assistant` (personal profile, in the "today" group of the sidebar with the number of suggestions
+waiting).
+
+- **À décider:** proposals grouped by kind, each with what would change (before → after), the
+  client's reason, and Accepter / Modifier / Refuser. With a card focused: `A` accepts, `E` edits,
+  `R` refuses, arrows move. "Tout accepter" stays within a group. Refusing offers an optional
+  reason. If the task changed since the proposal, the card says so and shows current values; accepting
+  again applies to those.
+- The in-app coach's pending suggestions are listed below, accepted through their usual path; those
+  that need a review's draft link to the review.
+- **Fait:** per run, undo one change or the whole run. A refused undo names what changed.
+- **Historique:** who, what, when, why and the outcome, filterable by client.
+- "Suspendre l'assistant" is at the top.
+
+Today and the Evening page show the same proposal cards for the runs of their date, and nothing when
+none waits. Model text is shown as plain text.
+
 ## Journal and undo
 
 Every assistant write goes through `submitAssistantAction` (`src/lib/assistant/journal.ts`, shared
