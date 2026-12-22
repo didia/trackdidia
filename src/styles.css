@@ -3549,3 +3549,33 @@ button.tag-chip:active:not(:disabled) {
   cursor: pointer;
   font-size: 1rem;
 }
+
+.trend-dots {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.trend-dots i {
+  width: 6px;
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+
+.trend-dots i[data-mark="kept"] {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.trend-dots i[data-mark="missed"] {
+  background: rgba(45, 106, 79, 0.22);
+}
+
+.trend-line {
+  width: 84px;
+  height: 20px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
