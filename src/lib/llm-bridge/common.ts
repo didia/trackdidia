@@ -23,7 +23,11 @@ export interface BridgeTool {
   description: string;
   inputSchema: Record<string, unknown>;
   /** A read tool needs its section ticked, a writing tool its scope. Never sent to clients. */
-  requires: { section: AssistantSection } | { scope: AssistantScope };
+  requires:
+    | { section: AssistantSection }
+    /** Listed when one of these is ticked; each part of the answer then checks its own. */
+    | { anySection: readonly AssistantSection[] }
+    | { scope: AssistantScope };
 }
 
 /** What the calling client may do, read again for every request. */
@@ -31,6 +35,8 @@ export interface BridgeAccess {
   scopes: readonly AssistantScope[];
   sections: readonly AssistantSection[];
   decide(action: AssistantActionType): AutonomyDecision;
+  /** Which client is calling: for its own history. */
+  clientId?: string;
 }
 
 export type Args = Record<string, unknown>;

@@ -1051,8 +1051,9 @@ bridge itself sends nothing over the network, but whatever the client reads is
 available to that client's model provider. Each client has its own token, stored only
 as a hash. A client with the `tasks` section also reads the GTD health report, Pomodoro history and
 task activity; [hidden contexts](llm-bridge.md#hidden-contexts) keep tagged items out of every
-client's view. No tool reads daily entries, reviews, journals, goals, AI messages, memories,
-finance, settings or secrets. On a work computer, what a client reads goes to the employer's
+client's view. With their sections ticked, a client also reads a day (metrics with their source,
+principles, notes), a week's scores and review sections, annual goals and coach memories. No tool
+reads finance, settings or secrets. On a work computer, what a client reads goes to the employer's
 account. Backups made **before** clients existed still hold the old single token in plain text, and
 it stays valid for the `legacy` client until you renew its token or revoke it. See
 [LLM bridge](llm-bridge.md) and [Assistant](assistant.md).

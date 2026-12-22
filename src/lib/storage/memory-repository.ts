@@ -470,6 +470,12 @@ export class MemoryRepository implements AppRepository {
     return this.decorateEntries(sorted);
   }
 
+  async listDailyEntryViews(dates: string[]) {
+    return this.decorateEntries(
+      dates.map((date) => this.entries.get(date) ?? createEmptyDailyEntry(date)),
+    );
+  }
+
   async listDailyEntriesInRange(startDate: string, endDate: string): Promise<DailyEntry[]> {
     const sorted = [...this.entries.values()]
       .filter((entry) => entry.date >= startDate && entry.date <= endDate)
