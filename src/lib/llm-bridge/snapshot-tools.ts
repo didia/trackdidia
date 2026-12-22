@@ -133,7 +133,7 @@ const taskView =
       : {}),
   });
 
-const loadVisibleTasks = async (repository: AppRepository) => {
+const loadVisibleTasks = async (repository: AppRepository, access: BridgeAccess) => {
   const [{ visibility, projects }, tasks] = await Promise.all([
     loadVisibility(repository),
     repository.listTasks({ includeCompleted: true }),
@@ -142,7 +142,7 @@ const loadVisibleTasks = async (repository: AppRepository) => {
     visibility,
     projects,
     tasks: tasks.filter((task) => !visibility.isHiddenTask(task)),
-    filter: visibility.filterInfo(tasks),
+    filter: visibility.filterInfo(tasks, has(access, "names")),
   };
 };
 
@@ -198,7 +198,7 @@ const getDay = async (repository: AppRepository, args: Args, access: BridgeAcces
   }
 
   if (has(access, "tasks")) {
-    const { visibility, tasks, filter } = await loadVisibleTasks(repository);
+    const { visibility, tasks, filter } = await loadVisibleTasks(repository, access);
     const { projects, contexts } = names(visibility);
     const view = taskView(access, projects, contexts);
     const day = buildDayTasks(tasks, date);
@@ -305,7 +305,7 @@ const getWeek = async (repository: AppRepository, args: Args, access: BridgeAcce
   }
 
   if (has(access, "tasks")) {
-    const { visibility, tasks, filter } = await loadVisibleTasks(repository);
+    const { visibility, tasks, filter } = await loadVisibleTasks(repository, access);
     const events = await repository.listTaskEvents();
     const report = buildGtdHealthReport({
       tasks,

@@ -30,6 +30,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | What the day, week, goals and context reads expose | `docs/ai-settings-and-privacy.md` | `lib/llm-bridge/snapshot-tools.ts` |
 | 2026-12-22 | What coaching reads expose, and hidden contexts | `docs/ai-settings-and-privacy.md` | `lib/llm-bridge/visibility.ts` |
 | 2026-12-22 | LLM bridge tokens are per client and stored as hashes | `docs/ai-settings-and-privacy.md` | `lib/assistant/clients.ts` |
 | 2026-10-08 | Added the LLM bridge privacy note: the bridge sends nothing itself, but the connected client can read project/context/task lists; the bearer token lives in plaintext in the settings JSON and in backups | `docs/ai-settings-and-privacy.md`, `docs/llm-bridge.md` | `src/domain/settings.ts` |

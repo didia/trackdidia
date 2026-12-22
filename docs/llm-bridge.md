@@ -133,6 +133,7 @@ sections exist.
 | `list_projects`, `list_contexts` | section `names`; project notes also need `tasks`, otherwise the answer names it under `withheld` |
 | `list_tasks` | section `tasks` |
 | `get_gtd_health`, `get_pomodoro_stats`, `list_pomodoro_sessions`, `get_task_activity` | section `tasks`; project titles and context names also need `names` |
+| `get_day`, `get_week`, `get_goals`, `get_assistant_context` | their sections, [below](#day-week-goals-and-context) |
 | `add_tasks` | scope `capture`; a list other than the Inbox, or a date, needs a client allowed to sort |
 | `create_project` | scope `organize` |
 
@@ -163,6 +164,19 @@ enforces it). Dates are local `YYYY-MM-DD`; an argument outside its bounds is an
 | `get_pomodoro_stats` | `from`/`to` (last 7 days, ≤ 31, not in the future), `top` 1–50 | totals, days, minutes by task and project, and `current` (the timer on this computer) |
 | `list_pomodoro_sessions` | `from`/`to` (today, ≤ 7 days), `kind` `focus`/`break`/`all`, `limit` 1–200 | sessions newest first with their segments |
 | `get_task_activity` | `from`/`to` (≤ 31 days), `completedLimit` 0–200 | daily start/added/completed/remaining (as the daily metrics, over the whole list), totals, completed titles. `cancelled` is approximate |
+
+### Day, week, goals and context
+
+Read-only. Each part of an answer needs its section; the others are named under `withheld`. A missing
+value is `null`, never `0`; editable objects carry `updatedAt`; past 60 KB the longest lists are
+halved and named under `cut`.
+
+| Tool | Listed with | Answer |
+|---|---|---|
+| `get_day { date? }` | one of metrics, principles, notes, journal, tasks | status, each metric with value and source (`explicit`, `pomodoro`, `gtd`, `oura`, `google_health`, `missing`), principles, notes (today and yesterday: `recent_notes`; older: `journal`), tasks due, late and done, priorities, waiting suggestions |
+| `get_week { weekStart? }` | one of metrics, reviews, tasks | the weekly review's scores with what they rest on (RescueTime axes from the cache only, never fetched), seven days, weekly objectives, review sections `empty`/`draft`/`written`, projects without a next action and stale tasks as of now |
+| `get_goals { year? }` | goals | annual goals with progress, pace and ended months without an evaluation |
+| `get_assistant_context` | any section but names alone | local date and time, profile, autonomy in effect, run limits, this client's refused suggestions, loop schedule, active memories (`memories` section) |
 
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),
 `project` (id or exact title of an **active** project), `contexts` (existing names or
@@ -244,6 +258,7 @@ Settings after upgrading.
 | Clients (create, renew, revoke, old token) | `src/lib/assistant/clients.ts`, `src/components/settings/AssistantClientsPanel.tsx` |
 | Sections and tool groups | `src/domain/assistant/rights.ts` |
 | Coaching reads, hidden contexts | `src/lib/llm-bridge/coach-tools.ts`, `visibility.ts` |
+| Day, week, goals, context | `src/lib/llm-bridge/snapshot-tools.ts`, `snapshots/` |
 | Settings UI | `src/components/settings/LlmBridgeSection.tsx` |
 | stdio adapter | `tools/trackdidia-mcp-stdio.mjs` |
 
