@@ -293,11 +293,15 @@ With household finance on (personal profile):
 - **Evening:** the prepared evening shows at most one card, only when something needs you, in this order: a
   cash shortfall forecast within 14 days, a recurring bill expected within 3 days, or an empty envelope. A
   bill can become an Inbox task with its date as deadline, on your tap. The task's title names the
-  merchant, and tasks sync to the work profile like any other.
-- **Week, "budget" step:** spending against each envelope of the month the week ends in, what is left to
-  categorize, and the accounts to update. Proposals of the weekly run wait here.
+  merchant, and tasks sync to the work profile like any other. A bill that already has its task is not
+  offered again.
+- **Week, "budget" step:** spending against what each envelope of the month the week ends in had
+  (carried over plus assigned), what is left to categorize since the week's first day, and the accounts
+  to update. Proposals of the weekly run wait here.
 - **Month, "finances" step:** income, spending and net against the previous month, and recurring bills
-  that are new or were paid for another amount. Proposals of the monthly run wait here.
+  that are new or were paid another amount than the time before (`recurringChanges`, read from the
+  payments: new means it came back a third time that month, or you added it from a first payment, on an
+  account followed for 30 days before). Proposals of the monthly run wait here.
 
 A scheduled run touches money only if its client has the finance sections ([rights](#what-a-client-may-read)):
 the evening run may categorize transactions, the weekly run drafts the budget note and proposes at most two

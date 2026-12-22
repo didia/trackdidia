@@ -17,21 +17,26 @@ export const FinanceMonthSummary = ({ monthKey }: { monthKey: string }) => {
     () => ({ repository, active, monthKey }),
     [repository, active, monthKey],
   );
-  const { data } = useAsyncResource(resourceKey, async (key) => {
+  const { data, error } = useAsyncResource(resourceKey, async (key) => {
     if (!key.active) return null;
-    const [current, previous, series, transactions] = await Promise.all([
+    const [current, previous, series, transactions, accounts] = await Promise.all([
       key.repository.computeFinanceCashFlow(key.monthKey),
       key.repository.computeFinanceCashFlow(addMonthsToMonthKey(key.monthKey, -1)),
       key.repository.listFinanceRecurringSeries("active"),
-      key.repository.listFinanceTransactions({
-        dateFrom: `${key.monthKey}-01`,
-        dateTo: getMonthEndDate(key.monthKey),
-      }),
+      key.repository.listFinanceTransactions({ dateTo: getMonthEndDate(key.monthKey) }),
+      key.repository.listFinanceAccounts({ includeClosed: true }),
     ]);
-    return { current, previous, changes: recurringChanges(series, transactions, key.monthKey) };
+    return {
+      current,
+      previous,
+      changes: recurringChanges(series, transactions, key.monthKey),
+      currencies: new Map(accounts.map((account) => [account.id, account.currency])),
+    };
   });
 
-  if (!data) return null;
+  if (!data) {
+    return error ? <p className="empty-copy">{t("assistant.readFailed")}</p> : null;
+  }
   const money = (amountMinor: number) => formatMoney({ amountMinor, currency });
   const rows = [
     ["income", data.current.incomeMinor, data.previous.incomeMinor],
@@ -57,20 +62,28 @@ export const FinanceMonthSummary = ({ monthKey }: { monthKey: string }) => {
         <p className="empty-copy">{t("assistant.month.noChange")}</p>
       ) : (
         <ul>
-          {data.changes.map((change) => (
-            <li key={`${change.kind}:${change.merchantKey}`}>
-              {change.kind === "new"
-                ? t("assistant.month.new", {
-                    merchant: change.merchantKey,
-                    amount: money(change.expectedMinor),
-                  })
-                : t("assistant.month.amount", {
-                    merchant: change.merchantKey,
-                    paid: money(change.paidMinor ?? 0),
-                    expected: money(change.expectedMinor),
-                  })}
-            </li>
-          ))}
+          {data.changes.map((change) => {
+            // A bill is in its account's currency, not the household's.
+            const bill = (amountMinor: number) =>
+              formatMoney({
+                amountMinor,
+                currency: data.currencies.get(change.accountId) ?? currency,
+              });
+            return (
+              <li key={`${change.kind}:${change.accountId}:${change.merchantKey}`}>
+                {change.kind === "new"
+                  ? t("assistant.month.new", {
+                      merchant: change.merchantKey,
+                      amount: bill(change.expectedMinor),
+                    })
+                  : t("assistant.month.amount", {
+                      merchant: change.merchantKey,
+                      paid: bill(change.paidMinor ?? 0),
+                      expected: bill(change.previousMinor ?? 0),
+                    })}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
