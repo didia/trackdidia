@@ -143,7 +143,12 @@
       "nextAdd": "Ajouter l'action",
       "moreAria": "Autres actions pour {{title}}",
       "stale_one": "Sans mouvement depuis {{count}} jour",
-      "stale_other": "Sans mouvement depuis {{count}} jours"
+      "stale_other": "Sans mouvement depuis {{count}} jours",
+      "page": "Page du projet"
+    },
+    "page": {
+      "back": "Tous les projets",
+      "missing": "Projet introuvable"
     }
   },
   "scheduled": {

@@ -85,6 +85,7 @@ export const AppRoutes = () => {
         <Route path="inbox" element={<InboxPage />} />
         <Route path="next-actions" element={<NextActionsPage />} />
         <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects/:projectId" element={<ProjectsPage />} />
         <Route path="pomodoro" element={<PomodoroPage />} />
         <Route path="temps" element={<TimeAllocationPage />} />
         <Route path="recurrences" element={<RecurrencesPage />} />
