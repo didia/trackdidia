@@ -315,6 +315,30 @@ Goal evaluation effects read the current goal inside the writer, preserving othe
 months and goal fields. Missing or inactive tasks stay pending; the monthly screen
 still dismisses a missing goal and displays its existing notice.
 
+### Suggestion expiry
+
+A pending suggestion stops being useful after a while, so it turns `expired`
+(never deleted) and is no longer shown. Rules (`src/lib/ai/proposals/expiry.ts`,
+constants in `PROPOSAL_EXPIRY`; the date is the local day):
+
+| Type | Shown up to and including |
+|---|---|
+| `intention_draft` | Its message's day |
+| `tomorrow_focus_draft`, `commitment` | The next day |
+| `gtd_action` | 7 days; earlier if the task is no longer active |
+| `memory` | 14 days |
+| `weekly_objective` | The end of the week it targets |
+| `review_section_draft` | 14 days after its period; earlier if that review closes |
+| `goal_evaluation` | 14 days after its month |
+
+A newer successful message of the same surface and period also expires the older
+pending drafts of the same type (memories accumulate instead). The sweep is
+`expireStaleAiProposals(today)`, run at startup and on every local-day
+reconciliation pass on the `personal` profile. Suggestion lists additionally hide a
+dated suggestion whose day has passed, and show at most three per surface with
+**Voir plus** for the rest. In sync, a user decision beats `expired` without a
+conflict.
+
 ### Weekly synthesis (`weekly_synthesis`)
 
 The `/semaine` screen runs the S2 `weekly_synthesis` surface when the review page

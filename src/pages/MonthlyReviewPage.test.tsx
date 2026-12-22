@@ -192,6 +192,9 @@ describe("MonthlyReviewPage", () => {
   });
 
   it("accepts a goal evaluation proposal from the monthly coach", async () => {
+    // The April evaluation is only offered for two weeks after April.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 4, 2, 12, 0, 0));
     const repository = new MemoryRepository();
     await repository.initialize();
     await repository.saveAnnualGoal(
@@ -222,6 +225,8 @@ describe("MonthlyReviewPage", () => {
     await user.type(monthInput, "2026-04");
     await user.click(screen.getByRole("button", { name: /charger le mois/i }));
 
+    // Only three suggestions show at once.
+    await user.click(await screen.findByRole("button", { name: /voir plus/i }));
     await waitFor(() => {
       expect(screen.getByText(/discipline : \d+\/100/i)).toBeInTheDocument();
     });
@@ -239,6 +244,9 @@ describe("MonthlyReviewPage", () => {
   });
 
   it("dismisses a goal evaluation proposal when the goal no longer exists", async () => {
+    // The April evaluation is only offered for two weeks after April.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 4, 2, 12, 0, 0));
     const repository = new MemoryRepository();
     await repository.initialize();
     await repository.saveAnnualGoal(
@@ -269,6 +277,7 @@ describe("MonthlyReviewPage", () => {
     await user.type(monthInput, "2026-04");
     await user.click(screen.getByRole("button", { name: /charger le mois/i }));
 
+    await user.click(await screen.findByRole("button", { name: /voir plus/i }));
     await waitFor(() => {
       expect(screen.getByText(/discipline : \d+\/100/i)).toBeInTheDocument();
     });

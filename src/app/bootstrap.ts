@@ -166,6 +166,13 @@ export const bootstrapApplication = async (
       generatedRelationshipCount,
     });
 
+    try {
+      const expiredCount = await repository.expireStaleAiProposals(today);
+      logDebug("info", "app.bootstrap", "Suggestions expirees", { expiredCount });
+    } catch (error) {
+      logDebug("error", "app.bootstrap", "Echec de l'expiration des suggestions", error);
+    }
+
     // Idempotent one-time seed, gated on the feature flag and a settings marker — never on
     // the network, and swallowed on failure so it cannot add a new way to miss the 8-second
     // timeout. See docs/finance.md "Settings".

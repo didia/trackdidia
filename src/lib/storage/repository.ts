@@ -261,6 +261,12 @@ export interface AppRepository {
   computeAiUsageForMonth(monthKey: string): Promise<AiUsageTotals>;
   saveAiProposal(proposal: AiProposal): Promise<AiProposal>;
   clearPendingAiProposals(messageId: string): Promise<void>;
+  /**
+   * Marks as `expired` (never deletes) every pending suggestion that is past its date on local day
+   * `today`, whose task or review is closed, or that a newer message replaced. Idempotent. Returns
+   * how many rows changed. Rules: `lib/ai/proposals/expiry.ts`.
+   */
+  expireStaleAiProposals(today: string): Promise<number>;
   decideAiProposal(
     id: string,
     status: "accepted" | "dismissed",

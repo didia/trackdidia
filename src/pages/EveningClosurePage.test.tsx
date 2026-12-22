@@ -9,6 +9,9 @@ import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
 import { EveningClosurePage } from "./EveningClosurePage";
 
+// Suggestions expire, so fixtures shown on today's page must be recent.
+const freshIso = new Date().toISOString();
+
 const today = getTodayDate();
 
 const enabledAiSettings = (): AppSettings => {
@@ -45,7 +48,7 @@ const buildCoachResult = (
     tokensPrompt: null,
     tokensCompletion: null,
     latencyMs: null,
-    createdAt: "2026-08-29T20:00:00.000Z",
+    createdAt: freshIso,
   },
   pulse: {
     stance: "close",
@@ -66,7 +69,7 @@ const tomorrowProposal = (): AiProposal => ({
   status: "pending",
   appliedEntityId: null,
   decidedAt: null,
-  createdAt: "2026-08-29T20:00:00.000Z",
+  createdAt: freshIso,
 });
 
 describe("EveningClosurePage coach proposals", () => {
