@@ -41,9 +41,10 @@ personal and work profiles); the Today and History day views link to it with
 The [prepared evening](daily-routines.md#prepared-evening) shows **Temps de la journée** when a
 RescueTime key is set (`src/components/evening/DayTime.tsx`): the day is loaded and the engine run as
 on this screen, **without AI**, and shown as minutes per project (confirmed entries plus proposed
-blocks, `dayTotalsByProject`) and the time left to check. **Confirmer les blocs sûrs** writes only the
-`high` confidence blocks, as one batch that can be undone there or here; it writes no ignored run. The
-rest stays on this screen. Nothing of this is sent to the [LLM bridge](llm-bridge.md), window titles
+blocks, `dayTotalsByProject`), the proposed time it is not sure of and the time left to check.
+**Confirmer les blocs sûrs** writes only the blocks where every slot with activity is `high` confidence
+evidence for the project (`certain`; a block's own confidence is only its most common one), as one batch
+that can be undone there or here; it writes no ignored run. The rest stays on this screen. Nothing of this is sent to the [LLM bridge](llm-bridge.md), window titles
 included.
 
 ## Data from RescueTime
