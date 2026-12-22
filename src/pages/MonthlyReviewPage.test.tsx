@@ -192,9 +192,6 @@ describe("MonthlyReviewPage", () => {
   });
 
   it("accepts a goal evaluation proposal from the monthly coach", async () => {
-    // The April evaluation is only offered for two weeks after April.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 4, 2, 12, 0, 0));
     const repository = new MemoryRepository();
     await repository.initialize();
     await repository.saveAnnualGoal(
@@ -244,9 +241,6 @@ describe("MonthlyReviewPage", () => {
   });
 
   it("dismisses a goal evaluation proposal when the goal no longer exists", async () => {
-    // The April evaluation is only offered for two weeks after April.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 4, 2, 12, 0, 0));
     const repository = new MemoryRepository();
     await repository.initialize();
     await repository.saveAnnualGoal(

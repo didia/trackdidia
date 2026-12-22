@@ -73,6 +73,7 @@ export const MonthlySynthesisPanel = ({
         surface="monthly"
         proposals={result?.proposals ?? []}
         decisions={decisions}
+        message={result?.message}
         previewContext={{ goalTitles }}
       />
 

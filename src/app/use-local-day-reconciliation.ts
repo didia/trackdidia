@@ -165,7 +165,9 @@ export const useLocalDayReconciliation = (
           requestCalendarSync();
         } catch (error) {
           logDebug("error", "app.localDay", "Echec de la reconciliation du jour local", error);
-          // Still attempt the finance snapshot below; the calendar day is not republished.
+          // Still sweep suggestions and attempt the finance snapshot; the calendar day is not
+          // republished.
+          await expireSuggestions(candidate, today);
           await snapshotFinance(candidate, today);
           return;
         }

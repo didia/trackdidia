@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProposalDecisions } from "../app/use-proposal-decisions";
-import type { AiProposal } from "../domain/types";
+import type { AiMessage, AiProposal } from "../domain/types";
 import {
   type ProposalPreviewContext,
   proposalPreviewText,
@@ -43,6 +43,8 @@ interface ProposalListProps {
   surface: ProposalSurface;
   proposals: AiProposal[];
   decisions: ProposalDecisions;
+  /** The message the suggestions came from, so dates follow its period. */
+  message?: AiMessage | null;
   /** Names the goals an evaluation refers to. */
   previewContext?: ProposalPreviewContext;
 }
@@ -51,6 +53,7 @@ export const ProposalList = ({
   surface,
   proposals,
   decisions,
+  message = null,
   previewContext,
 }: ProposalListProps) => {
   const { t } = useTranslation("coach");
@@ -60,7 +63,8 @@ export const ProposalList = ({
   // The stored sweep marks rows `expired`; this guard hides a suggestion whose date passed while
   // the surface stayed mounted.
   const pending = proposals.filter(
-    (proposal) => proposal.status === "pending" && !proposalExpiry(proposal, null, today).expired,
+    (proposal) =>
+      proposal.status === "pending" && !proposalExpiry(proposal, message, today).expired,
   );
   if (pending.length === 0) return null;
   const shown = expanded ? pending : pending.slice(0, VISIBLE_PROPOSALS);

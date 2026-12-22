@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiProposal, AiProposalType } from "../../../domain/types";
+import { addDays } from "../../date";
 import {
   type ExpiryMessage,
   type ProposalExpiryContext,
@@ -69,14 +70,31 @@ describe("proposalLastDay", () => {
     expect(proposalLastDay(proposal("weekly_objective"), null)).toBe("2026-03-14");
   });
 
+  it("keeps a draft asked for late until the day after it was created", () => {
+    const late = proposal(
+      "review_section_draft",
+      { sectionKey: "bilan", text: "x" },
+      { createdAt: at("2026-06-10") },
+    );
+    expect(proposalLastDay(late, message("2026-02", "monthly_synthesis"))).toBe("2026-06-11");
+  });
+
   it("counts review drafts and goal evaluations from the end of their period", () => {
-    const draft = proposal("review_section_draft", { sectionKey: "bilan", text: "x" });
+    const draft = proposal(
+      "review_section_draft",
+      { sectionKey: "bilan", text: "x" },
+      { createdAt: at("2026-03-02") },
+    );
     expect(proposalLastDay(draft, message("2026-03-01", "weekly_synthesis"))).toBe("2026-03-21");
     expect(proposalLastDay(draft, message("2026-02", "monthly_synthesis"))).toBe("2026-03-14");
     expect(proposalLastDay(draft, null)).toBeNull();
     expect(
       proposalLastDay(
-        proposal("goal_evaluation", { goalId: "g", monthKey: "2026-02", score: 1 }),
+        proposal(
+          "goal_evaluation",
+          { goalId: "g", monthKey: "2026-02", score: 1 },
+          { createdAt: at("2026-03-02") },
+        ),
         message("2026-02", "monthly_synthesis"),
       ),
     ).toBe("2026-03-14");
@@ -90,6 +108,17 @@ describe("proposalExpiry across local midnight and daylight saving", () => {
     expect(proposalExpiry(item, scope, "2026-03-04").expired).toBe(false);
     expect(proposalExpiry(item, scope, "2026-03-05").expired).toBe(true);
   });
+
+  it.each(["gtd_action", "memory"] as const)(
+    "counts %s from the local day it was created, at 00:00 and 23:59",
+    (type) => {
+      const days = type === "gtd_action" ? 7 : 14;
+      for (const time of ["00:00", "23:59"]) {
+        const item = proposal(type, {}, { createdAt: at("2026-03-04", time) });
+        expect(proposalLastDay(item, message("2026-03-04"))).toBe(addDays("2026-03-04", days));
+      }
+    },
+  );
 
   it("stays a whole number of days across both clock changes", () => {
     // America/Toronto: 2026-03-08 springs forward, 2026-11-01 falls back.
@@ -184,6 +213,37 @@ describe("selectExpiredProposalIds", () => {
       },
     ];
     expect(selectExpiredProposalIds(rows, "2026-03-04", openContext)).toEqual(["old"]);
+  });
+
+  it("ignores a fallback from a failed call", () => {
+    const rows = [
+      {
+        proposal: proposal(
+          "review_section_draft",
+          { sectionKey: "bilan", text: "a" },
+          {
+            id: "good",
+            messageId: "m-good",
+          },
+        ),
+        message: message("2026-03", "monthly_synthesis", { createdAt: at("2026-03-04", "08:00") }),
+      },
+      {
+        proposal: proposal(
+          "review_section_draft",
+          { sectionKey: "bilan", text: "b" },
+          {
+            id: "local",
+            messageId: "m-fallback",
+          },
+        ),
+        message: message("2026-03", "monthly_synthesis", {
+          createdAt: at("2026-03-04", "12:00"),
+          status: "fallback",
+        }),
+      },
+    ];
+    expect(selectExpiredProposalIds(rows, "2026-03-04", openContext)).toEqual([]);
   });
 
   it("ignores an unsuccessful newer message", () => {

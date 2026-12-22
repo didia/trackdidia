@@ -42,6 +42,15 @@ const messageDay = (proposal: AiProposal, message: ExpiryMessage | null): string
   return DATE_PATTERN.test(period) ? period : createdDay(proposal);
 };
 
+/**
+ * A draft asked for late (a review done weeks after its period) must not vanish as soon as it is
+ * generated: it stays until at least the day after it was created.
+ */
+const atLeastUntilTomorrowOfCreation = (proposal: AiProposal, lastDay: string): string => {
+  const floor = addDays(createdDay(proposal), PROPOSAL_EXPIRY.nextDayDays);
+  return floor > lastDay ? floor : lastDay;
+};
+
 const lastDayOfMonth = (monthKey: string): string => addDays(`${addMonths(monthKey, 1)}-01`, -1);
 
 /**
@@ -69,16 +78,22 @@ export const proposalLastDay = (
       const reviewedWeek = DATE_PATTERN.test(period)
         ? period
         : getWeekStartSunday(createdDay(proposal));
-      return addDays(reviewedWeek, 13);
+      return atLeastUntilTomorrowOfCreation(proposal, addDays(reviewedWeek, 13));
     }
     case "review_section_draft": {
       if (!message) return null;
       const period = periodOfScopeKey(message.scopeKey);
       if (message.surface === "weekly_synthesis" && DATE_PATTERN.test(period)) {
-        return addDays(period, 6 + PROPOSAL_EXPIRY.reviewSectionAfterPeriodDays);
+        return atLeastUntilTomorrowOfCreation(
+          proposal,
+          addDays(period, 6 + PROPOSAL_EXPIRY.reviewSectionAfterPeriodDays),
+        );
       }
       if (message.surface === "monthly_synthesis" && MONTH_PATTERN.test(period)) {
-        return addDays(lastDayOfMonth(period), PROPOSAL_EXPIRY.reviewSectionAfterPeriodDays);
+        return atLeastUntilTomorrowOfCreation(
+          proposal,
+          addDays(lastDayOfMonth(period), PROPOSAL_EXPIRY.reviewSectionAfterPeriodDays),
+        );
       }
       return null;
     }
@@ -87,9 +102,12 @@ export const proposalLastDay = (
       if (decoded.type !== "goal_evaluation" || !MONTH_PATTERN.test(decoded.payload.monthKey)) {
         return addDays(createdDay(proposal), PROPOSAL_EXPIRY.goalEvaluationAfterMonthDays);
       }
-      return addDays(
-        lastDayOfMonth(decoded.payload.monthKey),
-        PROPOSAL_EXPIRY.goalEvaluationAfterMonthDays,
+      return atLeastUntilTomorrowOfCreation(
+        proposal,
+        addDays(
+          lastDayOfMonth(decoded.payload.monthKey),
+          PROPOSAL_EXPIRY.goalEvaluationAfterMonthDays,
+        ),
       );
     }
   }
@@ -153,8 +171,11 @@ const replacementKey = (row: ProposalWithMessage): string | null =>
     ? `${row.message.surface}|${periodOfScopeKey(row.message.scopeKey)}|${row.proposal.type}`
     : null;
 
-const isSuccessful = (message: ExpiryMessage): boolean =>
-  message.status === "ok" || message.status === "fallback";
+/**
+ * Only a real success supersedes: a provider failure persists a `fallback` message with local
+ * drafts, and the loaders keep showing the last `ok` one.
+ */
+const isSuccessful = (message: ExpiryMessage): boolean => message.status === "ok";
 
 /**
  * Ids of the pending suggestions to expire. `rows` must hold every suggestion of the surfaces that

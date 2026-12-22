@@ -1372,14 +1372,18 @@ export class TauriSqliteRepository implements AppRepository {
   async expireStaleAiProposals(today: string): Promise<number> {
     return this.writeTransaction(async (tx) => {
       const db = transactionDb(tx);
-      const pending = await db.select<{ id: string }[]>(
-        "SELECT id FROM ai_proposals WHERE status = 'pending' LIMIT 1",
-      );
-      if (pending.length === 0) return 0;
-
+      // Only the periods with something pending matter: the pending rows themselves and the
+      // messages of the same period, which may supersede them.
+      const period = (column: string) => `substr(${column}, 1, instr(${column} || '#', '#') - 1)`;
+      const pendingPeriods = `SELECT ${period("m.scope_key")} FROM ai_proposals p
+         JOIN ai_messages m ON m.id = p.message_id WHERE p.status = 'pending'`;
       const proposalRows = await db.select<aiProposalsRows.AiProposalRow[]>(
-        `SELECT ${aiProposalsRows.COLUMNS} FROM ai_proposals`,
+        `SELECT ${aiProposalsRows.COLUMNS} FROM ai_proposals
+         WHERE status = 'pending' OR message_id IN (
+           SELECT id FROM ai_messages WHERE ${period("scope_key")} IN (${pendingPeriods})
+         )`,
       );
+      if (!proposalRows.some((row) => row.status === "pending")) return 0;
       const messageRows = await db.select<
         {
           id: string;
@@ -1390,7 +1394,8 @@ export class TauriSqliteRepository implements AppRepository {
         }[]
       >(
         `SELECT id, surface, scope_key, created_at, status FROM ai_messages
-         WHERE id IN (SELECT message_id FROM ai_proposals)`,
+         WHERE id IN (SELECT message_id FROM ai_proposals WHERE status = 'pending')
+            OR ${period("scope_key")} IN (${pendingPeriods})`,
       );
       const messages = new Map(
         messageRows.map((row) => [

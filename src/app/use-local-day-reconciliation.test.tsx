@@ -181,6 +181,21 @@ describe("useLocalDayReconciliation", () => {
     expect(screen.getByText("Appelee au reveil")).toBeInTheDocument();
   });
 
+  it.each([
+    ["personal", 1],
+    ["work", 0],
+  ] as const)("sweeps stale suggestions on the %s profile", async (syncProfile, calls) => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.updateSettings((current) => ({ ...current, syncProfile }));
+    const sweep = vi.spyOn(repository, "expireStaleAiProposals");
+
+    render(<MountedGtdView repository={repository} />);
+    await flushEffects();
+
+    expect(sweep).toHaveBeenCalledTimes(calls);
+  });
+
   it("snapshots account balances today when financeEnabled, and not otherwise", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 8, 7, 12, 0, 0, 0));

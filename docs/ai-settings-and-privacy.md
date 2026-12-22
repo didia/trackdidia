@@ -331,7 +331,11 @@ constants in `PROPOSAL_EXPIRY`; the date is the local day):
 | `review_section_draft` | 14 days after its period; earlier if that review closes |
 | `goal_evaluation` | 14 days after its month |
 
-A newer successful message of the same surface and period also expires the older
+A weekly objective, review draft or goal evaluation generated after that limit (a review
+done late) stays until the day after it was created.
+
+A newer `ok` message of the same surface and period (never a `fallback` from a failed
+call) also expires the older
 pending drafts of the same type (memories accumulate instead). The sweep is
 `expireStaleAiProposals(today)`, run at startup and on every local-day
 reconciliation pass on the `personal` profile. Suggestion lists additionally hide a
