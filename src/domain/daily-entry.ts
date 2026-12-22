@@ -108,11 +108,14 @@ export const updateNote = (
   entry: DailyEntry,
   key: "morningIntention" | "nightReflection" | "tomorrowFocus",
   value: string,
-): DailyEntry => ({
-  ...cloneEntry(entry),
-  [key]: value,
-  updatedAt: new Date().toISOString(),
-});
+): DailyEntry => {
+  const next = { ...cloneEntry(entry), [key]: value, updatedAt: new Date().toISOString() };
+  // Writing the reflection is the daily retrospective. An answer already given stays.
+  if (key === "nightReflection" && value.trim() && next.principleChecks.retroJournalier === null) {
+    next.principleChecks.retroJournalier = true;
+  }
+  return next;
+};
 
 /** Copies yesterday's tomorrow-focus into an empty morning intention. No-op otherwise. */
 export const prefillMorningIntentionFromYesterday = (

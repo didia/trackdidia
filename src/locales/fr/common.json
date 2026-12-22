@@ -106,5 +106,6 @@
     "next": "Fait, continuer",
     "finish": "Fait, terminer"
   },
-  "returnToReview": "Retour à la revue"
+  "returnToReview": "Retour à la revue",
+  "back": "Retour"
 }
