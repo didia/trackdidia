@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page: [finance.md](../finance.
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
 | 2026-12-22 | The prepared evening and the review steps show budget figures. | [assistant.md](../assistant.md#money-in-the-evening-and-the-reviews) | `src/components/finance/` |
+| 2026-12-22 | Statement extraction and invoice split call the AI gateway instead of the OpenRouter client; requests are unchanged | [finance.md](../finance.md) | `src/lib/ai/gateway/openrouter-requests.test.ts` |
 | 2026-12-22 | The assistant can categorize (source `ai`) and prepare budget changes, off unless finance and the client allow it | `docs/finance.md`, `docs/assistant.md` | `finance-actions.ts`, `assistant-finance.test.ts`, `finance-change-tools.test.ts` |
 | 2026-12-22 | Reports show comparison bars and quick periods | `docs/finance.md` | `FinanceReportsPage.tsx` |
 | 2026-12-21 | Counts use real French plurals instead of "(s)"; recurrence label no longer shows a raw `{{n}}` for daily rules | `docs/finance.md`, `docs/conventions.md` | `src/locales/fr/` |

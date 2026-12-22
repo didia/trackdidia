@@ -46,7 +46,7 @@ import { formatTimestamp } from "../lib/format";
 import { resolveMonthlySnapshotInputs } from "../lib/ai/context/monthly-snapshot";
 import { loadLatestMonthlySynthesis } from "../lib/ai/monthly-synthesis-loader";
 import { MonthlySynthesisService } from "../lib/ai/monthly-synthesis-service";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { applyCoachProposal } from "../lib/ai/proposals/apply-proposal";
 import { diffMonthlyReview } from "../domain/field-patch";
 import { PageLoading } from "../components/PageLoading";
@@ -77,7 +77,7 @@ const monthlySectionMeta: ReadonlyArray<RitualSectionMeta<MonthlyReviewSectionKe
 export const MonthlyReviewPage = () => {
   const { t } = useTranslation("reviews");
   const { repository, settings } = useAppContext();
-  const synthesisService = useMemo(() => new MonthlySynthesisService(new OpenRouterProvider()), []);
+  const synthesisService = useMemo(() => new MonthlySynthesisService(new GatewayAiProvider()), []);
   const today = getTodayDate();
   const [searchParams] = useSearchParams();
   const initialMonth = resolveInitialMonthlyReviewMonth(searchParams.get("month"), today);

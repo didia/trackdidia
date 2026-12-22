@@ -17,7 +17,7 @@ import type { SettingsUpdater } from "../domain/settings";
 import type { HealthSyncSummary } from "../lib/health-sync";
 import type { AppSettings } from "../domain/types";
 import { CoachPulseService } from "../lib/ai/coach-pulse-service";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { isBackupDestinationMissing } from "../lib/backup";
 import {
   getDebugEnabled,
@@ -26,7 +26,7 @@ import {
   setDebugEnabled as persistDebugEnabled,
 } from "../lib/debug";
 import { rescueTimeCredentialFingerprint } from "../lib/rescuetime/credential-fingerprint";
-import { applyPrincipleSettings } from "../domain/definitions";
+import { applyDefinitionSettings } from "../domain/definitions";
 import { setPomodoroMinutes } from "../lib/pomodoro/engine";
 import { createSerialQueue } from "../lib/serial-queue";
 import { syncAutomationKeyFor } from "../lib/sync/gate";
@@ -118,13 +118,13 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   const navigate = useNavigate();
   const [debugEnabled, setDebugEnabledState] = useState(getDebugEnabled);
   const [syncRevision, setSyncRevision] = useState(0);
-  const coachService = useMemo(() => new CoachPulseService(new OpenRouterProvider()), []);
+  const coachService = useMemo(() => new CoachPulseService(new GatewayAiProvider()), []);
   const [startupWorkQueue] = useState(createSerialQueue);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   // Assigned during render so the timer screens never draw with the previous lengths.
   setPomodoroMinutes(settings.pomodoroMinutes);
-  applyPrincipleSettings(settings.principles);
+  applyDefinitionSettings(settings.principles, settings.yearLists);
   const calendarDay = useLocalDayReconciliation(
     repository,
     settings.syncProfile === "personal" && settings.financeEnabled,

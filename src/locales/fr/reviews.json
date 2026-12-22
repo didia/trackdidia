@@ -106,7 +106,7 @@
         "discipline": "Discipline : {{value}}",
         "tasks": "Tâches : {{completed}}/{{added}}"
       },
-      "openHistory": "Ouvrir l'historique quotidien",
+      "openHistory": "Ouvrir le journal du jour",
       "upcoming": "À venir"
     },
     "ritual": {
@@ -168,7 +168,7 @@
         "title": "Dimanche",
         "subtitle": "Clôturer la semaine passée et préparer la suivante.",
         "prompt": "Quels apprentissages emporter et quel ton poser pour la semaine qui arrive ?",
-        "link": "Ouvrir l'historique"
+        "link": "Ouvrir le journal"
       }
     },
     "state": {

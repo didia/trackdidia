@@ -22,6 +22,7 @@ import {
 import { buildAiInputHash } from "./input-hash";
 import { parseFinanceCategorizationJson } from "./proposals/finance-categorization-validator";
 import type { AiProvider } from "./provider";
+import { isAiConfigured } from "./gateway";
 
 export const FINANCE_CATEGORIZATION_PROMPT_VERSION = "finance_categorization.v1";
 
@@ -99,7 +100,7 @@ export class FinanceCategorizationService {
       };
     }
 
-    const aiConfigured = settings.aiEnabled && settings.aiApiKey.trim().length > 0;
+    const aiConfigured = isAiConfigured(settings);
     const bypassCache = options.bypassCache ?? false;
 
     let suggestionsCreated = 0;

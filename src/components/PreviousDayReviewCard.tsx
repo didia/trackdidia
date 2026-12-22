@@ -81,8 +81,8 @@ export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
 
   const handleSave = async () => {
     const hasChanges =
-      missing.metricKeys.some((key) => draft.metrics[key] !== null) ||
-      missing.principleKeys.some((key) => draft.principleChecks[key] !== null) ||
+      missing.metricKeys.some((key) => draft.metrics[key] != null) ||
+      missing.principleKeys.some((key) => draft.principleChecks[key] != null) ||
       draft.nightReflection.trim() !== entry.nightReflection.trim();
 
     if (hasChanges) {

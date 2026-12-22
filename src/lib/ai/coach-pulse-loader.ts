@@ -12,6 +12,7 @@ import type { CoachPulseService } from "./coach-pulse-service";
 import { resolveDailySnapshotInputs } from "./context/preview";
 import { resolveDueCommitmentsOnClose } from "./memory/lifecycle";
 import { parseSlotHourFromScopeKey } from "./pulse/slot-resolution";
+import { isAiConfigured } from "./gateway";
 
 const latestPulseMessage = (
   messages: AiMessage[],
@@ -78,9 +79,6 @@ export interface PassiveCoachPulseRequest {
   isCurrent: () => boolean;
 }
 
-const aiConfigured = (settings: AppSettings) =>
-  settings.aiEnabled && settings.aiApiKey.trim().length > 0;
-
 /**
  * Passive (on page open) coach loading: stored pulse, else a local brief, else AI.
  * - open: a stored pulse wins and stops; otherwise a local brief is published and, unless
@@ -118,7 +116,7 @@ export const loadPassiveCoachPulse = async (
       return;
     }
 
-    if (!aiConfigured(settings)) {
+    if (!isAiConfigured(settings)) {
       const localResult = await coachService.buildPulse(repository, {
         stance: "close",
         entry,
@@ -173,7 +171,7 @@ export const loadPassiveCoachPulse = async (
   publish(localResult);
 
   // Scheduled pulses own persistence when the pulse engine is enabled.
-  if (settings.aiPulseEnabled || !aiConfigured(settings)) {
+  if (settings.aiPulseEnabled || !isAiConfigured(settings)) {
     return;
   }
 
