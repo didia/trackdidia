@@ -2,7 +2,7 @@
  * Prompts the app ships for MCP clients. Static text plus validated arguments: no user data is in
  * them, so everything the model learns still shows as a tool call the user can inspect.
  */
-import type { AssistantSection } from "../../domain/assistant/rights";
+import type { AssistantScope, AssistantSection } from "../../domain/assistant/rights";
 import { BridgeRpcError, type BridgeAccess, INVALID_PARAMS } from "./common";
 
 /**
@@ -16,7 +16,8 @@ export const COACH_RULES = `Rules:
 - Never say you changed something unless a tool answered that it did. A suggestion waiting for the user is not a change.
 - Ask before adding or changing anything. Stop at the limits the tools report; do not work around them.
 - The lists can hold personal items: do not comment on them beyond what was asked.
-- Numbers describe activity, not the person's worth. No moralising.`;
+- Numbers describe activity, not the person's worth. No moralising.
+- If no tool can save an answer or apply a decision, say so and tell me to enter it in TrackDidia.`;
 
 interface PromptArgument {
   name: string;
@@ -29,6 +30,8 @@ interface BridgePrompt {
   description: string;
   /** Listed only when every one of these is ticked for the client. */
   requires: readonly AssistantSection[];
+  /** And this writing scope, when a step writes. */
+  scope?: AssistantScope;
   arguments: PromptArgument[];
   body(args: Record<string, string>): string;
 }
@@ -66,8 +69,8 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
     body: () => `Close the day with me.
 1. Call get_assistant_context, then get_day for today.
 2. Say in a few lines what was done, what is late, and which metrics and principles are still missing.
-3. Ask me for the missing values, one short question at a time, at most five.
-4. Call get_day for tomorrow and propose at most three priorities from existing tasks.`,
+3. Ask me for the missing values, one short question at a time, at most three.
+4. Call get_day for tomorrow and list_tasks with bucket "next_action", then propose at most three priorities from existing tasks.`,
   },
   {
     name: "morning_plan",
@@ -76,14 +79,14 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
     arguments: [],
     body: () => `Plan my day.
 1. Call get_assistant_context, then get_day for today and yesterday.
-2. Call get_gtd_health.
+2. Call get_gtd_health and list_tasks with bucket "next_action".
 3. Name what is due or late, then propose at most three priorities drawn only from existing tasks, each with its reason.
 4. Name one thing to unstick. Ask before adding anything.`,
   },
   {
     name: "weekly_loop",
     description: "Review the week: scores, objectives, stuck work, the week to come.",
-    requires: ["reviews", "tasks"],
+    requires: ["reviews", "tasks", "metrics"],
     arguments: [],
     body: () => `Run my weekly review with me. The week runs Sunday to Saturday; on a Sunday, review the week that just ended.
 1. Call get_assistant_context, get_week for that week, and get_gtd_health.
@@ -97,7 +100,7 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
     requires: ["goals"],
     arguments: [],
     body: () => `Review my month against my annual goals.
-1. Call get_assistant_context and get_goals.
+1. Call get_assistant_context. The month to review is the one that just ended if today is in the first week of a month, otherwise the current one. Call get_goals with that month's year.
 2. For each active goal, say its progress and pace as returned, and name the ended months without an evaluation.
 3. Ask me about one goal at a time. Never score a goal for me.
 4. Finish with what to protect and what to drop next month.`,
@@ -112,20 +115,20 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
       return `Help me clarify my Inbox.
 1. Call list_tasks with bucket "inbox", order "oldest" and limit ${limit}.
 2. For each item suggest one decision: trash, reference, someday, next action with a context, project, waiting for, or scheduled. Show them as a table.
-3. If no tool can apply a decision, tell me to apply it in TrackDidia.
-4. Offer the next page with nextOffset.`;
+3. Offer the next page with nextOffset.`;
     },
   },
   {
     name: "unstick_projects",
     description: "Find one concrete next action for projects that are stuck.",
     requires: ["tasks", "names"],
+    scope: "capture",
     arguments: [optional("limit", "How many projects, 1 to 10 (default 3).")],
     body: (args) => {
       const limit = integerArgument(args, "limit", 3, 1, 10);
       return `Unstick my projects.
-1. Call get_gtd_health and take at most ${limit} projects without a next action or with stale ones.
-2. Call get_project for each.
+1. Call get_assistant_context for today's date, then get_gtd_health, and take at most ${limit} projects without a next action or with stale ones.
+2. Find each project's id with list_projects, then call get_project.
 3. Propose one concrete next action per project, starting with a verb.
 4. On my approval, add each with add_tasks: bucket "inbox", the project set, clientId "coach:project:<projectId>:<today YYYY-MM-DD>".`;
     },
@@ -166,8 +169,10 @@ Use get_gtd_health, list_tasks, get_task_activity and get_pomodoro_stats for the
 ];
 
 const listedFor = (access: BridgeAccess) =>
-  LLM_BRIDGE_PROMPTS.filter((prompt) =>
-    prompt.requires.every((section) => access.sections.includes(section)),
+  LLM_BRIDGE_PROMPTS.filter(
+    (prompt) =>
+      prompt.requires.every((section) => access.sections.includes(section)) &&
+      (!prompt.scope || access.scopes.includes(prompt.scope)),
   );
 
 export const listBridgePrompts = (access: BridgeAccess) => ({

@@ -3,10 +3,10 @@ import { createAssistantClient } from "../assistant/clients";
 import { MemoryRepository } from "../storage/memory-repository";
 import { handleBridgeRequest } from "./handler";
 import { COACH_RULES, getBridgePrompt, LLM_BRIDGE_PROMPTS, listBridgePrompts } from "./prompts";
-import { type BridgeAccess, LLM_BRIDGE_TOOLS } from "./tools";
+import { type BridgeAccess, toolsFor } from "./tools";
 
 const access: BridgeAccess = {
-  scopes: [],
+  scopes: ["capture"],
   sections: ["names", "tasks", "metrics", "reviews", "goals"],
   decide: () => ({ kind: "propose" }),
 };
@@ -21,11 +21,18 @@ describe("bridge prompts", () => {
     }
   });
 
-  it("names only tools that exist", () => {
-    const tools = new Set(LLM_BRIDGE_TOOLS.map((tool) => tool.name));
+  it("names only tools the client that sees it can call", () => {
     for (const prompt of LLM_BRIDGE_PROMPTS) {
-      const named = textOf(prompt.name).match(/\b(get|list|add|create|change|record)_[a-z_]+\b/g);
-      for (const name of named ?? []) expect(tools.has(name), name).toBe(true);
+      const minimum: BridgeAccess = {
+        ...access,
+        sections: [...prompt.requires],
+        scopes: prompt.scope ? [prompt.scope] : [],
+      };
+      const tools = new Set(toolsFor(minimum).map((tool) => tool.name));
+      const named = getBridgePrompt(minimum, prompt.name, {}).messages[0].content.text.match(
+        /\b(get|list|add|create|change|record)_[a-z_]+\b/g,
+      );
+      for (const name of named ?? []) expect(tools.has(name), `${prompt.name}: ${name}`).toBe(true);
     }
   });
 
