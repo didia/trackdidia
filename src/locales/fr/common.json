@@ -97,5 +97,13 @@
     "details": "Détails techniques",
     "retry": "Réessayer",
     "home": "Aujourd'hui"
+  },
+  "steps": {
+    "start": "Guide-moi, une étape à la fois",
+    "showAll": "Tout afficher",
+    "progress": "Étape {{current}} sur {{total}}",
+    "previous": "Précédent",
+    "next": "Fait, continuer",
+    "finish": "Fait, terminer"
   }
 }
