@@ -129,13 +129,6 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   const browserPreview = !isTauriRuntime();
   useDesktopShell({ browserPreview, allowStart: !loading && !startupError, settings });
 
-  const { status: llmBridgeStatus, retry: retryLlmBridge } = useLlmBridge(repository, {
-    browserPreview,
-    allowStart: !loading && !startupError,
-    enabled: settings.llmBridgeEnabled,
-    port: settings.llmBridgePort,
-  });
-
   const getSettings = useCallback(() => settingsRef.current, []);
 
   const getFocusSessionActive = useCallback(() => {
@@ -232,6 +225,14 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     allowStart: !loading && !startupError,
     enabled: settings.syncProfile === "personal",
     calendarDay,
+  });
+
+  const { status: llmBridgeStatus, retry: retryLlmBridge } = useLlmBridge(repository, {
+    browserPreview,
+    allowStart: !loading && !startupError,
+    enabled: settings.llmBridgeEnabled,
+    port: settings.llmBridgePort,
+    beforeEveningRun: health.trigger,
   });
 
   useTimeEvidenceRetention(repository, settings, {

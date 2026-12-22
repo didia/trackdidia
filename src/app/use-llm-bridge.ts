@@ -2,8 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { notifyAssistantChange } from "./assistant-change";
 import { requestCalendarSync } from "./use-calendar-sync";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { logDebug } from "../lib/debug";
+import { isEveningRunStart, settleWithin } from "../lib/health-sync/before-evening";
 import { handleBridgeRequest } from "../lib/llm-bridge/handler";
 import { BridgeRpcError } from "../lib/llm-bridge/tools";
 import { createSerialQueue } from "../lib/serial-queue";
@@ -56,9 +57,14 @@ export const useLlmBridge = (
     allowStart: boolean;
     enabled: boolean;
     port: number;
+    /** Refreshes what an evening preparation reads; waited for at most 10 seconds. */
+    beforeEveningRun?: () => Promise<unknown>;
   },
 ): { status: LlmBridgeStatus; retry: () => void } => {
   const { browserPreview, allowStart, enabled, port } = options;
+  // Held in a ref: a new callback must not restart the listener.
+  const beforeEveningRunRef = useRef(options.beforeEveningRun);
+  beforeEveningRunRef.current = options.beforeEveningRun;
   const [status, setStatus] = useState<LlmBridgeStatus>({ state: "off" });
   // Bumping this reruns the effect with unchanged settings, e.g. after a port was freed.
   const [attempt, setAttempt] = useState(0);
@@ -84,6 +90,9 @@ export const useLlmBridge = (
           return;
         }
         try {
+          if (beforeEveningRunRef.current && isEveningRunStart(payload.method, payload.params)) {
+            await settleWithin(beforeEveningRunRef.current());
+          }
           const result = await handleBridgeRequest(repository, payload, onBridgeWrite);
           await respond(payload.id, result, null);
         } catch (error) {

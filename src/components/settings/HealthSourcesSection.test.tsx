@@ -379,3 +379,22 @@ describe("HealthSourcesSection forget saved client", () => {
     expect(card("Oura Ring").queryByRole("button", { name: forgetName })).toBeNull();
   });
 });
+
+describe("HealthSourcesSection latest values", () => {
+  it("shows each value with its age and reconnects every expired source at once", async () => {
+    const repository = new MemoryRepository();
+    await connectSource(repository, "oura", { needsReconnect: true });
+    await connectSource(repository, "google_health");
+    await repository.upsertHealthDailyRecords([
+      makeRecord("oura", getTodayDate(), { steps: 4200 }),
+    ]);
+
+    await renderSection({ repository });
+
+    const latest = within(await screen.findByRole("region", { name: "Dernières valeurs" }));
+    expect(latest.getByText("4 200")).toBeInTheDocument();
+    expect(latest.getAllByText("aujourd'hui")).not.toHaveLength(0);
+    expect(latest.getByRole("status")).toHaveTextContent(/La connexion a expiré : Oura/);
+    expect(latest.getAllByRole("button", { name: "Reconnecter" })).toHaveLength(1);
+  });
+});

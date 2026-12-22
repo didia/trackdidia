@@ -559,6 +559,25 @@
       "disagreement": "Écart entre sources",
       "alsoReported": "aussi : {{source}} {{value}}",
       "loadError": "Impossible de charger les dernières données."
+    },
+    "latest": {
+      "title": "Dernières valeurs",
+      "expired": "La connexion a expiré : {{sources}}.",
+      "reconnect": "Reconnecter",
+      "none": "Aucune depuis 30 jours",
+      "age_one": "il y a {{count}} jour",
+      "age_other": "il y a {{count}} jours",
+      "age_zero": "aujourd'hui",
+      "metrics": {
+        "sleepDuration": "Sommeil",
+        "sleepScore": "Score de sommeil",
+        "readinessScore": "Score de préparation",
+        "hrv": "Variabilité cardiaque (ms)",
+        "restingHeartRate": "Fréquence au repos",
+        "steps": "Pas",
+        "activeCalories": "Calories actives",
+        "totalCalories": "Calories totales"
+      }
     }
   },
   "timeAllocation": {
