@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
 import { isValidLlmBridgePort } from "../../domain/settings";
+import type { FinanceAccount } from "../../domain/finance";
 import type { TaskContext } from "../../domain/types";
 import { buildLlmBridgeEndpoint } from "../../lib/llm-bridge/connection";
 import { SectionCard } from "../SectionCard";
@@ -23,6 +24,23 @@ export const LlmBridgeSection = () => {
   const [portDraft, setPortDraft] = useState(String(settings.llmBridgePort));
   const [excludedDraft, setExcludedDraft] = useState(settings.llmBridgeExcludedContextIds);
   const [contexts, setContexts] = useState<TaskContext[]>([]);
+  const [hiddenDraft, setHiddenDraft] = useState(settings.assistantHiddenFinanceAccountIds);
+  const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
+
+  useEffect(() => {
+    if (!settings.financeEnabled || deviceProfile === "work") return;
+    let cancelled = false;
+    void repository
+      // Closed ones too: their balances and history are still read.
+      .listFinanceAccounts({ includeClosed: true })
+      .then((rows) => {
+        if (!cancelled) setAccounts(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [repository, settings.financeEnabled, deviceProfile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,6 +65,7 @@ export const LlmBridgeSection = () => {
       llmBridgeEnabled: enabledDraft,
       llmBridgePort: port,
       llmBridgeExcludedContextIds: excludedDraft,
+      assistantHiddenFinanceAccountIds: hiddenDraft,
     }));
     // Saving unchanged settings must still re-attempt a failed start (e.g. the port was freed).
     if (llmBridgeStatus.state === "error") {
@@ -135,6 +154,29 @@ export const LlmBridgeSection = () => {
                   }
                 />
                 <span>{context.name}</span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+
+        {settings.financeEnabled && accounts.length > 0 ? (
+          <fieldset>
+            <legend>{t("llmBridge.hiddenAccounts.title")}</legend>
+            <p className="muted">{t("llmBridge.hiddenAccounts.help")}</p>
+            {accounts.map((account) => (
+              <label className="switch-row" key={account.id}>
+                <input
+                  type="checkbox"
+                  checked={hiddenDraft.includes(account.id)}
+                  onChange={(event) =>
+                    setHiddenDraft((current) =>
+                      event.target.checked
+                        ? [...current, account.id]
+                        : current.filter((id) => id !== account.id),
+                    )
+                  }
+                />
+                <span>{account.name}</span>
               </label>
             ))}
           </fieldset>

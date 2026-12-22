@@ -3,6 +3,7 @@ import { effectiveScopes, effectiveSections } from "../../domain/assistant/right
 import type { AssistantActionType } from "../../domain/assistant/types";
 import { nowIso } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
+import { getBridgePrompt, listBridgePrompts } from "./prompts";
 import {
   type BridgeAccess,
   BridgeRpcError,
@@ -36,10 +37,16 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
     await repository.updateAssistantClient(client.id, { lastUsedAt: nowIso() });
   }
   const settings = await repository.getSettings();
+  const scopes = effectiveScopes(client, settings.syncProfile);
   return {
     clientId: client.id,
-    scopes: effectiveScopes(client, settings.syncProfile),
-    sections: effectiveSections(client, settings.syncProfile),
+    // Only a client that can open a run can be asked for one: on a work profile it cannot.
+    requiresRun: client.preset === "loop" && scopes.includes("tasks"),
+    scopes,
+    // Nothing of finance exists for a client while the feature is off.
+    sections: effectiveSections(client, settings.syncProfile).filter(
+      (section) => settings.financeEnabled || !section.startsWith("finance_"),
+    ),
     decide: (action: AssistantActionType) =>
       decideAutonomy({
         actions: [action],
@@ -53,7 +60,7 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
 };
 
 /**
- * Answers the MCP methods the Rust transport forwards (`tools/list`, `tools/call`). Rust
+ * Answers the MCP methods the Rust transport forwards (`tools/*` and `prompts/*`). Rust
  * handles `initialize`, `ping`, and notifications itself. The client's rights are read again for
  * every request. `onMutation` fires after a call that wrote data so already-mounted GTD views can
  * reload.
@@ -97,6 +104,13 @@ export const handleBridgeRequest = async (
         onMutation();
       }
       return outcome.result;
+    }
+    case "prompts/list":
+      return listBridgePrompts(await loadAccess(repository, request.clientId));
+    case "prompts/get": {
+      const access = await loadAccess(repository, request.clientId);
+      const params = (request.params ?? {}) as { name?: unknown; arguments?: unknown };
+      return getBridgePrompt(access, params.name, params.arguments);
     }
     default:
       throw new BridgeRpcError(METHOD_NOT_FOUND, `Method not found: ${request.method}`);

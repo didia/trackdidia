@@ -166,6 +166,10 @@
         "finance_transactions": "Finances : transactions (marchands et montants)"
       },
       "legacyHint": "Les sauvegardes faites avant contiennent ce jeton en clair : demande un nouveau jeton."
+    },
+    "hiddenAccounts": {
+      "title": "Comptes masqués aux assistants",
+      "help": "Un compte coché n'apparaît par son nom chez aucun client, et ses transactions ne sont pas listées. Les totaux le comptent toujours, et le disent."
     }
   },
   "desktopShell": {

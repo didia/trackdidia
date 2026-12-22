@@ -1,11 +1,11 @@
 import { requestActions } from "../../domain/assistant/requests";
 import type { AssistantSection } from "../../domain/assistant/rights";
-import type { AssistantActionType } from "../../domain/assistant/types";
+import type { AssistantActionType, AssistantRequest } from "../../domain/assistant/types";
 import type { CreateTaskInput, Project, ProjectStatus, Task, TaskBucket } from "../../domain/types";
 import { buildIsoFromLocalDateAndTime, getTodayDate, isValidLocalDate } from "../date";
 import { effectiveTaskContextIds } from "../gtd/engine";
 import { daysBetweenLocalDates, nextActionAgeDays } from "../gtd/next-action-age";
-import { buildContextId, createEntityId, nowIso, toLocalDateString } from "../gtd/shared";
+import { createEntityId, toLocalDateString } from "../gtd/shared";
 import { isWebUrl } from "../open-external";
 import type { AppRepository } from "../storage/repository";
 import { callCoachTool, COACH_TOOLS } from "./coach-tools";
@@ -21,7 +21,11 @@ import {
   UNAUTHORIZED,
 } from "./common";
 import { callDetailTool, DETAIL_TOOLS } from "./detail-tools";
+import { CHANGE_TOOLS, callChangeTool } from "./change-tools";
+import { callFinanceTool, FINANCE_TOOLS } from "./finance-tools";
 import { callSnapshotTool, SNAPSHOT_TOOLS } from "./snapshot-tools";
+import { findActiveProject, isValidLocalTime, type Lookups, resolveContextIds } from "./lookups";
+import { boundedKey, refusalText, runWriter } from "./runs";
 import { loadVisibility } from "./visibility";
 
 export { type BridgeAccess, BridgeRpcError, type BridgeTool };
@@ -180,6 +184,7 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
           maxItems: MAX_TASKS_PER_CALL,
           items: taskInputSchema,
         },
+        runId: { type: "string", description: "The run from start_run, if you opened one." },
       },
       required: ["tasks"],
       additionalProperties: false,
@@ -197,6 +202,7 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
         title: { type: "string" },
         notes: { type: "string" },
         contexts: { type: "array", items: { type: "string" } },
+        runId: { type: "string", description: "The run from start_run, if you opened one." },
       },
       required: ["title"],
       additionalProperties: false,
@@ -205,6 +211,8 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
   ...COACH_TOOLS,
   ...SNAPSHOT_TOOLS,
   ...DETAIL_TOOLS,
+  ...FINANCE_TOOLS,
+  ...CHANGE_TOOLS,
 ];
 
 const asRecord = (value: unknown, label: string): Args => {
@@ -223,46 +231,6 @@ const requiredTitle = (args: Args): string => {
     throw new Error("title is required");
   }
   return title;
-};
-
-const isValidLocalTime = (value: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-
-interface Lookups {
-  projects: Project[];
-  contexts: { id: string; name: string }[];
-}
-
-/** An unmatched or inactive project is not an error: the task is still captured without one. */
-const findActiveProject = (value: string, projects: Project[]): Project | null => {
-  const wanted = value.trim().toLowerCase();
-  const active = projects.filter((project) => project.status === "active");
-  return (
-    active.find((project) => project.id === value.trim()) ??
-    active.find((project) => project.title.trim().toLowerCase() === wanted) ??
-    null
-  );
-};
-
-const resolveContextIds = (values: unknown, contexts: Lookups["contexts"]): string[] => {
-  if (values === undefined || values === null) {
-    return [];
-  }
-  if (!Array.isArray(values) || values.some((value) => typeof value !== "string")) {
-    throw new Error("contexts must be an array of strings");
-  }
-  const ids = new Set<string>();
-  for (const raw of values as string[]) {
-    const wanted = raw.trim().toLowerCase();
-    const match =
-      contexts.find((context) => context.id === raw.trim()) ??
-      contexts.find((context) => context.name.trim().toLowerCase() === wanted) ??
-      contexts.find((context) => context.id === buildContextId(raw));
-    if (!match) {
-      throw new Error(`Unknown context "${raw}". Call list_contexts.`);
-    }
-    ids.add(match.id);
-  }
-  return [...ids];
 };
 
 const taskSummary = (task: Task, notesLimit = NOTES_PREVIEW_LENGTH) => ({
@@ -419,7 +387,9 @@ const listTasks = async (repository: AppRepository, args: Args, access: BridgeAc
 
 interface AddTaskOutcome {
   index: number;
-  status: "created" | "duplicate" | "error";
+  status: "created" | "proposed" | "duplicate" | "error";
+  /** Set when the task waits for the user. */
+  actionId?: string;
   /** The existing task is in a context the user hides: nothing of it is described. */
   hidden?: true;
   taskId?: string;
@@ -501,13 +471,13 @@ const buildTaskInput = (
   };
 };
 
-/** Until a tool can propose, a change that may not apply at once is refused. */
-const requireApply = (access: BridgeAccess, action: AssistantActionType): void => {
+/** Refuses at once what this client may never do, so the reason is said plainly. */
+const refuseDenied = (access: BridgeAccess, action: AssistantActionType): void => {
   const decision = access.decide(action);
-  if (decision.kind === "apply") return;
   if (decision.kind === "suppressed" && decision.reason === "paused") {
     throw new Error("The user paused the assistant: nothing may be written for now.");
   }
+  if (decision.kind !== "denied" && decision.kind !== "question") return;
   throw new Error(
     action === "add_to_inbox"
       ? "This client may not add tasks."
@@ -529,7 +499,8 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
     );
   }
 
-  requireApply(access, "add_to_inbox");
+  refuseDenied(access, "add_to_inbox");
+  const writer = await runWriter(repository, access, optionalString(args, "runId", 200));
   const readsTasks = access.sections.includes("tasks");
 
   const [{ visibility }, existingTasks] = await Promise.all([
@@ -549,6 +520,7 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
 
   const outcomes: AddTaskOutcome[] = [];
   let created = 0;
+  let proposed = 0;
   for (const [index, raw] of rawTasks.entries()) {
     try {
       const clientId = optionalString(asRecord(raw, "task"), "clientId", 200)?.trim();
@@ -570,19 +542,41 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
       }
       const { input, warnings } = buildTaskInput(raw, lookups);
       for (const action of requestActions({ type: "add_task", task: input }, null)) {
-        requireApply(access, action);
+        refuseDenied(access, action);
       }
-      const task = await repository.createTask({ ...input, sourceExternalId: externalId });
-      existingByExternalId.set(externalId, task);
-      created += 1;
-      outcomes.push({
-        index,
-        status: "created",
-        taskId: task.id,
-        title: task.title,
-        bucket: task.bucket,
-        ...(warnings.length > 0 ? { warnings } : {}),
+      const { source: _source, ...fields } = input;
+      const outcome = await writer.submit({
+        idempotencyKey: boundedKey(`add:${externalId}`),
+        reason: "",
+        request: { type: "add_task", task: { ...fields, sourceExternalId: externalId } },
       });
+      if (outcome.status === "applied") {
+        const task = outcome.entity.value as Task | null;
+        if (task) existingByExternalId.set(externalId, task);
+        created += 1;
+        outcomes.push({
+          index,
+          status: "created",
+          taskId: outcome.entity.id,
+          title: task?.title ?? input.title,
+          bucket: task?.bucket ?? input.bucket,
+          ...(warnings.length > 0 ? { warnings } : {}),
+        });
+      } else if (outcome.status === "proposed") {
+        proposed += 1;
+        outcomes.push({
+          index,
+          status: "proposed",
+          actionId: outcome.actionId,
+          title: input.title,
+          ...(warnings.length > 0 ? { warnings } : {}),
+        });
+      } else if (outcome.status === "duplicate") {
+        // Its task is gone or not there yet: the user undid it, refused it or has not decided.
+        outcomes.push({ index, status: "duplicate", actionId: outcome.actionId });
+      } else {
+        outcomes.push({ index, status: "error", error: refusalText(outcome) ?? outcome.status });
+      }
     } catch (error) {
       outcomes.push({
         index,
@@ -591,6 +585,7 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
       });
     }
   }
+  await writer.close();
 
   let reconcileWarning: string | undefined;
   if (created > 0) {
@@ -608,21 +603,23 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
   const failed = outcomes.filter((outcome) => outcome.status === "error").length;
   return {
     created,
+    proposed,
     result: textResult(
       {
         created,
+        ...(proposed > 0 ? { proposed } : {}),
         duplicates: outcomes.filter((o) => o.status === "duplicate").length,
         failed,
         ...(reconcileWarning ? { warning: reconcileWarning } : {}),
         outcomes,
       },
-      failed > 0 && created === 0,
+      failed > 0 && created === 0 && proposed === 0,
     ),
   };
 };
 
 const createProject = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
-  requireApply(access, "create_project");
+  refuseDenied(access, "create_project");
   const title = requiredTitle(args);
   const { visibility, projects } = await loadVisibility(repository);
   const sameTitle = projects.filter(
@@ -640,23 +637,60 @@ const createProject = async (repository: AppRepository, args: Args, access: Brid
       result: textResult({ created: false, id: existing.id, title: existing.title }),
     };
   }
-  const timestamp = nowIso();
-  const project = await repository.saveProject({
-    id: createEntityId("project"),
-    title,
-    status: "active",
-    statusChangedAt: timestamp,
-    notes: optionalString(args, "notes", MAX_NOTES_LENGTH)?.trim() ?? "",
-    contextIds: resolveContextIds(args.contexts, visibility.visibleContexts),
-    source: "manual",
-    sourceExternalId: `${LLM_SOURCE_PREFIX}${createEntityId("project")}`,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  });
-  return {
-    created: true,
-    result: textResult({ created: true, id: project.id, title: project.title }),
+  const writer = await runWriter(repository, access, optionalString(args, "runId", 200));
+  const request: AssistantRequest = {
+    type: "create_project",
+    project: {
+      title,
+      notes: optionalString(args, "notes", MAX_NOTES_LENGTH)?.trim() ?? "",
+      contextIds: resolveContextIds(args.contexts, visibility.visibleContexts),
+    },
   };
+  const submit = (key: string) =>
+    writer.submit({ idempotencyKey: boundedKey(key), reason: "", request });
+  // By day and title: a retry finds it, and another day may ask again.
+  let key = `project:${getTodayDate()}:${title.toLowerCase()}`;
+  let outcome = await submit(key);
+  // Made, then undone, closed or renamed: asked again in a conversation, it is made again.
+  for (let again = 0; again < 3 && !access.requiresRun; again += 1) {
+    if (outcome.status !== "duplicate") break;
+    const { status } = outcome.original;
+    if (status !== "applied" && status !== "undone") break;
+    key = `${key}:${outcome.actionId}`;
+    outcome = await submit(key);
+  }
+  await writer.close();
+  if (outcome.status === "applied") {
+    return {
+      created: true,
+      result: textResult({ created: true, id: outcome.entity.id, title }),
+    };
+  }
+  if (outcome.status === "proposed") {
+    return {
+      created: true,
+      result: textResult({ created: false, proposed: true, actionId: outcome.actionId }),
+    };
+  }
+  if (outcome.status === "duplicate") {
+    const { status } = outcome.original;
+    return {
+      created: false,
+      result: textResult({
+        created: false,
+        actionId: outcome.actionId,
+        ...(status === "proposed"
+          ? { proposed: true }
+          : {
+              reason:
+                status === "dismissed" || status === "expired"
+                  ? "The user did not accept this project today: do not propose it again."
+                  : "This project was already handled today.",
+            }),
+      }),
+    };
+  }
+  throw new Error(refusalText(outcome) ?? outcome.status);
 };
 
 export interface BridgeCallOutcome {
@@ -681,18 +715,21 @@ export const callBridgeTool = async (
       case "list_tasks":
         return { result: await listTasks(repository, args, access), mutated: false };
       case "add_tasks": {
-        const { created, result } = await addTasks(repository, args, access);
-        return { result, mutated: created > 0 };
+        const { created, proposed, result } = await addTasks(repository, args, access);
+        return { result, mutated: created + proposed > 0 };
       }
       case "create_project": {
         const { created, result } = await createProject(repository, args, access);
         return { result, mutated: created };
       }
       default: {
+        const change = callChangeTool(repository, name, args, access);
+        if (change !== null) return await change;
         const read =
           callCoachTool(repository, name, args, access) ??
           callSnapshotTool(repository, name, args, access) ??
-          callDetailTool(repository, name, args, access);
+          callDetailTool(repository, name, args, access) ??
+          callFinanceTool(repository, name, args, access);
         if (read === null) {
           throw new BridgeRpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
         }

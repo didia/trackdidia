@@ -167,7 +167,7 @@ export type AssistantOutcome =
   | { status: "proposed"; actionId: string; expiresAt: string }
   | { status: "duplicate"; actionId: string; original: AssistantOutcome }
   | { status: "stale"; current: AssistantEntity }
-  | { status: "suppressed"; reason: "recently_dismissed" | "run_limit" | "paused" }
+  | { status: "suppressed"; reason: "recently_dismissed" | "run_limit" | "day_limit" | "paused" }
   | { status: "denied"; reason: string }
   | { status: "invalid"; reason: string }
   /** The stored result of an action that was decided or undone since. */
@@ -215,5 +215,7 @@ export interface AssistantActionFilters {
   runId?: string;
   clientId?: string;
   status?: AssistantActionStatus[];
+  /** Made at or after this instant. */
+  createdAfter?: string;
   limit?: number;
 }

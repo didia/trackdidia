@@ -1042,6 +1042,7 @@ describe("settings registry", () => {
         "launchAtLogin",
         "llmBridgeEnabled",
         "llmBridgeExcludedContextIds",
+        "assistantHiddenFinanceAccountIds",
         "llmBridgePort",
         "llmBridgeToken",
         "rescuetimeApiKey",

@@ -1157,6 +1157,7 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   llmBridgeEnabled: device,
   llmBridgePort: device,
   llmBridgeExcludedContextIds: device,
+  assistantHiddenFinanceAccountIds: device,
   assistantPaused: device,
   assistantAutonomy: device,
   assistantLoopsEnabled: device,

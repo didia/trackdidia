@@ -21,8 +21,9 @@ answers. Defaults:
 | Finance summary, finance transactions | on | off | never | never |
 | Older journal | off | off | never | never |
 
-Finance has no tool yet ([bridge tools](llm-bridge.md#tools)). Only the first two sections exist on
-the `work` profile. Turning on a private section for an `interactive` client shows a
+Each section has its [bridge tools](llm-bridge.md#tools); the finance ones also need finance turned
+on, and accounts can be [hidden one by one](llm-bridge.md#budget-and-transactions). Only the first two
+sections exist on the `work` profile. Turning on a private section for an `interactive` client shows a
 warning, since that client may also have web or mail tools.
 
 Writing tools come in groups (`capture`, `organize`, `tasks`, `day`, `finance`), set by the preset.
@@ -68,7 +69,8 @@ On the `work` profile, only adding tasks and creating projects exist.
 
 Limits in code (`limits.ts`): 20 changes per call; 40 applied, 10 proposed and 3 open questions per
 run; a request touching more than 5 existing tasks becomes a proposal; so does a finance change over
-50 transactions of one merchant or one leaving less than zero to assign.
+50 transactions of one merchant or one leaving less than zero to assign. Across runs, a client gets
+at most 100 applied and 40 proposed changes a day (Inbox additions aside), and opens at most 10 runs. Once a day's room is used, a write is answered `day_limit`, apart from a full run.
 
 Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 `assistantLoopsEnabled`, `assistantEveningTime` (20:30), `assistantWeeklyTime` (08:00, Sunday).
@@ -97,7 +99,8 @@ none waits. Model text is shown as plain text.
 ## Journal and undo
 
 Every assistant write goes through `submitAssistantAction` (`src/lib/assistant/journal.ts`, shared
-by both repositories). No bridge tool calls it yet. In one transaction it:
+by both repositories). The bridge's [writing tools](llm-bridge.md#changing-tasks) call it. In one
+transaction it:
 
 1. checks the client is known and not revoked, then looks up `(client, idempotency key)`: a repeat
    returns the first result (`duplicate`);

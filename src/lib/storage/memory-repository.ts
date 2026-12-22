@@ -1518,9 +1518,14 @@ export class MemoryRepository implements AppRepository {
   }
 
   async promoteDueScheduledTasks(date: string): Promise<number> {
-    const now = nowIso();
     const snapshot = [...this.tasks.values()];
-    const updated = selectDueScheduledPromotions(snapshot, date, now);
+    const updated = selectDueScheduledPromotions(snapshot, date, nowIso());
+    this.persistPromotions(snapshot, updated);
+    this.reconcileProjects(updated.map((task) => task.projectId));
+    return updated.length;
+  }
+
+  private persistPromotions(snapshot: Task[], updated: Task[]): string[] {
     const previousById = new Map(snapshot.map((task) => [task.id, task] as const));
 
     // Promotion capture (specs/done/calendar-sync.md): synchronous, in the same block as
@@ -1528,15 +1533,19 @@ export class MemoryRepository implements AppRepository {
     const calendarSyncSettings = this.calendarSync.getSettings();
     const captureActive = isCalendarSyncCaptureActive(calendarSyncSettings);
 
+    const eventIds: string[] = [];
+
     for (const next of updated) {
       const previous = previousById.get(next.id) ?? null;
       this.tasks.set(next.id, cloneTask(next));
       const localEventDate = toLocalDateString(next.updatedAt);
-      this.persistEvents(
-        buildLifecycleEvents(previous, next).map((event) => ({
-          ...event,
-          eventDate: localEventDate,
-        })),
+      eventIds.push(
+        ...this.persistEvents(
+          buildLifecycleEvents(previous, next).map((event) => ({
+            ...event,
+            eventDate: localEventDate,
+          })),
+        ),
       );
 
       if (captureActive && previous) {
@@ -1555,9 +1564,7 @@ export class MemoryRepository implements AppRepository {
         }
       }
     }
-
-    this.reconcileProjects(updated.map((task) => task.projectId));
-    return updated.length;
+    return eventIds;
   }
 
   async listRecurringPreviewOccurrences(rangeStart: string, rangeEnd: string) {
@@ -1829,6 +1836,17 @@ export class MemoryRepository implements AppRepository {
         );
       },
       createTask: async (input) => this.createTaskInternal(input),
+      promoteIfDue: async (task) => {
+        const [next] = selectDueScheduledPromotions([task], getTodayDate(), nowIso());
+        if (!next) return { task, eventIds: [], sideEffects: [] };
+        const eventIds = this.persistPromotions([task], [next]);
+        const reconciled = this.reconcileProjects([next.projectId]);
+        return {
+          task: cloneTask(this.tasks.get(next.id) ?? next),
+          eventIds: [...eventIds, ...reconciled.eventIds],
+          sideEffects: reconciled.changes.filter((change) => change.after.id !== next.id),
+        };
+      },
       saveTask: async (task) => this.saveTaskInternal(task),
       closeTask: async (task, status) => this.closeTaskInternal(task, status),
       createProject: async (input) => this.saveProjectInternal(createProjectDraft(input)),
