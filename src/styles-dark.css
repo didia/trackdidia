@@ -475,6 +475,13 @@ select {
   border: 2px solid hsla(31, 25%, 80%, 0.55);
 }
 
+.task-check--done,
+.task-check--done:hover {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
 .task-check:hover,
 .task-check:focus-visible {
   border-color: var(--success);
