@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
+import { JournalTabs } from "../components/JournalTabs";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import {
@@ -175,6 +176,8 @@ export const JournalPage = () => {
   return (
     <div className="page">
       <PageHeader eyebrow={t("hero.eyebrow")} title={t("hero.title")} copy={t("hero.copy")} />
+
+      <JournalTabs />
 
       {memory && yearAgo ? (
         <SectionCard title={t("yearAgo.title")} subtitle={formatDateLong(yearAgo.date)}>

@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Journal and history are linked by tabs | `docs/daily-routines.md` | `src/components/JournalTabs.tsx` |
 | 2026-12-22 | Today lists the setup steps until done or dismissed | `docs/daily-routines.md` | `src/components/GettingStartedCard.tsx` |
 | 2026-12-22 | Today can say one observation about your principles | `docs/daily-routines.md` | `src/domain/daily-truth.ts` |
 | 2026-12-22 | Writing the night reflection ticks "Rétro journalier" when unanswered | `docs/daily-routines.md` | `daily-entry.ts` |

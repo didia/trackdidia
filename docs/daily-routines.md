@@ -296,6 +296,9 @@ Writing a night reflection sets "Rétro journalier" to Oui when it has no answer
 
 ## Journal
 
+Tabs at the top of `/journal` ("Lecture") and `/historique` ("Jour par jour") move between the
+two views of the same days (`JournalTabs`).
+
 The Journal screen (`/journal`) is a read-only timeline of authored notes across
 daily, weekly, and monthly records. Each card is one period (a calendar day, a
 Sunday-Saturday week, or a calendar month) and shows only non-empty note fields.
