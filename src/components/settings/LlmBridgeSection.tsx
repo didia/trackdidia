@@ -31,7 +31,8 @@ export const LlmBridgeSection = () => {
     if (!settings.financeEnabled || deviceProfile === "work") return;
     let cancelled = false;
     void repository
-      .listFinanceAccounts()
+      // Closed ones too: their balances and history are still read.
+      .listFinanceAccounts({ includeClosed: true })
       .then((rows) => {
         if (!cancelled) setAccounts(rows);
       })

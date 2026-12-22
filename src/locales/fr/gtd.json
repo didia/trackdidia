@@ -143,7 +143,12 @@
       "nextAdd": "Ajouter l'action",
       "moreAria": "Autres actions pour {{title}}",
       "stale_one": "Sans mouvement depuis {{count}} jour",
-      "stale_other": "Sans mouvement depuis {{count}} jours"
+      "stale_other": "Sans mouvement depuis {{count}} jours",
+      "page": "Page du projet"
+    },
+    "page": {
+      "back": "Tous les projets",
+      "missing": "Projet introuvable"
     }
   },
   "scheduled": {
@@ -209,7 +214,7 @@
     "hero": {
       "eyebrow": "Tâches",
       "title": "En attente",
-      "copy": "Cette vue garde visibles les engagements en attente sans les mélanger aux prochaines actions."
+      "copy": "Cette vue garde visibles les engagements en attente sans les mélanger aux prochaines actions. Mets la personne au début du titre et la date de relance en échéance."
     },
     "add": {
       "placeholder": "Nouvelle tâche en attente",
@@ -245,7 +250,16 @@
       "subtitle_other": "{{count}} éléments visibles dans cette vue."
     },
     "loading": "Chargement de la réserve...",
-    "empty": "Aucune idée pour ce filtre. Note ci-dessus ce que tu aimerais faire un jour."
+    "empty": "Aucune idée pour ce filtre. Note ci-dessus ce que tu aimerais faire un jour.",
+    "pass": {
+      "start": "Faire le tri",
+      "progress": "{{n}} sur {{total}}",
+      "keep": "Garder",
+      "activate": "Activer",
+      "drop": "Abandonner",
+      "close": "Fermer",
+      "done": "Tri terminé."
+    }
   },
   "references": {
     "hero": {

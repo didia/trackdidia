@@ -241,7 +241,10 @@ The figures come from the same calculations as the finance screens; each amount 
 units with its currency and as text. Recurring bills are read as last detected, a read detects nothing.
 Accounts ticked under *Settings → LLM bridge → hidden accounts* (per computer) are never named, and
 their transactions, bills and balances are left out; totals still count them and say so. Digit runs in
-names are replaced, and no account number, import key, source row or statement text is sent.
+names are replaced, and no account number, import key or source row is sent. A merchant is the name you
+or a rule chose; without one it is the bank description with its identifiers stripped, which can still
+hold words such as a counterparty's name. A transfer without a chosen name has none. Rows left out of
+the budget or reports say so.
 
 ### Changing tasks
 

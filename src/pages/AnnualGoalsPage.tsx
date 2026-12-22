@@ -33,6 +33,7 @@ import {
 import { getMonthKey } from "../domain/monthly-review";
 import type {
   AnnualGoal,
+  Project,
   AnnualGoalCadencePeriod,
   AnnualGoalDirection,
   AnnualGoalMeasurementType,
@@ -575,7 +576,13 @@ const AnnualGoalCard = ({
   onDeleteGoal,
   onSaveEvaluation,
   pace,
+  projects,
+  linkedProjectId,
+  onLinkProject,
 }: {
+  projects: Project[];
+  linkedProjectId: string;
+  onLinkProject: (goalId: string, projectId: string) => void;
   pace: GoalPacingItem | undefined;
   goal: AnnualGoal;
   snapshot: AnnualGoalSnapshot | undefined;
@@ -671,24 +678,7 @@ const AnnualGoalCard = ({
       ) : null}
 
       <details className="goal-details">
-        <summary>{t("card.details")}</summary>
-        <AnnualGoalFields
-          goal={draft}
-          onChange={setDraft}
-          descriptionField={
-            <label className="note-field">
-              <span className="note-field__label">{t("card.fields.description")}</span>
-              <PersistedTextarea
-                key={`${goal.id}-description`}
-                rows={5}
-                debounceMs={0}
-                savedValue={draft.description}
-                onPersist={(value) => setDraft((current) => ({ ...current, description: value }))}
-              />
-            </label>
-          }
-        />
-
+        <summary>{t("card.moments.track")}</summary>
         <AnnualGoalMeasurementReadout goal={goal} snapshot={snapshot} />
 
         <div className="goal-card__tags">
@@ -760,7 +750,9 @@ const AnnualGoalCard = ({
             void applyGoalPatch((current) => removeAnnualGoalMilestone(current, milestoneId))
           }
         />
-
+      </details>
+      <details className="goal-details">
+        <summary>{t("card.moments.evaluate", { monthKey: evaluationMonthKey })}</summary>
         <div className="goal-card__evaluation">
           <div className="task-card__grid">
             <label className="stacked-field">
@@ -822,6 +814,41 @@ const AnnualGoalCard = ({
           </label>
         </div>
       </details>
+      <details className="goal-details">
+        <summary>{t("card.moments.define")}</summary>
+        <label className="stacked-field">
+          <span>{t("card.project")}</span>
+          <select
+            value={linkedProjectId}
+            onChange={(event) => onLinkProject(goal.id, event.target.value)}
+          >
+            <option value="">{t("card.projectNone")}</option>
+            {projects
+              .filter((project) => project.status === "active" || project.id === linkedProjectId)
+              .map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.title}
+                </option>
+              ))}
+          </select>
+        </label>
+        <AnnualGoalFields
+          goal={draft}
+          onChange={setDraft}
+          descriptionField={
+            <label className="note-field">
+              <span className="note-field__label">{t("card.fields.description")}</span>
+              <PersistedTextarea
+                key={`${goal.id}-description`}
+                rows={5}
+                debounceMs={0}
+                savedValue={draft.description}
+                onPersist={(value) => setDraft((current) => ({ ...current, description: value }))}
+              />
+            </label>
+          }
+        />
+      </details>
     </article>
   );
 };
@@ -830,7 +857,20 @@ export const AnnualGoalsPage = () => {
   const { t } = useTranslation("goals");
   const { t: tCommon } = useTranslation("common");
   const toast = useToast();
-  const { repository, settings } = useAppContext();
+  const { repository, settings, updateSettings } = useAppContext();
+  const [projects, setProjects] = useState<Project[]>([]);
+  useEffect(() => {
+    void repository.listProjects().then(setProjects);
+  }, [repository]);
+  const linkProject = (goalId: string, projectId: string) => {
+    void updateSettings((current) => {
+      const { [goalId]: _previous, ...others } = current.goalProjectLinks;
+      return {
+        ...current,
+        goalProjectLinks: projectId ? { ...others, [goalId]: projectId } : others,
+      };
+    });
+  };
   const pacingService = useMemo(() => new GoalPacingService(new OpenRouterProvider()), []);
   const currentYear = Number(getTodayDate().slice(0, 4));
   const [selectedYear, setSelectedYear] = useState(currentYear);
@@ -1110,6 +1150,9 @@ export const AnnualGoalsPage = () => {
                 onDeleteGoal={deleteGoal}
                 onSaveEvaluation={saveEvaluation}
                 pace={pacingByGoalId.get(goal.id)}
+                projects={projects}
+                linkedProjectId={settings.goalProjectLinks[goal.id] ?? ""}
+                onLinkProject={linkProject}
               />
             ))
           )}

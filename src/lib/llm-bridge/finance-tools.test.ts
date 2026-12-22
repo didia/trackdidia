@@ -126,4 +126,41 @@ describe("finance reads", () => {
     await repository.updateSettings((current) => ({ ...current, financeEnabled: false }));
     expect(text(await call("get_finance"))).toContain("turned off");
   });
+
+  it("sends no transfer description, and gives a bill its account's currency", async () => {
+    await repository.saveFinanceAccount({
+      ...account("account:us", "US", "key-us"),
+      currency: "USD",
+    });
+    await repository.saveFinanceTransaction({
+      ...transaction("txn:t", "account:a", "x", -500),
+      merchantDisplay: null,
+      merchantKey: "VIREMENT SENTINEL-PERSONNE",
+      isTransfer: true,
+    });
+    await repository.saveFinanceRecurringSeries({
+      id: "series:us",
+      merchantKey: "ABONNEMENT 123456789",
+      accountId: "account:us",
+      categoryId: null,
+      cadence: "monthly",
+      expectedAmountMinor: -900,
+      amountToleranceMinor: 0,
+      dayOfMonth: 1,
+      lastSeenDate: today,
+      nextExpectedDate: today,
+      occurrenceCount: 3,
+      status: "active",
+      confirmedByUser: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    const list = await call("list_finance_transactions");
+    const finance = parse(await call("get_finance"));
+
+    expect(text(list)).not.toContain("SENTINEL");
+    expect(finance.bills[0].expected.currency).toBe("USD");
+    expect(finance.bills[0].merchant).not.toContain("123456789");
+  });
 });

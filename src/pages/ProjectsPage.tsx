@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { useGtdWorkspace } from "../app/use-gtd";
 import { GtdTaskList, type GtdTaskListWorkspace } from "../components/gtd/GtdTaskList";
@@ -49,6 +50,7 @@ const projectStatusFilterKey: Record<
 
 export const ProjectsPage = () => {
   const { t } = useTranslation("gtd");
+  const { projectId } = useParams();
   const workspace = useGtdWorkspace();
   const { tasks, projects, contexts, loading, saveProject } = workspace;
   const [title, setTitle] = useState("");
@@ -199,6 +201,38 @@ export const ProjectsPage = () => {
     statusFilter,
   ]);
 
+  if (projectId) {
+    const project = projects.find((item) => item.id === projectId);
+    return (
+      <div className="page">
+        <PageHeader
+          eyebrow={t("projects.hero.eyebrow")}
+          title={project?.title ?? t("projects.page.missing")}
+          actions={
+            <Link className="button" to="/projects">
+              {t("projects.page.back")}
+            </Link>
+          }
+        />
+        {loading ? (
+          <PageLoading inline label={t("projects.loading")} />
+        ) : project ? (
+          <div className="project-list">
+            <GtdProjectCard
+              key={project.id}
+              standalone
+              project={project}
+              workspace={workspace}
+              tasks={activeTasksByProject.get(project.id) ?? []}
+              plannedTasks={plannedTasksByProject.get(project.id) ?? []}
+              stale={staleDays(project, lastActivity.get(project.id) ?? 0, Date.now())}
+            />
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <PageHeader
@@ -298,7 +332,10 @@ const GtdProjectCard = ({
   tasks,
   plannedTasks,
   stale,
+  standalone = false,
 }: {
+  /** On its own page: open, with no link to itself. */
+  standalone?: boolean;
   project: Project;
   stale: number | null;
   workspace: GtdTaskListWorkspace &
@@ -317,7 +354,7 @@ const GtdProjectCard = ({
   const [creatingPlanned, setCreatingPlanned] = useState(false);
   const [plannedError, setPlannedError] = useState("");
   const [draft, setDraft] = useState(project);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(standalone);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -329,8 +366,8 @@ const GtdProjectCard = ({
   // the whole `project` reference would collapse an already-expanded card after every such
   // action; key on the stable id instead so only switching to a different project collapses it.
   useEffect(() => {
-    setExpanded(false);
-  }, [project.id]);
+    setExpanded(standalone);
+  }, [project.id, standalone]);
 
   // Same rule as the weekly health check: an active project needs an open next action.
   const needsNextAction =
@@ -394,6 +431,11 @@ const GtdProjectCard = ({
           >
             {expanded ? t("projects.card.collapse") : t("projects.card.expand")}
           </button>
+          {standalone ? null : (
+            <Link className="button" to={`/projects/${encodeURIComponent(project.id)}`}>
+              {t("projects.card.page")}
+            </Link>
+          )}
           {project.status === "active" || project.status === "on_hold" ? (
             <>
               <button className="button" type="button" onClick={() => void saveStatus("completed")}>

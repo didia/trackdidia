@@ -23,6 +23,7 @@ import { PageHeader } from "../components/PageHeader";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
 import { SectionCard } from "../components/SectionCard";
+import { IdleGoalsCard } from "../components/IdleGoalsCard";
 import { TrendsCard } from "../components/TrendsCard";
 import { WeeklyFocusCard } from "../components/WeeklyFocusCard";
 import { WeeklyScorecard } from "../components/WeeklyScorecard";
@@ -913,6 +914,8 @@ export const WeeklyReviewPage = () => {
       </SectionCard>
 
       <WeeklyFocusCard weekStartDate={summary.weekStartDate} />
+
+      <IdleGoalsCard weekStartDate={summary.weekStartDate} />
 
       <TrendsCard endDate={summary.weekEndDate} />
 

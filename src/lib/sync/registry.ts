@@ -1182,6 +1182,7 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   // Priorities are a per-day, per-desk choice.
   todayPriorities: device,
   upcomingPriorities: device,
+  goalProjectLinks: lww("personal"),
   // Health data is device-local (each laptop fetches from the providers itself), so is its precedence.
   healthMergePreferences: device,
   // Time allocation: entries and rules are device-local, so are the settings that drive them.
@@ -1209,6 +1210,7 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   aiPastorEnabled: lww("personal"),
   aiPastorCustomVerses: lww("personal"),
   skippedReviews: lww("personal"),
+  setupDismissed: lww("personal"),
   yearIntentions: lww("personal"),
   aiCostPerMillionTokens: lww("personal"),
   dimancheNotesRelocatedAt: nonEmptyWins("personal"),

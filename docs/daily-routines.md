@@ -71,6 +71,16 @@ health suggestions (see [architecture](architecture.md#daily-entry-decoration)).
 
 The day's intention comes first; "Finaliser hier" (shown only when yesterday is incomplete)
 follows it.
+The top of Today follows the time: from 11:00, the current task and the next priority; from 18:00,
+what was done and a link to close the day (`DayMoment`).
+
+Until a backup folder is chosen, Today lists three setup steps ("Bien démarrer": principles,
+backup folder, optional features); "Ne plus afficher" closes it for good.
+
+Today can show one observation from the last 90 days (`findDailyTruths`): the share of the other
+principles kept on days with a given principle against days without it. It needs 10 answered days
+on each side and a 10-point gap, changes daily, and states no cause.
+
 Above the intention, "Hier soir, tu as écrit" quotes yesterday's tomorrow-focus when there is
 one.
 
@@ -290,6 +300,9 @@ Writing a night reflection sets "Rétro journalier" to Oui when it has no answer
 (`updateNote`). An answer already given, Non included, is kept.
 
 ## Journal
+
+Tabs at the top of `/journal` ("Lecture") and `/historique` ("Jour par jour") move between the
+two views of the same days (`JournalTabs`).
 
 The Journal screen (`/journal`) is a read-only timeline of authored notes across
 daily, weekly, and monthly records. Each card is one period (a calendar day, a

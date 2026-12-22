@@ -53,12 +53,16 @@ export interface AppSettings {
   previousDayReviewDoneDate: string;
   /** Review reminders dismissed with "Passer", as `kind:period`. */
   skippedReviews: string[];
+  /** The "Bien démarrer" list on Today was closed. */
+  setupDismissed: boolean;
   /** The intention written in the yearly review, keyed by the year it is for. */
   yearIntentions: Record<string, string>;
   /** Up to three tasks picked for `date`; ignored on any other day. Kept on this device. */
   todayPriorities: { date: string; taskIds: string[] };
   /** Picked ahead for a day to come (see `prioritiesFor`). Kept on this device. */
   upcomingPriorities: { date: string; taskIds: string[] };
+  /** Annual goal id to the project that moves it forward. */
+  goalProjectLinks: Record<string, string>;
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */
   financeEnabled: boolean;
   financeBaseCurrency: string;

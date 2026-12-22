@@ -22,6 +22,7 @@ import { PersistedTextarea } from "../components/PersistedTextarea";
 import { HistoryCalendar } from "../components/HistoryCalendar";
 import { MetricGrid } from "../components/MetricGrid";
 import { PrincipleChecklist } from "../components/PrincipleChecklist";
+import { JournalTabs } from "../components/JournalTabs";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import { FillDayLink } from "../components/time-allocation/FillDayLink";
@@ -184,6 +185,8 @@ export const HistoryPage = () => {
   return (
     <div className="page">
       <PageHeader eyebrow={t("hero.eyebrow")} title={t("hero.title")} copy={t("hero.copy")} />
+
+      <JournalTabs />
 
       <SectionCard title={t("picker.title")} subtitle={t("picker.subtitle")}>
         <div className="history-toolbar">

@@ -88,7 +88,7 @@ services shared by the pages:
 
 The application uses React hooks and this context instead of a global store.
 
-`AppShell` owns the persistent navigation, renders a deterministic quote of the day
+`AppShell` owns the persistent navigation (each entry has a `NavIcon`), renders a deterministic quote of the day
 from the French entries of `quotes.json` (local-date hash with a built-in fallback), and mounts the
 floating Pomodoro timer while a session is running or paused, or while the current
 cycle is still idle after a recent completion. The overlay hides on `/pomodoro`,

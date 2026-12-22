@@ -1,3 +1,5 @@
+import { getTodayDate, toLocalDateString } from "../../lib/date";
+import { daysBetweenLocalDates } from "../../lib/gtd/next-action-age";
 import { useMemo, useState } from "react";
 import type { ParseKeys } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -10,6 +12,7 @@ import { PageHeader } from "../PageHeader";
 import { QuickAddForm } from "../QuickAddForm";
 import { ContextFilterChips } from "../ContextFilterChips";
 import { SectionCard } from "../SectionCard";
+import { SomedayPass } from "./SomedayPass";
 import { ClarifyInbox } from "./ClarifyInbox";
 import { GtdTaskList } from "./GtdTaskList";
 import { PageLoading } from "../PageLoading";
@@ -120,6 +123,7 @@ export const BucketTaskListPage = ({
   const [selectedContextId, setSelectedContextId] = useState("all");
   const [title, setTitle] = useState("");
   const [clarifying, setClarifying] = useState(false);
+  const [sorting, setSorting] = useState(false);
   const [visibleCount, setVisibleCount] = useState(pageSize ?? 0);
 
   const bucketTasks = useMemo(() => {
@@ -136,6 +140,19 @@ export const BucketTaskListPage = ({
   const visibleTasks = pageSize ? bucketTasks.slice(0, visibleCount) : bucketTasks;
   const selection = useTaskSelection(visibleTasks.map((task) => task.id));
   const labels = LABELS[i18nPrefix];
+  // How long each item has been waited for, counted from the day it was noted.
+  const ages = useMemo(
+    () =>
+      bucket === "waiting_for"
+        ? new Map(
+            bucketTasks.map((task) => [
+              task.id,
+              daysBetweenLocalDates(toLocalDateString(task.createdAt), getTodayDate()),
+            ]),
+          )
+        : undefined,
+    [bucket, bucketTasks],
+  );
 
   return (
     <div className="page">
@@ -161,6 +178,23 @@ export const BucketTaskListPage = ({
             onClick={() => setClarifying(true)}
           >
             {t("clarify.start")}
+          </button>
+        </div>
+      ) : null}
+
+      {bucket === "someday_maybe" && sorting ? (
+        <SectionCard title={t("someday.pass.start")}>
+          <SomedayPass
+            tasks={bucketTasks}
+            onActivate={(taskId) => moveTasksToBucket([taskId], "next_action")}
+            onDrop={(taskId) => cancelTasks([taskId])}
+            onClose={() => setSorting(false)}
+          />
+        </SectionCard>
+      ) : bucket === "someday_maybe" && bucketTasks.length > 0 ? (
+        <div className="form-actions">
+          <button className="button" type="button" onClick={() => setSorting(true)}>
+            {t("someday.pass.start")}
           </button>
         </div>
       ) : null}
@@ -226,6 +260,8 @@ export const BucketTaskListPage = ({
             workspace={workspace}
             selection={selection}
             showBucket={false}
+            showNotes={bucket === "reference"}
+            nextActionAgeDays={ages}
           />
         )}
 
