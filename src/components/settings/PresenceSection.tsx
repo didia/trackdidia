@@ -164,6 +164,22 @@ export const PresenceSection = () => {
         />
         <span>{t("presence.loops")}</span>
       </label>
+      {settings.assistantLoopsEnabled ? (
+        <label className="field-card">
+          <span className="field-card__label">{t("presence.wakeTime")}</span>
+          <input
+            type="time"
+            value={settings.wakeTimeTarget}
+            onChange={(event) => {
+              const wakeTimeTarget = event.target.value;
+              void updateSettings((current) => ({ ...current, wakeTimeTarget })).catch(() =>
+                setFailed(true),
+              );
+            }}
+          />
+          <small>{t("presence.wakeTimeHint")}</small>
+        </label>
+      ) : null}
       <dl className="presence-list">
         {rows.map((row) => (
           <div key={row.key}>

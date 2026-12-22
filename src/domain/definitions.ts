@@ -191,6 +191,15 @@ export const principlesFor = (date: string): readonly PrincipleDefinition[] =>
 
 export const metricsFor = (date: string): readonly MetricDefinition[] => listsFor(date).metrics;
 
+/**
+ * The principles of a date that still carry their built-in name. One you renamed may now mean
+ * something else, so nothing is assumed about it.
+ */
+export const builtInNamedPrinciples = (date: string): PrincipleKey[] =>
+  principlesFor(date)
+    .filter(({ key, label }) => defaultLabels.get(key) === label)
+    .map(({ key }) => key);
+
 /** Names, units and helpers are read through i18n in several screens. */
 const publish = (
   namespace: "metrics" | "principles",
