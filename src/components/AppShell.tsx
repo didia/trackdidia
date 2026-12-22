@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { DESKTOP_FOCUS_EVENT, onDesktopEvent } from "../lib/desktop-menu";
 import { TrayTimer } from "./TrayTimer";
@@ -13,6 +13,7 @@ import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
 import { BackButton } from "./BackButton";
 import { DesktopTray } from "./DesktopTray";
+import { LoopNotice } from "./LoopNotice";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
 import { NavIcon } from "./NavIcon";
 import { QuickCapture } from "./QuickCapture";
@@ -45,8 +46,8 @@ const navigation = [
   { to: "/annee", labelKey: "year", group: "reviews" },
   { to: "/objectifs-annuels", labelKey: "annualGoals", group: "life" },
   { to: "/principes", labelKey: "principles", group: "life" },
-  { to: "/historique", labelKey: "dailyHistory", group: "life" },
-  { to: "/journal", labelKey: "journal", group: "life" },
+  // The reading view and the day view (`/historique`) are one area with one entry.
+  { to: "/journal", labelKey: "journal", group: "life", alsoActiveOn: "/historique" },
   { to: "/finances", labelKey: "finances", flag: "financeEnabled", group: "more" },
   { to: "/sync", labelKey: "sync", gate: "sync", group: "more" },
 ] as const;
@@ -56,6 +57,7 @@ type NavItem = {
   labelKey: (typeof navigation)[number]["labelKey"] | "settings";
   end?: boolean;
   badge?: string;
+  alsoActiveOn?: string;
 };
 
 const settingsLink: NavItem = { to: "/parametres", labelKey: "settings" };
@@ -124,6 +126,30 @@ export const AppShell = () => {
     const count =
       item.badge === "inbox" ? inboxCount : item.badge === "assistant" ? assistantCount : 0;
     const label = t(item.labelKey);
+    const content = (
+      <>
+        <NavIcon name={item.labelKey} />
+        <span>{label}</span>
+        {count > 0 ? (
+          <span className="nav__count" aria-hidden="true">
+            {count}
+          </span>
+        ) : null}
+      </>
+    );
+    // `NavLink` marks only its own route, so the area's other route is marked here.
+    if (pathname === item.alsoActiveOn) {
+      return (
+        <Link
+          key={item.to}
+          to={item.to}
+          aria-current="page"
+          className="nav__link nav__link--active"
+        >
+          {content}
+        </Link>
+      );
+    }
     return (
       <NavLink
         key={item.to}
@@ -132,13 +158,7 @@ export const AppShell = () => {
         aria-label={count > 0 ? t("countLabel", { label, count }) : undefined}
         className={({ isActive }) => `nav__link${isActive ? " nav__link--active" : ""}`}
       >
-        <NavIcon name={item.labelKey} />
-        <span>{label}</span>
-        {count > 0 ? (
-          <span className="nav__count" aria-hidden="true">
-            {count}
-          </span>
-        ) : null}
+        {content}
       </NavLink>
     );
   };
@@ -189,6 +209,7 @@ export const AppShell = () => {
 
         <FloatingPomodoroTimer />
         <DesktopTray />
+        <LoopNotice />
       </div>
     </ToastProvider>
   );

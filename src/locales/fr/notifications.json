@@ -8,5 +8,7 @@
   "financeEnvelopeWillRunOutTitle": "Risque de dépassement",
   "financeEnvelopeBody": "{{category}}",
   "financeCashRunoutTitle": "Risque de manque de liquidités",
-  "financeCashRunoutBody": "Solde insuffisant prévu dans {{days}} jours."
+  "financeCashRunoutBody": "Solde insuffisant prévu dans {{days}} jours.",
+  "eveningReadyTitle": "Soirée préparée",
+  "eveningReadyBody": "Appliqués : {{applied}}. À décider : {{proposed}}. Questions : {{questions}}."
 }
