@@ -10,6 +10,8 @@ interface WeeklySynthesisPanelProps {
   result: WeeklySynthesisResult | null;
   loading: boolean;
   settings: AppSettings;
+  /** A routine prepared this period: nothing was written, and the coach can be asked. */
+  waiting?: boolean;
   onRequestCoach: () => void;
   onRegenerate: () => void;
   decisions: ProposalDecisions;
@@ -19,6 +21,7 @@ export const WeeklySynthesisPanel = ({
   result,
   loading,
   settings,
+  waiting = false,
   onRequestCoach,
   onRegenerate,
   decisions,
@@ -29,7 +32,8 @@ export const WeeklySynthesisPanel = ({
   const aiAvailable = unavailable === null;
   const disabledReason = unavailable ? t(AI_DISABLED_COPY[unavailable]) : null;
 
-  if (!result && !loading) {
+  const silent = waiting && !result && !loading;
+  if (!result && !loading && !waiting) {
     return null;
   }
 
@@ -39,12 +43,16 @@ export const WeeklySynthesisPanel = ({
     <section className="coach-card coach-pulse">
       <div className="coach-card__label">
         <span>{t("weekly.title")}</span>
-        <small>
-          {result
-            ? translate(`source.${result.source}`, { ns: "coach" })
-            : tCommon("status.loading")}
-        </small>
+        {silent ? null : (
+          <small>
+            {result
+              ? translate(`source.${result.source}`, { ns: "coach" })
+              : tCommon("status.loading")}
+          </small>
+        )}
       </div>
+
+      {silent ? <p>{t("waiting")}</p> : null}
 
       {loading && !synthesis ? <p>{t("weekly.preparing")}</p> : null}
 
@@ -84,15 +92,17 @@ export const WeeklySynthesisPanel = ({
         >
           {disabledReason ?? t("request")}
         </button>
-        <button
-          className="button"
-          type="button"
-          disabled={!aiAvailable || loading}
-          title={disabledReason ?? undefined}
-          onClick={onRegenerate}
-        >
-          {t("regenerate")}
-        </button>
+        {silent ? null : (
+          <button
+            className="button"
+            type="button"
+            disabled={!aiAvailable || loading}
+            title={disabledReason ?? undefined}
+            onClick={onRegenerate}
+          >
+            {t("regenerate")}
+          </button>
+        )}
       </div>
     </section>
   );

@@ -40,6 +40,7 @@ export const EveningClosurePage = () => {
   const {
     result: coachResult,
     loading: coachLoading,
+    waiting: coachWaiting,
     refresh: loadCoach,
     setResult: setCoachResult,
   } = useCoachPulse({ date: entry?.date, entry, stance: "close" });
@@ -198,6 +199,8 @@ export const EveningClosurePage = () => {
         loading={coachLoading}
         settings={settings}
         autoloadAi
+        waiting={coachWaiting}
+        onRequestCoach={() => void loadCoach({ trigger: "explicit" })}
         onRegenerate={() => void loadCoach({ trigger: "explicit", bypassCache: true })}
         decisions={decisions}
       />

@@ -8,6 +8,7 @@ import type {
   CoachPulseStance,
 } from "../../../domain/types";
 import { t } from "../../../i18n";
+import { routineRan } from "../../assistant/routine-ran";
 import { createEntityId, nowIso } from "../../gtd/shared";
 import { toLocalDateString } from "../../date";
 import { notifyPomodoroCompletion } from "../../pomodoro/sound";
@@ -191,6 +192,13 @@ export const runPulseEngine = async (context: PulseEngineContext): Promise<Pulse
   }
 
   if (!dueSlot) {
+    return { ranSlot: null, result: null, recordedMissed: missedSlots.length };
+  }
+
+  // One voice: the routine already prepared this evening, so the evening slot says nothing.
+  if (dueSlot.stance === "wind_down" && (await routineRan(context.repository, "evening", date))) {
+    await ensureAuthorized();
+    await recordMissedSlot(context.repository, dueSlot, atIso);
     return { ranSlot: null, result: null, recordedMissed: missedSlots.length };
   }
 

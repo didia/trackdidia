@@ -104,6 +104,9 @@ export const MonthlyReviewPage = () => {
   );
   const monthRequest = useLatestRequest();
 
+  /* The period a routine prepared: the coach then waits to be asked. */
+  const [silentPeriod, setSilentPeriod] = useState<string | null>(null);
+
   const runSynthesisRequest = useCallback(
     async (
       options: MonthlySynthesisRunOptions,
@@ -125,7 +128,12 @@ export const MonthlyReviewPage = () => {
           return;
         }
         // The routine prepared this month: the coach waits to be asked.
-        if ((await routineRan(repository, "monthly", options.monthKey)) || !signal.isLatest()) {
+        const silent = await routineRan(repository, "monthly", options.monthKey);
+        if (!signal.isLatest()) {
+          return;
+        }
+        if (silent) {
+          setSilentPeriod(options.monthKey);
           return;
         }
       }
@@ -617,6 +625,7 @@ export const MonthlyReviewPage = () => {
           result={synthesisResult}
           loading={synthesisLoading}
           notice={synthesisNotice}
+          waiting={silentPeriod !== null && silentPeriod === summary?.monthKey}
           settings={settings}
           onRequestCoach={() => {
             if (!summary) {

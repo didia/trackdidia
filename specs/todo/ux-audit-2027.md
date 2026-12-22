@@ -26,28 +26,22 @@ Fix the first and fourth before the revamp: they are bugs, and a redesign would 
 
 ## Shipped so far
 
-As of 2026-12-22 (PRs #294 to #405, leaving out those of other workstreams).
+As of 2026-12-22 (PRs #294 to #423, leaving out those of other workstreams).
 
 | Done | Findings |
 |---|---|
 | Repairs | F1 to F14 |
-| Navigation and layout | N1 to N4, N5 (pages, projects, open and finished tasks, journal text), N6 (in-app), N7, N8 (task lists), N9 (Next Actions), N10 |
+| Navigation and layout | N1 to N4, N5 (pages, projects, open and finished tasks, journal text), N6 (in-app), N7, N8 (task, project, recurrence and scheduled lists), N9, N10 |
 | Today | T1 to T8 |
 | Tasks and projects | G1 to G15, P1 to P6 |
 | Focus | O1 to O6 |
-| Daily | D1 to D7, D8 (principles page), D9, D10, D11 (tabs between journal and history), D12 |
+| Daily | D1 to D7, D8, D9, D10, D11, D12 |
 | Reviews | R1 to R9 |
-| Goals, finance, settings | A1 (folded cards), A2 to A6, M1 (folded controls), M2 to M8, S1 (jump menu), S2 to S5, S6 (principles only) |
+| Goals, finance, settings | A1 to A6, M1 to M8, S1 to S6 |
 | Wording and accessibility | C1 (French, except "Inbox" and "Pomodoro"), C2, C3 (task lists), C4, C5, Y1 to Y5 |
 | Feedback and first use | X1 (undo for removals and moves), X2 to X4 |
 | Visual design | V1 to V6 |
 | Delight | W1 to W12 (W7 on the journal page) |
-
-Narrower than proposed:
-
-- S6: principles can be renamed, reordered and left untracked. Metrics stay fixed in code,
-  there is one list rather than one per year, and no new principle can be added.
-- D11: the journal and the history are two tabs, not one merged area.
 
 Restore from backup (S5), the menu bar timer and capture (W10) and the global shortcut are
 covered by tests but were not tried in a built app. Take a manual backup before the first
