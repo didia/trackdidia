@@ -91,7 +91,16 @@
     "other": "les valeurs ne sont plus valides",
     "alreadyAnswered": "la valeur a été saisie depuis",
     "calculated": "l'application calcule déjà cette valeur",
-    "goalNotFound": "l'objectif n'existe plus"
+    "goalNotFound": "l'objectif n'existe plus",
+    "transactionNotFound": "la transaction n'existe plus",
+    "alreadyCategorized": "la transaction a déjà cette catégorie",
+    "monthClosed": "le mois est fermé",
+    "financeOff": "les finances sont désactivées",
+    "nothingToCover": "il n'y a plus rien à couvrir",
+    "ruleExists": "une règle le fait déjà",
+    "billExists": "cette facture récurrente existe déjà",
+    "alreadyTransfer": "c'est déjà un virement",
+    "alreadySplit": "la transaction est déjà ventilée"
   },
   "notice": {
     "stale": "Cette tâche a changé depuis la proposition. Vérifie les valeurs avant d'accepter.",
@@ -189,5 +198,25 @@
     "yes": "Oui",
     "no": "Non",
     "invalid": "Cette réponse n'a pas pu être enregistrée."
+  },
+  "finance": {
+    "transaction": "{{merchant}}, {{amount}}, {{date}}",
+    "unknownTransaction": "transaction introuvable",
+    "unknownCategory": "catégorie supprimée",
+    "envelope": "Enveloppe {{category}}, {{month}}",
+    "rule": "Règle pour « {{merchant}} »",
+    "category": "Catégorie : {{category}}",
+    "assigned": "Montant assigné : {{amount}}",
+    "cover": "Couvrir avec l'enveloppe {{category}}",
+    "split": "{{category}} : {{amount}}",
+    "transfer": "Virement avec {{other}}",
+    "cadence": {
+      "weekly": "Facture chaque semaine",
+      "biweekly": "Facture aux deux semaines",
+      "semimonthly": "Facture deux fois par mois",
+      "monthly": "Facture chaque mois",
+      "quarterly": "Facture chaque trimestre",
+      "annual": "Facture chaque année"
+    }
   }
 }

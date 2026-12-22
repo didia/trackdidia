@@ -23,6 +23,7 @@ import {
 import { callDetailTool, DETAIL_TOOLS } from "./detail-tools";
 import { CHANGE_TOOLS, callChangeTool } from "./change-tools";
 import { callDayTool, DAY_TOOLS } from "./day-tools";
+import { callFinanceChangeTool, FINANCE_CHANGE_TOOLS } from "./finance-change-tools";
 import { callFinanceTool, FINANCE_TOOLS } from "./finance-tools";
 import { callSnapshotTool, SNAPSHOT_TOOLS } from "./snapshot-tools";
 import { findActiveProject, isValidLocalTime, type Lookups, resolveContextIds } from "./lookups";
@@ -219,6 +220,7 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
   ...FINANCE_TOOLS,
   ...CHANGE_TOOLS,
   ...DAY_TOOLS,
+  ...FINANCE_CHANGE_TOOLS,
 ];
 
 const asRecord = (value: unknown, label: string): Args => {
@@ -731,7 +733,8 @@ export const callBridgeTool = async (
       default: {
         const change =
           callChangeTool(repository, name, args, access) ??
-          callDayTool(repository, name, args, access);
+          callDayTool(repository, name, args, access) ??
+          callFinanceChangeTool(repository, name, args, access);
         if (change !== null) return await change;
         const read =
           callCoachTool(repository, name, args, access) ??

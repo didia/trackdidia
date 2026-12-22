@@ -151,3 +151,24 @@ as usual, and you undo on the laptop where the assistant ran.
   overwritten. A question you skip is dismissed; one nobody answers expires
   after seven days.
 
+## Budget changes
+
+Only on the `personal` profile with finance turned on, from a client that reads transactions. A
+transaction of a hidden account does not exist for it.
+
+- **A category applied on its own is stored with source `ai`, never `user`.** It locks nothing and
+  teaches the merchant memory nothing. A category you chose is only ever proposed over.
+- **Accepting a category** saves it as your choice through the screens' path, which teaches the
+  merchant memory. Applying or accepting closes a suggestion waiting on the finance review screen.
+- A merchant and category pair you refused in the last 90 days, there or here, is not proposed again.
+- **Assigning** states the full new amount, so a retry never adds it twice. Income categories and
+  closed months are refused. Covering an overspent envelope changes both envelopes at once.
+- Transactions of one merchant given the same category count as one change. Beyond 50 of them, or
+  when an assignment would leave less than zero to assign, the change is proposed.
+- **Rules, splits, transfer links and recurring bills** are always proposed. An accepted rule comes
+  after yours and applies as rules do; it rewrites no past transaction by itself.
+- **Undo** puts back what the change caused: the category, the merchant memory, both envelopes, or
+  removes the rule, split, link or bill. It is refused when one of them changed since, or once the
+  month is closed.
+- No amount or merchant is written to logs or notifications.
+

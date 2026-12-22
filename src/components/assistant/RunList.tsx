@@ -1,11 +1,10 @@
 import { useTranslation } from "react-i18next";
 import type { AssistantInbox } from "../../app/use-assistant-inbox";
-import { isDayRequest } from "../../domain/assistant/day-requests";
 import { describeAction } from "../../domain/assistant/describe";
 import type { AssistantAction, AssistantRun } from "../../domain/assistant/types";
 import { formatTimestamp } from "../../lib/format";
 import { ChangeLines } from "./ChangeLines";
-import { actionSubject, dayContent } from "./day-text";
+import { actionContent, actionSubject } from "./day-text";
 import { formatValue } from "./format";
 
 export const isDone = (action: AssistantAction): boolean =>
@@ -78,13 +77,11 @@ export const RunList = ({
                     {t(`actionType.${action.actionType}`)} : {subject}
                   </p>
                   <ChangeLines lines={lines} data={data} />
-                  {isDayRequest(action.request)
-                    ? dayContent(t, data, action.request).map((line) => (
-                        <p className="assistant-card__content" key={line}>
-                          {line}
-                        </p>
-                      ))
-                    : null}
+                  {actionContent(t, data, action).map((line) => (
+                    <p className="assistant-card__content" key={line}>
+                      {line}
+                    </p>
+                  ))}
                   {notice?.kind === "conflict" ? (
                     <div className="banner" role="status">
                       <p>{t("notice.conflict")}</p>
