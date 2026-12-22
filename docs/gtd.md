@@ -42,6 +42,10 @@ dropdown until the assignment changes, labeled with its status (`En pause`,
 `Termine`, or `Retire`) so it is not mistaken for an active choice. The Recurrences
 project filter still lists every project.
 
+**Projects without a next action:** an active project with no open Next Action (the same rule
+as the weekly health check) carries a "Sans prochaine action" pill in the list, and its open
+card has a one-line field that creates that Next Action in the project.
+
 **Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
 that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and
 returns focus. When a task is completed or removed, keyboard focus moves to the next row.

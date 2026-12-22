@@ -297,6 +297,11 @@ const GtdProjectCard = ({
     setExpanded(false);
   }, [project.id]);
 
+  // Same rule as the weekly health check: an active project needs an open next action.
+  const needsNextAction =
+    project.status === "active" && !tasks.some((task) => task.bucket === "next_action");
+  const [nextTitle, setNextTitle] = useState("");
+
   const contextNames = project.contextIds
     .map((contextId) => contexts.find((context) => context.id === contextId)?.name ?? contextId)
     .sort((left, right) => left.localeCompare(right));
@@ -326,6 +331,11 @@ const GtdProjectCard = ({
             >
               {t(`projects.status.${projectStatusKey[project.status]}`)}
             </span>
+            {needsNextAction ? (
+              <span className="project-card__status-pill project-card__status-pill--cancelled">
+                {t("projects.card.noNextAction")}
+              </span>
+            ) : null}
             <span className="task-card__context-copy">
               {formatAssociationCopy(null, contextNames, t("projects.card.noContext"))}
             </span>
@@ -370,6 +380,19 @@ const GtdProjectCard = ({
           ) : null}
         </div>
       </div>
+
+      {expanded && needsNextAction ? (
+        <QuickAddForm
+          value={nextTitle}
+          onChange={setNextTitle}
+          placeholder={t("projects.card.nextPlaceholder")}
+          buttonLabel={t("projects.card.nextAdd")}
+          onSubmit={async () => {
+            await onCreateTask({ title: nextTitle, bucket: "next_action", projectId: project.id });
+            setNextTitle("");
+          }}
+        />
+      ) : null}
 
       {expanded ? (
         <>

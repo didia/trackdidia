@@ -132,7 +132,10 @@
       "plannedDateAria": "Date planifiée optionnelle",
       "plannedTimeAria": "Heure planifiée optionnelle",
       "plannedAdd": "Ajouter à la file planifiée",
-      "plannedEmpty": "Aucune tâche planifiée pour ce projet."
+      "plannedEmpty": "Aucune tâche planifiée pour ce projet.",
+      "noNextAction": "Sans prochaine action",
+      "nextPlaceholder": "Quelle est la prochaine action ?",
+      "nextAdd": "Ajouter l'action"
     }
   },
   "scheduled": {
