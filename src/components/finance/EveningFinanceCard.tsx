@@ -16,6 +16,7 @@ export const EveningFinanceCard = () => {
   const { repository, settings, deviceProfile, calendarDay } = useAppContext();
   const active = settings.financeEnabled && deviceProfile === "personal";
   const currency = settings.financeBaseCurrency;
+  const billTask = (merchant: string) => t("assistant.evening.taskTitle", { merchant });
   const resourceKey = useMemo(
     () => ({ repository, active, today: calendarDay }),
     [repository, active, calendarDay],
@@ -25,13 +26,21 @@ export const EveningFinanceCard = () => {
     async ({ repository: from, active: on, today }) => {
       if (!on) return null;
       try {
-        const [{ forecast }, series, categories, accounts] = await Promise.all([
+        const [{ forecast }, series, categories, accounts, tasks] = await Promise.all([
           from.computeFinanceForecast(today),
           from.listFinanceRecurringSeries("active"),
           from.listFinanceCategories(true),
           from.listFinanceAccounts({ includeClosed: true }),
+          from.listTasks({ includeCompleted: true }),
         ]);
-        const alert = eveningFinanceAlert({ today, forecast, series });
+        // A task already made of a bill, open or done, is not offered again.
+        const made = new Set(tasks.map((task) => `${task.title}\u0000${task.deadline}`));
+        const alert = eveningFinanceAlert({
+          today,
+          forecast,
+          series,
+          handled: (merchant, date) => made.has(`${billTask(merchant)}\u0000${date}`),
+        });
         if (!alert) return null;
         return {
           alert,
@@ -63,7 +72,7 @@ export const EveningFinanceCard = () => {
     setAdded(true);
     try {
       await repository.createTask({
-        title: t("assistant.evening.taskTitle", { merchant }),
+        title: billTask(merchant),
         bucket: "inbox",
         deadline: date,
       });

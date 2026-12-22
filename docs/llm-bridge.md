@@ -238,7 +238,7 @@ Read-only, `personal` profile only, and nothing exists while finance is off.
 
 | Tool | Listed with | Answer |
 |---|---|---|
-| `get_finance { month? }` | `finance_summary` | ready to assign, envelopes, forecast alerts (current month), cash flow and its change, active bills with `late`, net worth, how old each account's data is |
+| `get_finance { month? }` | `finance_summary` | ready to assign, envelopes, forecast alerts (current month), cash flow and its change, bills that became recurring or changed amount that month (`billChanges`), active bills with `late`, net worth, how old each account's data is |
 | `list_finance_transactions { from?, to?, categoryId?, merchant?, toCategorize?, offset?, limit? }` | `finance_transactions` | at most 200 per page, newest first, with category ids; `merchant` matches the merchant name only |
 
 The figures come from the same calculations as the finance screens; each amount is sent as minor
