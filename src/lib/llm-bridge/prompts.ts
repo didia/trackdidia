@@ -95,7 +95,7 @@ export const LLM_BRIDGE_PROMPTS: readonly BridgePrompt[] = [
       return `This is the unattended evening run for ${date}. Nobody reads this chat and nobody answers: never ask anything here.
 ${run}
 The app decides what applies and what waits for the user, so do not ask first: this replaces the rule about asking.
-1. Call get_assistant_context, then get_day for ${date}. "Today" below means ${date}.
+1. Call get_assistant_context, then get_day for ${date}. "Today" below means ${date}. If the context says engagement is "away" or "not_logging", prepare nothing in detail: at most one question, no priorities, a one-line summary.
 2. If you can list tasks, look at up to 10 of the oldest Inbox items and use change_tasks for those whose decision is clear.
 3. For tasks that look finished or stuck, use change_tasks. What waits for the user is only a proposal.
 4. Call get_day for ${addDays(date, 1)}. Set at most three priorities for that day with set_day_priorities, drawn only from existing tasks, and draft its focus with propose_notes (field tomorrowFocus, date ${date}).

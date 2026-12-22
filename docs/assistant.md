@@ -96,6 +96,24 @@ screens, or after a year (the history it rests on is kept that long). A level lo
 - Settings → **Bilan de l'assistant** (while the bridge is on) counts the accepted, refused, expired
   and undone suggestions of the last 30 days. Time saved is not estimated.
 
+## Coming back after a break
+
+With **Préparer mes soirées** on (personal profile), `computeEngagement`
+(`src/domain/assistant/engagement.ts`) reads closed days, completed tasks and focus sessions:
+
+| State | Rule | What changes |
+|---|---|---|
+| `active` | A day closed in the last 2 days, or nothing done yet | Nothing |
+| `not_logging` | No day closed for 3 days or more, but work in the last 3 days | The evening page asks for one line and **Clôturer la journée**; **Voir toute la page** opens the rest |
+| `away` | Nothing done or closed for 3 days | The coach speaks once a day at most; an evening run prepares nothing in detail |
+| `returning` | Opening the app while away, or after 10 days without closing one | The app opens on **Reprise** (`/reprise`) once |
+
+**Reprise**: pick up to three tasks that still matter (today's priorities), set others aside to
+"Un jour peut-être" (with an undo while the screen is open), then **Reprendre aujourd'hui**
+(`repriseDoneOn`, device-local). Past days stay empty and are never marked as failed. During an
+absence, one notification on day 3 and one on day 7, then silence; they need the app to be running.
+`get_assistant_context` gives the state as `engagement`.
+
 ## The assistant screen
 
 `/assistant` (personal profile, in the "today" group of the sidebar with the number of suggestions

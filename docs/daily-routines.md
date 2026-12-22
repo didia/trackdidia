@@ -203,6 +203,9 @@ page is arranged by `buildEveningPrep` (`src/domain/assistant/evening-prep.ts`),
 
 A button under the empty focus offers what tomorrow could start with: tomorrow's first pick, else a
 task due or scheduled tomorrow, else an unfinished or late one. Nothing is written without the tap.
+After days of work without a closed one, the page shrinks to one line and one question
+([coming back after a break](assistant.md#coming-back-after-a-break)).
+
 Off, the page is the one described above.
 
 **Suggested answers.** Where the app can know, an unanswered principle says what it would answer and

@@ -3,6 +3,8 @@
  * each part of an answer is given only for a section the client has; the others are named under
  * `withheld` so the model says "not shared" instead of inventing.
  */
+import { computeEngagement } from "../../domain/assistant/engagement";
+import { loadEngagementFacts } from "../assistant/engagement-facts";
 import { refusalCounts } from "../../domain/assistant/refusals";
 import { isFinanceRequest } from "../../domain/assistant/finance-requests";
 import { prioritiesFor } from "../../domain/priorities";
@@ -495,6 +497,12 @@ const getAssistantContext = async (repository: AppRepository, access: BridgeAcce
       openQuestions: MAX_OPEN_QUESTIONS_PER_RUN,
     },
     refusalCounts: refusalCounts(refusals),
+    ...(settings.assistantLoopsEnabled && settings.syncProfile === "personal"
+      ? {
+          engagement: computeEngagement(await loadEngagementFacts(repository, getTodayDate()))
+            .state,
+        }
+      : {}),
     loops: {
       enabled: settings.assistantLoopsEnabled,
       eveningTime: settings.assistantEveningTime,

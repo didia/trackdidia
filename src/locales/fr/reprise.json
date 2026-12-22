@@ -1,0 +1,22 @@
+{
+  "loading": "Chargement…",
+  "error": "L'action n'a pas abouti.",
+  "eyebrow": "Reprise",
+  "title": "Content de te revoir",
+  "copy": "Les jours passés restent vides : rien à rattraper. Trois choses à voir, puis on repart.",
+  "empty": "Aucune prochaine action en attente.",
+  "matters": {
+    "title": "Ce qui compte encore",
+    "subtitle": "Jusqu'à trois : elles deviennent tes priorités du jour."
+  },
+  "letGo": {
+    "title": "Ce qu'on laisse aller",
+    "subtitle": "Mis dans « Un jour peut-être », rien n'est supprimé.",
+    "choose": "Mettre de côté : {{title}}",
+    "action_one": "Mettre {{count}} tâche de côté",
+    "action_other": "Mettre {{count}} tâches de côté",
+    "undo_one": "Reprendre {{count}} tâche",
+    "undo_other": "Reprendre les {{count}} tâches"
+  },
+  "restart": "Reprendre aujourd'hui"
+}

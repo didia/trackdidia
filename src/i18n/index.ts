@@ -20,6 +20,7 @@ import principles from "../locales/fr/principles.json";
 import recurrences from "../locales/fr/recurrences.json";
 import relationship from "../locales/fr/relationship.json";
 import relativeTime from "../locales/fr/relativeTime.json";
+import reprise from "../locales/fr/reprise.json";
 import reviews from "../locales/fr/reviews.json";
 import settings from "../locales/fr/settings.json";
 import sync from "../locales/fr/sync.json";
@@ -54,6 +55,7 @@ export const resources = {
     sync,
     timeAllocation,
     assistant,
+    reprise,
   },
 } as const;
 

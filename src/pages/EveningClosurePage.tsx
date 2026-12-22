@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { useCoachPulse } from "../app/use-coach-pulse";
 import { useDailyEntry } from "../app/use-daily-entry";
+import { useEngagement } from "../app/use-engagement";
 import { useEveningPrep } from "../app/use-evening-prep";
 import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
@@ -46,6 +47,10 @@ export const EveningClosurePage = () => {
   const tomorrowFocusRef = useRef<PersistedTextareaHandle>(null);
   latestEntryRef.current = entry;
   const prepared = settings.assistantLoopsEnabled;
+  // After days without closing one, the evening asks for one line and nothing else.
+  const engagement = useEngagement();
+  const [showAll, setShowAll] = useState(false);
+  const short = prepared && engagement?.state === "not_logging" && !showAll;
   const prep = useEveningPrep(entry, prepared);
   // Health read again as the prepared evening opens. The page does not wait for it: what arrives
   // later updates through the health revision.
@@ -108,6 +113,60 @@ export const EveningClosurePage = () => {
       <div className="page">
         <PageHeader eyebrow={t("hero.eyebrow")} title={formatDateLong(entry.date)} />
         <DayRecap entry={entry} onEdit={() => setRecap(false)} />
+      </div>
+    );
+  }
+
+  const closeDay = async () => {
+    const current = latestEntryRef.current;
+    if (!current) {
+      return;
+    }
+    nightReflectionRef.current?.flush();
+    tomorrowFocusRef.current?.flush();
+    const night = nightReflectionRef.current?.getDraft() ?? current.nightReflection;
+    const tomorrow = tomorrowFocusRef.current?.getDraft() ?? current.tomorrowFocus;
+    await save((latest) =>
+      applyRoutineTransition(
+        updateNote(updateNote(latest, "nightReflection", night), "tomorrowFocus", tomorrow),
+        "close_day",
+      ),
+    );
+    setRecap(true);
+    window.scrollTo?.(0, 0);
+  };
+
+  if (short) {
+    return (
+      <div className="page">
+        <PageHeader eyebrow={t("hero.eyebrow")} title={formatDateLong(entry.date)} />
+        <SectionCard title={t("prep.short.title")}>
+          <p>
+            {t("prep.short.line", {
+              tasks: prep?.known.completed.length ?? 0,
+              focus: prep?.known.focusSessions ?? 0,
+            })}
+          </p>
+          <label className="note-field">
+            <span className="note-field__label">{t("prep.short.question")}</span>
+            <PersistedTextarea
+              ref={nightReflectionRef}
+              rows={3}
+              savedValue={entry.nightReflection}
+              onPersist={(nextValue) => {
+                void save((current) => updateNote(current, "nightReflection", nextValue));
+              }}
+            />
+          </label>
+        </SectionCard>
+        <div className="form-actions">
+          <button className="button button--primary" type="button" onClick={closeDay}>
+            {t("closeDay")}
+          </button>
+          <button className="button button--ghost" type="button" onClick={() => setShowAll(true)}>
+            {t("prep.short.all")}
+          </button>
+        </div>
       </div>
     );
   }
@@ -243,28 +302,7 @@ export const EveningClosurePage = () => {
       </SectionCard>
 
       <div className="form-actions">
-        <button
-          className="button button--primary"
-          type="button"
-          onClick={async () => {
-            const current = latestEntryRef.current;
-            if (!current) {
-              return;
-            }
-            nightReflectionRef.current?.flush();
-            tomorrowFocusRef.current?.flush();
-            const night = nightReflectionRef.current?.getDraft() ?? current.nightReflection;
-            const tomorrow = tomorrowFocusRef.current?.getDraft() ?? current.tomorrowFocus;
-            await save((latest) =>
-              applyRoutineTransition(
-                updateNote(updateNote(latest, "nightReflection", night), "tomorrowFocus", tomorrow),
-                "close_day",
-              ),
-            );
-            setRecap(true);
-            window.scrollTo?.(0, 0);
-          }}
-        >
+        <button className="button button--primary" type="button" onClick={closeDay}>
           {t("closeDay")}
         </button>
       </div>

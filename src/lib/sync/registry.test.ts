@@ -1036,6 +1036,7 @@ describe("settings registry", () => {
         "assistantPaused",
         "assistantWeeklyTime",
         "wakeTimeTarget",
+        "repriseDoneOn",
         "autoBackupEnabled",
         "autoBackupIntervalHours",
         "backupDestinationDir",

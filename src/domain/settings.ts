@@ -120,6 +120,7 @@ export const defaultAppSettings = (): AppSettings => ({
   assistantEveningTime: "20:30",
   assistantWeeklyTime: "08:00",
   wakeTimeTarget: "",
+  repriseDoneOn: "",
   runInTray: false,
   launchAtLogin: false,
   multiDeviceSyncEnabled: false,
@@ -230,6 +231,10 @@ export const normalizeAppSettings = (
     ? settings.assistantWeeklyTime
     : defaults.assistantWeeklyTime,
   wakeTimeTarget: isClockTime(settings.wakeTimeTarget) ? settings.wakeTimeTarget : "",
+  repriseDoneOn:
+    typeof settings.repriseDoneOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(settings.repriseDoneOn)
+      ? settings.repriseDoneOn
+      : "",
   runInTray: settings.runInTray === true,
   launchAtLogin: settings.launchAtLogin === true,
   multiDeviceSyncEnabled: settings.multiDeviceSyncEnabled === true,

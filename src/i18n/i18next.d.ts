@@ -9,6 +9,7 @@ import type journal from "../locales/fr/journal.json";
 import type gtd from "../locales/fr/gtd.json";
 import type pomodoro from "../locales/fr/pomodoro.json";
 import type recurrences from "../locales/fr/recurrences.json";
+import type reprise from "../locales/fr/reprise.json";
 import type reviews from "../locales/fr/reviews.json";
 import type goals from "../locales/fr/goals.json";
 import type settings from "../locales/fr/settings.json";
@@ -39,6 +40,7 @@ declare module "i18next" {
       gtd: typeof gtd;
       pomodoro: typeof pomodoro;
       recurrences: typeof recurrences;
+      reprise: typeof reprise;
       reviews: typeof reviews;
       goals: typeof goals;
       settings: typeof settings;

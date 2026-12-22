@@ -112,6 +112,8 @@ export interface AppSettings {
   assistantWeeklyTime: string;
   /** Local `HH:mm` the user means to wake by; empty when not set. */
   wakeTimeTarget: string;
+  /** The day the restart screen was last finished; empty when never. */
+  repriseDoneOn: string;
   /** Desktop only: closing the window hides it to the system tray instead of quitting. */
   runInTray: boolean;
   /** Desktop only: launch TrackDidia when the user logs in (macOS LaunchAgent). */

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { computeEngagement } from "../domain/assistant/engagement";
 import type { SettingsUpdater } from "../domain/settings";
 import type { AppSettings } from "../domain/types";
 import type { AppOpenInterval } from "../domain/insights/movement";
 import type { CoachPulseService } from "../lib/ai/coach-pulse-service";
 import { PULSE_CHECK_INTERVAL_MS } from "../lib/ai/pulse/constants";
+import { loadEngagementFacts } from "../lib/assistant/engagement-facts";
+import { getTodayDate } from "../lib/date";
 import { runPulseEngine } from "../lib/ai/pulse/pulse-engine";
 import { logDebug } from "../lib/debug";
 import type { AppRepository } from "../lib/storage/repository";
@@ -14,6 +17,21 @@ export interface PulseSchedulerOptions {
   /** Serializes the startup evaluation with other startup work. */
   enqueueStartupWork: (work: () => Promise<void>) => Promise<void>;
 }
+
+/** While you are away, the coach speaks once a day at most. */
+const settingsForPresence = async (
+  repository: AppRepository,
+  settings: AppSettings,
+): Promise<AppSettings> => {
+  if (!settings.assistantLoopsEnabled) return settings;
+  const { state } = computeEngagement(await loadEngagementFacts(repository, getTodayDate()));
+  return state === "away"
+    ? {
+        ...settings,
+        aiPulseMaxNotificationsPerDay: Math.min(1, settings.aiPulseMaxNotificationsPerDay),
+      }
+    : settings;
+};
 
 /**
  * Evaluates the coach pulse once at startup and then every `PULSE_CHECK_INTERVAL_MS`, and
@@ -87,7 +105,7 @@ export const usePulseScheduler = (
         const result = await runPulseEngine({
           repository,
           coachService,
-          settings: getSettings(),
+          settings: await settingsForPresence(repository, getSettings()),
           updateSettings,
           appOpenIntervals: openIntervals,
           focusSessionActive: getFocusSessionActiveRef.current(),

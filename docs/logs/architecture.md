@@ -21,6 +21,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | New route `/reprise` | [architecture.md](../architecture.md) | `ReprisePage.test.tsx` |
 | 2026-12-22 | Sidebar entries have icons | `docs/architecture.md` | `src/components/NavIcon.tsx` |
 | 2026-12-22 | Route `/gtd-health` | `docs/architecture.md` | `App.tsx` |
 | 2026-12-22 | New route `/assistant` | `docs/architecture.md` | `src/App.tsx` |
