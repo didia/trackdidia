@@ -197,7 +197,9 @@ page is arranged by `buildEveningPrep` (`src/domain/assistant/evening-prep.ts`),
 2. **Ce qui manque**: the metrics and principles still without a value.
 3. The questions and proposals an assistant left for the day, then **Ce qui reste ouvert**: tasks
    picked, due today or worked on and not finished, late tasks, and the Inbox count.
-4. The reflection and tomorrow's focus, then **Clôturer la journée**.
+4. **Temps de la journée**, with the sure blocks ready to confirm
+   ([time allocation](time-allocation.md#from-the-evening)).
+5. The reflection and tomorrow's focus, then **Clôturer la journée**.
 
 A button under the empty focus offers what tomorrow could start with: tomorrow's first pick, else a
 task due or scheduled tomorrow, else an unfinished or late one. Nothing is written without the tap.
