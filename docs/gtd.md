@@ -209,6 +209,11 @@ value.
 
 ## Projects
 
+The list groups by status, then puts the most recently touched project first. Activity is
+the latest change to the project or to any of its tasks, completed ones included
+(`src/domain/project-activity.ts`). An active project without movement for 30 days is
+flagged "Sans mouvement depuis N jours".
+
 Projects represent multi-action outcomes. They have notes, contexts, source, and one
 of four statuses:
 
