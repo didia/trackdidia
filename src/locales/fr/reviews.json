@@ -16,12 +16,9 @@
       "next": "Semaine suivante"
     },
     "picker": {
-      "title": "Choisir la semaine",
-      "subtitle": "La semaine métier suit le rythme dimanche -> samedi, aligné avec ton rituel du dimanche.",
       "startLabel": "Début de semaine",
       "load": "Charger la semaine",
       "current": "Revenir à cette semaine",
-      "window": "Fenêtre courante : {{start}} -> {{end}}.",
       "invalid": "Saisis un dimanche pour charger une semaine."
     },
     "coach": {
@@ -250,12 +247,9 @@
       "copy": "Reprends le mois dans son ensemble, boucle la trajectoire et prépare le suivant avec plus de clarté."
     },
     "picker": {
-      "title": "Choisir le mois",
-      "subtitle": "La clôture mensuelle se fait idéalement le premier samedi du mois suivant.",
       "monthLabel": "Mois à relire",
       "load": "Charger le mois",
-      "current": "Revenir au mois courant",
-      "window": "Fenêtre courante : {{start}} -> {{end}}."
+      "current": "Revenir au mois courant"
     },
     "summary": {
       "title": "Synthèse mensuelle",
