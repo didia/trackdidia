@@ -116,5 +116,6 @@
   },
   "progress": {
     "title": "Ta journée en chiffres"
-  }
+  },
+  "truth": "Ces 90 derniers jours, avec « {{principle}} », tu as tenu {{with}} de tes autres principes, contre {{without}} sans."
 }

@@ -3345,3 +3345,9 @@ button.tag-chip:active:not(:disabled) {
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
+
+.daily-truth {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+}
