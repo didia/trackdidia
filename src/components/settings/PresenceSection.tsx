@@ -4,11 +4,7 @@ import { useAppContext } from "../../app/app-context";
 import { subscribeAssistantChange } from "../../app/assistant-change";
 import { subscribeAssistantClientsChange } from "../../app/assistant-clients-change";
 import { logDebug } from "../../lib/debug";
-import {
-  applyDesktopShellPrefs,
-  readLaunchAtLogin,
-  readTrayExists,
-} from "../../lib/desktop-shell";
+import { applyDesktopShellPrefs, readLaunchAtLogin, readTrayExists } from "../../lib/desktop-shell";
 import { uninstallEveningLoop } from "../../lib/evening-loop";
 import { formatTimestamp } from "../../lib/format";
 import type { AppRepository } from "../../lib/storage/repository";
