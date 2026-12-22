@@ -42,7 +42,7 @@ export const resolveCommitment = (memory: AiMemory, entry: DailyEntry): Commitme
     const currentValue = entry.principleChecks[principleKey];
     const met = currentValue === true;
     const progressLabel =
-      currentValue === null
+      currentValue == null
         ? "Principe non evalue"
         : currentValue
           ? "Principe respecte"

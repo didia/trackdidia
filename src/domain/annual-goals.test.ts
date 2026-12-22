@@ -214,8 +214,8 @@ describe("annual goals domain", () => {
   });
 
   it("resolves every principle option to a translated label instead of a raw i18n key", () => {
-    expect(annualGoalPrincipleOptions.length).toBeGreaterThan(0);
-    for (const option of annualGoalPrincipleOptions) {
+    expect(annualGoalPrincipleOptions().length).toBeGreaterThan(0);
+    for (const option of annualGoalPrincipleOptions()) {
       expect(option.label.startsWith("habit.")).toBe(false);
     }
   });

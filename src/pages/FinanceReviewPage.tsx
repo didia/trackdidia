@@ -10,10 +10,11 @@ import type {
   FinanceTransaction,
 } from "../domain/finance";
 import { FinanceCategorizationService } from "../lib/ai/finance-categorization-service";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { logDebug } from "../lib/debug";
 import { formatMoney } from "../lib/finance/money";
 import { formatDateMedium } from "../lib/date";
+import { isAiConfigured } from "../lib/ai/gateway";
 
 const ACCEPT_ALL_THRESHOLD = 0.8;
 
@@ -66,7 +67,7 @@ export const FinanceReviewPage = () => {
   const { t } = useTranslation("finance");
   const { repository, settings } = useAppContext();
   const categorizationService = useMemo(
-    () => new FinanceCategorizationService(new OpenRouterProvider()),
+    () => new FinanceCategorizationService(new GatewayAiProvider()),
     [],
   );
   const [rows, setRows] = useState<ReviewRow[]>([]);
@@ -194,8 +195,7 @@ export const FinanceReviewPage = () => {
 
   const aiCategorizationAvailable =
     settings.financeAiCategorizationEnabled &&
-    settings.aiEnabled &&
-    settings.aiApiKey.trim().length > 0 &&
+    isAiConfigured(settings) &&
     settings.aiPayloadScope !== "metrics";
 
   const classifyPending = () =>
