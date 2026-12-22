@@ -224,6 +224,11 @@
       "up": "+{{n}} pts",
       "down": "−{{n}} pts",
       "running": "Semaine en cours : la comparaison porte sur une semaine complète."
+    },
+    "focus": {
+      "title": "Focus par projet",
+      "subtitle": "Temps de Pomodoro de la semaine.",
+      "noProject": "Sans projet"
     }
   },
   "monthly": {
