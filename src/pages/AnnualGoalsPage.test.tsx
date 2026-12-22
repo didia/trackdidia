@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router-dom";
 import { createEmptyAnnualGoal } from "../domain/annual-goals";
 import { defaultAppSettings } from "../domain/daily-entry";
 import { GOAL_PACING_PROMPT_VERSION, GoalPacingService } from "../lib/ai/goal-pacing-service";
@@ -20,6 +21,12 @@ const findGoalCard = async (title: string): Promise<HTMLElement> => {
   return card;
 };
 
+const page = (
+  <Routes>
+    <Route path="/objectifs-annuels/:goalId?" element={<AnnualGoalsPage />} />
+  </Routes>
+);
+
 describe("AnnualGoalsPage", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -30,7 +37,7 @@ describe("AnnualGoalsPage", () => {
     await repository.initialize();
     const user = userEvent.setup();
 
-    await renderWithApp(<AnnualGoalsPage />, { repository, route: "/objectifs-annuels" });
+    await renderWithApp(page, { repository, route: "/objectifs-annuels" });
 
     await user.type(await screen.findByLabelText(/^titre$/i), "Discipline annuelle");
     await user.clear(screen.getByLabelText(/cible/i));
@@ -41,7 +48,8 @@ describe("AnnualGoalsPage", () => {
 
     expect((await screen.findAllByText("Discipline annuelle")).length).toBeGreaterThanOrEqual(1);
 
-    const scoreInput = screen.getByLabelText(/score \d{4}-\d{2}/i);
+    // Creating opens the goal's page, a moment after the title shows up in the list.
+    const scoreInput = await screen.findByLabelText(/score \d{4}-\d{2}/i);
     const evaluationMonthInput = screen.getByLabelText(/mois d'évaluation/i) as HTMLInputElement;
     const evaluationMonthKey = evaluationMonthInput.value;
     await user.clear(scoreInput);
@@ -70,9 +78,9 @@ describe("AnnualGoalsPage", () => {
     );
     const user = userEvent.setup();
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
-      route: "/objectifs-annuels",
+      route: "/objectifs-annuels/goal-autosave",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
     });
 
@@ -105,9 +113,9 @@ describe("AnnualGoalsPage", () => {
     );
     const user = userEvent.setup();
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
-      route: "/objectifs-annuels",
+      route: "/objectifs-annuels/goal-autosave",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
     });
 
@@ -135,7 +143,7 @@ describe("AnnualGoalsPage", () => {
     const repository = new MemoryRepository();
     await repository.initialize();
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
       route: "/objectifs-annuels",
       contextOverrides: {
@@ -175,7 +183,7 @@ describe("AnnualGoalsPage", () => {
       }),
     );
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
       route: "/objectifs-annuels",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
@@ -241,7 +249,7 @@ describe("AnnualGoalsPage", () => {
 
     const buildSpy = vi.spyOn(GoalPacingService.prototype, "buildPacing");
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
       route: "/objectifs-annuels",
       contextOverrides: {
@@ -268,9 +276,9 @@ describe("AnnualGoalsPage", () => {
       }),
     );
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
-      route: "/objectifs-annuels",
+      route: "/objectifs-annuels/goal-books",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
     });
 
@@ -317,9 +325,9 @@ describe("AnnualGoalsPage", () => {
       }),
     );
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
-      route: "/objectifs-annuels",
+      route: "/objectifs-annuels/goal-binary",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
     });
 
@@ -355,10 +363,15 @@ describe("AnnualGoalsPage", () => {
       expect(goals[0].status).toBe("achieved");
     });
 
+    await user.click(screen.getByRole("link", { name: "← Tous les objectifs" }));
+
     // Only the active-goals list should hide it — the pacing panel keeps its own snapshot.
     await waitFor(() => {
-      const goalList = document.querySelector(".goal-list") as HTMLElement;
-      expect(within(goalList).queryByText("Lancer le produit")).not.toBeInTheDocument();
+      const goalList = document.querySelector(".goal-rows") as HTMLElement | null;
+      expect(screen.getByText("Afficher tous les statuts")).toBeInTheDocument();
+      expect(
+        goalList ? within(goalList).queryByText("Lancer le produit") : null,
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -374,9 +387,9 @@ describe("AnnualGoalsPage", () => {
     );
 
     const user = userEvent.setup();
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
-      route: "/objectifs-annuels",
+      route: "/objectifs-annuels/goal-binary-draft",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
     });
 
@@ -399,7 +412,7 @@ describe("AnnualGoalsPage", () => {
     });
   });
 
-  it("keeps an unsaved edit on one goal when another goal is saved", async () => {
+  it("lists one line per goal and opens a goal on its own page", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     await repository.saveAnnualGoal(
@@ -410,27 +423,19 @@ describe("AnnualGoalsPage", () => {
     );
 
     const user = userEvent.setup();
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
       route: "/objectifs-annuels",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
     });
 
-    const cardA = await findGoalCard("Objectif A");
-    const titleA = within(cardA).getByLabelText(/^titre$/i);
-    await user.clear(titleA);
-    await user.type(titleA, "Brouillon de A");
+    await screen.findByRole("link", { name: "Objectif A" });
+    expect(screen.queryByLabelText(/^titre$/i)).not.toBeInTheDocument();
 
-    const cardB = await findGoalCard("Objectif B");
-    await user.click(within(cardB).getByRole("button", { name: /^enregistrer$/i }));
-
-    await waitFor(() => expect(within(cardB).getByLabelText(/^titre$/i)).toHaveValue("Objectif B"));
-    expect(within(await findGoalCard("Objectif A")).getByLabelText(/^titre$/i)).toHaveValue(
-      "Brouillon de A",
-    );
-    expect((await repository.listAnnualGoals()).find((goal) => goal.id === "goal-a")?.title).toBe(
-      "Objectif A",
-    );
+    await user.click(screen.getByRole("link", { name: "Objectif B" }));
+    const card = await findGoalCard("Objectif B");
+    expect(within(card).getByLabelText(/^titre$/i)).toHaveValue("Objectif B");
+    expect(screen.queryByText("Objectif A")).not.toBeInTheDocument();
   });
 
   describe("deleting a goal", () => {
@@ -444,16 +449,11 @@ describe("AnnualGoalsPage", () => {
         createEmptyAnnualGoal({ id: "goal-del", title: "À supprimer", measurementType: "binary" }),
       );
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      await renderWithApp(
-        <ToastProvider>
-          <AnnualGoalsPage />
-        </ToastProvider>,
-        {
-          repository,
-          route: "/objectifs-annuels",
-          contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
-        },
-      );
+      await renderWithApp(<ToastProvider>{page}</ToastProvider>, {
+        repository,
+        route: "/objectifs-annuels/goal-del",
+        contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
+      });
       const card = await findGoalCard("À supprimer");
       await user.click(within(card).getByRole("button", { name: /^supprimer$/i }));
       return { repository, user };
@@ -480,7 +480,7 @@ describe("AnnualGoalsPage", () => {
         vi.advanceTimersByTime(UNDO_WINDOW_MS + 10);
       });
 
-      expect(await findGoalCard("À supprimer")).toBeInTheDocument();
+      expect(await screen.findByRole("link", { name: "À supprimer" })).toBeInTheDocument();
       expect(await repository.listAnnualGoals()).toHaveLength(1);
     });
   });
@@ -493,7 +493,7 @@ describe("AnnualGoalsPage", () => {
       createEmptyAnnualGoal({ id: "goal-x", title: "Déjà là", measurementType: "binary" }),
     );
 
-    await renderWithApp(<AnnualGoalsPage />, { repository, route: "/objectifs-annuels" });
+    await renderWithApp(page, { repository, route: "/objectifs-annuels" });
 
     await user.click(await screen.findByRole("button", { name: "Nouvel objectif" }));
     expect(screen.getByRole("button", { name: /ajouter l'objectif/i })).toBeInTheDocument();
@@ -514,9 +514,9 @@ describe("AnnualGoalsPage", () => {
       }),
     );
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
-      route: "/objectifs-annuels",
+      route: "/objectifs-annuels/goal-recurring",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
     });
 
@@ -554,9 +554,9 @@ describe("AnnualGoalsPage", () => {
       }),
     );
 
-    await renderWithApp(<AnnualGoalsPage />, {
+    await renderWithApp(page, {
       repository,
-      route: "/objectifs-annuels",
+      route: "/objectifs-annuels/goal-switch-type",
       contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
     });
 
