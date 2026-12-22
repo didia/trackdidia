@@ -376,7 +376,12 @@ carries no `--hidden` until the preference is applied again, which the startup r
 
 **Staying awake enough to answer.** While the bridge listens, the host holds an App Nap guard
 (`app_nap.rs`), and the webview is created with background throttling disabled. Neither keeps the Mac
-from sleeping: nothing is answered while it sleeps.
+from sleeping: nothing is answered while it sleeps. The throttling option is honoured on macOS 14 and
+later only (it is ignored on older macOS, Windows and Linux): there a hidden window can be suspended and
+a call times out until the window is opened.
+
+A start in the tray still shows the window when startup needs you (the in-memory fallback, the first-run
+profile choice), or when the page has not reported in after 60 seconds.
 
 **Tray menu.** When the bridge is on, a first line says what the assistant is doing (listening, not
 listening, suspended) and an entry suspends or resumes it (the same `assistantPaused` setting as the

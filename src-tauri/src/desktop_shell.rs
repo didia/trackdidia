@@ -39,6 +39,8 @@ pub struct DesktopShellState {
     pub exit_handshake: AtomicBool,
     /// True once a tray Quit is waiting for that answer.
     pub exit_pending: AtomicBool,
+    /// True once the webview has started up normally.
+    webview_ready: AtomicBool,
 }
 
 impl Default for DesktopShellState {
@@ -48,6 +50,7 @@ impl Default for DesktopShellState {
             presence: Mutex::new(Presence::default()),
             exit_handshake: AtomicBool::new(false),
             exit_pending: AtomicBool::new(false),
+            webview_ready: AtomicBool::new(false),
         }
     }
 }
@@ -264,17 +267,55 @@ pub fn desktop_set_presence(
     Ok(())
 }
 
+/// How long a hidden start waits for the webview before it shows the window anyway.
+const HIDDEN_START_DEADLINE: Duration = Duration::from_secs(60);
+
+fn starts_hidden<I: IntoIterator<Item = String>>(arguments: I) -> bool {
+    arguments.into_iter().any(|argument| argument == HIDDEN_ARG)
+}
+
 /// Shows the window at launch, unless the login entry asked for a start in the tray. The tray is
 /// built at once so a hidden app is never out of reach; the saved preference then decides.
 pub fn open_at_launch(app: &AppHandle) {
-    let hidden = std::env::args().any(|argument| argument == HIDDEN_ARG);
-    if !hidden || sync_tray_visibility(app, true).is_err() {
+    if !starts_hidden(std::env::args()) || sync_tray_visibility(app, true).is_err() {
         show_main_window(app);
         return;
     }
     if let Ok(mut run_in_tray) = app.state::<DesktopShellState>().run_in_tray.lock() {
         *run_in_tray = true;
     }
+    // A page that never loads could not ask to be shown.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(HIDDEN_START_DEADLINE);
+        if !app
+            .state::<DesktopShellState>()
+            .webview_ready
+            .load(Ordering::SeqCst)
+        {
+            show_main_window(&app);
+        }
+    });
+}
+
+/// The webview's word on its startup. Anything that needs the user (the in-memory fallback, the
+/// first-run profile choice) shows the window, even after a hidden start.
+#[tauri::command]
+pub fn desktop_report_startup(
+    app: AppHandle,
+    state: State<DesktopShellState>,
+    needs_attention: bool,
+) {
+    state.webview_ready.store(true, Ordering::SeqCst);
+    if needs_attention {
+        show_main_window(&app);
+    }
+}
+
+/// Whether the tray icon exists, which the saved preference alone does not say.
+#[tauri::command]
+pub fn desktop_tray_exists(app: AppHandle) -> bool {
+    app.tray_by_id(TRAY_ID).is_some()
 }
 
 /// The webview calls this when it starts listening for `QUIT_REQUESTED_EVENT` (sync automation on) and
@@ -308,5 +349,17 @@ pub fn register_close_handler(app: &AppHandle) {
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_login_entry_argument_hides_the_window() {
+        assert!(starts_hidden(["app".into(), HIDDEN_ARG.into()]));
+        assert!(!starts_hidden(["app".to_string()]));
+        assert!(!starts_hidden(["app".into(), "--hidden-thing".into()]));
     }
 }

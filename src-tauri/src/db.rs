@@ -97,6 +97,8 @@ pub async fn db_connect(app: AppHandle, state: State<'_, DbState>, db: String) -
     // Resolves the same directory `resolve_storage_paths` (main.rs) reports via `storage_paths`,
     // so the live connection always points at the same file shown to the user in Settings.
     let db_path = storage_paths::database_path_for(&app, &db)?;
+    // Before the only connection opens, so a restored backup never replaces an open file.
+    crate::restore::apply_pending_restore(&db_path)?;
     let connect_options = SqliteConnectOptions::new()
         .filename(&db_path)
         .create_if_missing(true);

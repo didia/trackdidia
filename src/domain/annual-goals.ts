@@ -4,7 +4,7 @@ import {
   computeAnnualGoalExpectedRatio,
   computeAnnualGoalMeasurement,
 } from "./annual-goal-measurement";
-import { principleDefinitions } from "./definitions";
+import { allPrincipleDefinitions } from "./definitions";
 import { resolveMetricValue } from "./daily-entry";
 import { atLocalNoon, getTodayDate } from "../lib/date";
 import { average } from "../lib/math";
@@ -335,9 +335,12 @@ export const annualGoalDirectionOptions: Array<{ value: AnnualGoalDirection; lab
 ];
 
 export const annualGoalPrincipleOptions: Array<{ value: PrincipleKey; label: string }> =
-  principleDefinitions.map((definition) => ({
+  allPrincipleDefinitions.map((definition) => ({
     value: definition.key,
-    label: definition.label,
+    // Read when shown, so a renamed principle shows its new name.
+    get label() {
+      return definition.label;
+    },
   }));
 
 export const createEmptyAnnualGoal = (overrides: Partial<AnnualGoal> = {}): AnnualGoal => {
