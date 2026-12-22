@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAppContext } from "../app/app-context";
 import { useGtdWorkspace } from "../app/use-gtd";
 import { GtdTaskList, type GtdTaskListWorkspace } from "../components/gtd/GtdTaskList";
 import { PageHeader } from "../components/PageHeader";
@@ -7,6 +8,7 @@ import { QuickAddForm } from "../components/QuickAddForm";
 import { ContextFilterChips } from "../components/ContextFilterChips";
 import { SegmentedToggle } from "../components/SegmentedToggle";
 import { SectionCard } from "../components/SectionCard";
+import { lastActivityByProject, staleDays } from "../domain/project-activity";
 import type { Project, ProjectStatus, Task } from "../domain/types";
 import { buildIsoFromLocalDateAndTime, formatDurationSince } from "../lib/date";
 import { formatAssociationCopy } from "../lib/gtd/engine";
@@ -52,6 +54,24 @@ export const ProjectsPage = () => {
   const [selectedContextId, setSelectedContextId] = useState("all");
   const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>("open");
   const [query, setQuery] = useState("");
+  const { repository } = useAppContext();
+  const [completedTasks, setCompletedTasks] = useState<Task[]>([]);
+
+  // Finishing a task removes it from `tasks`, so re-read the completed ones alongside it.
+  useEffect(() => {
+    let cancelled = false;
+    void repository.listTasks({ includeCompleted: true, status: "completed" }).then((items) => {
+      if (!cancelled) setCompletedTasks(items);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [repository, tasks]);
+
+  const lastActivity = useMemo(
+    () => lastActivityByProject(projects, [...tasks, ...completedTasks]),
+    [projects, tasks, completedTasks],
+  );
 
   const activeTasksByProject = useMemo(() => {
     const map = new Map<string, Task[]>();
@@ -163,9 +183,20 @@ export const ProjectsPage = () => {
           return leftRank - rightRank;
         }
 
-        return left.title.localeCompare(right.title);
+        return (
+          (lastActivity.get(right.id) ?? 0) - (lastActivity.get(left.id) ?? 0) ||
+          left.title.localeCompare(right.title)
+        );
       });
-  }, [searchableTasksByProject, contexts, projects, query, selectedContextId, statusFilter]);
+  }, [
+    lastActivity,
+    searchableTasksByProject,
+    contexts,
+    projects,
+    query,
+    selectedContextId,
+    statusFilter,
+  ]);
 
   return (
     <div className="page">
@@ -250,6 +281,7 @@ export const ProjectsPage = () => {
                 workspace={workspace}
                 tasks={activeTasksByProject.get(project.id) ?? []}
                 plannedTasks={plannedTasksByProject.get(project.id) ?? []}
+                stale={staleDays(project, lastActivity.get(project.id) ?? 0, Date.now())}
               />
             ))}
           </div>
@@ -264,8 +296,10 @@ const GtdProjectCard = ({
   workspace,
   tasks,
   plannedTasks,
+  stale,
 }: {
   project: Project;
+  stale: number | null;
   workspace: GtdTaskListWorkspace &
     Pick<
       ReturnType<typeof useGtdWorkspace>,
@@ -331,6 +365,11 @@ const GtdProjectCard = ({
             >
               {t(`projects.status.${projectStatusKey[project.status]}`)}
             </span>
+            {stale !== null ? (
+              <span className="project-card__status-pill project-card__status-pill--on_hold">
+                {t("projects.card.stale", { count: stale })}
+              </span>
+            ) : null}
             {needsNextAction ? (
               <span className="project-card__status-pill project-card__status-pill--cancelled">
                 {t("projects.card.noNextAction")}

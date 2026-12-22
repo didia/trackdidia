@@ -140,7 +140,9 @@
       "noNextAction": "Sans prochaine action",
       "nextPlaceholder": "Quelle est la prochaine action ?",
       "nextAdd": "Ajouter l'action",
-      "moreAria": "Autres actions pour {{title}}"
+      "moreAria": "Autres actions pour {{title}}",
+      "stale_one": "Sans mouvement depuis {{count}} jour",
+      "stale_other": "Sans mouvement depuis {{count}} jours"
     }
   },
   "scheduled": {
