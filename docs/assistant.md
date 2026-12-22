@@ -231,8 +231,9 @@ A run:
 5. Stops it after 5 minutes and closes the run as failed if Claude left it open. Stopping the script
    stops Claude too.
 
-The allowed tools are a fixed list in the script: `get_assistant_context`, `get_day`, `list_tasks`,
-`change_tasks`, `set_day_priorities`, `propose_notes`, `ask_user` and `finish_run`.
+The allowed tools are a fixed list per kind of run in the script. For the evening:
+`get_assistant_context`, `get_day`, `list_tasks`, `change_tasks`, `set_day_priorities`, `propose_notes`,
+`ask_user` and `finish_run`.
 
 `loop.log` keeps the time, evening, status and duration of the last runs, never their content. Settings
 shows the last one. What the run reads is sent to Anthropic through your own Claude Code sign-in; untick
@@ -258,6 +259,25 @@ and until 03:00 it still speaks of the evening before, so a time set late in the
 says nothing while a run is being written (an open run that did something in the last 30 minutes).
 **Relancer** is offered again once the attempt it started is logged. There is no notification for a
 missed run.
+
+## Sunday and the month, prepared
+
+The same job prepares the reviews at `assistantWeeklyTime` (Settings → **Routine du soir**):
+
+- **Week:** on Sunday, for the week that ended on Saturday; caught up until Tuesday when the Mac was off.
+- **Month:** on the first Saturday, for the month before; caught up until Monday.
+
+Missed runs are caught up when the job fires again, at the latest with that day's evening run. The app
+refuses a second completed run by a routine for the same week or month. An installed job from before the
+reviews must be reinstalled; Settings says so.
+
+A run drafts notes ([`weekly_run`, `monthly_run`](llm-bridge.md#prompts)) and, for the week, at most
+three objectives. Everything waits for you: it appears in its step of the guided review, below your own
+notes, with the Sunday step holding what prepares the week to come. A scheduled run is refused a section
+you already wrote in or one whose review is closed, keeps at most three objectives waiting over all
+its tries, and never scores a goal. Accepting a draft in its step adds it after what you wrote there.
+You close the review yourself. When
+you chat with the assistant instead (`weekly_loop`, `monthly_loop`), it may still propose a rewrite.
 
 ## Budget changes
 

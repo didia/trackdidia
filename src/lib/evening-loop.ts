@@ -10,6 +10,8 @@ export interface EveningLoopStatus {
   supported: boolean;
   installed: boolean;
   time: string | null;
+  /** When the reviews are prepared; null for a job installed before they were. */
+  weeklyTime: string | null;
   clientId: string | null;
   port: number | null;
   /** The job runs an older script, or a program it needs is gone. */
@@ -21,6 +23,7 @@ const UNSUPPORTED: EveningLoopStatus = {
   supported: false,
   installed: false,
   time: null,
+  weeklyTime: null,
   clientId: null,
   port: null,
   stale: false,
@@ -41,7 +44,7 @@ const usableClient = async (repository: AppRepository, id: string | null) =>
  */
 export const installEveningLoop = async (
   repository: AppRepository,
-  input: { name: string; time: string; port: number },
+  input: { name: string; time: string; weeklyTime: string; port: number },
 ): Promise<EveningLoopStatus> => {
   // Fails before a client is created when node or Claude Code is missing.
   await invoke("evening_loop_check");
@@ -56,6 +59,7 @@ export const installEveningLoop = async (
   try {
     return await invoke<EveningLoopStatus>("evening_loop_install", {
       time: input.time,
+      weeklyTime: input.weeklyTime,
       port: input.port,
       token,
       clientId: id,

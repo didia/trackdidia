@@ -24,6 +24,10 @@ import { PersistedTextarea, type PersistedTextareaHandle } from "../components/P
 import { RitualSectionList } from "../components/RitualSectionList";
 import { SectionCard } from "../components/SectionCard";
 import { SectionDraft } from "../components/SectionDraft";
+import { ReviewDrafts } from "../components/assistant/ReviewDrafts";
+import { subscribeAssistantChange } from "../app/assistant-change";
+import { useAssistantInbox } from "../app/use-assistant-inbox";
+import { weeklyStepProposals } from "../domain/assistant/review-drafts";
 import { IdleGoalsCard } from "../components/IdleGoalsCard";
 import { TrendsCard } from "../components/TrendsCard";
 import { WeeklyFocusCard } from "../components/WeeklyFocusCard";
@@ -250,6 +254,23 @@ export const WeeklyReviewPage = () => {
   useEffect(() => {
     void loadWeek(selectedWeekStart);
   }, [loadWeek]);
+
+  const inbox = useAssistantInbox();
+  // A draft accepted in a step wrote the notes: read them again, without reloading the page.
+  useEffect(
+    () =>
+      subscribeAssistantChange(() => {
+        const week = latestReviewRef.current?.weekStartDate;
+        if (!week) return;
+        void loadNotes(
+          week,
+          () => latestReviewRef.current?.weekStartDate === week,
+          async () => null,
+        );
+        void loadStandingObjectives(week);
+      }),
+    [loadNotes, loadStandingObjectives],
+  );
 
   useEffect(() => {
     if (!summary || loading) {
@@ -1059,6 +1080,22 @@ export const WeeklyReviewPage = () => {
                 proposals={synthesisResult?.proposals}
                 decisions={decisions}
                 message={synthesisResult?.message}
+              />
+              <ReviewDrafts
+                actions={weeklyStepProposals(
+                  inbox.data?.actions ?? [],
+                  inbox.data?.runs ?? [],
+                  review.weekStartDate,
+                  section.key,
+                )}
+                inbox={inbox}
+                field={({ request }) =>
+                  request.type === "draft_note" &&
+                  request.target.review === "weekly" &&
+                  request.target.weekStart !== review.weekStartDate
+                    ? nextWeekDimancheRef.current
+                    : noteRefs.current[section.key]
+                }
               />
             </>
           )}
