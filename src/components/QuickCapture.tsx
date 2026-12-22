@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { notifyGtdExternalChange } from "../app/gtd-external-change";
+import { parseCapture } from "../domain/capture-syntax";
 import { type SearchHit, type SearchPage, searchEverything } from "../domain/search";
-import type { Project, Task } from "../domain/types";
+import type { Project, Task, TaskContext } from "../domain/types";
+import { buildIsoFromLocalDateAndTime, formatDateShort, getTodayDate } from "../lib/date";
 import { QuickAddForm } from "./QuickAddForm";
 
 /**
@@ -21,10 +23,24 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
   const dialogRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const navigate = useNavigate();
-  const [found, setFound] = useState<{ projects: Project[]; tasks: Task[] }>({
-    projects: [],
-    tasks: [],
-  });
+  const [found, setFound] = useState<{
+    projects: Project[];
+    tasks: Task[];
+    contexts: TaskContext[];
+  }>({ projects: [], tasks: [], contexts: [] });
+  const parsed = parseCapture(
+    title,
+    getTodayDate(),
+    found.projects
+      .filter((project) => project.status === "active" || project.status === "on_hold")
+      .map((project) => ({ id: project.id, name: project.title })),
+    found.contexts,
+  );
+  const understood = [
+    parsed.date ? t("capture.scheduled", { date: formatDateShort(parsed.date) }) : null,
+    parsed.project ? t("capture.project", { name: parsed.project.name }) : null,
+    ...parsed.contexts.map((context) => context.name),
+  ].filter(Boolean);
   const hits = open ? searchEverything(title, pages, found.projects, found.tasks) : [];
 
   useEffect(() => {
@@ -35,9 +51,10 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
     void Promise.all([
       repository.listProjects(),
       repository.listTasks({ includeCompleted: false }),
-    ]).then(([projects, tasks]) => {
+      repository.listContexts(),
+    ]).then(([projects, tasks, contexts]) => {
       if (!cancelled) {
-        setFound({ projects, tasks });
+        setFound({ projects, tasks, contexts });
       }
     });
     return () => {
@@ -131,12 +148,25 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
               placeholder={t("capture.placeholder")}
               buttonLabel={t("capture.add")}
               onSubmit={async () => {
-                await repository.createTask({ title, bucket: "inbox" });
-                setAdded(title.trim());
+                await repository.createTask({
+                  title: parsed.title,
+                  bucket: parsed.date ? "scheduled" : "inbox",
+                  scheduledFor: parsed.date
+                    ? buildIsoFromLocalDateAndTime(parsed.date, "09:00")
+                    : null,
+                  projectId: parsed.project?.id ?? null,
+                  contextIds: parsed.contexts.map((context) => context.id),
+                });
+                setAdded(parsed.title);
                 setTitle("");
                 notifyGtdExternalChange();
               }}
             />
+            {understood.length > 0 ? (
+              <p className="capture-understood">
+                {parsed.title} → {understood.join(" · ")}
+              </p>
+            ) : null}
             {hits.length > 0 ? (
               <ul className="search-hits" aria-label={t("capture.results")}>
                 {hits.map((hit) => (

@@ -522,7 +522,12 @@
     "personTitle": "Dépenses par personne",
     "unassignedPerson": "Non assigné",
     "trendTitle": "Revenus et dépenses",
-    "monthOverMonthTitle": "Comparaison d'un mois à l'autre"
+    "monthOverMonthTitle": "Comparaison d'un mois à l'autre",
+    "quick": {
+      "thisMonth": "Ce mois-ci",
+      "lastMonth": "Mois dernier",
+      "thisYear": "Cette année"
+    }
   },
   "statement": {
     "title": "Relevé de compte (PDF)",

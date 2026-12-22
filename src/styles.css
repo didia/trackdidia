@@ -3120,3 +3120,9 @@ button.tag-chip:active:not(:disabled) {
 .year-grid .history-day[data-level="0"] {
   background: rgba(23, 33, 43, 0.2);
 }
+
+.capture-understood {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--success);
+}

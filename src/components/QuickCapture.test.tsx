@@ -54,4 +54,19 @@ describe("QuickCapture", () => {
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("schedules a line that ends with a date", async () => {
+    const { repository, user } = await setup();
+
+    await user.keyboard("{Meta>}k{/Meta}");
+    await user.keyboard("Payer le loyer demain");
+    expect(screen.getByText(/Payer le loyer → planifié/)).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+
+    await waitFor(async () =>
+      expect(await repository.listTasks({ bucket: "scheduled" })).toMatchObject([
+        { title: "Payer le loyer" },
+      ]),
+    );
+  });
 });

@@ -1213,3 +1213,7 @@
   font-size: 0.85rem;
   opacity: 0.7;
 }
+
+.finance-page button[aria-pressed="true"] {
+  outline: 2px solid var(--accent, #a44f2d);
+}
