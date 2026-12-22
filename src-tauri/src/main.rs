@@ -10,6 +10,7 @@ mod llm_bridge;
 mod oauth_loopback;
 mod pomodoro_alarm;
 mod provider_http;
+mod restore;
 mod storage_paths;
 mod sync_folder;
 mod vault;
@@ -76,6 +77,7 @@ fn main() {
             sync_folder::sync_list_peers,
             sync_folder::sync_read_bundle,
             db::db_connect,
+            restore::db_restore_backup,
             db::db_execute,
             db::db_select,
             vault::vault_check_availability,

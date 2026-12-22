@@ -1,3 +1,4 @@
+import { RestoreBackup } from "../components/settings/RestoreBackup";
 import { UnsavedMark } from "../components/settings/UnsavedMark";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1362,6 +1363,7 @@ export const SettingsPage = () => {
             {creatingBackup ? t("backup.exporting") : t("backup.export")}
           </button>
         </div>
+        <RestoreBackup disabled={browserPreview} />
       </SectionCard>
 
       <MultiDeviceSyncSection />
