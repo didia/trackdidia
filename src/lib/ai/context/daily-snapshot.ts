@@ -199,7 +199,7 @@ const buildPreviousDay = (
     principles: principleDefinitions.map((definition) => ({
       key: definition.key,
       label: definition.label,
-      value: entry.principleChecks[definition.key],
+      value: entry.principleChecks[definition.key] ?? null,
     })),
     ...(includeFreeText
       ? {
@@ -262,7 +262,7 @@ export const buildDailySnapshot = (
       key: definition.key,
       label: definition.label,
       timing: definition.timing,
-      todayValue: inputs.entry.principleChecks[definition.key],
+      todayValue: inputs.entry.principleChecks[definition.key] ?? null,
       currentStreak: streak?.currentStreak ?? 0,
       longestStreak: streak?.longestStreak ?? 0,
       daysSinceLastTrue: streak?.daysSinceLastTrue ?? null,

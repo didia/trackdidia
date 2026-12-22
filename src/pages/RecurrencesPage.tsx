@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSessionState } from "../app/use-session-state";
 import { useTranslation } from "react-i18next";
 import type { Project, RecurringTaskTemplate, TaskContext } from "../domain/types";
 import { useAppContext } from "../app/app-context";
@@ -414,14 +415,20 @@ export const RecurrencesPage = () => {
   const [previews, setPreviews] = useState<Record<string, string | null>>({});
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<RecurringTaskTemplate>(createDraftTemplate());
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | RecurringTaskTemplate["status"]>("all");
-  const [bucketFilter, setBucketFilter] = useState<"all" | RecurringTaskTemplate["targetBucket"]>(
+  const [search, setSearch] = useSessionState("recurrences.search", "");
+  const [statusFilter, setStatusFilter] = useSessionState<"all" | RecurringTaskTemplate["status"]>(
+    "recurrences.statusFilter",
     "all",
   );
-  const [contextFilter, setContextFilter] = useState("all");
-  const [projectFilter, setProjectFilter] = useState("all");
-  const [ruleFilter, setRuleFilter] = useState<"all" | RecurringTaskTemplate["ruleType"]>("all");
+  const [bucketFilter, setBucketFilter] = useSessionState<
+    "all" | RecurringTaskTemplate["targetBucket"]
+  >("recurrences.bucketFilter", "all");
+  const [contextFilter, setContextFilter] = useSessionState("recurrences.contextFilter", "all");
+  const [projectFilter, setProjectFilter] = useSessionState("recurrences.projectFilter", "all");
+  const [ruleFilter, setRuleFilter] = useSessionState<"all" | RecurringTaskTemplate["ruleType"]>(
+    "recurrences.ruleFilter",
+    "all",
+  );
 
   const load = async () => {
     setLoading(true);

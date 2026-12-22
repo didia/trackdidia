@@ -84,8 +84,11 @@ export const applyDailyEntryPatch = (entry: DailyEntry, patch: DailyEntryPatch):
       ? { morningIntention: morningIntentionIfEmpty }
       : {}),
     ...fields,
-    metrics: { ...entry.metrics, ...patch.metrics },
-    principleChecks: { ...entry.principleChecks, ...patch.principleChecks },
+    metrics: { ...entry.metrics, ...patch.metrics } as DailyEntry["metrics"],
+    principleChecks: {
+      ...entry.principleChecks,
+      ...patch.principleChecks,
+    } as DailyEntry["principleChecks"],
     updatedAt: new Date().toISOString(),
   };
 };

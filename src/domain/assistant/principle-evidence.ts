@@ -18,6 +18,8 @@ export interface PrincipleEvidenceInput {
   sleepEnd: string | null;
   /** Local `HH:mm`, or empty when no wake time is set. */
   wakeTimeTarget: string;
+  /** The principles that still carry their built-in name; the others get no suggestion. */
+  keys: readonly PrincipleKey[];
 }
 
 const localTime = (iso: string): string | null => {
@@ -32,10 +34,11 @@ export const principleEvidence = ({
   priorityTasks,
   sleepEnd,
   wakeTimeTarget,
+  keys,
 }: PrincipleEvidenceInput): Partial<Record<PrincipleKey, PrincipleEvidence>> => {
   const evidence: Partial<Record<PrincipleKey, PrincipleEvidence>> = {};
   const suggest = (key: PrincipleKey, value: PrincipleEvidence) => {
-    if (entry.principleChecks[key] === null) evidence[key] = value;
+    if (keys.includes(key) && entry.principleChecks[key] === null) evidence[key] = value;
   };
 
   if (entry.nightReflection.trim()) {
