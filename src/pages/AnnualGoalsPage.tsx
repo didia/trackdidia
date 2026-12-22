@@ -1,3 +1,5 @@
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { useSessionState } from "../app/use-session-state";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
@@ -567,6 +569,52 @@ const AnnualGoalMilestonesEditor = ({
   );
 };
 
+/** The latest trend noted up to the month being looked at. */
+const latestTrend = (goal: AnnualGoal, monthKey: string) =>
+  Object.values(goal.evaluations)
+    .filter((evaluation) => evaluation.monthKey <= monthKey && evaluation.trend)
+    .sort((left, right) => right.monthKey.localeCompare(left.monthKey))[0]?.trend ?? null;
+
+/** One line per goal: progress, pace and trend. Everything else is on the goal's own page. */
+const AnnualGoalRow = ({
+  goal,
+  snapshot,
+  pace,
+  evaluationMonthKey,
+}: {
+  goal: AnnualGoal;
+  snapshot: AnnualGoalSnapshot | undefined;
+  pace: GoalPacingItem | undefined;
+  evaluationMonthKey: string;
+}) => {
+  const { t } = useTranslation("goals");
+  const { t: tCoach } = useTranslation("coach");
+  const trend = latestTrend(goal, evaluationMonthKey);
+  const ratio = snapshot?.progressRatio ?? null;
+
+  return (
+    <li className="goal-row">
+      <Link className="goal-row__title" to={`/objectifs-annuels/${encodeURIComponent(goal.id)}`}>
+        {goal.title || t("card.untitled")}
+      </Link>
+      <span className="goal-card__summary">
+        {ratio === null ? null : (
+          <span className="goal-bar">
+            <span style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }} />
+          </span>
+        )}
+        <span>{formatPercent(ratio, t("format.none"))}</span>
+      </span>
+      <span className={`goal-pace${pace && !pace.onPace ? " goal-pace--behind" : ""}`}>
+        {pace ? (pace.onPace ? tCoach("pacing.onPace") : tCoach("pacing.offPace")) : ""}
+      </span>
+      <span className="goal-row__trend">
+        {annualGoalTrendOptions.find((option) => option.value === trend)?.label ?? ""}
+      </span>
+    </li>
+  );
+};
+
 const AnnualGoalCard = ({
   goal,
   snapshot,
@@ -665,7 +713,7 @@ const AnnualGoalCard = ({
         </p>
       ) : null}
 
-      {/* One line per goal; settings, logs and the monthly evaluation open on demand. */}
+      {/* Settings, logs and the monthly evaluation are three separate moments. */}
       {snapshot?.progressRatio != null ? (
         <div className="goal-card__summary">
           <div className="goal-bar">
@@ -677,7 +725,7 @@ const AnnualGoalCard = ({
         </div>
       ) : null}
 
-      <details className="goal-details">
+      <details className="goal-details" open>
         <summary>{t("card.moments.track")}</summary>
         <AnnualGoalMeasurementReadout goal={goal} snapshot={snapshot} />
 
@@ -873,12 +921,17 @@ export const AnnualGoalsPage = () => {
   };
   const pacingService = useMemo(() => new GoalPacingService(new GatewayAiProvider()), []);
   const currentYear = Number(getTodayDate().slice(0, 4));
-  const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [evaluationMonthKey, setEvaluationMonthKey] = useState(getMonthKey(getTodayDate()));
+  const [selectedYear, setSelectedYear] = useSessionState("goals.year", currentYear);
+  const [evaluationMonthKey, setEvaluationMonthKey] = useSessionState(
+    "goals.month",
+    getMonthKey(getTodayDate()),
+  );
   const [goals, setGoals] = useState<AnnualGoal[]>([]);
   const [snapshots, setSnapshots] = useState<AnnualGoalSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAllStatuses, setShowAllStatuses] = useState(false);
+  const [showAllStatuses, setShowAllStatuses] = useSessionState("goals.showAll", false);
+  const { goalId } = useParams();
+  const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const [pacingResult, setPacingResult] = useState<GoalPacingResult | null>(null);
   const [pacingLoading, setPacingLoading] = useState(false);
@@ -1049,27 +1102,66 @@ export const AnnualGoalsPage = () => {
     return <PageLoading label={t("loading")} />;
   }
 
+  const pilot = (
+    <SectionCard title={t("pilot.title")} subtitle={t("pilot.subtitle")}>
+      <div className="task-card__grid">
+        <label className="stacked-field">
+          <span>{t("pilot.year")}</span>
+          <input
+            type="number"
+            value={selectedYear}
+            onChange={(event) => setSelectedYear(Number(event.target.value || currentYear))}
+          />
+        </label>
+        <MonthInput
+          label={t("pilot.month")}
+          value={evaluationMonthKey}
+          onChange={setEvaluationMonthKey}
+        />
+      </div>
+    </SectionCard>
+  );
+
+  if (goalId) {
+    const goal = goals.find((candidate) => candidate.id === goalId);
+    // Gone, or just deleted: the list is where the undo makes sense.
+    if (!goal || deleting.isHidden(goal.id)) {
+      return <Navigate to="/objectifs-annuels" replace />;
+    }
+    return (
+      <div className="page">
+        <PageHeader
+          eyebrow={t("hero.eyebrow")}
+          title={goal.title || t("card.untitled")}
+          copy={t("detail.copy")}
+        />
+        <Link className="button goal-back" to="/objectifs-annuels">
+          {t("detail.back")}
+        </Link>
+        {pilot}
+        <AnnualGoalCard
+          key={goal.id}
+          goal={goal}
+          snapshot={snapshotMap.get(goal.id)}
+          year={selectedYear}
+          evaluationMonthKey={evaluationMonthKey}
+          onSaveGoal={saveGoal}
+          onDeleteGoal={deleteGoal}
+          onSaveEvaluation={saveEvaluation}
+          pace={pacingByGoalId.get(goal.id)}
+          projects={projects}
+          linkedProjectId={settings.goalProjectLinks[goal.id] ?? ""}
+          onLinkProject={linkProject}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <PageHeader eyebrow={t("hero.eyebrow")} title={t("hero.title")} copy={t("hero.copy")} />
 
-      <SectionCard title={t("pilot.title")} subtitle={t("pilot.subtitle")}>
-        <div className="task-card__grid">
-          <label className="stacked-field">
-            <span>{t("pilot.year")}</span>
-            <input
-              type="number"
-              value={selectedYear}
-              onChange={(event) => setSelectedYear(Number(event.target.value || currentYear))}
-            />
-          </label>
-          <MonthInput
-            label={t("pilot.month")}
-            value={evaluationMonthKey}
-            onChange={setEvaluationMonthKey}
-          />
-        </div>
-      </SectionCard>
+      {pilot}
 
       {/* The empty form used to sit above the goals; open it on request once there are some. */}
       {goals.length > 0 && !creating ? (
@@ -1105,10 +1197,12 @@ export const AnnualGoalsPage = () => {
               className="button button--primary"
               type="button"
               onClick={async () => {
-                await repository.saveAnnualGoal(draftGoal);
+                const saved = await repository.saveAnnualGoal(draftGoal);
                 setDraftGoal(createEmptyAnnualGoal({ dimension: "global" }));
                 setCreating(false);
                 await load();
+                // The new goal opens on its own page, where the rest is filled in.
+                navigate(`/objectifs-annuels/${encodeURIComponent(saved.id)}`);
               }}
             >
               {t("create.button")}
@@ -1135,28 +1229,21 @@ export const AnnualGoalsPage = () => {
           />
           {t("list.showAll")}
         </label>
-        <div className="goal-list">
-          {visibleGoals.length === 0 ? (
-            <p className="empty-copy">{t("list.empty")}</p>
-          ) : (
-            visibleGoals.map((goal) => (
-              <AnnualGoalCard
+        {visibleGoals.length === 0 ? (
+          <p className="empty-copy">{t("list.empty")}</p>
+        ) : (
+          <ul className="goal-list goal-rows">
+            {visibleGoals.map((goal) => (
+              <AnnualGoalRow
                 key={goal.id}
                 goal={goal}
                 snapshot={snapshotMap.get(goal.id)}
-                year={selectedYear}
-                evaluationMonthKey={evaluationMonthKey}
-                onSaveGoal={saveGoal}
-                onDeleteGoal={deleteGoal}
-                onSaveEvaluation={saveEvaluation}
                 pace={pacingByGoalId.get(goal.id)}
-                projects={projects}
-                linkedProjectId={settings.goalProjectLinks[goal.id] ?? ""}
-                onLinkProject={linkProject}
+                evaluationMonthKey={evaluationMonthKey}
               />
-            ))
-          )}
-        </div>
+            ))}
+          </ul>
+        )}
       </SectionCard>
 
       {/* The goals come first; the coach's full reading sits under them. */}
