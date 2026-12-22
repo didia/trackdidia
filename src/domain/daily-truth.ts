@@ -16,7 +16,7 @@ export interface DailyTruth {
 // The principle itself is left out, so a day does not score higher just for containing it.
 const otherShare = (entry: DailyEntry, key: PrincipleKey): number | null => {
   const answered = principleDefinitions.filter(
-    (other) => other.key !== key && entry.principleChecks[other.key] !== null,
+    (other) => other.key !== key && entry.principleChecks[other.key] != null,
   );
   if (answered.length === 0) {
     return null;

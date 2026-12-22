@@ -318,13 +318,20 @@ left, so switching days cannot drop them. The explicit save action flushes at on
 Writing a night reflection sets "Rétro journalier" to Oui when it has no answer yet
 (`updateNote`). An answer already given, Non included, is kept.
 
-## Editing the principles
+## Editing the principles and metrics
 
-`/principes` ("Modifier la liste") renames, reorders and stops tracking principles (`principles`,
-synced; at least one stays). Keys and past answers never change. A principle that is not tracked
-leaves the checklists, trends and discipline score, so past percentages are recalculated with the
-current list. There is one list, not one per year, and principles cannot be added. Metrics are
-fixed: several formulas depend on them.
+`/principes` ("Modifier les principes", "Modifier les mesures") adds, renames, reorders and stops
+tracking principles and metrics, one list per year (`yearLists`, synced; at least one item of each
+stays). The year picker offers this year and the next. A year without its own list follows the
+closest earlier one; years before the first list use the built-in items (with the older
+`principles` setting applied). Scores and checklists for a date use that date's year, so changing
+one year leaves earlier years as they were and recalculates the edited year's days.
+
+Keys and past answers never change. An added item has a `custom_` key, no helper text and no
+calculated suggestion; a day saved before it existed reads as unanswered. Added principles are
+scored like the built-in ones, but the morning screen and the coach's verse catalog only know the
+built-in keys. Names shown are this year's. Removing a built-in metric only hides it: formulas
+that read its stored values still do.
 
 ## Journal
 
