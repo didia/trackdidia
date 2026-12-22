@@ -180,7 +180,7 @@ export const TimeAllocationSection = () => {
 
       <div className="form-actions">
         <button
-          className="button button--primary"
+          className="button"
           type="button"
           disabled={save.saving}
           onClick={() => void save.run(t("timeAllocation.saved"), t("timeAllocation.saveError"))}

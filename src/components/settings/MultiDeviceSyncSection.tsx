@@ -192,7 +192,7 @@ export const MultiDeviceSyncSection = () => {
           </>
         ) : sync.backfill && !busy ? null : (
           <button
-            className="button button--primary"
+            className="button"
             type="button"
             disabled={unavailable || busy}
             onClick={() => void enable()}
@@ -273,7 +273,7 @@ export const MultiDeviceSyncSection = () => {
           {busy ? null : (
             <div className="form-actions">
               <button
-                className="button button--primary"
+                className="button"
                 type="button"
                 disabled={unavailable}
                 onClick={() => void sync.resumeBackfill()}

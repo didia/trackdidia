@@ -564,3 +564,8 @@ without changing that event-date derivation. See
 - [Recurrences and Pomodoro](recurrences-and-pomodoro.md)
 - [Storage and backups](storage-and-backups.md)
 - [Calendar sync](calendar-sync.md)
+
+## Search from capture
+
+The capture window (⌘K) also searches: pages, active projects, open tasks, completed tasks (opens
+`/terminees`) and daily journal notes (opens `/journal` with the same search).
