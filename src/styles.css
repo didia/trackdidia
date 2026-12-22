@@ -3463,6 +3463,23 @@ button.tag-chip:active:not(:disabled) {
   backdrop-filter: none;
 }
 
+.principle-editor {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.principle-editor li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.principle-editor input[type="text"] {
+  flex: 1;
+}
+
 .quote-star {
   border: none;
   background: none;
