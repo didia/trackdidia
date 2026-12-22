@@ -3,6 +3,7 @@ import type { PrincipleEvidence } from "../domain/assistant/principle-evidence";
 import { principlesFor } from "../domain/definitions";
 import type { DailyEntry, PrincipleKey } from "../domain/types";
 import { t as translate } from "../i18n";
+import { PrincipleTrend, useRecentDays } from "./RecentTrend";
 
 interface PrincipleChecklistProps {
   entry: DailyEntry;
@@ -20,6 +21,7 @@ export const PrincipleChecklist = ({
 }: PrincipleChecklistProps) => {
   const { t } = useTranslation("common");
   const tracked = principlesFor(entry.date);
+  const days = useRecentDays(entry);
   const definitions = keys
     ? keys
         .map((key) => tracked.find((definition) => definition.key === key))
@@ -39,6 +41,7 @@ export const PrincipleChecklist = ({
             <div>
               <h3>{label}</h3>
               <p>{translate(`${definition.key}.helper`, { ns: "principles" })}</p>
+              <PrincipleTrend days={days} principle={definition.key} />
               {suggestion ? (
                 <p className="principle-suggestion">
                   {t(`suggestion.${suggestion.reason}`, {

@@ -5,6 +5,7 @@ import { metricsFor } from "../domain/definitions";
 import { HEALTH_SOURCE_LABELS } from "../domain/health-suggestions";
 import type { DailyEntry, MetricKey, SuggestedMetrics } from "../domain/types";
 import { t as translate } from "../i18n";
+import { MetricTrend, useRecentDays } from "./RecentTrend";
 
 interface MetricGridProps {
   entry: DailyEntry;
@@ -29,6 +30,7 @@ export const MetricGrid = ({
       })
     : metricsFor(entry.date);
   const suggestionSet = new Set(suggestionKeys);
+  const days = useRecentDays(entry);
   // Fields the person chose to type over; keyed by date so it never carries to another day.
   const [correcting, setCorrecting] = useState<ReadonlySet<string>>(new Set());
 
@@ -68,6 +70,7 @@ export const MetricGrid = ({
                 {health.disagreement ? ` ${t("healthDisagreement")}` : ""}
               </span>
             ) : null}
+            <MetricTrend days={days} metric={definition.key} />
             <div className="field-card__control">
               {asFact ? (
                 <>
