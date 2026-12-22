@@ -1,3 +1,7 @@
+# 2026-12-22 — AI command-line tool runner
+
+Documented the `ai_cli_*` host commands.
+
 # 2026-12-21 — Grouped sidebar
 
 Documented the four navigation groups, the Inbox count, the pinned Paramètres footer and the quote moving to Today.
