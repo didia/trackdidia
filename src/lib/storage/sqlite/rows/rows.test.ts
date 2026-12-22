@@ -364,3 +364,18 @@ describe("RescueTime cache", () =>
     payloadJson: "{}",
     fetchedAt: now,
   }));
+
+describe("waiting details on a task row", () => {
+  it("round-trips the person and follow-up date, and leaves them off when empty", () => {
+    const task = createTaskFromInput({ title: "Soumission", bucket: "waiting_for" });
+    const stored = tasks.toParams({ ...task, waitingOn: " Marie ", followUpOn: "2027-01-12" });
+    const row = Object.fromEntries(
+      tasks.COLUMNS.split(", ").map((column, index) => [column, stored[index]]),
+    ) as unknown as Parameters<typeof tasks.fromRow>[0];
+
+    expect(tasks.fromRow(row)).toMatchObject({ waitingOn: "Marie", followUpOn: "2027-01-12" });
+    expect(tasks.fromRow({ ...row, waiting_on: null, follow_up_on: null })).not.toHaveProperty(
+      "waitingOn",
+    );
+  });
+});
