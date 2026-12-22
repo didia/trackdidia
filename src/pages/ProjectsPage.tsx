@@ -15,6 +15,7 @@ import { formatAssociationCopy } from "../lib/gtd/engine";
 import { sortedActivePlannedTasks } from "../lib/gtd/planned";
 import { createEntityId, nowIso } from "../lib/gtd/shared";
 import { RichTextarea } from "../components/RichTextarea";
+import { PageLoading } from "../components/PageLoading";
 
 const projectStatusKey = {
   active: "active",
@@ -269,7 +270,7 @@ export const ProjectsPage = () => {
         subtitle={t("projects.list.subtitle", { count: visibleProjects.length })}
       >
         {loading ? (
-          <p>{t("projects.loading")}</p>
+          <PageLoading inline label={t("projects.loading")} />
         ) : visibleProjects.length === 0 ? (
           <p className="empty-copy">{t("projects.empty")}</p>
         ) : (

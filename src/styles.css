@@ -3185,3 +3185,37 @@ button.tag-chip:active:not(:disabled) {
   font-size: 0.9rem;
   cursor: pointer;
 }
+
+.skeleton {
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton__block {
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(55, 42, 28, 0.08);
+  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.skeleton__block--header {
+  height: 96px;
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton__block {
+    animation: none;
+  }
+}
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}

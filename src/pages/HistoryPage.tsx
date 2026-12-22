@@ -27,6 +27,7 @@ import { SectionCard } from "../components/SectionCard";
 import { FillDayLink } from "../components/time-allocation/FillDayLink";
 import { formatDateLong, getTodayDate } from "../lib/date";
 import { withHealthSuggestions } from "../lib/storage/health-days";
+import { PageLoading } from "../components/PageLoading";
 
 const AUTOSAVE_DELAY_MS = 600;
 
@@ -177,11 +178,7 @@ export const HistoryPage = () => {
   });
 
   if (!selectedEntry) {
-    return (
-      <div className="page">
-        <p>{t("loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("loading")} />;
   }
 
   return (

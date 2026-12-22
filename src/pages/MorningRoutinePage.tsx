@@ -20,6 +20,7 @@ import {
 import { morningMetricKeys, morningPrincipleKeys } from "../domain/definitions";
 import { formatDateLong, getTodayDate } from "../lib/date";
 import { addDays } from "../lib/date";
+import { PageLoading } from "../components/PageLoading";
 
 export const MorningRoutinePage = () => {
   const { t } = useTranslation("morning");
@@ -31,11 +32,7 @@ export const MorningRoutinePage = () => {
   latestEntryRef.current = entry;
 
   if (loading || !entry) {
-    return (
-      <div className="page">
-        <p>{t("loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("loading")} />;
   }
 
   return (

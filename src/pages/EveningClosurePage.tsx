@@ -22,6 +22,7 @@ import {
 import { principleDefinitions } from "../domain/definitions";
 import type { PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
+import { PageLoading } from "../components/PageLoading";
 
 export const EveningClosurePage = () => {
   const { t } = useTranslation("evening");
@@ -67,11 +68,7 @@ export const EveningClosurePage = () => {
   });
 
   if (loading || !entry) {
-    return (
-      <div className="page">
-        <p>{t("loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("loading")} />;
   }
 
   const foldedKeys = answeredAtOpenRef.current?.keys ?? [];
