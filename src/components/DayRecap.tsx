@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { resolveMetricValue } from "../domain/daily-entry";
 import { principleDefinitions } from "../domain/definitions";
+import { prioritiesFor } from "../domain/priorities";
 import type { DailyEntry, Task } from "../domain/types";
 import { SectionCard } from "./SectionCard";
 
@@ -12,8 +13,7 @@ export const DayRecap = ({ entry, onEdit }: { entry: DailyEntry; onEdit: () => v
   const { t } = useTranslation("evening");
   const { pomodoro, repository, settings } = useAppContext();
   const [priorities, setPriorities] = useState<Task[]>([]);
-  const priorityIds =
-    settings.todayPriorities.date === entry.date ? settings.todayPriorities.taskIds : [];
+  const priorityIds = prioritiesFor(settings, entry.date);
   const priorityKey = priorityIds.join("|");
 
   useEffect(() => {

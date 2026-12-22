@@ -300,7 +300,7 @@ export const callFinanceTool = (
   access: BridgeAccess,
 ): Promise<unknown> | null => {
   const tool = FINANCE_TOOLS.find((candidate) => candidate.name === name);
-  if (!tool || !("section" in tool.requires)) return null;
+  if (!tool || "scope" in tool.requires || !("section" in tool.requires)) return null;
   // Listing a tool is not the check: a client may call one it was never shown.
   if (!access.sections.includes(tool.requires.section)) {
     return Promise.reject(new Error("This client may not read finance."));

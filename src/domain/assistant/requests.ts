@@ -3,6 +3,7 @@ import { isValidLocalDate } from "../../lib/date";
 import { applyScheduleChange } from "../../lib/gtd/schedule";
 import { isWebUrl } from "../../lib/open-external";
 import type { Task, TaskBucket } from "../types";
+import { dayRequestAction, dayRequestError, isDayRequest } from "./day-requests";
 import type { AssistantActionType, AssistantRequest, AssistantTaskFields } from "./types";
 
 export const MAX_TITLE_LENGTH = 300;
@@ -117,7 +118,7 @@ export const requestError = (request: AssistantRequest): string | null => {
     case "cancel_task":
       return request.taskId && request.expectedUpdatedAt ? null : "incomplete change";
     default:
-      return "unknown change";
+      return isDayRequest(request) ? dayRequestError(request) : "unknown change";
   }
 };
 
@@ -180,5 +181,7 @@ export const requestActions = (
       if (actions.length === 0) actions.push(inInbox ? "correct_inbox_item" : "move_task");
       return actions;
     }
+    default:
+      return [dayRequestAction(request)];
   }
 };
