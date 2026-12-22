@@ -5,9 +5,9 @@ import { createEmptyDailyEntry, defaultAppSettings } from "../domain/daily-entry
 import { addDays, getTodayDate } from "../lib/date";
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
-import { AbsenceReminder, REMINDER_KEY, RepriseRedirect } from "./Engagement";
+import { AbsenceReminder, OFFERED_KEY, REMINDER_KEY, RepriseRedirect } from "./Engagement";
 
-const notify = vi.hoisted(() => vi.fn(async () => undefined));
+const notify = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("../lib/pomodoro/sound", () => ({ notifyPomodoroCompletion: notify }));
 
 const awayFor = async (days: number) => {
@@ -48,6 +48,8 @@ describe("coming back", () => {
   beforeEach(() => {
     notify.mockClear();
     localStorage.clear();
+    // The window is in the background, where a reminder is worth sending.
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
   });
 
   it("opens the restart screen after an absence, and reminds once", async () => {
@@ -64,5 +66,22 @@ describe("coming back", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByText("/")).toBeInTheDocument();
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("does not remind you while you are looking at the app", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    await render(await awayFor(5));
+
+    expect(await screen.findByText("/reprise")).toBeInTheDocument();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("offers the restart once for one absence", async () => {
+    const repository = await awayFor(5);
+    localStorage.setItem(OFFERED_KEY, addDays(getTodayDate(), -5));
+    await render(repository);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText("/")).toBeInTheDocument();
   });
 });

@@ -21,8 +21,10 @@ export interface Engagement {
   state: EngagementState;
   /** Days since anything was done or closed; 0 on a new installation. */
   idleDays: number;
-  /** The latest day something was done or closed. */
+  /** The latest day something was done, closed or restarted. */
   lastSeen: string | null;
+  /** What names the absence: stays the same while it lasts. */
+  since: string | null;
 }
 
 const daysBetween = (from: string, to: string): number =>
@@ -34,31 +36,37 @@ export const computeEngagement = (
   input: { opening?: boolean; repriseDoneOn?: string } = {},
 ): Engagement => {
   const { today, lastClosed, lastActivity } = facts;
-  const lastSeen = [lastClosed, lastActivity].reduce<string | null>(
+  const done = input.repriseDoneOn ?? "";
+  // Restarting is showing up: it ends the absence it was about.
+  const lastSeen = [lastClosed, lastActivity, done || null].reduce<string | null>(
     (latest, date) => (date && (!latest || date > latest) ? date : latest),
     null,
   );
   // Nothing done yet is a beginning, not an absence.
-  if (!lastSeen) return { state: "active", idleDays: 0, lastSeen };
+  if (!lastSeen) return { state: "active", idleDays: 0, lastSeen, since: null };
   const idleDays = Math.max(0, daysBetween(lastSeen, today));
   const unclosedDays = lastClosed ? daysBetween(lastClosed, today) : Number.POSITIVE_INFINITY;
-  if (unclosedDays <= ACTIVE_WITHIN_DAYS) return { state: "active", idleDays, lastSeen };
-
   const away = idleDays >= AWAY_AFTER_DAYS;
+  const seen = { idleDays, lastSeen, since: away ? lastSeen : (lastClosed ?? lastSeen) };
+  if (unclosedDays <= ACTIVE_WITHIN_DAYS) return { state: "active", ...seen };
+
   // Someone who never closed a day has no habit to restart.
   const lapsed = lastClosed !== null && unclosedDays >= RESTART_AFTER_DAYS_NOT_LOGGING;
-  const done = input.repriseDoneOn ?? "";
-  // Done once since what it would restart from: not offered again for the same absence.
-  const restarted = away ? done > lastSeen : done > (lastClosed ?? "");
-  if (input.opening && (away || lapsed) && !restarted) {
-    return { state: "returning", idleDays, lastSeen };
-  }
-  if (away) return { state: "away", idleDays, lastSeen };
-  return { state: lastClosed ? "not_logging" : "active", idleDays, lastSeen };
+  // A lapse in closing days is offered once; a new absence always is.
+  const restarted = !away && done > (lastClosed ?? "");
+  if (input.opening && (away || lapsed) && !restarted) return { state: "returning", ...seen };
+  if (away) return { state: "away", ...seen };
+  return { state: lastClosed ? "not_logging" : "active", ...seen };
 };
+
+/** How long after its day a reminder can still be sent; past that, silence. */
+const REMINDER_WINDOW_DAYS = 3;
 
 /** The reminder due now, if any: one on day 3, one on day 7, then nothing. */
 export const reminderStep = (engagement: Engagement): number | null => {
   if (engagement.state !== "away") return null;
-  return [...REMINDER_DAYS].reverse().find((day) => engagement.idleDays >= day) ?? null;
+  const { idleDays } = engagement;
+  const last = REMINDER_DAYS[REMINDER_DAYS.length - 1];
+  if (idleDays >= last + REMINDER_WINDOW_DAYS) return null;
+  return [...REMINDER_DAYS].reverse().find((day) => idleDays >= day) ?? null;
 };

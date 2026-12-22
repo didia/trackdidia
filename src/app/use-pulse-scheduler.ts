@@ -25,7 +25,9 @@ const settingsForPresence = async (
   settings: AppSettings,
 ): Promise<AppSettings> => {
   if (!settings.assistantLoopsEnabled) return settings;
-  const { state } = computeEngagement(await loadEngagementFacts(repository, getTodayDate()));
+  const { state } = computeEngagement(await loadEngagementFacts(repository, getTodayDate()), {
+    repriseDoneOn: settings.repriseDoneOn,
+  });
   return state === "away"
     ? {
         ...settings,
