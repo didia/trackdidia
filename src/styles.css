@@ -1463,6 +1463,28 @@ textarea {
     color 120ms ease;
 }
 
+.task-check--done,
+.task-check--done:hover {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+/* The row leaves while the circle fills; completion is sent when it has faded. */
+.task-card:has(.task-check--done) {
+  animation: task-leave 180ms ease-in forwards;
+}
+
+@keyframes task-leave {
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
 /* A 44px hit area around the 24px circle. */
 .task-check::before {
   content: "";

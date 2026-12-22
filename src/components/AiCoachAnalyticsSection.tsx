@@ -9,6 +9,7 @@ import type {
 import { PROMPT_REGISTRY } from "../lib/ai/prompts/registry";
 import type { AppRepository } from "../lib/storage/repository";
 import { SectionCard } from "./SectionCard";
+import { formatDateShort } from "../lib/date";
 
 interface AiCoachAnalyticsSectionProps {
   repository: AppRepository;
@@ -159,7 +160,7 @@ export const AiCoachAnalyticsSection = ({ repository }: AiCoachAnalyticsSectionP
             <tbody>
               {dismissalTrend.map((point) => (
                 <tr key={point.date}>
-                  <td>{point.date}</td>
+                  <td>{formatDateShort(point.date)}</td>
                   <td>{point.decided}</td>
                   <td>{point.dismissed}</td>
                   <td>{formatRate(point.dismissalRate)}</td>

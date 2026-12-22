@@ -22,6 +22,7 @@ import {
   parseAmountToMinor,
 } from "../lib/finance/money";
 import { createEntityId, nowIso } from "../lib/gtd/shared";
+import { formatDateMedium } from "../lib/date";
 
 const PAGE_SIZE = 25;
 
@@ -516,7 +517,7 @@ export const FinanceTransactionsPage = () => {
                   <h3>{transaction.descriptionRaw}</h3>
                 </div>
                 <p>
-                  {transaction.postedDate} · {account?.name ?? ""} ·{" "}
+                  {formatDateMedium(transaction.postedDate)} · {account?.name ?? ""} ·{" "}
                   {formatMoney({
                     amountMinor: transaction.amountMinor,
                     currency: transaction.currency,
