@@ -1,6 +1,19 @@
 import type { AcceptEffect, AiProposalAcceptResult } from "../ai/proposals/accept-effect";
 import type { ReconcileDayResult } from "../gtd/reconcile";
 import type {
+  AssistantAction,
+  AssistantActionFilters,
+  AssistantClient,
+  AssistantDecisionInput,
+  AssistantOutcome,
+  AssistantRun,
+  AssistantRunFilters,
+  AssistantRunKind,
+  AssistantRunStatus,
+  AssistantSubmitInput,
+  AssistantUndoResult,
+} from "../../domain/assistant/types";
+import type {
   DailyEntryPatch,
   MonthlyReviewPatch,
   WeeklyReviewPatch,
@@ -183,6 +196,31 @@ export interface AppRepository {
    * them.
    */
   getDailyEntry(date: string): Promise<DailyEntry | null>;
+  // The assistant journal (device-local). Every write an assistant makes goes through these.
+  listAssistantClients(): Promise<AssistantClient[]>;
+  saveAssistantClient(client: AssistantClient): Promise<void>;
+  startAssistantRun(input: {
+    clientId: string;
+    kind: AssistantRunKind;
+    scopeKey: string;
+  }): Promise<AssistantRun>;
+  finishAssistantRun(
+    id: string,
+    status: AssistantRunStatus,
+    summary: string,
+  ): Promise<AssistantRun>;
+  /** Applies or proposes one change, with its journal row, in one transaction. */
+  submitAssistantAction(input: AssistantSubmitInput): Promise<AssistantOutcome>;
+  decideAssistantAction(
+    id: string,
+    decision: "accept" | "dismiss",
+    input?: AssistantDecisionInput,
+  ): Promise<AssistantOutcome>;
+  /** Undoes the newest first; each one alone, so a conflict leaves the others undone. */
+  undoAssistantActions(ids: string[]): Promise<AssistantUndoResult[]>;
+  listAssistantRuns(filters?: AssistantRunFilters): Promise<AssistantRun[]>;
+  listAssistantActions(filters?: AssistantActionFilters): Promise<AssistantAction[]>;
+  sweepAssistantActions(now: string): Promise<{ expired: number; purged: number }>;
   saveDailyEntry(entry: DailyEntry): Promise<void>;
   /**
    * Reads, merges and writes only the fields of `patch` in one writer slot (an absent day starts

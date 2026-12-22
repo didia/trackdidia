@@ -245,6 +245,7 @@ its existing idempotent `dimancheNotesRelocatedAt` marker.
 | 49 | `add_sync_conflict_resolution_clock` | Adds nullable `resolution_hlc` to `sync_conflicts` (guarded, idempotent `ALTER TABLE`) and a partial index over resolved conflicts, so a conflict resolution travels with an HLC |
 | 50 | `create_health_sources` | Creates `health_daily_records` (primary key `(source, date)` with `source` constrained to `oura` / `google_health`, nullable metric columns and four sleep-stage columns, `source_updated_at`, `fetched_at`; index on `date`) and `health_connections` (primary key `source`; enabled/connected flags, account label, sync status and error, `needs_reconnect`). `CREATE ... IF NOT EXISTS` only: no data change, no token column, no raw provider payload. Both tables are device-local (never synced) and covered by `VACUUM INTO` backups. See [health-sources.md](health-sources.md) |
 | 51 | `create_time_allocation` | Creates `time_entries` (confirmed time entries, with a `start_at < end_at` check and indexes on date, start and batch) and `time_allocation_rules`. `CREATE ... IF NOT EXISTS` only: no data change. Both tables are device-local (never synced). See [time-allocation.md](time-allocation.md#storage) |
+| 52 | `create_assistant_journal` | Creates `assistant_clients` (token hashes, preset, rights), `assistant_runs` and `assistant_actions` (journal and approval queue, unique `(client_id, idempotency_key)`). `CREATE ... IF NOT EXISTS` only: no data change. All three are device-local (never synced) and covered by `VACUUM INTO` backups. See [assistant.md](assistant.md#journal-and-undo) |
 
 ## Table reference
 
@@ -450,6 +451,9 @@ change set or bundle.
 Migration 51 (`create_time_allocation`) adds two device-local tables, documented in
 [time-allocation.md](time-allocation.md#storage):
 
+- `assistant_clients`, `assistant_runs`, `assistant_actions`: see
+  [assistant.md](assistant.md#journal-and-undo). Device-local. `payload_json` and `changes_json`
+  hold task and project text, including old values.
 - `time_entries`: only entries the user confirmed. `evidence_json` holds window titles and
   commit subjects, and is nulled after `timeAllocationEvidenceRetentionDays`.
 - `time_allocation_rules`: "always apply" rules (field, pattern, action, project, task).

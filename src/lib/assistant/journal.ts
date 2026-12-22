@@ -1,0 +1,521 @@
+/**
+ * The one way in for every assistant write. Both repositories run these functions inside one
+ * transaction each, so a change and its journal row are saved or lost together.
+ */
+import {
+  ACTION_RETENTION_DAYS,
+  MAX_REASON_LENGTH,
+  MAX_RUN_SUMMARY_LENGTH,
+  PROPOSAL_DAYS,
+  RUN_IDLE_MINUTES,
+  UNDO_RETENTION_DAYS,
+} from "../../domain/assistant/limits";
+import { decideAutonomy } from "../../domain/assistant/policy";
+import {
+  MAX_IDEMPOTENCY_KEY_LENGTH,
+  requestActions,
+  requestError,
+  requestTaskId,
+} from "../../domain/assistant/requests";
+import type {
+  AssistantAction,
+  AssistantChange,
+  AssistantDecisionInput,
+  AssistantEntity,
+  AssistantEntityTable,
+  AssistantOutcome,
+  AssistantRequest,
+  AssistantRun,
+  AssistantRunKind,
+  AssistantRunStatus,
+  AssistantSubmitInput,
+  AssistantUndoConflict,
+  AssistantUndoResult,
+} from "../../domain/assistant/types";
+import type { AppSettings, CreateTaskInput, Project, Task } from "../../domain/types";
+import { applyScheduleChange } from "../gtd/schedule";
+import { createEntityId, nowIso } from "../gtd/shared";
+import type { TaskChange, TaskWriteResult } from "../gtd/engine";
+import type { AssistantStore } from "../storage/assistant-store";
+
+/** What the journal needs from a repository, all inside the current transaction. */
+export interface AssistantHost {
+  store: AssistantStore;
+  settings(): Promise<AppSettings>;
+  getTask(id: string): Promise<Task | null>;
+  getProject(id: string): Promise<Project | null>;
+  projectHasTasks(projectId: string): Promise<boolean>;
+  /** The writers the interface uses, so lifecycle events and Planned promotion stay right. */
+  createTask(input: CreateTaskInput): Promise<TaskWriteResult>;
+  saveTask(task: Task): Promise<TaskWriteResult>;
+  closeTask(task: Task, status: "completed" | "cancelled"): Promise<TaskWriteResult>;
+  createProject(input: { title: string; notes: string; contextIds: string[] }): Promise<Project>;
+  /** Writes a row back as it was: no lifecycle event, no derived field. */
+  restoreTask(task: Task): Promise<void>;
+  restoreProject(project: Project): Promise<void>;
+  deleteTask(id: string): Promise<void>;
+  deleteProject(id: string): Promise<void>;
+  voidEvents(eventIds: string[]): Promise<void>;
+  reconcileProjects(projectIds: Array<string | null>): Promise<void>;
+}
+
+const DAY_MS = 86_400_000;
+const after = (instant: string, ms: number): string =>
+  new Date(Date.parse(instant) + ms).toISOString();
+
+const invalid = (reason: string): AssistantOutcome => ({ status: "invalid", reason });
+
+export const startRun = async (
+  host: AssistantHost,
+  input: { clientId: string; kind: AssistantRunKind; scopeKey: string },
+): Promise<AssistantRun> => {
+  const client = await host.store.getClient(input.clientId);
+  if (!client || client.revokedAt) throw new Error("Unknown or revoked assistant client");
+  const run: AssistantRun = {
+    id: createEntityId("assistant-run"),
+    clientId: client.id,
+    kind: input.kind,
+    scopeKey: input.scopeKey,
+    status: "running",
+    summary: "",
+    startedAt: nowIso(),
+    endedAt: null,
+  };
+  await host.store.saveRun(run);
+  return run;
+};
+
+export const finishRun = async (
+  host: AssistantHost,
+  id: string,
+  status: AssistantRunStatus,
+  summary: string,
+): Promise<AssistantRun> => {
+  const run = await host.store.getRun(id);
+  if (!run) throw new Error(`Assistant run not found: ${id}`);
+  if (run.status !== "running") return run;
+  const finished: AssistantRun = {
+    ...run,
+    status,
+    summary: summary.slice(0, MAX_RUN_SUMMARY_LENGTH),
+    endedAt: nowIso(),
+  };
+  await host.store.saveRun(finished);
+  return finished;
+};
+
+const lastActivity = async (host: AssistantHost, run: AssistantRun): Promise<string> => {
+  const [latest] = await host.store.listActions({ runId: run.id, limit: 1 });
+  return latest && latest.createdAt > run.startedAt ? latest.createdAt : run.startedAt;
+};
+
+const isIdle = async (host: AssistantHost, run: AssistantRun, now: string): Promise<boolean> =>
+  after(await lastActivity(host, run), RUN_IDLE_MINUTES * 60_000) < now;
+
+/** Undone actions still count: undoing does not give a run more room. */
+const runCounters = async (host: AssistantHost, runId: string) => {
+  const actions = await host.store.listActions({ runId });
+  const applied = actions.filter(
+    (action) => action.status === "applied" || (action.status === "undone" && !action.decidedAt),
+  ).length;
+  return { applied, proposed: actions.length - applied, openQuestions: 0 };
+};
+
+const taskEntity = (task: Task): AssistantEntity => ({
+  table: "gtd_tasks",
+  id: task.id,
+  updatedAt: task.updatedAt,
+  value: task,
+});
+
+const loadEntity = async (
+  host: AssistantHost,
+  table: AssistantEntityTable,
+  id: string,
+): Promise<AssistantEntity | null> => {
+  const value = table === "gtd_tasks" ? await host.getTask(id) : await host.getProject(id);
+  return value ? { table, id, updatedAt: value.updatedAt, value } : null;
+};
+
+const storedOutcome = async (
+  host: AssistantHost,
+  action: AssistantAction,
+): Promise<AssistantOutcome> => {
+  switch (action.status) {
+    case "proposed":
+      return { status: "proposed", actionId: action.id, expiresAt: action.expiresAt ?? "" };
+    case "applied":
+    case "accepted":
+    case "answered": {
+      const entity = await loadEntity(host, action.entityType, action.entityId);
+      return entity
+        ? { status: "applied", actionId: action.id, entity, updatedAt: entity.updatedAt }
+        : { status: "undone", actionId: action.id };
+    }
+    default:
+      return { status: action.status, actionId: action.id };
+  }
+};
+
+/** Checks a request against the data: what it names exists and can still be changed. */
+const dataError = async (
+  host: AssistantHost,
+  request: AssistantRequest,
+  current: Task | null,
+): Promise<string | null> => {
+  if (requestTaskId(request) !== null) {
+    if (!current) return "task not found";
+    if (current.status !== "active") return "task is not active";
+  }
+  const fields =
+    request.type === "add_task"
+      ? request.task
+      : request.type === "update_task"
+        ? request.changes
+        : null;
+  if (!fields) return null;
+  const projectId = fields.projectId === undefined ? current?.projectId : fields.projectId;
+  if (fields.projectId && !(await host.getProject(fields.projectId))) return "project not found";
+  const bucket = fields.bucket ?? current?.bucket;
+  if (bucket === "planned" && !projectId) return "a planned task needs a project";
+  const scheduledFor =
+    fields.scheduledFor === undefined ? current?.scheduledFor : fields.scheduledFor;
+  if (fields.bucket === "scheduled" && !scheduledFor) return "a scheduled task needs a date";
+  return null;
+};
+
+const IGNORED_FIELDS = new Set(["id", "createdAt", "updatedAt"]);
+const same = (left: unknown, right: unknown): boolean =>
+  JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+
+const created = (table: AssistantEntityTable, row: Task | Project): AssistantChange => ({
+  table,
+  id: row.id,
+  before: null,
+  after: Object.fromEntries(
+    Object.entries(row).filter(([key]) => !IGNORED_FIELDS.has(key)),
+  ) as Record<string, unknown>,
+});
+
+const diffTask = ({ before, after: next }: TaskChange): AssistantChange | null => {
+  const keys = Object.keys({ ...before, ...next }).filter(
+    (key) => !IGNORED_FIELDS.has(key) && !same(before[key as keyof Task], next[key as keyof Task]),
+  );
+  if (keys.length === 0) return null;
+  const pick = (task: Task) =>
+    Object.fromEntries(keys.map((key) => [key, task[key as keyof Task] ?? null]));
+  return { table: "gtd_tasks", id: next.id, before: pick(before), after: pick(next) };
+};
+
+const diffs = (changes: TaskChange[]): AssistantChange[] =>
+  changes.map(diffTask).filter((change): change is AssistantChange => change !== null);
+
+interface Executed {
+  entity: AssistantEntity;
+  /** Null: this one cannot be undone (a recurring task also moves its series). */
+  changes: AssistantChange[] | null;
+  eventIds: string[];
+}
+
+const execute = async (
+  host: AssistantHost,
+  request: AssistantRequest,
+  current: Task | null,
+): Promise<Executed> => {
+  if (request.type === "create_project") {
+    const project = await host.createProject({
+      title: request.project.title,
+      notes: request.project.notes ?? "",
+      contextIds: request.project.contextIds ?? [],
+    });
+    return {
+      entity: {
+        table: "gtd_projects",
+        id: project.id,
+        updatedAt: project.updatedAt,
+        value: project,
+      },
+      changes: [created("gtd_projects", project)],
+      eventIds: [],
+    };
+  }
+
+  if (request.type === "add_task") {
+    const result = await host.createTask(request.task);
+    return {
+      entity: taskEntity(result.task),
+      changes: [created("gtd_tasks", result.task), ...diffs(result.sideEffects)],
+      eventIds: result.eventIds,
+    };
+  }
+
+  const task = current as Task;
+  let result: TaskWriteResult;
+  if (request.type === "update_task") {
+    const { scheduledFor, ...rest } = request.changes;
+    const scheduled =
+      scheduledFor === undefined ? task : applyScheduleChange(task, scheduledFor ?? null);
+    const defined = Object.fromEntries(
+      Object.entries(rest).filter(([, value]) => value !== undefined),
+    );
+    result = await host.saveTask({ ...scheduled, ...defined });
+  } else {
+    result = await host.closeTask(
+      task,
+      request.type === "complete_task" ? "completed" : "cancelled",
+    );
+  }
+
+  const recurringClose = request.type !== "update_task" && Boolean(task.recurringTemplateId);
+  return {
+    entity: taskEntity(result.task),
+    changes: recurringClose
+      ? null
+      : diffs([{ before: task, after: result.task }, ...result.sideEffects]),
+    eventIds: recurringClose ? [] : result.eventIds,
+  };
+};
+
+export const submitAction = async (
+  host: AssistantHost,
+  input: AssistantSubmitInput,
+): Promise<AssistantOutcome> => {
+  const { clientId, idempotencyKey, request } = input;
+  if (!idempotencyKey || idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    return invalid("invalid idempotency key");
+  }
+  const repeated = await host.store.findActionByKey(clientId, idempotencyKey);
+  if (repeated) {
+    return {
+      status: "duplicate",
+      actionId: repeated.id,
+      original: await storedOutcome(host, repeated),
+    };
+  }
+
+  const client = await host.store.getClient(clientId);
+  if (!client || client.revokedAt) return { status: "denied", reason: "unknown or revoked client" };
+  const run = await host.store.getRun(input.runId);
+  if (!run || run.clientId !== clientId) return invalid("unknown run");
+  const now = nowIso();
+  if (run.status === "running" && (await isIdle(host, run, now))) {
+    await host.store.saveRun({ ...run, status: "abandoned", endedAt: now });
+    return invalid("this run is abandoned; start another");
+  }
+  if (run.status !== "running") return invalid(`this run is ${run.status}`);
+
+  const malformed = requestError(request);
+  if (malformed) return invalid(malformed);
+  const taskId = requestTaskId(request);
+  const current = taskId ? await host.getTask(taskId) : null;
+  const unusable = await dataError(host, request, current);
+  if (unusable) return invalid(unusable);
+  if (
+    current &&
+    "expectedUpdatedAt" in request &&
+    current.updatedAt !== request.expectedUpdatedAt
+  ) {
+    return { status: "stale", current: taskEntity(current) };
+  }
+
+  const settings = await host.settings();
+  const actions = requestActions(request, current);
+  const decision = decideAutonomy({
+    actions,
+    preset: client.preset,
+    profile: settings.syncProfile,
+    paused: settings.assistantPaused,
+    overrides: settings.assistantAutonomy,
+    existingTasksTouched: Math.max(input.existingTasksInCall ?? 0, taskId ? 1 : 0),
+    run: await runCounters(host, run.id),
+  });
+  if (decision.kind === "suppressed") return { status: "suppressed", reason: decision.reason };
+  if (decision.kind === "denied") return { status: "denied", reason: decision.reason };
+  if (decision.kind === "question")
+    return { status: "denied", reason: "only a question is allowed" };
+
+  const action: AssistantAction = {
+    id: createEntityId("assistant-action"),
+    runId: run.id,
+    clientId,
+    idempotencyKey,
+    actionType: actions[0],
+    entityType: request.type === "create_project" ? "gtd_projects" : "gtd_tasks",
+    entityId: taskId ?? "",
+    status: "proposed",
+    reason: input.reason.trim().slice(0, MAX_REASON_LENGTH),
+    request,
+    changes: null,
+    eventIds: [],
+    decisionReason: null,
+    createdAt: now,
+    decidedAt: null,
+    undoneAt: null,
+    expiresAt: null,
+  };
+
+  if (decision.kind === "propose") {
+    const expiresAt = after(now, PROPOSAL_DAYS * DAY_MS);
+    await host.store.saveAction({ ...action, expiresAt });
+    return { status: "proposed", actionId: action.id, expiresAt };
+  }
+
+  const { entity, changes, eventIds } = await execute(host, request, current);
+  await host.store.saveAction({
+    ...action,
+    status: "applied",
+    entityId: entity.id,
+    changes,
+    eventIds,
+  });
+  return { status: "applied", actionId: action.id, entity, updatedAt: entity.updatedAt };
+};
+
+/** Your answer to a proposal. Accepting applies it now, if the task is still what the card showed. */
+export const decideAction = async (
+  host: AssistantHost,
+  id: string,
+  decision: "accept" | "dismiss",
+  input: AssistantDecisionInput = {},
+): Promise<AssistantOutcome> => {
+  const action = await host.store.getAction(id);
+  if (!action) return invalid("unknown action");
+  if (action.status !== "proposed") return storedOutcome(host, action);
+  const now = nowIso();
+  if (action.expiresAt && action.expiresAt <= now) {
+    await host.store.saveAction({ ...action, status: "expired", decidedAt: now });
+    return { status: "expired", actionId: id };
+  }
+  if (decision === "dismiss") {
+    await host.store.saveAction({
+      ...action,
+      status: "dismissed",
+      decisionReason: input.decisionReason ?? null,
+      decidedAt: now,
+    });
+    return { status: "dismissed", actionId: id };
+  }
+
+  const request = input.request ?? action.request;
+  if (
+    request.type !== action.request.type ||
+    requestTaskId(request) !== requestTaskId(action.request)
+  ) {
+    return invalid("a modified proposal keeps its kind and its task");
+  }
+  const malformed = requestError(request);
+  if (malformed) return invalid(malformed);
+  const taskId = requestTaskId(request);
+  const current = taskId ? await host.getTask(taskId) : null;
+  const unusable = await dataError(host, request, current);
+  if (unusable) return invalid(unusable);
+  if (current && "expectedUpdatedAt" in request) {
+    const expected = input.expectedUpdatedAt ?? request.expectedUpdatedAt;
+    if (current.updatedAt !== expected) return { status: "stale", current: taskEntity(current) };
+  }
+
+  const { entity, changes, eventIds } = await execute(host, request, current);
+  await host.store.saveAction({
+    ...action,
+    request,
+    status: "accepted",
+    entityId: entity.id,
+    changes,
+    eventIds,
+    decidedAt: now,
+  });
+  return { status: "applied", actionId: id, entity, updatedAt: entity.updatedAt };
+};
+
+const conflictsOf = async (
+  host: AssistantHost,
+  changes: AssistantChange[],
+): Promise<AssistantUndoConflict[]> => {
+  const conflicts: AssistantUndoConflict[] = [];
+  for (const change of changes) {
+    const entity = await loadEntity(host, change.table, change.id);
+    if (!entity) {
+      conflicts.push({ table: change.table, id: change.id, field: "missing", current: null });
+      continue;
+    }
+    const current = entity.value as unknown as Record<string, unknown>;
+    for (const [field, value] of Object.entries(change.after)) {
+      if (!same(current[field], value)) {
+        conflicts.push({
+          table: change.table,
+          id: change.id,
+          field,
+          current: current[field] ?? null,
+        });
+      }
+    }
+    if (
+      change.before === null &&
+      change.table === "gtd_projects" &&
+      (await host.projectHasTasks(change.id))
+    ) {
+      conflicts.push({ table: change.table, id: change.id, field: "tasks", current: null });
+    }
+  }
+  return conflicts;
+};
+
+/** A new write, never a restore: every field must still be what the action left. Never partial. */
+export const undoAction = async (
+  host: AssistantHost,
+  actionId: string,
+): Promise<AssistantUndoResult> => {
+  const action = await host.store.getAction(actionId);
+  if (!action?.changes || (action.status !== "applied" && action.status !== "accepted")) {
+    return { actionId, status: "unavailable" };
+  }
+  const conflicts = await conflictsOf(host, action.changes);
+  if (conflicts.length > 0) return { actionId, status: "conflict", conflicts };
+
+  const projectIds: Array<string | null> = [];
+  for (const change of [...action.changes].reverse()) {
+    if (change.table === "gtd_projects") {
+      if (change.before === null) await host.deleteProject(change.id);
+      else {
+        const project = (await host.getProject(change.id)) as Project;
+        await host.restoreProject({ ...project, ...change.before, updatedAt: nowIso() });
+      }
+      continue;
+    }
+    const task = (await host.getTask(change.id)) as Task;
+    projectIds.push(task.projectId);
+    if (change.before === null) {
+      await host.deleteTask(change.id);
+      continue;
+    }
+    const restored: Task = { ...task, ...change.before, updatedAt: nowIso() };
+    projectIds.push(restored.projectId);
+    await host.restoreTask(restored);
+  }
+  await host.voidEvents(action.eventIds);
+  await host.reconcileProjects(projectIds);
+  await host.store.saveAction({ ...action, status: "undone", undoneAt: nowIso() });
+  return { actionId, status: "undone" };
+};
+
+/** Expires old proposals, ends idle runs and undo, and forgets old rows. */
+export const sweepActions = async (
+  host: AssistantHost,
+  now: string,
+): Promise<{ expired: number; purged: number }> => {
+  let expired = 0;
+  for (const action of await host.store.listActions({ status: ["proposed"] })) {
+    if (action.expiresAt && action.expiresAt <= now) {
+      await host.store.saveAction({ ...action, status: "expired", decidedAt: now });
+      expired += 1;
+    }
+  }
+  for (const run of await host.store.listRuns({ status: "running" })) {
+    if (await isIdle(host, run, now)) {
+      await host.store.saveRun({ ...run, status: "abandoned", endedAt: now });
+    }
+  }
+  await host.store.clearChangesBefore(after(now, -UNDO_RETENTION_DAYS * DAY_MS));
+  const purged = await host.store.deleteBefore(after(now, -ACTION_RETENTION_DAYS * DAY_MS));
+  return { expired, purged };
+};

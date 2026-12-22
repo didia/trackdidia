@@ -1,3 +1,5 @@
+- 2026-12-22: Migration 52 `create_assistant_journal` adds the device-local `assistant_clients`, `assistant_runs` and `assistant_actions` tables. See [assistant.md](../assistant.md#journal-and-undo).
+
 - 2026-12-10: Migration 51 `create_time_allocation` adds the device-local `time_entries` and `time_allocation_rules` tables and five `timeAllocation*` settings keys. See [time-allocation.md](../time-allocation.md).
 
 - 2026-12-09: Migration 50 `create_health_sources` adds the device-local `health_daily_records` and `health_connections` tables and the `healthMergePreferences` settings key; the migration catalog gains rows 49 and 50. See [health-sources.md](../health-sources.md).

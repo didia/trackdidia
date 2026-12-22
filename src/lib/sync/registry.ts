@@ -879,6 +879,18 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     ],
     notes: "Rule patterns can name sites, chat channels and window titles; never published.",
   },
+  ...["assistant_clients", "assistant_runs", "assistant_actions"].map(
+    (table): TableRegistration => ({
+      table,
+      domain: "device",
+      mergeClass: "device-local",
+      primaryKey: ["id"],
+      naturalKeys: noKeys,
+      references: [],
+      notes:
+        "Assistant clients and journal. It holds token hashes and old personal values; never published. You undo where the assistant ran.",
+    }),
+  ),
   ...[
     { table: "email_triage_accounts", primaryKey: ["id"] },
     { table: "email_triage_aliases", primaryKey: ["id"] },

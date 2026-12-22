@@ -1429,6 +1429,60 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    id: 52,
+    name: "create_assistant_journal",
+    // The assistant's clients, runs and actions. Preserve-first: three new tables, no existing data
+    // touched. All three are device-local (never synced): the journal holds old personal values.
+    sql: `
+      CREATE TABLE IF NOT EXISTS assistant_clients (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        preset TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        scopes_json TEXT NOT NULL,
+        read_sections_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        last_used_at TEXT,
+        revoked_at TEXT
+      );
+      CREATE TABLE IF NOT EXISTS assistant_runs (
+        id TEXT PRIMARY KEY,
+        client_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        scope_key TEXT NOT NULL,
+        status TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        started_at TEXT NOT NULL,
+        ended_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_assistant_runs_started ON assistant_runs (started_at);
+      CREATE TABLE IF NOT EXISTS assistant_actions (
+        id TEXT PRIMARY KEY,
+        run_id TEXT NOT NULL,
+        client_id TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL,
+        action_type TEXT NOT NULL,
+        -- Not "entity_type": that column name marks the sync sidecars.
+        target_table TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        changes_json TEXT,
+        event_ids_json TEXT NOT NULL DEFAULT '[]',
+        decision_reason TEXT,
+        created_at TEXT NOT NULL,
+        decided_at TEXT,
+        undone_at TEXT,
+        expires_at TEXT,
+        UNIQUE (client_id, idempotency_key)
+      );
+      CREATE INDEX IF NOT EXISTS idx_assistant_actions_run ON assistant_actions (run_id);
+      CREATE INDEX IF NOT EXISTS idx_assistant_actions_status ON assistant_actions (status);
+      CREATE INDEX IF NOT EXISTS idx_assistant_actions_created ON assistant_actions (created_at);
+    `,
+  },
 ];
 
 /** Retains all repeatable SQL while skipping only guarded statements already applied. */

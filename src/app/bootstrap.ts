@@ -173,6 +173,12 @@ export const bootstrapApplication = async (
       logDebug("error", "app.bootstrap", "Echec de l'expiration des suggestions", error);
     }
 
+    try {
+      await repository.sweepAssistantActions(new Date().toISOString());
+    } catch (error) {
+      logDebug("error", "app.bootstrap", "Echec du ménage du journal de l'assistant", error);
+    }
+
     // Idempotent one-time seed, gated on the feature flag and a settings marker — never on
     // the network, and swallowed on failure so it cannot add a new way to miss the 8-second
     // timeout. See docs/finance.md "Settings".
