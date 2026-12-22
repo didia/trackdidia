@@ -8,6 +8,8 @@ import { PULSE_CHECK_INTERVAL_MS } from "../lib/ai/pulse/constants";
 import { loadEngagementFacts } from "../lib/assistant/engagement-facts";
 import { getTodayDate } from "../lib/date";
 import { runPulseEngine } from "../lib/ai/pulse/pulse-engine";
+import { loopNoticesOn } from "../lib/assistant/loop-notices";
+import { getTodayDate } from "../lib/date";
 import { logDebug } from "../lib/debug";
 import type { AppRepository } from "../lib/storage/repository";
 
@@ -109,6 +111,7 @@ export const usePulseScheduler = (
           updateSettings,
           appOpenIntervals: openIntervals,
           focusSessionActive: getFocusSessionActiveRef.current(),
+          otherNotificationsToday: loopNoticesOn(getTodayDate()),
           isAuthorized: async () =>
             !cancelled &&
             optionsRef.current.getSettings().syncProfile === "personal" &&

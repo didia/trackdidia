@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { subscribeAssistantChange } from "../app/assistant-change";
 import { countRunActions, runToAnnounce } from "../domain/assistant/evening-run";
+import { loopNoticesOn, recordLoopNotice } from "../lib/assistant/loop-notices";
+import { toLocalDateString } from "../lib/date";
 import { logDebug } from "../lib/debug";
 import { notifyPomodoroCompletion } from "../lib/pomodoro/sound";
 
@@ -37,14 +39,16 @@ export const LoopNotice = () => {
       const counts = countRunActions(await repository.listAssistantActions({ runId: run.id }));
       const midnight = new Date(now);
       midnight.setHours(0, 0, 0, 0);
-      const said = (await repository.listAiMessagesSince(midnight.toISOString())).filter(
-        (message) => message.notified,
-      ).length;
+      const today = toLocalDateString(now);
+      const said =
+        (await repository.listAiMessagesSince(midnight.toISOString())).filter(
+          (message) => message.notified,
+        ).length + loopNoticesOn(today);
       if (cancelled) return;
       // Marked first: a second signal while it is being sent does not say it twice.
       localStorage.setItem(ANNOUNCED_KEY, run.id);
       if (said >= cap) return;
-      await notifyPomodoroCompletion(
+      const sent = await notifyPomodoroCompletion(
         t("eveningReadyTitle"),
         t("eveningReadyBody", {
           applied: counts.applied,
@@ -52,6 +56,13 @@ export const LoopNotice = () => {
           questions: counts.questions,
         }),
       );
+      if (sent) {
+        recordLoopNotice(today);
+        return;
+      }
+      // Not delivered: left to be said at the next signal.
+      localStorage.removeItem(ANNOUNCED_KEY);
+      logDebug("warn", "assistant.notice", "The notification was not delivered");
     };
     void announce().catch((error) =>
       logDebug("warn", "assistant.notice", "Failed to announce the run", error),
