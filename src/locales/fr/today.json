@@ -116,5 +116,10 @@
   },
   "progress": {
     "title": "Ta journée en chiffres"
+  },
+  "truth": "Ces 90 derniers jours, avec « {{principle}} », tu as tenu {{with}} de tes autres principes, contre {{without}} sans.",
+  "moments": {
+    "title": "Un moment à partager",
+    "subtitle": "Une invitation, pas une corvée."
   }
 }

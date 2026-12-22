@@ -36,6 +36,8 @@ interface GtdTaskListProps {
   hideProjectTitle?: boolean;
   /** Show each row's bucket. Off on pages that list one bucket. */
   showBucket?: boolean;
+  /** Show the first lines of each task\'s notes on its row. */
+  showNotes?: boolean;
   /** Wraps the planned promote/move handlers, e.g. to surface errors. */
   plannedActions?: {
     onPromote?: (taskId: string) => Promise<unknown>;
@@ -54,6 +56,7 @@ export const GtdTaskList = ({
   selection,
   hideProjectTitle,
   showBucket = true,
+  showNotes = false,
   plannedActions,
   showPlannedControls = false,
   nextActionAgeDays,
@@ -148,6 +151,7 @@ export const GtdTaskList = ({
           onToggleSelected={selection?.toggleTask}
           hideProjectTitle={hideProjectTitle}
           showBucket={showBucket}
+          showNotes={showNotes}
           nextActionAgeDays={nextActionAgeDays?.get(task.id)}
           onFocusPomodoro={onFocusPomodoro}
           pomodoroActive={activePomodoroTaskId === task.id}

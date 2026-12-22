@@ -3350,6 +3350,57 @@ button.tag-chip:active:not(:disabled) {
   font-size: 0.85rem;
 }
 
+.task-card__excerpt {
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-line;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.someday-pass {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.focus-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: 32px;
+  text-align: center;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.focus-mode__task {
+  margin: 0;
+  max-width: 30ch;
+  font-size: 1.6rem;
+}
+
+.focus-mode__clock {
+  font-size: clamp(4rem, 14vw, 9rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.focus-mode__notes {
+  margin: 0;
+  max-width: 60ch;
+  max-height: 30vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+
 .focus-lines {
   list-style: none;
   margin: 0;
@@ -3363,4 +3414,10 @@ button.tag-chip:active:not(:disabled) {
   gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.daily-truth {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
 }
