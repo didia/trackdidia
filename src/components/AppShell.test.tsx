@@ -202,4 +202,11 @@ describe("AppShell assistant count", () => {
 
     expect(screen.queryByRole("link", { name: /Assistant/ })).not.toBeInTheDocument();
   });
+
+  it("keeps the one Journal entry marked on the day view", async () => {
+    await renderWithApp(<AppShell />, { route: "/historique" });
+
+    expect(screen.getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "Historique quotidien" })).not.toBeInTheDocument();
+  });
 });

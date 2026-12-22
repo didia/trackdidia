@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSessionState } from "../app/use-session-state";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { FinanceTabs } from "../components/finance/FinanceTabs";
@@ -51,13 +52,16 @@ export const FinanceTransactionsPage = () => {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
 
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [accountFilter, setAccountFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [personFilter, setPersonFilter] = useState("");
-  const [search, setSearch] = useState("");
-  const [uncategorizedOnly, setUncategorizedOnly] = useState(false);
+  const [dateFrom, setDateFrom] = useSessionState("transactions.dateFrom", "");
+  const [dateTo, setDateTo] = useSessionState("transactions.dateTo", "");
+  const [accountFilter, setAccountFilter] = useSessionState("transactions.accountFilter", "");
+  const [categoryFilter, setCategoryFilter] = useSessionState("transactions.categoryFilter", "");
+  const [personFilter, setPersonFilter] = useSessionState("transactions.personFilter", "");
+  const [search, setSearch] = useSessionState("transactions.search", "");
+  const [uncategorizedOnly, setUncategorizedOnly] = useSessionState(
+    "transactions.uncategorizedOnly",
+    false,
+  );
 
   const [categoryScopeByTxnId, setCategoryScopeByTxnId] = useState<
     Record<string, FinanceTransactionCategoryScope>

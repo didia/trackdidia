@@ -1,6 +1,6 @@
-import type { AiSurface, AppSettings, CoachPulseStance } from "../../domain/types";
+import type { CoachPulseStance } from "../../domain/types";
 import { logDebug } from "../debug";
-import { chatCompletion } from "./openrouter-client";
+import { generateText } from "./gateway";
 export { DEFAULT_OPENROUTER_BASE_URL, normalizeAiBaseUrl } from "./openrouter-client";
 import { buildCoachPulseSchemaPrompt } from "./proposals/coach-pulse-schema-prompt";
 import { buildFinanceCategorizationSchemaPrompt } from "./proposals/finance-categorization-schema-prompt";
@@ -51,9 +51,6 @@ const isReadableJsonText = (text: string): boolean => {
     return false;
   }
 };
-
-const resolveModel = (settings: AppSettings, surface: AiSurface): string =>
-  settings.aiSurfaceModels[surface]?.trim() || settings.aiModel;
 
 const openStanceBase =
   "Tu es un coach de discipline pour l'ouverture de journee. Reponds en francais avec un JSON strict conforme au schema coach_pulse.";
@@ -232,24 +229,16 @@ const buildUserPayload = (request: AiStructuredRequest): unknown => {
   }
 };
 
-export class OpenRouterProvider implements AiProvider {
+export class GatewayAiProvider implements AiProvider {
   async generateStructured(request: AiStructuredRequest): Promise<AiStructuredResult> {
     const startedAt = Date.now();
-    const model = resolveModel(request.settings, request.surface);
-    const { text, usage, finishReasons } = await chatCompletion({
-      baseUrl: request.settings.aiBaseUrl,
-      apiKey: request.settings.aiApiKey,
-      model,
+    const { text, model, usage, finishReasons } = await generateText({
+      settings: request.settings,
+      surface: request.surface,
+      system: buildSystemPrompt(request, request.repairHint),
+      user: JSON.stringify(buildUserPayload(request)),
       temperature: DEFAULT_AI_TEMPERATURE,
       maxTokens: request.settings.aiMaxTokens,
-      responseFormat: { type: "json_object" },
-      messages: [
-        { role: "system", content: buildSystemPrompt(request, request.repairHint) },
-        { role: "user", content: JSON.stringify(buildUserPayload(request)) },
-      ],
-      timeoutMs: request.settings.aiTimeoutMs,
-      transport: "fetch",
-      retry: true,
     });
 
     if (

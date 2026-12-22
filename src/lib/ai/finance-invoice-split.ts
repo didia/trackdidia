@@ -23,7 +23,7 @@ import {
   maskStatementText,
   stripJsonFences,
 } from "./finance-statement-extraction";
-import { type ChatContentPart, chatCompletion } from "./openrouter-client";
+import { type ChatContentPart, generateText } from "./gateway";
 
 const MAX_TEXT_CHARS = 12_000;
 const MAX_LINES = 60;
@@ -126,7 +126,7 @@ export const buildInvoiceMessages = (
   return [
     { role: "system" as const, content: SYSTEM_PROMPT },
     { role: "user" as const, content: user },
-  ];
+  ] as const;
 };
 
 export interface InvoiceSplitSuggestion extends InvoiceSplitReconciliation {
@@ -194,17 +194,14 @@ export const suggestInvoiceSplits = async (
   if (!isInvoiceAiAvailable(settings)) {
     return null;
   }
-  const result = await chatCompletion({
-    baseUrl: settings.aiBaseUrl,
-    apiKey: settings.aiApiKey,
-    model: settings.aiSurfaceModels.finance_categorization?.trim() || settings.aiModel,
+  const [system, user] = buildInvoiceMessages(input, transaction, categories);
+  const result = await generateText({
+    settings,
+    surface: "finance_categorization",
+    system: system.content,
+    user: user.content,
     temperature: 0,
     maxTokens: Math.min(settings.aiMaxTokens, 1500),
-    responseFormat: { type: "json_object" },
-    messages: buildInvoiceMessages(input, transaction, categories),
-    timeoutMs: settings.aiTimeoutMs,
-    transport: "fetch",
-    retry: true,
   });
   return parseInvoiceSplitResponse(result.text, transaction, categories);
 };

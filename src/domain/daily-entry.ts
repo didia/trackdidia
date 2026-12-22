@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { atLocalNoon } from "../lib/date";
 import { addDays, getWeekStartSunday } from "../lib/date";
-import { metricDefinitions, principleDefinitions } from "./definitions";
+import { metricsFor, principlesFor } from "./definitions";
 import type {
   DailyEntry,
   DailyMetrics,
@@ -111,7 +111,7 @@ export const updateNote = (
 ): DailyEntry => {
   const next = { ...cloneEntry(entry), [key]: value, updatedAt: new Date().toISOString() };
   // Writing the reflection is the daily retrospective. An answer already given stays.
-  if (key === "nightReflection" && value.trim() && next.principleChecks.retroJournalier === null) {
+  if (key === "nightReflection" && value.trim() && next.principleChecks.retroJournalier == null) {
     next.principleChecks.retroJournalier = true;
   }
   return next;
@@ -147,7 +147,9 @@ export const prefillMorningIntentionFromYesterday = (
  * answered yet naturally drops out (`null`, filtered by callers) instead of scoring `0`.
  */
 export const computeAnsweredDisciplineScore = (entry: DailyEntry): number | null => {
-  const answered = principleDefinitions.filter(({ key }) => entry.principleChecks[key] !== null);
+  const answered = principlesFor(entry.date).filter(
+    ({ key }) => entry.principleChecks[key] != null,
+  );
   if (answered.length === 0) {
     return null;
   }
@@ -157,26 +159,26 @@ export const computeAnsweredDisciplineScore = (entry: DailyEntry): number | null
 };
 
 export const computeDisciplineScore = (entry: DailyEntry): number => {
-  if (principleDefinitions.length === 0) {
+  if (principlesFor(entry.date).length === 0) {
     return 0;
   }
 
-  const completed = principleDefinitions.filter(
+  const completed = principlesFor(entry.date).filter(
     ({ key }) => entry.principleChecks[key] === true,
   ).length;
-  return completed / principleDefinitions.length;
+  return completed / principlesFor(entry.date).length;
 };
 
 export const computeCompletionPercent = (entry: DailyEntry): number => {
-  const metricCount = metricDefinitions.length;
-  const principleCount = principleDefinitions.length;
+  const metricCount = metricsFor(entry.date).length;
+  const principleCount = principlesFor(entry.date).length;
   const noteCount = 3;
 
-  const completedMetrics = metricDefinitions.filter(
-    ({ key }) => entry.metrics[key] !== null,
+  const completedMetrics = metricsFor(entry.date).filter(
+    ({ key }) => entry.metrics[key] != null,
   ).length;
-  const completedPrinciples = principleDefinitions.filter(
-    ({ key }) => entry.principleChecks[key] !== null,
+  const completedPrinciples = principlesFor(entry.date).filter(
+    ({ key }) => entry.principleChecks[key] != null,
   ).length;
   const completedNotes = [
     entry.morningIntention,
@@ -283,11 +285,11 @@ export const resolveMetricValue = (entry: DailyEntry, key: MetricKey): number | 
   entry.metrics[key] ?? entry.suggestedMetrics?.[key] ?? null;
 
 export const findMissingMetricKeys = (entry: DailyEntry): MetricKey[] =>
-  metricDefinitions
-    .filter(({ key }) => resolveMetricValue(entry, key) === null)
+  metricsFor(entry.date)
+    .filter(({ key }) => resolveMetricValue(entry, key) == null)
     .map(({ key }) => key);
 
 export const findUnansweredPrincipleKeys = (entry: DailyEntry): PrincipleKey[] =>
-  principleDefinitions
-    .filter(({ key }) => entry.principleChecks[key] === null)
+  principlesFor(entry.date)
+    .filter(({ key }) => entry.principleChecks[key] == null)
     .map(({ key }) => key);

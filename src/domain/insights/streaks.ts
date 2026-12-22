@@ -59,7 +59,7 @@ export const computeStreakFindings = (
       if (checkValue === false) {
         break;
       }
-      if (checkValue === null) {
+      if (checkValue == null) {
         // An unanswered day (as opposed to an explicit `false`) doesn't end the streak — skip
         // past it to find the most recent *answered* day, per this field's own docstring. It
         // doesn't count towards `currentStreak` itself. This skip only helps a *trailing* run of
@@ -107,7 +107,7 @@ export const computeStreakFindings = (
       }
     }
 
-    const answeredInWindow = windowEntries.filter((entry) => entry.principleChecks[key] !== null);
+    const answeredInWindow = windowEntries.filter((entry) => entry.principleChecks[key] != null);
     const trueInWindow = answeredInWindow.filter((entry) => entry.principleChecks[key] === true);
     const rate28d = answeredInWindow.length > 0 ? trueInWindow.length / answeredInWindow.length : 0;
 
