@@ -6,8 +6,8 @@ import type {
   PrincipleKey,
 } from "../../../domain/types";
 
-const metricKeys = new Set(metricDefinitions.map((definition) => definition.key));
-const principleKeys = new Set(principleDefinitions.map((definition) => definition.key));
+const metricKeys = () => new Set(metricDefinitions.map((definition) => definition.key));
+const principleKeys = () => new Set(principleDefinitions.map((definition) => definition.key));
 const memoryKinds = new Set(["pattern", "preference", "context", "commitment", "principle"]);
 const stances = new Set(["open", "steer", "wind_down", "close"]);
 const horizons = new Set(["now", "today", "tomorrow"]);
@@ -146,7 +146,7 @@ export const validateCoachPulseResponse = (
     if (
       record.principleToRecover !== undefined &&
       record.principleToRecover !== null &&
-      !principleKeys.has(String(record.principleToRecover) as PrincipleKey)
+      !principleKeys().has(String(record.principleToRecover) as PrincipleKey)
     ) {
       return { ok: false, error: "principleToRecover must be a valid principle key or null" };
     }
@@ -168,7 +168,7 @@ export const validateCoachPulseResponse = (
       if (
         commitment.metricKey !== null &&
         commitment.metricKey !== undefined &&
-        !metricKeys.has(String(commitment.metricKey) as MetricKey)
+        !metricKeys().has(String(commitment.metricKey) as MetricKey)
       ) {
         return { ok: false, error: "commitment.metricKey must be a valid metric key or null" };
       }

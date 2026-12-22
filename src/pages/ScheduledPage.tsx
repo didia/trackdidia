@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSessionState } from "../app/use-session-state";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { useGtdWorkspace } from "../app/use-gtd";
@@ -39,12 +40,18 @@ export const ScheduledPage = () => {
   const { repository } = useAppContext();
   const workspace = useGtdWorkspace();
   const { tasks, loading, completeTasks, cancelTasks, moveTasksToBucket } = workspace;
-  const [selectedDate, setSelectedDate] = useState(getTodayDate());
+  const [selectedDate, setSelectedDate] = useSessionState(
+    `scheduled.date.${getTodayDate()}`,
+    getTodayDate(),
+  );
   // Anything due today or earlier has already moved to Next Actions, so today is empty by design:
   // open on what is coming instead.
-  const [viewMode, setViewMode] = useState<"upcoming" | "day" | "week">("upcoming");
-  const [showPlanned, setShowPlanned] = useState(true);
-  const [showDeadlines, setShowDeadlines] = useState(true);
+  const [viewMode, setViewMode] = useSessionState<"upcoming" | "day" | "week">(
+    "scheduled.view",
+    "upcoming",
+  );
+  const [showPlanned, setShowPlanned] = useSessionState("scheduled.planned", true);
+  const [showDeadlines, setShowDeadlines] = useSessionState("scheduled.deadlines", true);
   const [previewOccurrences, setPreviewOccurrences] = useState<RecurringPreviewOccurrence[]>([]);
 
   // Only bucket === "scheduled" populates these groups: `scheduledFor`/`deadline` are
@@ -261,7 +268,7 @@ export const ScheduledPage = () => {
                 type="button"
                 aria-pressed={showPlanned}
                 className={`tag-chip${showPlanned ? " tag-chip--active" : ""}`}
-                onClick={() => setShowPlanned((current) => !current)}
+                onClick={() => setShowPlanned(!showPlanned)}
               >
                 {t("scheduled.include.planned")}
               </button>
@@ -269,7 +276,7 @@ export const ScheduledPage = () => {
                 type="button"
                 aria-pressed={showDeadlines}
                 className={`tag-chip${showDeadlines ? " tag-chip--active" : ""}`}
-                onClick={() => setShowDeadlines((current) => !current)}
+                onClick={() => setShowDeadlines(!showDeadlines)}
               >
                 {t("scheduled.include.deadlines")}
               </button>

@@ -69,10 +69,10 @@ export const EveningClosurePage = () => {
     answeredAtOpenRef.current = {
       date: entry.date,
       keys: principleDefinitions
-        .filter(({ key }) => entry.principleChecks[key] !== null)
+        .filter(({ key }) => entry.principleChecks[key] != null)
         .map(({ key }) => key),
       metrics: metricDefinitions
-        .filter(({ key }) => resolveMetricValue(entry, key) !== null)
+        .filter(({ key }) => resolveMetricValue(entry, key) != null)
         .map(({ key }) => key),
     };
   }
@@ -241,7 +241,7 @@ export const EveningClosurePage = () => {
           <SectionCard
             title={t("principles.title")}
             subtitle={t("principles.progress", {
-              count: principleDefinitions.filter(({ key }) => entry.principleChecks[key] !== null)
+              count: principleDefinitions.filter(({ key }) => entry.principleChecks[key] != null)
                 .length,
               total: principleDefinitions.length,
             })}
