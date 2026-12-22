@@ -50,7 +50,9 @@
       "track": "Suivre",
       "evaluate": "Évaluer {{monthKey}}",
       "define": "Définir"
-    }
+    },
+    "project": "Projet lié",
+    "projectNone": "Aucun"
   },
   "measurementTypes": {
     "binary": "Binaire",
