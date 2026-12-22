@@ -28,7 +28,7 @@ describe("SettingsPage AI payload preview", () => {
     await user.tab();
 
     expect(
-      screen.getByText("Entrez exactement trois heures locales (open, steer, wind_down)."),
+      screen.getByText("Entre exactement trois heures locales (open, steer, wind_down)."),
     ).toBeInTheDocument();
   });
 

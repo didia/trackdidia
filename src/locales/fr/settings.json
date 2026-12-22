@@ -30,10 +30,10 @@
     "pulseNotify": "Notifications OS sur deuxième stall consécutif (jours ouvrables)",
     "pulseSlots": "Heures de pulse (local, trois heures uniques 0–23, séparées par des virgules)",
     "pulseSlotsPlaceholder": "5, 13, 20",
-    "pulseSlotsEmpty": "Entrez exactement trois heures (0–23), séparées par des virgules.",
-    "pulseSlotsFormat": "Format invalide : utilisez trois heures séparées par des virgules.",
+    "pulseSlotsEmpty": "Entre exactement trois heures (0–23), séparées par des virgules.",
+    "pulseSlotsFormat": "Format invalide : utilise trois heures séparées par des virgules.",
     "pulseSlotsInvalidHour": "Heure invalide : « {{part}} » (0–23 attendu).",
-    "pulseSlotsCount": "Entrez exactement trois heures locales (open, steer, wind_down).",
+    "pulseSlotsCount": "Entre exactement trois heures locales (open, steer, wind_down).",
     "pulseSlotsUnique": "Les trois heures doivent être uniques.",
     "maxNotifications": "Notifications max par jour",
     "maxTokens": "Jetons max de réponse IA",
@@ -258,7 +258,7 @@
     "tokensPrompt": "Jetons entrée",
     "tokensCompletion": "Jetons sortie",
     "estimated": "Coût estimé",
-    "enterRateHint": "Entrez un tarif approximatif dans Paramètres IA pour estimer le coût.",
+    "enterRateHint": "Entre un tarif approximatif dans Paramètres IA pour estimer le coût.",
     "calculatedWithRate": "Coût calculé avec le tarif {{rate}} USD / million de jetons (prompt + completion). Les tarifs OpenRouter varient selon le modèle — ajuste le tarif dans Paramètres IA."
   },
   "calendar": {
@@ -293,9 +293,9 @@
     "browserPreviewNotice": "Synchronisation du calendrier indisponible en prévisualisation navigateur (fonctionnalité de bureau uniquement).",
     "syncNow": "Synchroniser maintenant",
     "syncing": "Synchronisation...",
-    "reconnectPrompt": "La connexion a expiré ou a été révoquée. Reconnectez le compte Google pour reprendre la synchronisation.",
+    "reconnectPrompt": "La connexion a expiré ou a été révoquée. Reconnecte le compte Google pour reprendre la synchronisation.",
     "needsConfirmation": {
-      "body": "La synchronisation veut supprimer {{n}} entrées du calendrier en une seule fois. Confirmez pour continuer, ou modifiez vos tâches pour réduire ce nombre.",
+      "body": "La synchronisation veut supprimer {{n}} entrées du calendrier en une seule fois. Confirme pour continuer, ou modifie tes tâches pour réduire ce nombre.",
       "bodyUnknown": "La synchronisation attend une confirmation avant de supprimer un grand nombre d'entrées du calendrier.",
       "confirm": "Confirmer la suppression"
     },
@@ -306,29 +306,29 @@
       "needs_confirmation": "Confirmation requise"
     },
     "connectErrors": {
-      "access_denied": "Connexion annulée. Vous pouvez réessayer.",
+      "access_denied": "Connexion annulée. Tu peux réessayer.",
       "browser_preview": "Connexion indisponible en prévisualisation navigateur.",
       "missing_client_id": "Identifiant client OAuth manquant.",
-      "oauth_state_mismatch": "État OAuth invalide. Réessayez.",
+      "oauth_state_mismatch": "État OAuth invalide. Réessaie.",
       "missing_refresh_token": "Google n'a pas renvoyé de jeton d'actualisation.",
-      "oauth_loopback_busy": "Une autre connexion OAuth (courriel) est déjà en cours. Terminez-la ou annulez-la avant de réessayer.",
+      "oauth_loopback_busy": "Une autre connexion OAuth (courriel) est déjà en cours. Termine-la ou annule-la avant de réessayer.",
       "connect_failed": "La connexion au calendrier Google a échoué.",
       "disconnect_failed": "La déconnexion du calendrier Google a échoué.",
       "sync_failed": "La synchronisation du calendrier a échoué."
     },
     "syncErrors": {
-      "disabled": "La synchronisation est désactivée. Activez-la puis enregistrez les paramètres.",
-      "gated": "La synchronisation est suspendue. Vérifiez la connexion et les confirmations en attente.",
+      "disabled": "La synchronisation est désactivée. Active-la puis enregistre les paramètres.",
+      "gated": "La synchronisation est suspendue. Vérifie la connexion et les confirmations en attente.",
       "missing_client_id": "Identifiant client OAuth manquant.",
-      "reconnect_required": "La connexion a expiré ou a été révoquée. Reconnectez le compte Google pour reprendre la synchronisation.",
+      "reconnect_required": "La connexion a expiré ou a été révoquée. Reconnecte le compte Google pour reprendre la synchronisation.",
       "needs_confirmation": "La synchronisation attend une confirmation avant de supprimer un grand nombre d'entrées du calendrier.",
       "empty_task_set": "Aucune tâche disponible. La synchronisation a été suspendue pour préserver les entrées du calendrier.",
       "calendar_sync_empty_task_set": "Aucune tâche disponible. La synchronisation a été suspendue pour préserver les entrées du calendrier.",
       "calendar_sync_rate_limited": "Google limite les appels au calendrier. La synchronisation automatique reprendra dans 15 minutes.",
       "rate_limited_cooldown": "Google limite les appels au calendrier. La synchronisation automatique reprendra dans 15 minutes.",
       "calendar_sync_calendar_recreated": "Le calendrier TrackDidia a été recréé.",
-      "calendar_sync_calendar_not_found": "Le calendrier Google est introuvable. Réessayez la synchronisation.",
-      "calendar_sync_lookup_failed": "Impossible de rechercher les entrées du calendrier Google. Réessayez.",
+      "calendar_sync_calendar_not_found": "Le calendrier Google est introuvable. Réessaie la synchronisation.",
+      "calendar_sync_lookup_failed": "Impossible de rechercher les entrées du calendrier Google. Réessaie.",
       "sync_failed": "La synchronisation du calendrier a échoué."
     }
   },
@@ -383,21 +383,21 @@
     "safetyBufferInvalid": "Le coussin de sécurité n'est pas un montant valide. Rien n'a été enregistré.",
     "seeding": "Préparation des catégories par défaut...",
     "aiStatementEnabled": "Relire aussi les relevés PDF avec l'IA",
-    "aiStatementPrivacyNote": "Après la lecture locale d'un relevé, envoie au modèle IA configuré un extrait borné (en-tête et lignes de solde, période ou date ; numéros de compte et de carte masqués ; lignes de transactions écartées) pour confirmer le solde et la date. Les noms et adresses de l'en-tête ne sont pas masqués. Les deux lectures sont comparées : en cas de désaccord, vous choisissez."
+    "aiStatementPrivacyNote": "Après la lecture locale d'un relevé, envoie au modèle IA configuré un extrait borné (en-tête et lignes de solde, période ou date ; numéros de compte et de carte masqués ; lignes de transactions écartées) pour confirmer le solde et la date. Les noms et adresses de l'en-tête ne sont pas masqués. Les deux lectures sont comparées : en cas de désaccord, tu choisis."
   },
   "health": {
     "title": "Données de santé",
-    "subtitle": "Oura Ring et Google Health : importe vos données de sommeil, d'activité et de récupération depuis Oura et Google Health, et les fusionne par source prioritaire. Ces valeurs ne sont que des suggestions : une valeur saisie dans votre journée prévaut toujours.",
+    "subtitle": "Oura Ring et Google Health : importe tes données de sommeil, d'activité et de récupération depuis Oura et Google Health, et les fusionne par source prioritaire. Ces valeurs ne sont que des suggestions : une valeur saisie dans ta journée prévaut toujours.",
     "browserPreview": "Disponible uniquement dans l'application de bureau.",
     "workProfile": "Les données de santé sont réservées au profil personnel : elles ne sont pas disponibles sur le profil travail.",
-    "unavailable": "La synchronisation santé est indisponible dans cette session (démarrage en mode mémoire ou en cours). Redémarrez l'application pour la reprendre.",
+    "unavailable": "La synchronisation santé est indisponible dans cette session (démarrage en mode mémoire ou en cours). Redémarre l'application pour la reprendre.",
     "loadError": "Impossible de charger l'état des sources de santé.",
     "retry": "Réessayer",
     "loading": "Chargement des données de santé…",
     "privacy": "Les identifiants et jetons restent dans le trousseau de cet appareil. Les données de santé sont stockées localement, ne sont jamais envoyées à un service TrackDidia et ne sont pas incluses dans la synchronisation multi-appareils. Elles figurent dans les sauvegardes complètes de la base. Si l'IA est activée, les pas, les calories totales et le score de sommeil qui en sont tirés peuvent être envoyés au fournisseur d'IA configuré, comme les autres métriques.",
     "redirectUri": "URI de redirection à enregistrer chez le fournisseur",
-    "redirectUriHint": "Ajoutez exactement cette adresse comme URI de redirection autorisée de votre application OAuth.",
-    "unverifiedApp": "Google peut afficher un écran « application non vérifiée » : c'est normal pour votre propre client OAuth. Choisissez « Paramètres avancés », puis continuez vers l'application.",
+    "redirectUriHint": "Ajoute exactement cette adresse comme URI de redirection autorisée de ton application OAuth.",
+    "unverifiedApp": "Google peut afficher un écran « application non vérifiée » : c'est normal pour ton propre client OAuth. Choisis « Paramètres avancés », puis continue vers l'application.",
     "sources": {
       "oura": {
         "name": "Oura Ring",
@@ -405,20 +405,20 @@
       },
       "google_health": {
         "name": "Google Health",
-        "description": "Sommeil, pas, calories, fréquence cardiaque au repos et VFC (successeur de l'API Fitbit). Liez d'abord votre compte dans l'application mobile Google Health."
+        "description": "Sommeil, pas, calories, fréquence cardiaque au repos et VFC (successeur de l'API Fitbit). Lie d'abord ton compte dans l'application mobile Google Health."
       }
     },
     "card": {
       "clientId": "Identifiant client",
       "clientSecret": "Secret client",
-      "clientSecretSaved": "Secret enregistré : laissez vide pour le conserver",
+      "clientSecretSaved": "Secret enregistré : laisse vide pour le conserver",
       "clientSecretHint": "Le secret n'est jamais réaffiché une fois enregistré.",
-      "clientIdPlaceholderOura": "Identifiant de votre application Oura",
+      "clientIdPlaceholderOura": "Identifiant de ton application Oura",
       "clientIdPlaceholderGoogle": "xxxx.apps.googleusercontent.com",
       "connect": "Connecter",
       "reconnect": "Reconnecter",
       "connecting": "Connexion…",
-      "connectHint": "Une fenêtre de votre navigateur s'ouvre pour autoriser l'accès en lecture seule.",
+      "connectHint": "Une fenêtre de ton navigateur s'ouvre pour autoriser l'accès en lecture seule.",
       "enable": "Activer la synchronisation",
       "syncNow": "Synchroniser maintenant",
       "syncing": "Synchronisation…",
@@ -440,7 +440,7 @@
       "never": "Jamais",
       "status": "État",
       "lastError": "Dernière erreur",
-      "needsReconnect": "Reconnexion nécessaire : l'accès accordé a expiré ou a été révoqué. Reconnectez ce compte pour reprendre la synchronisation.",
+      "needsReconnect": "Reconnexion nécessaire : l'accès accordé a expiré ou a été révoqué. Reconnecte ce compte pour reprendre la synchronisation.",
       "state": {
         "not_configured": "Non configuré",
         "disconnected": "Déconnecté",
@@ -467,13 +467,13 @@
       },
       "disconnected_ok": "Source déconnectée ; les données locales ont été supprimées.",
       "toggleError": "Impossible de modifier l'activation de cette source.",
-      "actionError": "Une erreur est survenue. Réessayez."
+      "actionError": "Une erreur est survenue. Réessaie."
     },
     "precedence": {
       "title": "Source prioritaire par métrique",
-      "intro": "Pour chaque groupe de métriques, choisissez la source principale ; l'autre sert de repli quand la principale n'a pas de valeur.",
+      "intro": "Pour chaque groupe de métriques, choisis la source principale ; l'autre sert de repli quand la principale n'a pas de valeur.",
       "primary": "Source principale",
-      "custom": "Ordre personnalisé : choisissez une source pour l'uniformiser.",
+      "custom": "Ordre personnalisé : choisis une source pour l'uniformiser.",
       "customOption": "Ordre personnalisé",
       "reset": "Restaurer les valeurs par défaut",
       "saved": "Préférences enregistrées.",
@@ -508,7 +508,7 @@
       "sleep": "Sommeil",
       "steps": "Pas",
       "calories": "Calories totales",
-      "empty": "Aucune donnée de santé pour le moment. Connectez une source et lancez une synchronisation.",
+      "empty": "Aucune donnée de santé pour le moment. Connecte une source et lance une synchronisation.",
       "none": "—",
       "disagreement": "Écart entre sources",
       "alsoReported": "aussi : {{source}} {{value}}",

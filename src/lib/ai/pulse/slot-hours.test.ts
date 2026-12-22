@@ -17,25 +17,25 @@ describe("slot-hours", () => {
   it("rejects two values", () => {
     expect(parsePulseSlotHours("5, 13")).toEqual({
       ok: false,
-      error: "Entrez exactement trois heures locales (open, steer, wind_down).",
+      error: "Entre exactement trois heures locales (open, steer, wind_down).",
     });
   });
 
   it("rejects four values", () => {
     expect(parsePulseSlotHours("5, 13, 20, 21")).toEqual({
       ok: false,
-      error: "Entrez exactement trois heures locales (open, steer, wind_down).",
+      error: "Entre exactement trois heures locales (open, steer, wind_down).",
     });
   });
 
   it("rejects empty input", () => {
     expect(parsePulseSlotHours("")).toEqual({
       ok: false,
-      error: "Entrez exactement trois heures (0–23), séparées par des virgules.",
+      error: "Entre exactement trois heures (0–23), séparées par des virgules.",
     });
     expect(parsePulseSlotHours("   ")).toEqual({
       ok: false,
-      error: "Entrez exactement trois heures (0–23), séparées par des virgules.",
+      error: "Entre exactement trois heures (0–23), séparées par des virgules.",
     });
   });
 
