@@ -1,6 +1,8 @@
 # Spec: GTD + Pomodoro work coach (deterministic health engine, Claude through the LLM bridge)
 
-**Status:** draft, awaiting review (not approved, nothing implemented).
+**Status:** draft (nothing implemented). Layers 1 to 3 are scheduled as slices B1 and B4 of
+[assistant-driven.md](assistant-driven.md). That plan replaces two rules below on the **personal** profile
+only: "no write tools" and "personal data is never exposed". Both still apply to the `work` profile.
 **Scope:** add coaching for GTD and Pomodoro that works on an employer-managed work laptop. It has
 three layers, cheapest and safest first:
 

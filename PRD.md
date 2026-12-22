@@ -1,5 +1,8 @@
 # Roadmap
 
+- [TrackDidia piloté avec un assistant](specs/todo/assistant-driven.md) — plan pour que l’assistant
+  prépare la journée, la soirée et la semaine, avec journal des actions, annulation et droits par
+  client. Rien n’est encore livré.
 - [Audit UX pour la refonte 2027](specs/todo/ux-audit-2027.md) — constats, priorités et direction
   proposée. À valider; rien n’est encore livré.
 - [Project Planned Tasks](specs/done/project-planned-tasks.md) — file d’actions planifiées

@@ -11,6 +11,10 @@ current-product behavior remains documented in [`docs/`](../docs/).
 
 ## Index
 
+- [`todo/assistant-driven.md`](todo/assistant-driven.md) — plan, approved on merge: let the user's own
+  Claude client prepare the day, evening and week through the LLM bridge, with an action journal, undo,
+  per-client rights and limits set in code. Supersedes the "no write tools" rule of `work-coach.md` on
+  the personal profile.
 - [`todo/mobile-and-sync.md`](todo/mobile-and-sync.md) — approved, unshipped lean iOS
   companion app and decentralized desktop↔phone sync engine.
 - [`done/multi-laptop-sync.md`](done/multi-laptop-sync.md) — implemented: personal
