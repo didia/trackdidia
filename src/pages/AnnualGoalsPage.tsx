@@ -279,7 +279,7 @@ const AnnualGoalFields = ({
                   }
                 >
                   <option value="">{t("card.principleNoneOption")}</option>
-                  {annualGoalPrincipleOptions.map((option) => (
+                  {annualGoalPrincipleOptions().map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>

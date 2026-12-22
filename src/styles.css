@@ -977,6 +977,14 @@ textarea {
   background: #5f6158;
 }
 
+.toggle--suggested {
+  border: 2px dashed var(--accent);
+}
+
+.principle-item .principle-suggestion {
+  color: var(--ink);
+}
+
 .toggle--ghost.toggle--active {
   background: var(--accent-soft);
   color: var(--ink);
@@ -3508,6 +3516,15 @@ button.tag-chip:active:not(:disabled) {
 }
 
 .principle-editor input[type="text"] {
+  flex: 1;
+}
+
+.list-editor__add {
+  display: flex;
+  gap: 8px;
+}
+
+.list-editor__add input {
   flex: 1;
 }
 

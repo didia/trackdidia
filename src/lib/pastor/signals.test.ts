@@ -4,7 +4,10 @@ import { computePrincipleSignals, type PastorSignalDayInput } from "./signals";
 
 const day = (date: string, overrides: Partial<PrincipleChecks> = {}): PastorSignalDayInput => ({
   date,
-  principleChecks: { ...createEmptyDailyEntry(date).principleChecks, ...overrides },
+  principleChecks: {
+    ...createEmptyDailyEntry(date).principleChecks,
+    ...overrides,
+  } as PastorSignalDayInput["principleChecks"],
 });
 
 describe("computePrincipleSignals", () => {

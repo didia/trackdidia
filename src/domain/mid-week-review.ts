@@ -446,7 +446,7 @@ const metricSignals = (completed: DailyEntry[], window: MidWeekPaceWindow): MidW
 const principleSignals = (completed: DailyEntry[], window: MidWeekPaceWindow): MidWeekSignal[] =>
   principleDefinitions.map(({ key, label }) => {
     const answers = completed
-      .map((entry) => entry.principleChecks[key as PrincipleKey])
+      .map((entry) => entry.principleChecks[key as PrincipleKey] ?? null)
       .filter((value): value is boolean => value !== null);
     const answered = answers.length;
     return buildSignal({

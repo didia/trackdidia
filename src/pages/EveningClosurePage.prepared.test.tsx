@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { notifyGtdExternalChange } from "../app/gtd-external-change";
@@ -82,6 +82,36 @@ describe("EveningClosurePage, prepared", () => {
       expect((await repository.getDailyEntry(today))?.tomorrowFocus).toBe("Dossier en retard");
     });
     expect(screen.getByDisplayValue("Dossier en retard")).toBeInTheDocument();
+  });
+
+  it("suggests an answer with its reason and stores nothing until the tap", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveTask(
+      task("task:priority", "Priorité", { status: "completed", completedAt: stamp }),
+    );
+    const settings: AppSettings = {
+      ...defaultAppSettings(),
+      assistantLoopsEnabled: true,
+      todayPriorities: { date: today, taskIds: ["task:priority"] },
+    };
+    await renderWithApp(<EveningClosurePage />, {
+      repository,
+      route: "/fermeture-soir",
+      contextOverrides: { settings },
+    });
+
+    expect(await screen.findByText(/Priorités terminées : 1 sur 1/)).toBeInTheDocument();
+    expect(
+      (await repository.getDailyEntry(today))?.principleChecks.objectifsAtteints ?? null,
+    ).toBeNull();
+
+    const group = screen.getByRole("group", { name: "Objectifs atteints" });
+    await userEvent.setup().click(within(group).getByRole("button", { name: "Oui" }));
+
+    await waitFor(async () => {
+      expect((await repository.getDailyEntry(today))?.principleChecks.objectifsAtteints).toBe(true);
+    });
   });
 
   it("keeps the focus field following the note after a tap on the offer", async () => {

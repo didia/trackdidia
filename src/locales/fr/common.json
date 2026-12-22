@@ -108,5 +108,10 @@
     "finish": "Fait, terminer"
   },
   "returnToReview": "Retour à la revue",
-  "back": "Retour"
+  "back": "Retour",
+  "suggestion": {
+    "reflectionWritten": "Suggéré : {{answer}}. Ta réflexion du soir est écrite.",
+    "prioritiesDone": "Suggéré : {{answer}}. Priorités terminées : {{done}} sur {{total}}.",
+    "wokeAt": "Suggéré : {{answer}}. Réveil à {{time}}, visé {{target}}."
+  }
 }

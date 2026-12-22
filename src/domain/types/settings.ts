@@ -1,4 +1,4 @@
-import type { PrincipleKey } from "./daily";
+import type { MetricKey, PrincipleKey } from "./daily";
 import type { AssistantAutonomyOverrides } from "../assistant/types";
 import type { HealthMergePreferences } from "../health";
 import type { AiPayloadScope, AiSurface, CatalogVerse } from "./ai";
@@ -8,6 +8,19 @@ export interface PrincipleSettings {
   names: Partial<Record<PrincipleKey, string>>;
   order: PrincipleKey[];
   hidden: PrincipleKey[];
+}
+
+/** One year's list of principles or metrics: what was added, renamed, reordered and left out. */
+export interface ListSettings<Key extends string> {
+  names: Partial<Record<Key, string>>;
+  order: Key[];
+  hidden: Key[];
+  added: Array<{ key: Key; label: string; unit?: string }>;
+}
+
+export interface YearList {
+  principles: ListSettings<PrincipleKey>;
+  metrics: ListSettings<MetricKey>;
 }
 
 export interface AppSettings {
@@ -76,6 +89,11 @@ export interface AppSettings {
   /** Annual goal id to the project that moves it forward. */
   goalProjectLinks: Record<string, string>;
   principles: PrincipleSettings;
+  /**
+   * Lists chosen per year, keyed "2027". A year without one uses the closest earlier year, and
+   * the years before the first one use `principles` and the built-in metrics.
+   */
+  yearLists: Record<string, YearList>;
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */
   financeEnabled: boolean;
   financeBaseCurrency: string;
@@ -107,6 +125,8 @@ export interface AppSettings {
   /** Local `HH:mm` of the evening loop, and of the Sunday one. */
   assistantEveningTime: string;
   assistantWeeklyTime: string;
+  /** Local `HH:mm` the user means to wake by; empty when not set. */
+  wakeTimeTarget: string;
   /** Desktop only: closing the window hides it to the system tray instead of quitting. */
   runInTray: boolean;
   /** Desktop only: launch TrackDidia when the user logs in (macOS LaunchAgent). */

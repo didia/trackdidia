@@ -96,6 +96,7 @@ export const defaultAppSettings = (): AppSettings => ({
   upcomingPriorities: { date: "", taskIds: [] },
   goalProjectLinks: {},
   principles: { names: {}, order: [], hidden: [] },
+  yearLists: {},
   financeEnabled: false,
   financeBaseCurrency: "CAD",
   financeAiCategorizationEnabled: false,
@@ -117,6 +118,7 @@ export const defaultAppSettings = (): AppSettings => ({
   assistantLoopsEnabled: false,
   assistantEveningTime: "20:30",
   assistantWeeklyTime: "08:00",
+  wakeTimeTarget: "",
   runInTray: false,
   launchAtLogin: false,
   multiDeviceSyncEnabled: false,
@@ -165,6 +167,7 @@ export const normalizeAppSettings = (
     ? settings.relationshipDrawSpouseActivities
     : defaults.relationshipDrawSpouseActivities,
   principles: { ...defaults.principles, ...settings.principles },
+  yearLists: { ...settings.yearLists },
   goalProjectLinks:
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
       ? settings.goalProjectLinks
@@ -225,6 +228,7 @@ export const normalizeAppSettings = (
   assistantWeeklyTime: isClockTime(settings.assistantWeeklyTime)
     ? settings.assistantWeeklyTime
     : defaults.assistantWeeklyTime,
+  wakeTimeTarget: isClockTime(settings.wakeTimeTarget) ? settings.wakeTimeTarget : "",
   runInTray: settings.runInTray === true,
   launchAtLogin: settings.launchAtLogin === true,
   multiDeviceSyncEnabled: settings.multiDeviceSyncEnabled === true,
