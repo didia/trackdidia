@@ -18,7 +18,7 @@ import { groupFocusTasks } from "../lib/pomodoro/task-picker";
 
 export const PomodoroPage = () => {
   const { t } = useTranslation("pomodoro");
-  const { pomodoro } = useAppContext();
+  const { pomodoro, settings, updateSettings } = useAppContext();
   const [selectedTaskId, setSelectedTaskId] = useState<string>("");
   const [manualTitle, setManualTitle] = useState<string>("");
   const [taskQuery, setTaskQuery] = useState("");
@@ -133,7 +133,7 @@ export const PomodoroPage = () => {
 
       <SectionCard
         title={t("timer.title")}
-        subtitle={t("timer.subtitle")}
+        subtitle={t("timer.subtitle", { ...settings.pomodoroMinutes })}
         aside={
           <button
             className="button"
@@ -157,7 +157,7 @@ export const PomodoroPage = () => {
                 ? timing.valid
                   ? formatTimerRemaining(timing.remainingMs)
                   : t("timerPlaceholder")
-                : t("idleTimer")}
+                : formatTimerRemaining(getPomodoroDurationMs(pomodoro.state.nextSessionKind))}
             </strong>
             <span className="pomodoro-clock__cycle">
               {t("sessionCycle", { n: pomodoro.state.currentCycleIndex })}
@@ -359,6 +359,38 @@ export const PomodoroPage = () => {
                     : t("helper.break")}
               </p>
             ) : null}
+
+            <details className="goal-details">
+              <summary>{t("lengths.title")}</summary>
+              <div className="form-actions">
+                {(["focus", "short_break", "long_break"] as const).map((kind) => (
+                  <label key={kind} className="stacked-field">
+                    <span>{t("lengths.minutes", { kind: kindLabel(kind) })}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      disabled={hasActiveSession}
+                      defaultValue={settings.pomodoroMinutes[kind]}
+                      onBlur={(event) => {
+                        const minutes = Math.round(Number(event.target.value));
+                        if (minutes < 1 || minutes > 120) {
+                          event.target.value = String(settings.pomodoroMinutes[kind]);
+                          return;
+                        }
+                        void updateSettings((current) => ({
+                          ...current,
+                          pomodoroMinutes: { ...current.pomodoroMinutes, [kind]: minutes },
+                        }));
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+              {hasActiveSession ? (
+                <p className="field-card__helper">{t("lengths.locked")}</p>
+              ) : null}
+            </details>
           </div>
         </div>
       </SectionCard>

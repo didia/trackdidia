@@ -26,7 +26,26 @@ export const clonePomodoroSession = (session: PomodoroSession): PomodoroSession 
 
 export const clonePomodoroSegment = (segment: PomodoroSegment): PomodoroSegment => ({ ...segment });
 
-export const getPomodoroDurationMs = (kind: PomodoroKind): number => POMODORO_DURATIONS_MS[kind];
+export type PomodoroMinutes = Record<PomodoroKind, number>;
+
+let durationsMs = POMODORO_DURATIONS_MS;
+
+/** Applies the lengths chosen in settings; anything outside 1 to 120 minutes keeps the default. */
+export const setPomodoroMinutes = (minutes: Partial<PomodoroMinutes> | undefined): void => {
+  const pick = (kind: PomodoroKind) => {
+    const value = minutes?.[kind];
+    return typeof value === "number" && value >= 1 && value <= 120
+      ? Math.round(value) * 60 * 1000
+      : POMODORO_DURATIONS_MS[kind];
+  };
+  durationsMs = {
+    focus: pick("focus"),
+    short_break: pick("short_break"),
+    long_break: pick("long_break"),
+  };
+};
+
+export const getPomodoroDurationMs = (kind: PomodoroKind): number => durationsMs[kind];
 
 export interface PomodoroTiming {
   remainingMs: number;

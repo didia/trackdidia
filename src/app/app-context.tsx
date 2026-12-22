@@ -26,6 +26,7 @@ import {
   setDebugEnabled as persistDebugEnabled,
 } from "../lib/debug";
 import { rescueTimeCredentialFingerprint } from "../lib/rescuetime/credential-fingerprint";
+import { setPomodoroMinutes } from "../lib/pomodoro/engine";
 import { createSerialQueue } from "../lib/serial-queue";
 import { syncAutomationKeyFor } from "../lib/sync/gate";
 import { isTauriRuntime } from "../lib/storage/factory";
@@ -114,6 +115,8 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   const [startupWorkQueue] = useState(createSerialQueue);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // Assigned during render so the timer screens never draw with the previous lengths.
+  setPomodoroMinutes(settings.pomodoroMinutes);
   const calendarDay = useLocalDayReconciliation(
     repository,
     settings.syncProfile === "personal" && settings.financeEnabled,
