@@ -77,6 +77,7 @@ export const FinanceBudgetPage = () => {
   const [assignDrafts, setAssignDrafts] = useState<Record<string, string>>({});
   const [noteDraft, setNoteDraft] = useState("");
   const [coverFromByCategory, setCoverFromByCategory] = useState<Record<string, string>>({});
+  const [confirmAllFor, setConfirmAllFor] = useState<string | null>(null);
   const [forecast, setForecast] = useState<FinanceForecast | null>(null);
 
   const [error, setError] = useState<string | null>(null);
@@ -399,82 +400,115 @@ export const FinanceBudgetPage = () => {
             </span>
           ) : null}
         </div>
-        <div className="finance-envelope__actions">
-          <select
-            aria-label={t("budget.overspendPolicyAria", { category: category.name })}
-            value={row.overspendPolicy}
-            disabled={mutationsDisabled}
-            onChange={(event) =>
-              void changePolicy(category.id, event.target.value as FinanceOverspendPolicy)
-            }
-          >
-            {OVERSPEND_POLICIES.map((policy) => (
-              <option key={policy} value={policy}>
-                {t(`budget.overspendPolicies.${policy}`)}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="button"
-            disabled={mutationsDisabled}
-            onClick={() => void assignLastMonth(category.id)}
-          >
-            {t("budget.quickActions.lastMonth")}
-          </button>
-          <button
-            type="button"
-            className="button"
-            disabled={mutationsDisabled}
-            onClick={() => void assignAverageLast3Months(category.id)}
-          >
-            {t("budget.quickActions.average3Months")}
-          </button>
-          <button
-            type="button"
-            className="button"
-            disabled={mutationsDisabled}
-            onClick={() => void assignAllReadyToAssign(category.id)}
-          >
-            {t("budget.quickActions.assignAllReadyToAssign")}
-          </button>
-          {row.availableMinor < 0 ? (
-            <>
-              <select
-                aria-label={t("budget.coverFromAria", { category: category.name })}
-                value={coverFromByCategory[category.id] ?? ""}
-                disabled={mutationsDisabled}
-                onChange={(event) =>
-                  setCoverFromByCategory((current) => ({
-                    ...current,
-                    [category.id]: event.target.value,
-                  }))
-                }
-              >
-                <option value="" disabled>
-                  {t("budget.quickActions.pickSourceCategory")}
+        <details
+          className="finance-envelope__options"
+          // An overspent envelope needs its cover controls in view.
+          open={row.availableMinor < 0 || undefined}
+        >
+          <summary aria-label={t("budget.optionsAria", { category: category.name })}>
+            {t("budget.options")}
+          </summary>
+          <div className="finance-envelope__actions">
+            <select
+              aria-label={t("budget.overspendPolicyAria", { category: category.name })}
+              value={row.overspendPolicy}
+              disabled={mutationsDisabled}
+              onChange={(event) =>
+                void changePolicy(category.id, event.target.value as FinanceOverspendPolicy)
+              }
+            >
+              {OVERSPEND_POLICIES.map((policy) => (
+                <option key={policy} value={policy}>
+                  {t(`budget.overspendPolicies.${policy}`)}
                 </option>
-                {categories
-                  .filter(
-                    (candidate) => candidate.kind === "expense" && candidate.id !== category.id,
-                  )
-                  .map((candidate) => (
-                    <option key={candidate.id} value={candidate.id}>
-                      {candidate.name}
-                    </option>
-                  ))}
-              </select>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="button"
+              disabled={mutationsDisabled}
+              onClick={() => void assignLastMonth(category.id)}
+            >
+              {t("budget.quickActions.lastMonth")}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={mutationsDisabled}
+              onClick={() => void assignAverageLast3Months(category.id)}
+            >
+              {t("budget.quickActions.average3Months")}
+            </button>
+            {confirmAllFor === category.id ? (
+              <>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  disabled={mutationsDisabled}
+                  onClick={() => {
+                    setConfirmAllFor(null);
+                    void assignAllReadyToAssign(category.id);
+                  }}
+                >
+                  {t("budget.quickActions.confirmAll", {
+                    amount: formatMoney({
+                      amountMinor: row.assignAllReadyToAssignMinor,
+                      currency: baseCurrency,
+                    }),
+                  })}
+                </button>
+                <button type="button" className="button" onClick={() => setConfirmAllFor(null)}>
+                  {t("budget.quickActions.cancel")}
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 className="button"
                 disabled={mutationsDisabled}
-                onClick={() => void coverOverspending(category.id)}
+                onClick={() => setConfirmAllFor(category.id)}
               >
-                {t("budget.quickActions.coverOverspending")}
+                {t("budget.quickActions.assignAllReadyToAssign")}
               </button>
-            </>
-          ) : null}
-        </div>
+            )}
+            {row.availableMinor < 0 ? (
+              <>
+                <select
+                  aria-label={t("budget.coverFromAria", { category: category.name })}
+                  value={coverFromByCategory[category.id] ?? ""}
+                  disabled={mutationsDisabled}
+                  onChange={(event) =>
+                    setCoverFromByCategory((current) => ({
+                      ...current,
+                      [category.id]: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="" disabled>
+                    {t("budget.quickActions.pickSourceCategory")}
+                  </option>
+                  {categories
+                    .filter(
+                      (candidate) => candidate.kind === "expense" && candidate.id !== category.id,
+                    )
+                    .map((candidate) => (
+                      <option key={candidate.id} value={candidate.id}>
+                        {candidate.name}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={mutationsDisabled}
+                  onClick={() => void coverOverspending(category.id)}
+                >
+                  {t("budget.quickActions.coverOverspending")}
+                </button>
+              </>
+            ) : null}
+          </div>
+        </details>
       </div>
     );
   };

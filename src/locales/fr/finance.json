@@ -9,7 +9,9 @@
     "reports": "Rapports",
     "review": "Revue",
     "rules": "Règles",
-    "categories": "Catégories"
+    "categories": "Catégories",
+    "manage": "Gérer",
+    "manageCurrent": "Gérer : {{tab}}"
   },
   "overview": {
     "hero": {
@@ -442,7 +444,9 @@
       "average3Months": "Moy. 3 mois",
       "assignAllReadyToAssign": "Assigner tout le prêt à assigner",
       "coverOverspending": "Couvrir",
-      "pickSourceCategory": "Choisir une catégorie source"
+      "pickSourceCategory": "Choisir une catégorie source",
+      "confirmAll": "Confirmer : mettre {{amount}} ici",
+      "cancel": "Annuler"
     },
     "pace": "{{percent}}% dépensé",
     "unbudgetedTitle": "Non budgété ({{count}})",
@@ -457,7 +461,9 @@
       "exhausted": "Épuisé"
     },
     "overspendPolicyAria": "Si l'enveloppe {{category}} est dépassée",
-    "coverFromAria": "Couvrir {{category}} depuis"
+    "coverFromAria": "Couvrir {{category}} depuis",
+    "options": "Options",
+    "optionsAria": "Options pour {{category}}"
   },
   "alerts": {
     "title": "Alertes finances",

@@ -574,6 +574,14 @@ describe("FinanceBudgetPage", () => {
     expect(firstButton).toBeTruthy();
     fireEvent.click(firstButton as HTMLElement);
     fireEvent.click(secondButton as HTMLElement);
+    // Only one row can be awaiting confirmation; confirm it, then ask and confirm the other.
+    fireEvent.click(within(second).getByRole("button", { name: /^Confirmer/ }));
+    fireEvent.click(
+      within(first)
+        .getAllByRole("button")
+        .find((b) => b.textContent?.includes(label)) as HTMLElement,
+    );
+    fireEvent.click(within(first).getByRole("button", { name: /^Confirmer/ }));
 
     await waitFor(async () => {
       const state = await repository.computeFinanceBudgetState(monthKey, "CAD");
