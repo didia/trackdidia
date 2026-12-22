@@ -1,0 +1,136 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { applyTaskChanges } from "../../domain/assistant/requests";
+import type { AssistantRequest, AssistantTaskFields } from "../../domain/assistant/types";
+import type { Task } from "../../domain/types";
+import {
+  buildIsoFromLocalDateAndTime,
+  toLocalDateInputValue,
+  toLocalTimeInputValue,
+} from "../../lib/date";
+import { allTaskBuckets, bucketLabelKeys } from "../../lib/gtd/labels";
+
+/** Only a new or edited task and a new project have anything to adjust. */
+export const canEditRequest = (request: AssistantRequest): boolean =>
+  request.type === "add_task" ||
+  request.type === "update_task" ||
+  request.type === "create_project";
+
+interface ProposalEditorProps {
+  request: AssistantRequest;
+  current: Task | null;
+  onSubmit: (request: AssistantRequest) => void;
+  onCancel: () => void;
+}
+
+/** "Modifier": the same kind of change, with your values. */
+export const ProposalEditor = ({ request, current, onSubmit, onCancel }: ProposalEditorProps) => {
+  const { t } = useTranslation("assistant");
+  const { t: tGtd } = useTranslation("gtd");
+  const proposed: Partial<AssistantTaskFields> & { title?: string } =
+    request.type === "add_task"
+      ? request.task
+      : request.type === "create_project"
+        ? request.project
+        : request.type === "update_task" && current
+          ? applyTaskChanges(current, request.changes)
+          : {};
+
+  const [title, setTitle] = useState(proposed.title ?? "");
+  const [bucket, setBucket] = useState(proposed.bucket ?? "inbox");
+  const [deadline, setDeadline] = useState(proposed.deadline ?? "");
+  const [scheduledDate, setScheduledDate] = useState(
+    proposed.scheduledFor ? toLocalDateInputValue(proposed.scheduledFor) : "",
+  );
+  const [notes, setNotes] = useState(proposed.notes ?? "");
+  const isProject = request.type === "create_project";
+
+  const scheduledFor = (): string | null => {
+    if (!scheduledDate) return null;
+    const time = proposed.scheduledFor ? toLocalTimeInputValue(proposed.scheduledFor) : "09:00";
+    return buildIsoFromLocalDateAndTime(scheduledDate, time);
+  };
+
+  /** Only what you touched replaces what was proposed. */
+  const edited = (): AssistantRequest => {
+    const changes: Partial<AssistantTaskFields> = {};
+    if (title.trim() !== (proposed.title ?? "")) changes.title = title.trim();
+    if (notes !== (proposed.notes ?? "")) changes.notes = notes;
+    if (!isProject) {
+      if (bucket !== (proposed.bucket ?? "inbox")) changes.bucket = bucket;
+      if (deadline !== (proposed.deadline ?? "")) changes.deadline = deadline || null;
+      const before = proposed.scheduledFor ? toLocalDateInputValue(proposed.scheduledFor) : "";
+      if (scheduledDate !== before) changes.scheduledFor = scheduledFor();
+    }
+    switch (request.type) {
+      case "add_task":
+        return { ...request, task: { ...request.task, ...changes } };
+      case "create_project":
+        return { ...request, project: { ...request.project, ...changes } };
+      case "update_task":
+        return { ...request, changes: { ...request.changes, ...changes } };
+      default:
+        return request;
+    }
+  };
+
+  return (
+    <form
+      className="assistant-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(edited());
+      }}
+    >
+      <label>
+        <span>{t("field.title")}</span>
+        <input value={title} onChange={(event) => setTitle(event.target.value)} required />
+      </label>
+      {isProject ? null : (
+        <>
+          <label>
+            <span>{t("field.bucket")}</span>
+            <select
+              value={bucket}
+              onChange={(event) => setBucket(event.target.value as Task["bucket"])}
+            >
+              {allTaskBuckets.map((value) => (
+                <option key={value} value={value}>
+                  {tGtd(bucketLabelKeys[value])}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{t("field.scheduledFor")}</span>
+            <input
+              type="date"
+              value={scheduledDate}
+              onChange={(event) => setScheduledDate(event.target.value)}
+            />
+          </label>
+          <label>
+            <span>{t("field.deadline")}</span>
+            <input
+              type="date"
+              value={deadline}
+              onChange={(event) => setDeadline(event.target.value)}
+            />
+          </label>
+        </>
+      )}
+      <label>
+        <span>{t("field.notes")}</span>
+        <textarea value={notes} rows={3} onChange={(event) => setNotes(event.target.value)} />
+      </label>
+      <div className="form-actions">
+        <button className="button button--primary" type="submit">
+          {t("editor.accept")}
+        </button>
+        <button className="button" type="button" onClick={onCancel}>
+          {t("editor.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+};
