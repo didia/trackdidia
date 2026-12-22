@@ -107,6 +107,23 @@ describe("LlmBridgeSection", () => {
     expect(screen.queryByRole("button", { name: "Nouveau jeton" })).toBeNull();
   });
 
+  it("keeps both of two quick unticks", async () => {
+    const { repository } = await renderWithApp(<LlmBridgeSection />, {
+      contextOverrides: { browserPreview: false },
+    });
+    fireEvent.change(screen.getByLabelText("Nom du client"), { target: { value: "Claude" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter le client" }));
+    await screen.findByText("Ce que ce client peut lire");
+
+    fireEvent.click(screen.getByLabelText("Métriques du jour"));
+    fireEvent.click(screen.getByLabelText("Objectifs annuels"));
+
+    await waitFor(async () => {
+      const [client] = await repository.listAssistantClients();
+      expect(client.readSections).toEqual(["names", "tasks", "reviews"]);
+    });
+  });
+
   it("suspends the assistant", async () => {
     const { repository } = await renderWithApp(<LlmBridgeSection />, {
       contextOverrides: { browserPreview: false },

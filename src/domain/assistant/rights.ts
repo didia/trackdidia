@@ -62,6 +62,18 @@ export const defaultScopes = (preset: AssistantPreset): AssistantScope[] => [
 export const editableSections = (preset: AssistantPreset): readonly AssistantSection[] =>
   preset === "interactive" || preset === "loop" ? ASSISTANT_SECTIONS : [];
 
+/** The only writing tools on a `work` profile: what the bridge could already write there. */
+const WORK_SCOPES: readonly AssistantScope[] = ["capture", "organize"];
+
+export const effectiveScopes = (
+  client: { preset: AssistantPreset; scopes: readonly string[] },
+  profile: "personal" | "work",
+): AssistantScope[] =>
+  DEFAULT_SCOPES[client.preset].filter(
+    (scope) =>
+      client.scopes.includes(scope) && (profile === "personal" || WORK_SCOPES.includes(scope)),
+  );
+
 export const effectiveSections = (
   client: { preset: AssistantPreset; readSections: readonly string[] },
   profile: "personal" | "work",

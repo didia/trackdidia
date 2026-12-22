@@ -46,6 +46,10 @@ export const rotateAssistantToken = async (
   repository: AppRepository,
   id: string,
 ): Promise<string> => {
+  // A pre-client token still waiting in the settings would otherwise be adopted again.
+  await repository.updateSettings((current) =>
+    current.llmBridgeToken ? { ...current, llmBridgeToken: "" } : current,
+  );
   const token = generateLlmBridgeToken();
   const updated = await repository.updateAssistantClient(id, {
     tokenHash: await hashAssistantToken(token),

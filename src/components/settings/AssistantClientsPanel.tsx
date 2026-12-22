@@ -82,10 +82,11 @@ export const AssistantClientsPanel = () => {
 
   const toggleSection = (client: AssistantClient, section: AssistantSection, on: boolean) =>
     attempt(async () => {
-      const readSections = on
-        ? [...client.readSections, section]
-        : client.readSections.filter((candidate) => candidate !== section);
-      await repository.updateAssistantClient(client.id, { readSections });
+      // From the stored list, so a second click cannot write back what the first one removed.
+      await repository.updateAssistantClient(client.id, (current) => {
+        const others = current.readSections.filter((candidate) => candidate !== section);
+        return { readSections: on ? [...others, section] : others };
+      });
       // Rights are read again on every call: the listener does not need to restart.
       await reload();
     });
@@ -171,6 +172,11 @@ export const AssistantClientsPanel = () => {
               </span>
               {client.revokedAt ? null : (
                 <>
+                  {client.preset === "legacy" ? (
+                    <p className="muted" role="note">
+                      {t("llmBridge.clients.legacyHint")}
+                    </p>
+                  ) : null}
                   {sections.length > 0 ? (
                     <details>
                       <summary>{t("llmBridge.clients.reads")}</summary>

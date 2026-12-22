@@ -92,6 +92,12 @@ export const useLlmBridge = (
 
     void (async () => {
       try {
+        // Wait for a previous listener to be stopped: a request it accepted, perhaps with a token
+        // since replaced, must not reach the new handler.
+        await configureQueue.run(() => Promise.resolve());
+        if (cancelled) {
+          return;
+        }
         const stop = await listen<BridgeRequestEvent>(LLM_BRIDGE_REQUEST_EVENT, (event) => {
           void onRequest(event.payload);
         });

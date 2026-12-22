@@ -1045,7 +1045,8 @@ Separate from the OpenRouter coach: when `llmBridgeEnabled` is on, a local MCP e
 lets a client the user configured read what its ticked sections allow and add tasks. The
 bridge itself sends nothing over the network, but whatever the client reads is
 available to that client's model provider. Each client has its own token, stored only
-as a hash; backups hold the hashes, not the tokens. See
+as a hash. Backups made **before** clients existed still hold the old single token in plain text, and
+it stays valid for the `legacy` client until you renew its token or revoke it. See
 [LLM bridge](llm-bridge.md) and [Assistant](assistant.md).
 
 ## Relationship activity draws

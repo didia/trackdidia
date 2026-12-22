@@ -71,6 +71,19 @@ describe("assistant clients", () => {
     expect((await repository.getSettings()).llmBridgeToken).toBe("");
   });
 
+  it("never brings back a token that was renewed", async () => {
+    const token = "f".repeat(64);
+    const repository = await repositoryWith(token);
+    await adoptLegacyToken(repository);
+    await repository.updateSettings((current) => ({ ...current, llmBridgeToken: token }));
+    const [client] = await repository.listAssistantClients();
+
+    await rotateAssistantToken(repository, client.id);
+    await adoptLegacyToken(repository);
+
+    expect(await repository.listAssistantClients()).toHaveLength(1);
+  });
+
   it("does nothing without a token", async () => {
     const repository = await repositoryWith();
     expect(await adoptLegacyToken(repository)).toBe(false);
