@@ -550,7 +550,7 @@ call sites that race harmlessly because the seed is `INSERT OR IGNORE`:
 | `/finances` | `FinanceOverviewPage` — net worth, net liquidity (cash vs short-term debt), this month's cash flow, account list with derived balances, a 6-month spending trend, top categories, and upcoming recurring bills (Phase 6) |
 | `/finances/transactions` | `FinanceTransactionsPage` |
 | `/finances/budget` | `FinanceBudgetPage` (Phase 5) |
-| `/finances/reports` | `FinanceReportsPage` — category/merchant/person spend with drill-down, income-vs-expense trend, month-over-month comparison (Phase 6) |
+| `/finances/reports` | `FinanceReportsPage` — category/merchant/person spend with drill-down, income-vs-expense trend, month-over-month comparison (Phase 6); bars compare amounts within each list, and Ce mois-ci / Mois dernier / Cette année set the range |
 | `/finances/import` | `FinanceImportPage` |
 | `/finances/accounts` | `FinanceAccountsPage` |
 | `/finances/review` | `FinanceReviewPage` (Phase 4) |
