@@ -1,3 +1,4 @@
+import { UnsavedMark } from "../components/settings/UnsavedMark";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -258,6 +259,21 @@ export const SettingsPage = () => {
     );
     baselineRef.current = settings;
   }, [settings]);
+
+  const differs = (keys: (keyof AppSettings)[]) =>
+    Object.keys(settingsDraftPatch(draftSettings, settings, keys)).length > 0;
+  const aiUnsaved =
+    differs(aiPreferenceKeys) ||
+    pulseSlotsDraft !== formatPulseSlotHours(settings.aiPulseSlots) ||
+    costRateDraft !== String(settings.aiCostPerMillionTokens);
+  const financeUnsaved =
+    differs(financePreferenceKeys) ||
+    financeAiAutoApplyMinConfidenceDraft !== String(settings.financeAiAutoApplyMinConfidence) ||
+    financeSafetyBufferDraft !==
+      minorToInputString(
+        settings.financeSafetyBufferMinor,
+        currencyExponent(settings.financeBaseCurrency),
+      );
 
   const parsedCostRate = useMemo((): number | null => {
     const trimmed = costRateDraft.trim();
@@ -700,6 +716,7 @@ export const SettingsPage = () => {
                 <button className="button button--primary" type="submit" disabled={savingSettings}>
                   {savingSettings ? t("ai.saving") : t("ai.save")}
                 </button>
+                <UnsavedMark when={aiUnsaved} />
                 <button
                   className="button button--ghost"
                   type="button"
@@ -770,6 +787,7 @@ export const SettingsPage = () => {
                 >
                   {savingRescuetimeSettings ? t("ai.saving") : t("rescuetime.save")}
                 </button>
+                <UnsavedMark when={differs(["rescuetimeApiKey"])} />
                 <button
                   className="button"
                   type="button"
@@ -867,6 +885,7 @@ export const SettingsPage = () => {
               >
                 {relationshipSave.saving ? t("ai.saving") : t("relationship.save")}
               </button>
+              <UnsavedMark when={differs(relationshipPreferenceKeys)} />
             </div>
           </SectionCard>
         </>
@@ -1018,6 +1037,7 @@ export const SettingsPage = () => {
             >
               {financeSave.saving ? t("finance.seeding") : t("finance.save")}
             </button>
+            <UnsavedMark when={financeUnsaved} />
           </div>
         </SectionCard>
       )}
@@ -1078,6 +1098,13 @@ export const SettingsPage = () => {
               >
                 {calendarSavingSettings ? t("ai.saving") : t("calendar.save")}
               </button>
+              <UnsavedMark
+                when={
+                  calendarLoaded &&
+                  (calendarEnabledDraft !== calendarSettings.enabled ||
+                    calendarClientIdDraft.trim() !== calendarSettings.oauthClientId)
+                }
+              />
               {!calendarSettings.connectedAccountId ? (
                 <button
                   className="button"
@@ -1355,6 +1382,9 @@ export const SettingsPage = () => {
           >
             {savingBackupSettings ? t("ai.saving") : t("backup.savePrefs")}
           </button>
+          <UnsavedMark
+            when={differs(["autoBackupEnabled", "autoBackupIntervalHours", "backupDestinationDir"])}
+          />
           <button
             className="button button--primary"
             type="button"

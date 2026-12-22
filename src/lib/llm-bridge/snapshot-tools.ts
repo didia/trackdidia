@@ -10,9 +10,17 @@ import {
   MAX_PROPOSED_PER_RUN,
 } from "../../domain/assistant/limits";
 import type { AssistantSection } from "../../domain/assistant/rights";
-import type { AssistantActionType } from "../../domain/assistant/types";
+import type {
+  AssistantAction,
+  AssistantActionType,
+  AssistantRequest,
+} from "../../domain/assistant/types";
 import type { Project, Task } from "../../domain/types";
-import { applyWeeklyScoreExternalAxes, listWeekDates } from "../../domain/weekly-review";
+import {
+  applyWeeklyScoreExternalAxes,
+  createEmptyWeeklyReview,
+  listWeekDates,
+} from "../../domain/weekly-review";
 import { isObjectiveActiveForWeek } from "../../domain/weekly-objectives";
 import {
   addDays,
@@ -59,7 +67,7 @@ export const SNAPSHOT_TOOLS: BridgeTool[] = [
     description:
       "One day of TrackDidia: status, each metric with its value and source, unanswered " +
       "principles, notes, tasks due, late and done, priorities and suggestions waiting for the " +
-      "user. A missing value is null, never zero. Read-only.",
+      "user. A missing value is null, never zero; scores are percentages. Read-only.",
     inputSchema: {
       type: "object",
       properties: { date: { type: "string", description: "YYYY-MM-DD, defaults to today." } },
@@ -71,7 +79,8 @@ export const SNAPSHOT_TOOLS: BridgeTool[] = [
     requires: { anySection: WEEK_SECTIONS },
     description:
       "One week (Sunday to Saturday): scores with what they rest on, the seven days, weekly " +
-      "objectives, review sections, projects without a next action and stale tasks. Read-only.",
+      "objectives, review sections, projects without a next action and stale tasks. Scores are " +
+      "percentages. Read-only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -151,33 +160,45 @@ const names = (visibility: BridgeVisibility) => ({
   contexts: new Map(visibility.visibleContexts.map((c) => [c.id, c.name])),
 });
 
-/** Waiting suggestions, without any about a task or project the client may not see. */
+/** A suggestion that touches a hidden task, project or context is not shown at all. */
+const visibleRequest = (visibility: BridgeVisibility, visibleTaskIds: ReadonlySet<string>) => {
+  const projectIds = new Set(visibility.visibleProjects.map((project) => project.id));
+  const contextIds = new Set(visibility.visibleContexts.map((context) => context.id));
+  const visible = (fields: { projectId?: string | null; contextIds?: string[] }) =>
+    (!fields.projectId || projectIds.has(fields.projectId)) &&
+    (fields.contextIds ?? []).every((id) => contextIds.has(id));
+  return (request: AssistantRequest): boolean => {
+    switch (request.type) {
+      case "add_task":
+        return visible(request.task);
+      case "create_project":
+        return visible(request.project);
+      case "update_task":
+        return visibleTaskIds.has(request.taskId) && visible(request.changes);
+      default:
+        return visibleTaskIds.has(request.taskId);
+    }
+  };
+};
+
+/**
+ * Waiting suggestions. A reason is free text its author may have filled from sections another client
+ * does not have, so only the client that wrote it gets it back.
+ */
 const openProposals = async (
   repository: AppRepository,
-  visibility: BridgeVisibility,
-  visibleTaskIds: ReadonlySet<string>,
-) => {
-  const visibleProjectIds = new Set(visibility.visibleProjects.map((project) => project.id));
-  const visibleContextIds = new Set(visibility.visibleContexts.map((context) => context.id));
-  return (await repository.listAssistantActions({ status: ["proposed"] }))
-    .filter((action) => {
-      const { request } = action;
-      if ("taskId" in request) return visibleTaskIds.has(request.taskId);
-      const created = request.type === "add_task" ? request.task : request.project;
-      const projectId = "projectId" in created ? (created.projectId as string | null) : null;
-      return (
-        (!projectId || visibleProjectIds.has(projectId)) &&
-        (created.contextIds ?? []).every((id) => visibleContextIds.has(id))
-      );
-    })
-    .map((action) => ({
+  access: BridgeAccess,
+  isVisible: (request: AssistantRequest) => boolean,
+) =>
+  (await repository.listAssistantActions({ status: ["proposed"] }))
+    .filter((action) => isVisible(action.request))
+    .map((action: AssistantAction) => ({
       id: action.id,
       actionType: action.actionType,
       taskId: "taskId" in action.request ? action.request.taskId : null,
-      reason: action.reason,
+      ...(action.clientId === access.clientId ? { reason: action.reason } : {}),
       createdAt: action.createdAt,
     }));
-};
 
 const getDay = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   const date = readDate(args, "date");
@@ -190,11 +211,13 @@ const getDay = async (repository: AppRepository, args: Args, access: BridgeAcces
   const data: Record<string, unknown> = { date };
 
   if (entry) {
+    // A day without a stored row has no version: the empty entry's timestamp is made up.
+    const stored = (await repository.listDailyEntriesInRange(date, date)).length > 0;
     data.status = entry.status;
-    if (has(access, "metrics")) Object.assign(data, buildDayMetrics(entry));
+    if (has(access, "metrics")) Object.assign(data, buildDayMetrics(entry, today));
     if (has(access, "principles")) data.principles = buildDayPrinciples(entry);
     if (has(access, notesSection)) data.notes = buildDayNotes(entry);
-    data.updatedAt = entry.updatedAt;
+    data.updatedAt = stored ? entry.updatedAt : null;
   }
 
   if (has(access, "tasks")) {
@@ -217,7 +240,11 @@ const getDay = async (repository: AppRepository, args: Args, access: BridgeAcces
             return task ? [view(task)] : [];
           })
         : [];
-    data.openProposals = await openProposals(repository, visibility, new Set(byId.keys()));
+    data.openProposals = await openProposals(
+      repository,
+      access,
+      visibleRequest(visibility, new Set(byId.keys())),
+    );
   }
 
   const needed: AssistantSection[] = ["metrics", "principles", notesSection, "tasks"];
@@ -264,14 +291,16 @@ const getWeek = async (repository: AppRepository, args: Args, access: BridgeAcce
       repository.listDailyEntryViews(listWeekDates(weekStart)),
       new RescueTimeGoalsService(repository).readCachedScores(weekStart),
     ]);
+    const principles = has(access, "principles");
     data.scores = buildWeekScores(
       applyWeeklyScoreExternalAxes(summary, {
         rescueTimeGoalsScore: external.goalsScore,
         productivityPulse: external.productivityPulse,
       }),
       entries,
+      principles,
     );
-    data.days = buildWeekDays(entries);
+    data.days = buildWeekDays(entries, getTodayDate(), principles);
   }
 
   if (has(access, "reviews")) {
@@ -289,19 +318,18 @@ const getWeek = async (repository: AppRepository, args: Args, access: BridgeAcce
         title: objective.title,
         kind: objective.kind,
         targetHours: objective.targetHours,
-        achieved: objective.kind === "manual" ? (achieved.get(objective.id) ?? false) : null,
+        achieved: objective.kind === "manual" ? (achieved.get(objective.id) ?? null) : null,
         ...(objective.kind === "time"
           ? { achievedReason: "time objectives are measured on the weekly review screen" }
           : {}),
         updatedAt: objective.updatedAt,
       }));
-    data.review = review
-      ? {
-          status: review.status,
-          updatedAt: review.updatedAt,
-          sections: buildReviewSections(review, drafts),
-        }
-      : null;
+    // A draft can wait for a week nobody has written in yet.
+    data.review = {
+      status: review?.status ?? null,
+      updatedAt: review?.updatedAt ?? null,
+      sections: buildReviewSections(review ?? createEmptyWeeklyReview(weekStart), drafts),
+    };
   }
 
   if (has(access, "tasks")) {
@@ -332,9 +360,12 @@ const getWeek = async (repository: AppRepository, args: Args, access: BridgeAcce
     };
   }
 
+  const needed: AssistantSection[] = [...WEEK_SECTIONS];
+  // Only the scores rest on principles, and they come with `metrics`.
+  if (has(access, "metrics")) needed.push("principles");
   return answer(
     data,
-    WEEK_SECTIONS.filter((section) => !has(access, section)),
+    needed.filter((section) => !has(access, section)),
   );
 };
 
@@ -396,12 +427,16 @@ const getAssistantContext = async (repository: AppRepository, access: BridgeAcce
             : decision.kind,
       ]),
   );
+  const { visibility, tasks } = await loadVisibleTasks(repository, access);
+  const isVisible = visibleRequest(visibility, new Set(tasks.map((task) => task.id)));
   const refusals = access.clientId
-    ? await repository.listAssistantActions({
-        clientId: access.clientId,
-        status: ["dismissed"],
-        limit: 10,
-      })
+    ? (
+        await repository.listAssistantActions({
+          clientId: access.clientId,
+          status: ["dismissed"],
+          limit: 10,
+        })
+      ).filter((action) => isVisible(action.request))
     : [];
   const data: Record<string, unknown> = {
     date: getTodayDate(),
@@ -428,7 +463,9 @@ const getAssistantContext = async (repository: AppRepository, access: BridgeAcce
     },
   };
   if (has(access, "memories")) {
-    data.memories = (await repository.listAiMemories({ status: "active" })).map((memory) => ({
+    data.memories = (
+      await repository.listAiMemories({ status: "active", activeOnDate: getTodayDate() })
+    ).map((memory) => ({
       kind: memory.kind,
       statement: memory.statement,
       expiresAt: memory.expiresAt,

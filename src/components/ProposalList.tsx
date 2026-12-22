@@ -83,7 +83,7 @@ export const ProposalList = ({
             <p>{proposalPreviewText(proposal, previewSurface(surface), previewContext)}</p>
             <div className="section-actions">
               <button
-                className="button button--primary"
+                className="button"
                 type="button"
                 disabled={applying}
                 onClick={() => void decisions.accept(proposal)}

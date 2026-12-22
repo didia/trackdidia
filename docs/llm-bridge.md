@@ -168,8 +168,14 @@ enforces it). Dates are local `YYYY-MM-DD`; an argument outside its bounds is an
 ### Day, week, goals and context
 
 Read-only. Each part of an answer needs its section; the others are named under `withheld`. A missing
-value is `null`, never `0`; editable objects carry `updatedAt`; past 60 KB the longest lists are
-halved and named under `cut`.
+value is `null`, never `0`, and a day to come has only what was typed in. Scores are percentages.
+Editable objects carry `updatedAt` (`null` for one never saved). Past 60 KB, long texts and then long
+lists are shortened and named under `cut`.
+
+- The weekly score, `respectTrc`, discipline and the days' discipline need `principles` as well as
+  `metrics`: the score averages them.
+- A waiting suggestion's `reason` is returned only to the client that made it, and a suggestion that
+  touches a hidden task, project or context is not listed at all.
 
 | Tool | Listed with | Answer |
 |---|---|---|

@@ -426,6 +426,9 @@ does not prevent idle system sleep. The frontend sends `pomodoro_alarm_set` and
 The chime never blocks the notification: it is not awaited, and a suspended `AudioContext`
 that does not resume within 1.5 seconds falls back to HTML audio.
 
+The focus picker lists tasks scheduled or due by today first, then the others, and a search box
+narrows both (`groupFocusTasks`, accents ignored).
+
 ## Related documentation
 
 - [GTD](gtd.md)
