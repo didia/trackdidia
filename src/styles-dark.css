@@ -1036,6 +1036,23 @@ select {
   color: var(--accent);
 }
 
+.trend-dots i {
+  border: 1px solid var(--line);
+}
+
+.trend-dots i[data-mark="kept"] {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.trend-dots i[data-mark="missed"] {
+  background: rgba(45, 106, 79, 0.22);
+}
+
+.trend-line {
+  stroke: var(--accent);
+}
+
 .finance-page {
   --fin-positive: hsla(153, 40.4%, 72.2%, 1);
   --fin-positive-soft: rgba(45, 106, 79, 0.12);
