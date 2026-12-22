@@ -79,11 +79,12 @@ Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 
 - The same change on the same task, refused in the last 14 days, is `suppressed`
   (`recently_dismissed`), whichever client asks (`src/domain/assistant/refusals.ts`). "Same change"
-  ignores the task version it was based on; another value, such as another list, is another change.
+  means the same effect on the task as it is now: the version it was based on and fields that would not
+  change do not count; another value, such as another list, is another change.
   "Not now" and "already done" do not count as a no.
 - `get_assistant_context` gives this client's refusals of the last 30 days as counts by action and
   reason (`refusalCounts`), with no free text.
-- Settings → **Bilan de l'assistant** (while the bridge is on) counts the accepted, refused, expired
+- Settings → **Bilan de l'assistant** (while the bridge is on) counts the changes made without asking and the accepted, refused, expired
   and undone suggestions of the last 30 days. Time saved is not estimated.
 
 ## The assistant screen
