@@ -217,6 +217,11 @@ export interface ProposedBlock extends SlotRun {
   /** Stored with the entry, so it never holds text read in a title. */
   reasonDetail: string;
   confidence: AllocationConfidence;
+  /**
+   * Every slot with activity is high-confidence evidence for this project: nothing in the block was
+   * guessed. `confidence` is only the most common one.
+   */
+  certain: boolean;
   /** Every distinct reason that contributed, strongest first. */
   reasons: { reason: AllocationReason; detail: string; minutes: number }[];
 }

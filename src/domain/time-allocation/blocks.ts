@@ -272,6 +272,11 @@ const toBlock = (run: Run, decisions: readonly SlotDecision[]): ProposedBlock =>
     reason: sorted[0].reason,
     reasonDetail: sorted[0].storedDetail ?? sorted[0].detail,
     confidence: mostCommonConfidence(candidates.map((candidate) => candidate.confidence)),
+    certain: all.every(
+      (decision) =>
+        decision.slot.seconds === 0 ||
+        (isDirect(decision, run.group) && decision.candidate?.confidence === "high"),
+    ),
     reasons: sorted.map(({ reason, detail, minutes }) => ({ reason, detail, minutes })),
   };
 };
