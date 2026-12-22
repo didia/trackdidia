@@ -48,7 +48,8 @@ describe("AnnualGoalsPage", () => {
 
     expect((await screen.findAllByText("Discipline annuelle")).length).toBeGreaterThanOrEqual(1);
 
-    const scoreInput = screen.getByLabelText(/score \d{4}-\d{2}/i);
+    // Creating opens the goal's page, a moment after the title shows up in the list.
+    const scoreInput = await screen.findByLabelText(/score \d{4}-\d{2}/i);
     const evaluationMonthInput = screen.getByLabelText(/mois d'évaluation/i) as HTMLInputElement;
     const evaluationMonthKey = evaluationMonthInput.value;
     await user.clear(scoreInput);
