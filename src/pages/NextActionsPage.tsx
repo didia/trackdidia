@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { useGtdWorkspace } from "../app/use-gtd";
 import { useSessionState } from "../app/use-session-state";
+import { isRelationshipDrawTask } from "../lib/relationship-draws";
 import { useTaskSelection } from "../app/use-task-selection";
 import { BulkTaskToolbar } from "../components/BulkTaskToolbar";
 import { GtdTaskList } from "../components/gtd/GtdTaskList";
@@ -66,7 +67,7 @@ export const NextActionsPage = () => {
     const todayDate = getTodayDate();
 
     const base = tasks
-      .filter((task) => task.bucket === "next_action")
+      .filter((task) => task.bucket === "next_action" && !isRelationshipDrawTask(task))
       .filter((task) =>
         contextId === "all" ? true : effectiveTaskContextIds(task, projects).includes(contextId),
       )

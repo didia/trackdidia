@@ -1051,6 +1051,9 @@ it stays valid for the `legacy` client until you renew its token or revoke it. S
 
 ## Relationship activity draws
 
+An open draw shows on Today under "Un moment à partager" (`FamilyMomentsCard`) and is left out
+of the Next Actions page. It remains a Next Action task underneath.
+
 When enabled, TrackDidia can generate one children activity and one spouse activity
 per local day. Each category has an editable list of candidate activities.
 
