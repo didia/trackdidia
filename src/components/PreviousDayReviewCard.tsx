@@ -31,9 +31,23 @@ interface PreviousDayReviewCardProps {
 export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
   const { t } = useTranslation("today");
   const { entry, loading, save } = useDailyEntry(date);
-  const { settings, updateSettings } = useAppContext();
+  const { repository, settings, updateSettings } = useAppContext();
+  // On first launch there is no yesterday to finish: wait for a day the app has actually seen.
+  const [hasHistory, setHasHistory] = useState(false);
   const [draft, setDraft] = useState<DailyEntry | null>(null);
   const [missing, setMissing] = useState<MissingFields | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void repository.listDailyEntries(10).then((entries) => {
+      if (!cancelled) {
+        setHasHistory(entries.some((item) => item.date <= date));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [date, repository]);
 
   useEffect(() => {
     if (draft !== null || !entry) {
@@ -48,7 +62,7 @@ export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
     });
   }, [draft, entry]);
 
-  if (loading || !entry || settings.previousDayReviewDoneDate === date) {
+  if (!hasHistory || loading || !entry || settings.previousDayReviewDoneDate === date) {
     return null;
   }
 

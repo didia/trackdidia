@@ -161,4 +161,14 @@ describe("PreviousDayReviewCard", () => {
     await screen.findByRole("textbox", { name: /intention/i });
     expect(screen.queryByText("Finaliser hier")).not.toBeInTheDocument();
   });
+
+  it("asks nothing about yesterday before the app has been used", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+
+    await renderWithApp(<MorningRoutinePage />, { repository });
+
+    await screen.findByRole("spinbutton", { name: /pushups/i });
+    expect(screen.queryByText("Finaliser hier")).not.toBeInTheDocument();
+  });
 });
