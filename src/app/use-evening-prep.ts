@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buildEveningPrep, type EveningPrep } from "../domain/assistant/evening-prep";
 import { type PrincipleEvidence, principleEvidence } from "../domain/assistant/principle-evidence";
+import { builtInNamedPrinciples } from "../domain/definitions";
 import { latestHealthValues } from "../domain/health-latest";
 import { prioritiesFor } from "../domain/priorities";
 import type {
@@ -51,21 +52,31 @@ export const useEveningPrep = (
     let cancelled = false;
     // Only the latest read counts: a slower, older one must not put a finished task back.
     let latest = 0;
+    const readSleepEnd = async (day: string): Promise<string | null> => {
+      const [records, preferences] = await Promise.all([
+        repository.listHealthDailyRecords({ from: day, to: day }),
+        repository.getHealthMergePreferences(),
+      ]);
+      const timing = latestHealthValues(records, day, day, preferences).find(
+        (value) => value.metric === "sleepTiming",
+      )?.latest?.value as { end: string } | undefined;
+      return timing?.end ?? null;
+    };
     const load = () => {
       const read = ++latest;
       return Promise.all([
         repository.listTasks({ includeCompleted: true }),
         repository.listTaskEvents(),
         repository.listPomodoroSessions(date),
-        repository.listHealthDailyRecords({ from: date, to: date }),
-        repository.getHealthMergePreferences(),
+        // Health only feeds a suggestion: a failed read must not take the rest with it.
+        readSleepEnd(date).catch((error) => {
+          logDebug("warn", "evening.prep", "Failed to read sleep", error);
+          return null;
+        }),
       ])
-        .then(([tasks, events, sessions, records, preferences]) => {
+        .then(([tasks, events, sessions, sleepEnd]) => {
           if (cancelled || read !== latest) return;
-          const timing = latestHealthValues(records, date, date, preferences).find(
-            (value) => value.metric === "sleepTiming",
-          )?.latest?.value as { end: string } | undefined;
-          setWork({ date, tasks, events, sessions, sleepEnd: timing?.end ?? null });
+          setWork({ date, tasks, events, sessions, sleepEnd });
         })
         .catch((error) => logDebug("warn", "evening.prep", "Failed to prepare the evening", error));
     };
@@ -96,6 +107,7 @@ export const useEveningPrep = (
         priorityTasks: work.tasks.filter((task) => priorities.includes(task.id)),
         sleepEnd: work.sleepEnd,
         wakeTimeTarget: settings.wakeTimeTarget,
+        keys: builtInNamedPrinciples(entry.date),
       }),
     };
   }, [enabled, entry, work, settings]);

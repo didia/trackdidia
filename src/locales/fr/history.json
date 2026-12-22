@@ -36,14 +36,17 @@
     "title": "Principes",
     "window": "Les {{days}} derniers jours",
     "kept": "{{kept}} sur {{answered}} jours répondus",
-    "legend": "Plein : tenu. Clair : manqué. Vide : sans réponse.",
-    "edit": {
-      "title": "Modifier la liste",
-      "note": "Choisis ce que tu suis cette année. Les réponses passées sont gardées ; les anciens pourcentages sont recalculés avec la liste actuelle.",
-      "track": "Suivre {{name}}",
-      "name": "Nom de {{name}}",
-      "up": "Monter {{name}}",
-      "down": "Descendre {{name}}"
-    }
+    "legend": "Plein : tenu. Clair : manqué. Vide : sans réponse."
+  },
+  "listEditor": {
+    "principles": { "title": "Modifier les principes", "new": "Nouveau principe" },
+    "metrics": { "title": "Modifier les mesures", "new": "Nouvelle mesure" },
+    "note": "Une liste par année : la changer ne touche pas aux années précédentes. Les réponses sont gardées ; les pourcentages de l'année choisie sont recalculés.",
+    "year": "Année",
+    "add": "Ajouter",
+    "track": "Suivre {{name}}",
+    "name": "Nom de {{name}}",
+    "up": "Monter {{name}}",
+    "down": "Descendre {{name}}"
   }
 }

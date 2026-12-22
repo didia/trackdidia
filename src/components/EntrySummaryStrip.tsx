@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { buildEntrySummary, deriveStatusLabel } from "../domain/daily-entry";
-import { principleDefinitions } from "../domain/definitions";
+import { principlesFor } from "../domain/definitions";
 import type { DailyEntry } from "../domain/types";
 import { formatPercent } from "../lib/format";
 
@@ -21,9 +21,10 @@ export const EntrySummaryStrip = ({ entry }: { entry: DailyEntry }) => {
           {entry.status === "closed"
             ? formatPercent(summary.disciplineScore)
             : t("summary.answered", {
-                count: Object.values(entry.principleChecks).filter((value) => value !== null)
-                  .length,
-                total: principleDefinitions.length,
+                count: principlesFor(entry.date).filter(
+                  ({ key }) => entry.principleChecks[key] != null,
+                ).length,
+                total: principlesFor(entry.date).length,
               })}
         </strong>
       </article>

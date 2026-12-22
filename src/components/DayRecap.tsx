@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
 import { resolveMetricValue } from "../domain/daily-entry";
-import { principleDefinitions } from "../domain/definitions";
+import { principlesFor } from "../domain/definitions";
 import { prioritiesFor } from "../domain/priorities";
 import type { DailyEntry, Task } from "../domain/types";
 import { SectionCard } from "./SectionCard";
@@ -28,7 +28,9 @@ export const DayRecap = ({ entry, onEdit }: { entry: DailyEntry; onEdit: () => v
   const focus = pomodoro.sessions.filter(
     (session) => session.kind === "focus" && session.status === "completed",
   ).length;
-  const kept = principleDefinitions.filter(({ key }) => entry.principleChecks[key] === true).length;
+  const kept = principlesFor(entry.date).filter(
+    ({ key }) => entry.principleChecks[key] === true,
+  ).length;
   const figures = [
     { label: t("recap.tasks"), value: resolveMetricValue(entry, "tachesRealises") ?? 0 },
     { label: t("recap.focus"), value: focus },
