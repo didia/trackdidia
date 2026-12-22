@@ -1,0 +1,46 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRepository } from "../lib/storage/memory-repository";
+import { renderWithApp } from "../test/test-utils";
+import { QuickCapture } from "./QuickCapture";
+
+const inbox = async (repository: MemoryRepository) =>
+  (await repository.listTasks({ bucket: "inbox" })).map((task) => task.title);
+
+describe("QuickCapture", () => {
+  const setup = async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await renderWithApp(<QuickCapture />, { repository });
+    return { repository, user: userEvent.setup() };
+  };
+
+  it("opens with the shortcut, captures several items to the Inbox, closes with Escape", async () => {
+    const { repository, user } = await setup();
+
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(screen.getByRole("dialog", { name: "Capturer une idée" })).toBeInTheDocument();
+    await user.keyboard("Appeler le notaire{Enter}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Appeler le notaire"));
+    await user.keyboard("Racheter des piles{Enter}");
+
+    await waitFor(async () =>
+      expect(await inbox(repository)).toEqual(
+        expect.arrayContaining(["Appeler le notaire", "Racheter des piles"]),
+      ),
+    );
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens from the sidebar button and returns focus to it on close", async () => {
+    const { user } = await setup();
+    const opener = screen.getByRole("button", { name: /capturer/i });
+
+    await user.click(opener);
+    await user.keyboard("{Meta>}k{/Meta}");
+    await user.click(screen.getByRole("button", { name: "Fermer" }));
+
+    expect(opener).toHaveFocus();
+  });
+});

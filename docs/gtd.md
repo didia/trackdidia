@@ -42,6 +42,10 @@ dropdown until the assignment changes, labeled with its status (`En pause`,
 `Termine`, or `Retire`) so it is not mistaken for an active choice. The Recurrences
 project filter still lists every project.
 
+**Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
+that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and
+returns focus. When a task is completed or removed, keyboard focus moves to the next row.
+
 A task row is compact (about 57 px): a round check completes the task (accessible name
 "Terminée"), the title and its project, contexts, date, deadline and age pills share one line,
 and the secondary actions (Ouvrir, Source, Pomodoro, promote and move, Retirer) appear when

@@ -8,6 +8,7 @@ import { useScrollRestoration } from "../app/use-scroll-restoration";
 import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
+import { QuickCapture } from "./QuickCapture";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { SyncStatusChip } from "./sync/SyncStatusChip";
 
@@ -127,6 +128,8 @@ export const AppShell = () => {
             <p className="brand-name">{tCommon("brand")}</p>
             <SyncStatusChip />
           </div>
+
+          <QuickCapture />
 
           <nav className="nav" aria-label={t("navLabel")}>
             {navGroups.map((group) => {
