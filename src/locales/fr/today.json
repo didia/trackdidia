@@ -122,6 +122,12 @@
     "title": "Un moment à partager",
     "subtitle": "Une invitation, pas une corvée."
   },
+  "moment": {
+    "now": "Maintenant : {{title}}",
+    "next": "Ensuite : {{title}}",
+    "evening": "Aujourd'hui — tâches terminées : {{tasks}} · Pomodoros terminés : {{focus}}.",
+    "close": "Fermer la journée"
+  },
   "setup": {
     "title": "Bien démarrer",
     "subtitle": "Trois réglages, une fois.",

@@ -3422,6 +3422,11 @@ button.tag-chip:active:not(:disabled) {
   font-style: italic;
 }
 
+.day-moment {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
 .setup-steps {
   margin: 0 0 10px;
   padding-left: 18px;
@@ -3429,4 +3434,19 @@ button.tag-chip:active:not(:disabled) {
 
 .setup-steps li span {
   margin-left: 8px;
+}
+
+.nav__icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav__link > span:not(.nav__count) {
+  margin-right: auto;
 }

@@ -46,7 +46,11 @@
     "trendNone": "Aucune",
     "notes": "Notes mensuelles",
     "blockers": "Blocages",
-    "details": "Détails, suivi et évaluation"
+    "moments": {
+      "track": "Suivre",
+      "evaluate": "Évaluer {{monthKey}}",
+      "define": "Définir"
+    }
   },
   "measurementTypes": {
     "binary": "Binaire",

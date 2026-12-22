@@ -69,6 +69,9 @@ health suggestions (see [architecture](architecture.md#daily-entry-decoration)).
 
 The day's intention comes first; "Finaliser hier" (shown only when yesterday is incomplete)
 follows it.
+The top of Today follows the time: from 11:00, the current task and the next priority; from 18:00,
+what was done and a link to close the day (`DayMoment`).
+
 Until a backup folder is chosen, Today lists three setup steps ("Bien démarrer": principles,
 backup folder, optional features); "Ne plus afficher" closes it for good.
 
