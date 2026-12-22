@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [finance.md](../finance.
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | change | `finance` | Transactions are listed in a table, secondary actions under "Plus" (`FinanceTransactionsPage`) |
 | 2026-12-22 | Statement extraction and invoice split call the AI gateway instead of the OpenRouter client; requests are unchanged | [finance.md](../finance.md) | `src/lib/ai/gateway/openrouter-requests.test.ts` |
 | 2026-12-22 | The assistant can categorize (source `ai`) and prepare budget changes, off unless finance and the client allow it | `docs/finance.md`, `docs/assistant.md` | `finance-actions.ts`, `assistant-finance.test.ts`, `finance-change-tools.test.ts` |
 | 2026-12-22 | Reports show comparison bars and quick periods | `docs/finance.md` | `FinanceReportsPage.tsx` |
