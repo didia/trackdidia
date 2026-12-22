@@ -251,7 +251,8 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     allowStart: !loading && !startupError,
     enabled: settings.llmBridgeEnabled,
     port: settings.llmBridgePort,
-    beforeEveningRun: health.trigger,
+    // Not forced: a source read in the last half hour is fresh enough.
+    beforeEveningRun: () => health.trigger({ force: false }),
   });
 
   useTimeEvidenceRetention(repository, settings, {
