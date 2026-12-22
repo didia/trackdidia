@@ -32,6 +32,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The coach's automatic evening, weekly and monthly text is skipped once a routine prepared that moment. | [assistant.md](../assistant.md#one-voice) | `src/lib/assistant/routine-ran.ts` |
 | 2026-12-22 | change | `ai-settings-and-privacy` | Settings has a side menu with one group at a time (`SettingsSections`), replacing the jump buttons |
 | 2026-12-22 | A settings save button is highlighted only when its section has unsaved changes | `docs/conventions.md` | `src/pages/SettingsPage.tsx` |
 | 2026-12-22 | Settings switches save as soon as they are flipped | `docs/ai-settings-and-privacy.md` | `src/pages/SettingsPage.tsx` |

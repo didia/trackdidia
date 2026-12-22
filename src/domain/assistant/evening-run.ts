@@ -17,11 +17,12 @@ const previousDay = (now: Date): string => {
   return toLocalDateString(day);
 };
 
-/** The evening runs of routines for that date in a given state, the latest first. */
-const eveningRuns = (
+/** The runs of routines for an evening, week or month in a given state, the latest first. */
+const routineRuns = (
   runs: readonly AssistantRun[],
   clients: readonly AssistantClient[],
-  date: string,
+  kind: AssistantRun["kind"],
+  scopeKey: string,
   status: AssistantRun["status"],
 ): AssistantRun[] => {
   const routines = new Set(
@@ -30,27 +31,35 @@ const eveningRuns = (
   return runs
     .filter(
       (run) =>
-        run.kind === "evening" &&
+        run.kind === kind &&
         run.status === status &&
-        run.scopeKey === date &&
+        run.scopeKey === scopeKey &&
         routines.has(run.clientId),
     )
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 };
+
+/** The completed run of a routine for an evening, week or month, the latest if several. */
+export const completedRoutineRun = (
+  runs: readonly AssistantRun[],
+  clients: readonly AssistantClient[],
+  kind: AssistantRun["kind"],
+  scopeKey: string,
+): AssistantRun | null => routineRuns(runs, clients, kind, scopeKey, "completed")[0] ?? null;
 
 /** The completed evening run of a routine for that date, the latest if several. */
 export const completedEveningRun = (
   runs: readonly AssistantRun[],
   clients: readonly AssistantClient[],
   date: string,
-): AssistantRun | null => eveningRuns(runs, clients, date, "completed")[0] ?? null;
+): AssistantRun | null => completedRoutineRun(runs, clients, "evening", date);
 
 /** The evening run being written for that date, idle or not. */
 export const openEveningRun = (
   runs: readonly AssistantRun[],
   clients: readonly AssistantClient[],
   date: string,
-): AssistantRun | null => eveningRuns(runs, clients, date, "running")[0] ?? null;
+): AssistantRun | null => routineRuns(runs, clients, "evening", date, "running")[0] ?? null;
 
 /** Whether an open run still counts as working: it did something a short while ago. */
 export const isRunAlive = (now: Date, run: AssistantRun, lastActionAt: string | null): boolean => {

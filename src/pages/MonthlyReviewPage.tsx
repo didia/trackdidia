@@ -39,6 +39,7 @@ import { subscribeAssistantChange } from "../app/assistant-change";
 import { useAssistantInbox } from "../app/use-assistant-inbox";
 import { monthlyStepProposals } from "../domain/assistant/review-drafts";
 import { TrendsCard } from "../components/TrendsCard";
+import { routineRan } from "../lib/assistant/routine-ran";
 import { formatDateLong, getTodayDate, formatDateShort } from "../lib/date";
 import { formatDuration, formatPercent } from "../lib/format";
 import { formatTimestamp } from "../lib/format";
@@ -103,6 +104,9 @@ export const MonthlyReviewPage = () => {
   );
   const monthRequest = useLatestRequest();
 
+  /* The period a routine prepared: the coach then waits to be asked. */
+  const [silentPeriod, setSilentPeriod] = useState<string | null>(null);
+
   const runSynthesisRequest = useCallback(
     async (
       options: MonthlySynthesisRunOptions,
@@ -121,6 +125,15 @@ export const MonthlyReviewPage = () => {
           // A stored result stays as-is until the user asks again; the input hash is not
           // re-checked, so edits and accepted suggestions never trigger a new model call.
           setResult(stored);
+          return;
+        }
+        // The routine prepared this month: the coach waits to be asked.
+        const silent = await routineRan(repository, "monthly", options.monthKey);
+        if (!signal.isLatest()) {
+          return;
+        }
+        if (silent) {
+          setSilentPeriod(options.monthKey);
           return;
         }
       }
@@ -612,6 +625,7 @@ export const MonthlyReviewPage = () => {
           result={synthesisResult}
           loading={synthesisLoading}
           notice={synthesisNotice}
+          waiting={silentPeriod !== null && silentPeriod === summary?.monthKey}
           settings={settings}
           onRequestCoach={() => {
             if (!summary) {

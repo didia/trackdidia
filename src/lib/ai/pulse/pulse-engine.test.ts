@@ -285,6 +285,51 @@ describe("pulse-engine integration", () => {
     expect(provider.generateStructured).toHaveBeenCalled();
   });
 
+  it("says nothing in the evening slot once the routine prepared the evening", async () => {
+    const provider: AiProvider = { generateStructured: vi.fn() };
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveAssistantClient({
+      id: "assistant-client:loop",
+      name: "Routine",
+      preset: "loop",
+      tokenHash: "hash",
+      scopes: ["tasks"],
+      readSections: ["tasks"],
+      createdAt: new Date().toISOString(),
+      lastUsedAt: null,
+      revokedAt: null,
+    });
+    const settings = defaultAppSettings();
+    settings.aiEnabled = true;
+    settings.aiApiKey = "secret";
+    settings.assistantLoopsEnabled = true;
+    await repository.saveSettings(settings);
+    const evening = await repository.startAssistantRun({
+      clientId: "assistant-client:loop",
+      kind: "evening",
+      scopeKey: weekday,
+    });
+    await repository.finishAssistantRun(evening.id, "completed", "");
+
+    const result = await runPulseEngine({
+      repository,
+      coachService: new CoachPulseService(provider),
+      settings: {
+        ...settings,
+        aiPulseFirstOpenAt: { [weekday]: `${weekday}T08:00:00.000` },
+      },
+      updateSettings: (updater) => repository.updateSettings(updater),
+      nowIso: `${weekday}T21:00:00`,
+      appOpenIntervals: [longAppOpenInterval],
+      focusSessionActive: false,
+    });
+
+    expect(result.ranSlot).toBeNull();
+    expect(provider.generateStructured).not.toHaveBeenCalled();
+    expect(notifyCompletion).not.toHaveBeenCalled();
+  });
+
   it("does not notify on wind-down stall when an intervening slot was missed as idle", async () => {
     const provider: AiProvider = {
       generateStructured: vi.fn(async () => ({

@@ -5,6 +5,7 @@ import type {
   CoachPulseStance,
   DailyEntry,
 } from "../../domain/types";
+import { routineRan } from "../assistant/routine-ran";
 import { nowIso } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
 import type { CoachPulseService } from "./coach-pulse-service";
@@ -76,6 +77,8 @@ export interface PassiveCoachPulseRequest {
   publish: (result: CoachPulseResult) => void;
   /** Checked after every await; when false the loader stops without publishing. */
   isCurrent: () => boolean;
+  /** Called when a routine prepared this moment, so the coach writes nothing until asked. */
+  onSilent?: () => void;
 }
 
 /**
@@ -84,12 +87,13 @@ export interface PassiveCoachPulseRequest {
  *   the pulse engine owns persistence (`aiPulseEnabled`) or AI is not configured, the AI
  *   pulse replaces it.
  * - close: resolves due commitments, publishes a stored close pulse and stops; when nothing
- *   is stored it builds through the AI (configured) or a local brief (not configured).
+ *   is stored it stays silent if a routine prepared the evening (`onSilent`), and otherwise builds
+ *   through the AI (configured) or a local brief (not configured).
  * Errors propagate to the caller.
  */
 export const loadPassiveCoachPulse = async (
   { repository, coachService, settings }: CoachPulseLoaderDeps,
-  { entry, stance, publish, isCurrent }: PassiveCoachPulseRequest,
+  { entry, stance, publish, isCurrent, onSilent }: PassiveCoachPulseRequest,
 ): Promise<void> => {
   if (stance === "close") {
     await resolveDueCommitmentsOnClose(repository, entry.date, entry, nowIso());
@@ -101,6 +105,15 @@ export const loadPassiveCoachPulse = async (
     if (stored) {
       // A stored close pulse stays as-is until the user regenerates; no hash re-check.
       publish(stored);
+      return;
+    }
+    // The routine prepared this evening: the coach adds no text of its own.
+    const silent = await routineRan(repository, "evening", entry.date);
+    if (!isCurrent()) {
+      return;
+    }
+    if (silent) {
+      onSilent?.();
       return;
     }
 

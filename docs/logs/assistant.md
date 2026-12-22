@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The in-app coach stays silent for an evening, week or month a routine already prepared. | [assistant.md](../assistant.md#one-voice) | `src/lib/assistant/routine-ran.ts`, `coach-pulse-loader.test.ts` |
 | 2026-12-22 | Money in the prepared evening (one card) and in the weekly and monthly review steps; scheduled runs may sort transactions and draft the money notes. | [assistant.md](../assistant.md#money-in-the-evening-and-the-reviews) | `src/domain/finance-review.ts` and its tests, `EveningFinanceCard.test.tsx`, `review-drafts.test.ts`, `prompts.test.ts` |
 | 2026-12-22 | The scheduled job also prepares the review of the ended week and month; drafts wait in their review step. | [assistant.md](../assistant.md#sunday-and-the-month-prepared) | `tools/trackdidia-loop.mjs` and its tests, `evening_loop.rs`, `review-drafts.test.tsx` |
 | 2026-12-22 | Absences are recognized: a one-line evening, a quieter coach and routine, a restart screen and two reminders | [assistant.md](../assistant.md#coming-back-after-a-break) | `engagement.test.ts`, `ReprisePage.test.tsx`, `Engagement.test.tsx`, `EveningClosurePage.prepared.test.tsx` |

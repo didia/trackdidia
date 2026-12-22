@@ -280,6 +280,13 @@ its tries, and never scores a goal. Accepting a draft in its step adds it after 
 You close the review yourself. When
 you chat with the assistant instead (`weekly_loop`, `monthly_loop`), it may still propose a rewrite.
 
+## One voice
+
+Once a routine completed its evening, week or month, the in-app coach writes nothing of its own for that
+moment: no evening close brief, no evening pulse (`wind_down`) or its notification, and no automatic
+weekly or monthly synthesis. The coach card then says so and offers **ask the coach**; what it wrote
+before stays.
+
 ## Money in the evening and the reviews
 
 With household finance on (personal profile):

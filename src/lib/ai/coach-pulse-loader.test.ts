@@ -233,6 +233,33 @@ describe("loadPassiveCoachPulse / refreshCoachPulse", () => {
     expect(offStored.coachService.buildPulse).not.toHaveBeenCalled();
   });
 
+  it("close: adds no text of its own once the routine prepared the evening", async () => {
+    const { repository, coachService, published, run } = await setup(aiOn);
+    await repository.saveAssistantClient({
+      id: "assistant-client:loop",
+      name: "Routine",
+      preset: "loop",
+      tokenHash: "hash",
+      scopes: ["tasks"],
+      readSections: ["tasks"],
+      createdAt: new Date().toISOString(),
+      lastUsedAt: null,
+      revokedAt: null,
+    });
+    await repository.updateSettings((current) => ({ ...current, assistantLoopsEnabled: true }));
+    const evening = await repository.startAssistantRun({
+      clientId: "assistant-client:loop",
+      kind: "evening",
+      scopeKey: today,
+    });
+    await repository.finishAssistantRun(evening.id, "completed", "");
+
+    await run("close");
+
+    expect(published).toEqual([]);
+    expect(coachService.buildPulse).not.toHaveBeenCalled();
+  });
+
   it("refresh (open) keeps the latest stored stance and slot hour", async () => {
     const { repository, coachService, settings } = await setup(aiOn, [
       message("s", "steer", "2026-08-29T13:00:00.000Z", "stored"),
