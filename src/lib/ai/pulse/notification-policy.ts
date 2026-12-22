@@ -7,6 +7,8 @@ export interface PulseNotificationContext {
   dayOfWeek: number;
   todayMessages: AiMessage[];
   focusSessionActive: boolean;
+  /** Notices sent today outside the coach, which count against the same cap. */
+  otherNotificationsToday?: number;
 }
 
 export interface PulseNotificationDecision {
@@ -54,7 +56,8 @@ export const evaluatePulseNotification = (
     return { shouldNotify: false, reason: "not_stall" };
   }
 
-  const notifiedCount = countNotificationsToday(context.todayMessages);
+  const notifiedCount =
+    countNotificationsToday(context.todayMessages) + (context.otherNotificationsToday ?? 0);
   if (notifiedCount >= context.settings.aiPulseMaxNotificationsPerDay) {
     return { shouldNotify: false, reason: "daily_cap" };
   }
