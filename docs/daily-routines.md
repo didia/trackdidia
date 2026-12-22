@@ -23,6 +23,10 @@ every metric, principle, or note before a transition.
 
 ## Today dashboard (`/`)
 
+The card also takes up to three **priorities** for the day ("Choisir mes priorités"), chosen
+from Next Actions; they are listed first and not repeated in the other groups. The choice is
+kept on this device (`todayPriorities`) and ignored on any other day.
+
 The first card, "À faire aujourd'hui", lists the work of the day with the normal task rows
 (complete with undo, open, Pomodoro): **En retard** (active Next Actions or Scheduled tasks
 whose deadline has passed), then **Prévu aujourd'hui** (deadline today, or moved from Scheduled
