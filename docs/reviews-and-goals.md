@@ -539,6 +539,13 @@ same `t(...)` value-and-fallback shape as the `/objectifs-annuels` card so the t
 pages report identical numbers for identical goal data. Coverage for all four
 measurement types lives in `src/pages/MonthlyReviewPage.test.tsx`.
 
+## Trends
+
+`/semaine` and `/mois` show four single-line charts over the eight weeks ending with the
+period: average sleep quality, screen time per recorded day, pomodoros per week and share of
+principles kept (`buildTrends` in `src/domain/trends.ts`). A week with nothing recorded is a
+gap, not a zero. Values are on hover and in a table for screen readers.
+
 ## Leaving a ritual step
 
 A step's link to another page (Inbox, Projects, History…) keeps the review address. Until a

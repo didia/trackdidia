@@ -516,5 +516,16 @@
       "none": "—",
       "percent": "{{value}} %"
     }
+  },
+  "trends": {
+    "title": "Tendances",
+    "subtitle": "Les 8 dernières semaines (celle en cours est partielle). Survole un point pour sa valeur.",
+    "sleep": "Sommeil (moyenne)",
+    "screen": "Écran par jour",
+    "focus": "Pomodoris par semaine",
+    "discipline": "Principes tenus",
+    "week": "Semaine du",
+    "point": "Semaine du {{date}} : {{value}}",
+    "none": "—"
   }
 }

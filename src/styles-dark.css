@@ -939,6 +939,26 @@ select {
   color: var(--success);
 }
 
+.trend figcaption {
+  color: var(--muted);
+}
+
+.trend strong {
+  color: var(--ink);
+}
+
+.sparkline__base {
+  stroke: var(--line);
+}
+
+.sparkline__line {
+  stroke: var(--accent);
+}
+
+.sparkline__dot {
+  fill: var(--accent);
+}
+
 .back-button {
   color: var(--muted);
 }
