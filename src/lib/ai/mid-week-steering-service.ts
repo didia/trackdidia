@@ -13,6 +13,7 @@ import { retrieveMemoriesForWeekly } from "./memory/retrieval";
 import { buildLocalMidWeekSteering } from "./proposals/mid-week-steering-fallback";
 import { parseMidWeekSteeringJson } from "./proposals/mid-week-steering-validator";
 import type { AiProvider } from "./provider";
+import { isAiConfigured } from "./gateway";
 
 export const MID_WEEK_STEERING_PROMPT_VERSION = "mid_week_steering.v1";
 
@@ -85,7 +86,7 @@ export class MidWeekSteeringService {
 
     const scopeKey = snapshot.weekStartDate;
     const createdAt = nowIso();
-    const aiConfigured = settings.aiEnabled && settings.aiApiKey.trim().length > 0;
+    const aiConfigured = isAiConfigured(settings);
 
     const activeMemories = await repository.listAiMemories({
       status: "active",

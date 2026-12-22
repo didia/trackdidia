@@ -14,7 +14,7 @@ import type {
   FinanceImportSummary,
 } from "../domain/finance";
 import { FinanceCategorizationService } from "../lib/ai/finance-categorization-service";
-import { OpenRouterProvider } from "../lib/ai/openrouter-provider";
+import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { looksLikeDataRow, parseCsv } from "../lib/finance/csv";
 import { parseAmountToMinor } from "../lib/finance/money";
 import { createEntityId, nowIso } from "../lib/gtd/shared";
@@ -28,6 +28,7 @@ import {
 import { buildImportRequest, decodeCsvBytes } from "../lib/finance/import-request";
 import { hash128 } from "../lib/finance/hash";
 import { logDebug } from "../lib/debug";
+import { isAiConfigured } from "../lib/ai/gateway";
 
 const PREVIEW_ROW_COUNT = 20;
 
@@ -56,7 +57,7 @@ export const FinanceImportPage = () => {
   const { t } = useTranslation("finance");
   const { repository, browserPreview, settings } = useAppContext();
   const categorizationService = useMemo(
-    () => new FinanceCategorizationService(new OpenRouterProvider()),
+    () => new FinanceCategorizationService(new GatewayAiProvider()),
     [],
   );
   const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
@@ -418,7 +419,7 @@ export const FinanceImportPage = () => {
       // error: the import itself already succeeded.
       const aiReason = !settings.financeAiCategorizationEnabled
         ? "disabled"
-        : !settings.aiEnabled || settings.aiApiKey.trim().length === 0
+        : !isAiConfigured(settings)
           ? "unconfigured"
           : settings.aiPayloadScope === "metrics"
             ? "metrics"
