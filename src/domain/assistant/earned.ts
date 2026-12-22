@@ -3,7 +3,7 @@
  * part, and nothing rises without your confirmation.
  */
 import { addDays, toLocalDateString } from "../../lib/date";
-import { ACTION_RETENTION_DAYS } from "./limits";
+import { ACTION_RETENTION_DAYS, PROPOSAL_DAYS, UNDO_RETENTION_DAYS } from "./limits";
 import { autonomyLevel, EARNABLE_BY_LOOP } from "./policy";
 import type { AssistantAction, AssistantActionType, AssistantAutonomyOverrides } from "./types";
 
@@ -14,6 +14,12 @@ export const RETURN_UNDOS = 2;
 export const RETURN_DAYS = 7;
 
 const DAY_MS = 86_400_000;
+
+/**
+ * A grant lapses while every undo that could have ended it is still in the journal: such an undo can
+ * be on a proposal made up to the two delays before the grant.
+ */
+export const GRANT_DAYS = ACTION_RETENTION_DAYS - UNDO_RETENTION_DAYS - PROPOSAL_DAYS;
 
 /** When you granted each action type to routines. */
 export type AutonomyGrants = Partial<Record<AssistantActionType, string>>;
@@ -34,22 +40,31 @@ const ofRoutines = (
   routineIds: ReadonlySet<string>,
 ) => actions.filter((action) => action.actionType === type && routineIds.has(action.clientId));
 
+/** When the last two undos within a week of each other happened, counting those from `since` on. */
+export const lossAt = (
+  type: AssistantActionType,
+  actions: readonly AssistantAction[],
+  routineIds: ReadonlySet<string>,
+  since = "",
+): string | null => {
+  const undos = ofRoutines(actions, type, routineIds)
+    .flatMap((action) => (action.undoneAt && action.undoneAt >= since ? [action.undoneAt] : []))
+    .sort();
+  const closing = undos.filter(
+    (at, index) =>
+      index >= RETURN_UNDOS - 1 &&
+      Date.parse(at) - Date.parse(undos[index - RETURN_UNDOS + 1]) < RETURN_DAYS * DAY_MS,
+  );
+  return closing.at(-1) ?? null;
+};
+
 /** Two undos within a week of each other, after the grant: back to proposing. */
 export const hasReturned = (
   type: AssistantActionType,
   grantedAt: string,
   actions: readonly AssistantAction[],
   routineIds: ReadonlySet<string>,
-): boolean => {
-  const undos = ofRoutines(actions, type, routineIds)
-    .flatMap((action) =>
-      action.undoneAt && action.undoneAt >= grantedAt ? [Date.parse(action.undoneAt)] : [],
-    )
-    .sort((a, b) => a - b);
-  return undos.some(
-    (at, index) => index >= RETURN_UNDOS - 1 && at - undos[index - 1] < RETURN_DAYS * DAY_MS,
-  );
-};
+): boolean => lossAt(type, actions, routineIds, grantedAt) !== null;
 
 export const returnedToPropose = (
   grants: AutonomyGrants,
@@ -61,10 +76,26 @@ export const returnedToPropose = (
     return grantedAt !== undefined && hasReturned(type, grantedAt, actions, routineIds);
   });
 
-/**
- * The overrides in effect: your own, plus the grants still standing. A grant lasts as long as the
- * undos that could end it are kept, so that an old refusal is never forgotten in its favour.
- */
+/** The grants that hold now: neither lapsed nor lost to undos. */
+export const standingGrants = (input: {
+  grants: AutonomyGrants;
+  actions: readonly AssistantAction[];
+  routineIds: ReadonlySet<string>;
+  now: string;
+}): AssistantActionType[] => {
+  const { grants, actions, routineIds, now } = input;
+  const oldest = new Date(Date.parse(now) - GRANT_DAYS * DAY_MS).toISOString();
+  return EARNABLE_BY_LOOP.filter((type) => {
+    const grantedAt = grants[type];
+    return (
+      grantedAt !== undefined &&
+      grantedAt > oldest &&
+      !hasReturned(type, grantedAt, actions, routineIds)
+    );
+  });
+};
+
+/** The overrides in effect: your own, plus the grants still standing. */
 export const overridesWithGrants = (input: {
   overrides: AssistantAutonomyOverrides;
   grants: AutonomyGrants;
@@ -72,17 +103,12 @@ export const overridesWithGrants = (input: {
   routineIds: ReadonlySet<string>;
   now: string;
 }): AssistantAutonomyOverrides => {
-  const { overrides, grants, actions, routineIds, now } = input;
-  const oldest = new Date(Date.parse(now) - ACTION_RETENTION_DAYS * DAY_MS).toISOString();
-  const loop = { ...overrides.loop };
-  for (const type of EARNABLE_BY_LOOP) {
-    const grantedAt = grants[type];
-    if (grantedAt && grantedAt > oldest && !hasReturned(type, grantedAt, actions, routineIds)) {
-      // A level you lowered yourself stays lowered.
-      loop[type] ??= "report";
-    }
+  const loop = { ...input.overrides.loop };
+  for (const type of standingGrants(input)) {
+    // A level you lowered yourself stays lowered.
+    loop[type] ??= "report";
   }
-  return { ...overrides, loop };
+  return { ...input.overrides, loop };
 };
 
 export interface AutonomyOffer {
@@ -93,15 +119,18 @@ export interface AutonomyOffer {
 
 /**
  * What a routine could now be allowed to do by itself: 20 answers or more, 90% accepted as they
- * were, and nothing of that kind undone for 14 days.
+ * were and kept, and nothing of that kind undone for 14 days. Answers given before autonomy was
+ * lost or taken back no longer count.
  */
 export const autonomyOffers = (input: {
   actions: readonly AssistantAction[];
   overrides: AssistantAutonomyOverrides;
   routineIds: ReadonlySet<string>;
+  /** When you took a kind back: only later answers count. */
+  resets: AutonomyGrants;
   today: string;
 }): AutonomyOffer[] => {
-  const { actions, overrides, routineIds, today } = input;
+  const { actions, overrides, routineIds, resets, today } = input;
   const clean = addDays(today, -(EARN_CLEAN_DAYS - 1));
   return EARNABLE_BY_LOOP.flatMap((actionType) => {
     if (autonomyLevel(actionType, "loop", overrides) !== "propose") return [];
@@ -109,15 +138,20 @@ export const autonomyOffers = (input: {
     if (own.some((action) => action.undoneAt && toLocalDateString(action.undoneAt) >= clean)) {
       return [];
     }
+    const lost = lossAt(actionType, actions, routineIds) ?? "";
+    const reset = resets[actionType] ?? "";
+    const floor = lost > reset ? lost : reset;
     const decided = own.filter(
       (action) =>
         action.decidedAt &&
+        action.decidedAt > floor &&
         (action.status === "accepted" ||
           action.status === "dismissed" ||
           action.status === "undone"),
     );
+    // Accepted and then undone was not a yes.
     const accepted = decided.filter(
-      (action) => action.status !== "dismissed" && !action.edited,
+      (action) => action.status === "accepted" && !action.edited,
     ).length;
     return decided.length >= EARN_MIN_DECIDED &&
       accepted >= decided.length * EARN_MIN_UNEDITED_SHARE

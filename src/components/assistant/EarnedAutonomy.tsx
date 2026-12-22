@@ -6,6 +6,7 @@ import {
   autonomyOffers,
   overridesWithGrants,
   returnedToPropose,
+  standingGrants,
 } from "../../domain/assistant/earned";
 import type { AssistantAction, AssistantActionType } from "../../domain/assistant/types";
 import { getTodayDate } from "../../lib/date";
@@ -56,11 +57,14 @@ export const EarnedAutonomy = () => {
       grants,
       now: nowIso(),
     }),
+    resets: settings.assistantAutonomyResets,
     today: getTodayDate(),
   });
-  if (returned.length === 0 && offers.length === 0) return null;
+  const standing = standingGrants({ ...journal, grants, now: nowIso() });
+  if (returned.length === 0 && offers.length === 0 && standing.length === 0) return null;
 
-  const name = (type: AssistantActionType) => t(`actionType.${type}`);
+  // Says everything the kind covers: "move" also edits.
+  const name = (type: AssistantActionType) => t(`earned.kind.${type as "complete_task"}`);
   const grant = async (type: AssistantActionType) => {
     setFailed(false);
     try {
@@ -74,6 +78,24 @@ export const EarnedAutonomy = () => {
       setFailed(true);
     }
   };
+  /** Takes a kind back, or puts away the notice that it was lost. */
+  const release = async (type: AssistantActionType) => {
+    setFailed(false);
+    try {
+      await updateSettings((current) => {
+        const { [type]: _released, ...kept } = current.assistantAutonomyGrants;
+        return {
+          ...current,
+          assistantAutonomyGrants: kept,
+          assistantAutonomyResets: { ...current.assistantAutonomyResets, [type]: nowIso() },
+        };
+      });
+      notifyAssistantChange();
+    } catch (error) {
+      logDebug("warn", "assistant.earned", "Failed to take autonomy back", error);
+      setFailed(true);
+    }
+  };
 
   return (
     <div className="earned-autonomy">
@@ -83,8 +105,19 @@ export const EarnedAutonomy = () => {
         </p>
       ) : null}
       {returned.map((type) => (
-        <p key={type} className="banner" role="status">
-          {t("earned.returned", { action: name(type) })}
+        <div key={type} className="banner" role="status">
+          <p>{t("earned.returned", { action: name(type) })}</p>
+          <button type="button" className="button" onClick={() => void release(type)}>
+            {t("earned.understood")}
+          </button>
+        </div>
+      ))}
+      {standing.map((type) => (
+        <p key={type} className="earned-autonomy__standing">
+          <span>{t("earned.standing", { action: name(type) })}</span>{" "}
+          <button type="button" className="button button--ghost" onClick={() => void release(type)}>
+            {t("earned.withdraw")}
+          </button>
         </p>
       ))}
       {offers.map((offer) => (

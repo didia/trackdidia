@@ -315,6 +315,12 @@
       "message_other": "{{count}} autres transactions du même marchand ont aussi été mises à jour.",
       "undo": "Annuler la recatégorisation groupée"
     },
+    "columns": {
+      "select": "Sélection",
+      "date": "Date",
+      "description": "Description",
+      "amount": "Montant"
+    },
     "selectAria": "Sélectionner la transaction {{description}}",
     "more": "Portée, exclusion et division"
   },
