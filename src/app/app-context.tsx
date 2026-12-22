@@ -32,6 +32,7 @@ import { isTauriRuntime } from "../lib/storage/factory";
 import type { AppRepository } from "../lib/storage/repository";
 import { useAutoBackupScheduler } from "./use-auto-backup-scheduler";
 import { useBootstrap } from "./use-bootstrap";
+import { subscribeAssistantChange } from "./assistant-change";
 import { notifyGtdExternalChange } from "./gtd-external-change";
 import { useCalendarSync } from "./use-calendar-sync";
 import { useDesktopShell } from "./use-desktop-shell";
@@ -175,6 +176,20 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     },
     [repository, publishSettings],
   );
+
+  // The assistant writes a setting too (today's priorities): screens read it from here. Only that
+  // key is taken, so a change of yours being saved is never read back over.
+  useEffect(() => {
+    if (!repository) return;
+    return subscribeAssistantChange(() => {
+      void repository
+        .getSettings()
+        .then(({ todayPriorities, upcomingPriorities }) =>
+          publishSettings({ ...settingsRef.current, todayPriorities, upcomingPriorities }),
+        )
+        .catch(() => undefined);
+    });
+  }, [repository, publishSettings]);
 
   // Data merged from another laptop reaches the screens that are already open: GTD, Today and Daily
   // through the external-change channel, the Pomodoro views through their reload key. (The calendar

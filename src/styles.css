@@ -3285,6 +3285,11 @@ button.tag-chip:active:not(:disabled) {
   font-weight: 600;
 }
 
+.assistant-card__content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .assistant-card__reason {
   font-style: italic;
   overflow-wrap: anywhere;

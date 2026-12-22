@@ -61,6 +61,8 @@ export interface AppSettings {
   todayPriorities: { date: string; taskIds: string[] };
   /** Texts of the daily quotes marked as favourites. */
   favoriteQuotes: string[];
+  /** Picked ahead for a day to come (see `prioritiesFor`). Kept on this device. */
+  upcomingPriorities: { date: string; taskIds: string[] };
   /** Annual goal id to the project that moves it forward. */
   goalProjectLinks: Record<string, string>;
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */

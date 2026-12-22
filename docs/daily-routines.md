@@ -25,7 +25,9 @@ every metric, principle, or note before a transition.
 
 The card also takes up to three **priorities** for the day ("Choisir mes priorités"), chosen
 from Next Actions; they are listed first and not repeated in the other groups. The choice is
-kept on this device (`todayPriorities`) and ignored on any other day.
+kept on this device (`todayPriorities`) and ignored on any other day. Priorities prepared ahead by
+the [assistant](assistant.md) are kept in `upcomingPriorities` and show on their day until you pick
+your own.
 
 The first card, "À faire aujourd'hui", lists the work of the day with the normal task rows
 (complete with undo, open, Pomodoro): **En retard** (active Next Actions or Scheduled tasks
