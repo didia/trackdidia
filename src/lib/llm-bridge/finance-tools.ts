@@ -5,6 +5,7 @@
  */
 import { addMonthsToMonthKey } from "../../domain/finance/budget";
 import { getMonthEndDate, getMonthKey } from "../../domain/monthly-review";
+import { sanitizeMerchantDescriptor } from "../ai/context/finance-categorization-snapshot";
 import { getTodayDate, isValidLocalDate } from "../date";
 import { loadFinanceAccountFreshness } from "../finance/account-freshness-loader";
 import { formatMoney } from "../finance/money";
@@ -64,6 +65,12 @@ export const FINANCE_TOOLS: BridgeTool[] = [
 /** Names typed by a bank or by you can hold part of an account or card number. */
 const scrub = (text: string): string => text.replace(/\d(?:[ -]?\d){3,}/g, "…");
 
+/**
+ * A name you or a rule chose, else the bank description without its identifiers. It can still hold
+ * words from that description, a counterparty's name among them.
+ */
+const merchantName = (key: string): string => scrub(sanitizeMerchantDescriptor(key).slice(0, 60));
+
 const money = (minor: number, currency: string) => ({
   minor,
   currency,
@@ -84,6 +91,7 @@ const loadBase = async (repository: AppRepository) => {
     hasHidden: accounts.some((account) => hidden.has(account.id)),
     visibleAccounts: accounts.filter((account) => !hidden.has(account.id)),
     accountNames: new Map(accounts.map((account) => [account.id, scrub(account.name)])),
+    currencies: new Map(accounts.map((account) => [account.id, account.currency])),
     categories,
     categoryNames: new Map(categories.map((category) => [category.id, category.name])),
   };
@@ -135,7 +143,8 @@ const getFinance = async (repository: AppRepository, args: Args) => {
       currency,
       // Hidden accounts are left out of every list by name, and still counted in totals.
       totalsIncludeHiddenAccounts: base.hasHidden,
-      dataMayBeOutdated: accounts.some((account) => account.needsUpdate),
+      // Hidden accounts count in the totals, so their age counts here, unnamed.
+      dataMayBeOutdated: freshness.some((row) => row.status === "due"),
       readyToAssign: amount(budget.readyToAssignMinor),
       envelopes: budget.categories.map((envelope) => ({
         categoryId: envelope.categoryId,
@@ -164,8 +173,11 @@ const getFinance = async (repository: AppRepository, args: Args) => {
         .sort((a, b) => a.nextExpectedDate.localeCompare(b.nextExpectedDate))
         .slice(0, MAX_BILLS)
         .map((bill) => ({
-          merchant: scrub(bill.merchantKey),
-          expected: amount(0 - bill.expectedAmountMinor),
+          merchant: merchantName(bill.merchantKey),
+          expected: money(
+            0 - bill.expectedAmountMinor,
+            base.currencies.get(bill.accountId) ?? currency,
+          ),
           date: bill.nextExpectedDate,
           late: bill.nextExpectedDate < today,
         })),
@@ -221,10 +233,14 @@ const listTransactions = async (repository: AppRepository, args: Args) => {
           uncategorizedOnly: args.toCategorize === true,
           includeTransfers: true,
         });
-  const merchant = (row: (typeof found)[number]) => scrub(row.merchantDisplay ?? row.merchantKey);
+  // A transfer's description names people and accounts, not a merchant.
+  const merchant = (row: (typeof found)[number]): string | null => {
+    if (row.merchantDisplay) return scrub(row.merchantDisplay);
+    return row.isTransfer ? null : merchantName(row.merchantKey);
+  };
   // Matched here against the merchant name alone: the repository search also reads statement text.
   const matching = found
-    .filter((row) => !merchantQuery || merchant(row).toLowerCase().includes(merchantQuery))
+    .filter((row) => !merchantQuery || merchant(row)?.toLowerCase().includes(merchantQuery))
     .sort((a, b) => b.postedDate.localeCompare(a.postedDate) || b.id.localeCompare(a.id));
 
   const transactions = await Promise.all(
@@ -240,6 +256,9 @@ const listTransactions = async (repository: AppRepository, args: Args) => {
         category: row.categoryId ? (base.categoryNames.get(row.categoryId) ?? null) : null,
         ...(row.pending ? { pending: true } : {}),
         ...(row.isTransfer ? { transfer: true } : {}),
+        // Left out of the figures of get_finance: adding the list up must skip them too.
+        ...(row.excludedFromBudget ? { excludedFromBudget: true } : {}),
+        ...(row.excludedFromReports ? { excludedFromReports: true } : {}),
         ...(splits.length > 0
           ? {
               splits: splits.map((split) => ({
