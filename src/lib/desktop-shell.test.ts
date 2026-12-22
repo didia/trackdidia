@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyDesktopShellPrefs } from "./desktop-shell";
+import { applyDesktopShellPrefs, readLaunchAtLogin, setDesktopPresence } from "./desktop-shell";
 
 const invokeMock = vi.fn();
 const enableMock = vi.fn();
 const disableMock = vi.fn();
+const isEnabledMock = vi.fn();
 const isTauriRuntimeMock = vi.fn(() => true);
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -13,6 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/plugin-autostart", () => ({
   enable: (...args: unknown[]) => enableMock(...args),
   disable: (...args: unknown[]) => disableMock(...args),
+  isEnabled: () => isEnabledMock(),
 }));
 
 vi.mock("./storage/factory", () => ({
@@ -60,5 +62,28 @@ describe("applyDesktopShellPrefs", () => {
     const result = await applyDesktopShellPrefs({ ...prefs, launchAtLogin: true }, false);
     expect(result.trayError).toBeNull();
     expect(result.autostartError).toBe("autostart_failed");
+  });
+});
+
+describe("presence", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    isEnabledMock.mockReset();
+    isTauriRuntimeMock.mockReturnValue(true);
+  });
+
+  it("reads what the system holds for launch at login, and null when it cannot", async () => {
+    isEnabledMock.mockResolvedValue(true);
+    expect(await readLaunchAtLogin(false)).toBe(true);
+    expect(await readLaunchAtLogin(true)).toBeNull();
+    isEnabledMock.mockRejectedValue(new Error("unavailable"));
+    expect(await readLaunchAtLogin(false)).toBeNull();
+  });
+
+  it("tells the host the tray state and ignores a failure", async () => {
+    invokeMock.mockRejectedValue(new Error("no_tray"));
+    const presence = { status: "x", paused: false, evening: true };
+    await expect(setDesktopPresence(presence)).resolves.toBeUndefined();
+    expect(invokeMock).toHaveBeenCalledWith("desktop_set_presence", presence);
   });
 });

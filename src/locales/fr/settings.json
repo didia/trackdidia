@@ -593,5 +593,28 @@
     "saved": "Réglages du suivi du temps enregistrés.",
     "saveError": "Impossible d'enregistrer les réglages."
   },
-  "unsaved": "Non enregistré"
+  "unsaved": "Non enregistré",
+  "presence": {
+    "title": "Présence",
+    "subtitle": "Ce qu'il faut pour que TrackDidia réponde à l'assistant, même fenêtre fermée.",
+    "resident": "Reste dans la barre système",
+    "login": "Démarre à l'ouverture de session",
+    "bridge": "Pont à l'écoute",
+    "lastCall": "Dernier appel d'un client",
+    "lastLoop": "Dernière routine réussie",
+    "yes": "Oui",
+    "no": "Non",
+    "never": "Aucune",
+    "stayInTray": "Rester dans la barre",
+    "startAtLogin": "Démarrer à la connexion",
+    "enableBridge": "Activer le pont",
+    "retry": "Réessayer",
+    "failed": "Le changement n'a pas pu être appliqué.",
+    "tray": {
+      "paused": "Assistant suspendu",
+      "listening": "Assistant prêt",
+      "notListening": "Assistant injoignable",
+      "pauseFailed": "La suspension de l'assistant n'a pas été enregistrée. Réessaie depuis Réglages."
+    }
+  }
 }

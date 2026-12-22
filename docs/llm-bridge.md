@@ -369,6 +369,32 @@ JSON (`runInTray`, `launchAtLogin`; both default `false`):
   ([Automatic triggers](multi-device-sync.md#automatic-triggers));
 - **Launch at login**: enables or disables `tauri-plugin-autostart` (macOS LaunchAgent).
 
+**Started at login, hidden.** The LaunchAgent passes `--hidden`: the app starts without showing its
+window and builds the tray at once. If the saved settings then say the tray is off, the window is
+shown, so a hidden app is never left without a way in. A login item written by an earlier version
+carries no `--hidden` until the preference is applied again, which the startup re-apply below does.
+
+**Staying awake enough to answer.** While the bridge listens, the host holds an App Nap guard
+(`app_nap.rs`), and the webview is created with background throttling disabled. Neither keeps the Mac
+from sleeping: nothing is answered while it sleeps. The throttling option is honoured on macOS 14 and
+later only (it is ignored on older macOS, Windows and Linux): there a hidden window can be suspended and
+a call times out until the window is opened.
+
+A start in the tray still shows the window when startup needs you (the in-memory fallback, the first-run
+profile choice), or when the page has not reported in after 60 seconds.
+
+**Tray menu.** When the bridge is on, a first line says what the assistant is doing (listening, not
+listening, suspended) and an entry suspends or resumes it (the same `assistantPaused` setting as the
+[assistant screen](assistant.md)). On the personal profile, **Préparer ma soirée** opens the evening
+closure. The menu's **Capture rapide** and **Pomodoro** entries are described in
+[desktop-builds.md](desktop-builds.md#native-plugins-and-permissions). `DesktopTray` sends this state with `desktop_set_presence` and carries out what is chosen
+(`desktop-tray-action` event).
+
+**Settings → Présence** (personal profile) answers "will a call be answered?": resident in the tray,
+starting at login (the saved preference and what the system holds), bridge listening, last client
+call, and last successful routine (a completed run of a scheduled client, not the run of a single
+call). Each of the first three has a button that fixes it.
+
 After startup settles, `useDesktopShell` re-applies the saved values once (the native host
 starts with the tray off); changes made in Settings apply on save and report tray or
 autostart failures independently. Browser preview applies nothing. These preferences used to
@@ -382,6 +408,7 @@ Settings after upgrading.
 | HTTP/MCP transport, auth, `llm_bridge_configure`/`llm_bridge_respond` | `src-tauri/src/llm_bridge.rs` |
 | Tool definitions and implementations | `src/lib/llm-bridge/tools.ts`, `handler.ts` |
 | Tray / launch-at-login (native, hook, Settings) | `src-tauri/src/desktop_shell.rs`, `src/lib/desktop-shell.ts`, `src/app/use-desktop-shell.ts`, `src/components/settings/DesktopShellSection.tsx` |
+| Tray state and actions, Présence | `src/components/DesktopTray.tsx`, `src/components/settings/PresenceSection.tsx` |
 | Source link button | `src/components/GtdTaskCard.tsx`, `src/lib/open-external.ts` |
 | Webview listener, status, start/stop sequencing | `src/app/use-llm-bridge.ts` |
 | Reload signal for mounted GTD views | `src/app/gtd-external-change.ts`, `src/app/use-gtd.ts` |
