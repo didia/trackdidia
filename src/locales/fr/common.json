@@ -108,5 +108,9 @@
     "finish": "Fait, terminer"
   },
   "returnToReview": "Retour à la revue",
-  "back": "Retour"
+  "back": "Retour",
+  "trend": {
+    "principle": "Tenu {{kept}} fois sur {{answered}} réponses en {{days}} jours",
+    "metric": "Moyenne sur {{days}} jours : {{average}}"
+  }
 }

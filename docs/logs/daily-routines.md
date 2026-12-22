@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | change | `daily-routines` | A 14-day trend beside every metric and principle field (`RecentTrend`) |
 | 2026-12-22 | change | `daily-routines` | Principles and metrics can be added, renamed, reordered and left untracked, one list per year (`definitions.ts`, `ListEditor`, `yearLists`) |
 | 2026-12-22 | change | `daily-routines` | One Journal area: single sidebar entry, calendar in both views (`AppShell`, `JournalPage`) |
 | 2026-12-22 | Prepared evening (off by default): known facts folded, what is missing, what stays open, a tomorrow focus offered on tap. | [daily-routines.md](../daily-routines.md#prepared-evening) | `src/domain/assistant/evening-prep.ts`, `src/pages/EveningClosurePage.prepared.test.tsx` |

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { principlesFor } from "../domain/definitions";
 import type { DailyEntry, PrincipleKey } from "../domain/types";
 import { t as translate } from "../i18n";
+import { PrincipleTrend, useRecentDays } from "./RecentTrend";
 
 interface PrincipleChecklistProps {
   entry: DailyEntry;
@@ -12,6 +13,7 @@ interface PrincipleChecklistProps {
 export const PrincipleChecklist = ({ entry, keys, onChange }: PrincipleChecklistProps) => {
   const { t } = useTranslation("common");
   const tracked = principlesFor(entry.date);
+  const days = useRecentDays(entry);
   const definitions = keys
     ? keys
         .map((key) => tracked.find((definition) => definition.key === key))
@@ -28,6 +30,7 @@ export const PrincipleChecklist = ({ entry, keys, onChange }: PrincipleChecklist
             <div>
               <h3>{label}</h3>
               <p>{translate(`${definition.key}.helper`, { ns: "principles" })}</p>
+              <PrincipleTrend days={days} principle={definition.key} />
             </div>
             <div className="toggle-group" role="group" aria-label={label}>
               <button
