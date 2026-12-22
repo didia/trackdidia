@@ -92,8 +92,8 @@ describe("SettingsPage AI pastor toggle", () => {
     });
     expect(checkbox).not.toBeChecked();
 
+    // A switch needs no save button.
     await user.click(checkbox);
-    await user.click(screen.getByRole("button", { name: "Enregistrer les paramètres" }));
 
     await waitFor(() => {
       expect(updateSettings.mock.calls[0][0](defaultAppSettings())).toMatchObject({
