@@ -800,6 +800,10 @@ select {
   background: hsla(28, 20%, 21.5%, 0.28);
 }
 
+.task-card__estimate > legend {
+  color: var(--muted);
+}
+
 .allocation-line {
   border: 1px solid var(--line);
   background: hsla(30, 0%, 14%, 0.66);
