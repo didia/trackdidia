@@ -164,4 +164,25 @@ describe("get_task and get_project", () => {
     expect(isError(outcome)).toBe(true);
     expect(text(outcome)).not.toContain("SENTINEL");
   });
+
+  it("stays under the size cap, giving up tasks before the project's notes", async () => {
+    const project = await seedProject();
+    await repository.saveProject({ ...project, notes: "é".repeat(20_000) });
+    for (let index = 0; index < 100; index += 1) {
+      await repository.createTask({
+        title: `Tâche ${index} ${"t".repeat(250)}`,
+        bucket: "next_action",
+        projectId: project.id,
+        notes: "é".repeat(400),
+      });
+    }
+
+    const outcome = await call("get_project", { projectId: project.id });
+    const found = parse(outcome);
+
+    expect(new TextEncoder().encode(text(outcome)).length).toBeLessThanOrEqual(60_000);
+    expect(found.notes).toHaveLength(20_000);
+    expect(found.tasksTruncated).toBe(true);
+    expect(found.openTaskCount).toBe(100);
+  });
 });
