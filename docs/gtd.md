@@ -75,7 +75,8 @@ button, opens a dialog that adds one line to the Inbox on Enter and stays open f
 Escape closes it and returns focus. From two characters, the same text also lists matching
 pages, open projects and active tasks (`searchEverything` in `src/domain/search.ts`, accents and
 case ignored, five per kind). Picking one opens its page and brings the row into view when
-that page shows it (`useFocusTarget`). Journal text and finished tasks are not searched.
+that page shows it (`useFocusTarget`). Completed tasks (opens `/terminees`) and daily journal notes (opens `/journal` with the same
+search) are listed too.
 
 A captured line may carry `#projet`, `@contexte` and, at the very end, a date: aujourd'hui,
 demain, après-demain, a weekday (the next one), "dans N jours" or "le JJ/MM" (next year once
@@ -564,8 +565,3 @@ without changing that event-date derivation. See
 - [Recurrences and Pomodoro](recurrences-and-pomodoro.md)
 - [Storage and backups](storage-and-backups.md)
 - [Calendar sync](calendar-sync.md)
-
-## Search from capture
-
-The capture window (⌘K) also searches: pages, active projects, open tasks, completed tasks (opens
-`/terminees`) and daily journal notes (opens `/journal` with the same search).
