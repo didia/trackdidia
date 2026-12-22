@@ -273,7 +273,7 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
       },
     ],
     notes:
-      "Union by id / dedupe_key. metadata_json holds only bucket, from, scheduledFor and recurring values, never ids.",
+      "Union by id / dedupe_key. metadata_json holds bucket, from, scheduledFor and recurring values; the only id is event_voided's `voids`, which names another event (events are never aliased), and its `void:<eventId>` dedupe key embeds no task id.",
   },
   {
     table: "recurring_task_templates",

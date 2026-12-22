@@ -105,6 +105,9 @@ import {
   createTaskFromInput,
   filterProjects,
   filterTasks,
+  effectiveTaskEvents,
+  type ReconcileProjectsResult,
+  type TaskWriteResult,
 } from "../gtd/engine";
 import {
   hasContext,
@@ -1302,7 +1305,8 @@ export class MemoryRepository implements AppRepository {
 
   async listTaskEvents(filters: TaskEventFilters = {}): Promise<TaskEvent[]> {
     const types = filters.types;
-    return [...this.events.values()]
+    const ledger = [...this.events.values()];
+    return (filters.includeVoided ? ledger : effectiveTaskEvents(ledger))
       .filter((event) => !types || types.includes(event.type))
       .map((event) => ({
         ...event,
@@ -1515,10 +1519,10 @@ export class MemoryRepository implements AppRepository {
   }
 
   async saveTask(task: Task): Promise<Task> {
-    return this.saveTaskInternal(task);
+    return this.saveTaskInternal(task).task;
   }
 
-  private saveTaskInternal(task: Task): Task {
+  private saveTaskInternal(task: Task): TaskWriteResult {
     const previous = this.tasks.get(task.id) ?? null;
     const adjusted = this.applyPlannedAdjustments(previous, task);
     const nextTask: Task = {
@@ -1531,9 +1535,15 @@ export class MemoryRepository implements AppRepository {
 
     this.ensureContextsByIds(nextTask.contextIds);
     this.tasks.set(nextTask.id, cloneTask(nextTask));
-    this.persistEvents(buildLifecycleEvents(previous ? cloneTask(previous) : null, nextTask));
-    this.reconcileProjects([previous?.projectId, nextTask.projectId]);
-    return cloneTask(this.tasks.get(nextTask.id) ?? nextTask);
+    const eventIds = this.persistEvents(
+      buildLifecycleEvents(previous ? cloneTask(previous) : null, nextTask),
+    );
+    const reconciled = this.reconcileProjects([previous?.projectId, nextTask.projectId]);
+    return {
+      task: cloneTask(this.tasks.get(nextTask.id) ?? nextTask),
+      eventIds: [...eventIds, ...reconciled.eventIds],
+      sideEffects: reconciled.changes.filter((change) => change.after.id !== nextTask.id),
+    };
   }
 
   async moveTask(
@@ -1653,11 +1663,11 @@ export class MemoryRepository implements AppRepository {
   }
 
   async computeDailyTaskStats(date: string): Promise<DailyTaskStats> {
-    return buildDailyTaskStats([...this.tasks.values()], [...this.events.values()], date);
+    return buildDailyTaskStats([...this.tasks.values()], this.effectiveEvents(), date);
   }
 
   async getDailyTaskBreakdown(date: string) {
-    return buildDailyTaskBreakdown([...this.tasks.values()], [...this.events.values()], date);
+    return buildDailyTaskBreakdown([...this.tasks.values()], this.effectiveEvents(), date);
   }
 
   async applyWeeklyCarryover(weekStartDate: string): Promise<number> {
@@ -1873,6 +1883,10 @@ export class MemoryRepository implements AppRepository {
     return current;
   }
 
+  private effectiveEvents(): TaskEvent[] {
+    return effectiveTaskEvents([...this.events.values()]);
+  }
+
   /** Pure decoration over the current in-memory snapshot; never reconciles or writes. */
   private async decorateEntries(entries: DailyEntry[]): Promise<DailyEntry[]> {
     const healthDays = await loadHealthDays(
@@ -1882,7 +1896,7 @@ export class MemoryRepository implements AppRepository {
     return decorateDailyEntries(entries, {
       healthDays,
       tasks: [...this.tasks.values()],
-      events: [...this.events.values()],
+      events: this.effectiveEvents(),
       sessions: [...this.pomodoroSessions.values()],
     });
   }
@@ -1916,21 +1930,26 @@ export class MemoryRepository implements AppRepository {
   }
 
   /** Deduplicates project ids and reconciles each once; used after every task mutation. */
-  private reconcileProjects(projectIds: Array<string | null | undefined>): void {
+  private reconcileProjects(projectIds: Array<string | null | undefined>): ReconcileProjectsResult {
     const uniqueIds = [...new Set(projectIds.filter((id): id is string => Boolean(id)))];
+    const result: ReconcileProjectsResult = { eventIds: [], changes: [] };
     for (const projectId of uniqueIds) {
-      this.reconcileProjectNextAction(projectId);
+      const outcome = this.reconcileProjectNextAction(projectId);
+      result.eventIds.push(...outcome.eventIds);
+      result.changes.push(...outcome.changes);
     }
+    return result;
   }
 
   /** Promotes at most one planned task when eligible, then compacts the planned queue. */
-  private reconcileProjectNextAction(projectId: string): void {
+  private reconcileProjectNextAction(projectId: string): ReconcileProjectsResult {
     const project = this.projects.get(projectId) ?? null;
     const tasksSnapshot = [...this.tasks.values()];
     const outcome = reconcileProjectPlannedTasks(tasksSnapshot, project, nowIso());
 
+    const result: ReconcileProjectsResult = { eventIds: [], changes: [] };
     if (outcome.updatedTasks.length === 0) {
-      return;
+      return result;
     }
 
     const previousById = new Map(tasksSnapshot.map((task) => [task.id, task] as const));
@@ -1938,23 +1957,30 @@ export class MemoryRepository implements AppRepository {
     for (const updated of outcome.updatedTasks) {
       const previous = previousById.get(updated.id) ?? null;
       this.tasks.set(updated.id, cloneTask(updated));
+      if (previous) result.changes.push({ before: cloneTask(previous), after: cloneTask(updated) });
 
       if (updated.id === outcome.promotedTaskId && previous) {
         // Auto-promotion lifecycle events must use the local calendar date, never a UTC
         // slice of the instant timestamp: near local midnight those diverge by a day.
         const localEventDate = toLocalDateString(updated.updatedAt);
-        this.persistEvents(
-          buildLifecycleEvents(cloneTask(previous), updated).map((event) => ({
-            ...event,
-            eventDate: localEventDate,
-          })),
+        result.eventIds.push(
+          ...this.persistEvents(
+            buildLifecycleEvents(cloneTask(previous), updated).map((event) => ({
+              ...event,
+              eventDate: localEventDate,
+            })),
+          ),
         );
       }
     }
+    return result;
   }
 
-  private persistEvents(events: TaskEvent[]): void {
+  /** Returns the ids actually inserted (a dedupe key or id already present is skipped). */
+  private persistEvents(events: TaskEvent[]): string[] {
+    const inserted: string[] = [];
     for (const event of events) {
+      if (this.events.has(event.id)) continue;
       if (event.dedupeKey) {
         const existing = [...this.events.values()].find(
           (candidate) => candidate.dedupeKey === event.dedupeKey,
@@ -1968,7 +1994,9 @@ export class MemoryRepository implements AppRepository {
         ...event,
         metadata: { ...event.metadata },
       });
+      inserted.push(event.id);
     }
+    return inserted;
   }
 
   private ensureContextsByIds(contextIds: string[]): void {

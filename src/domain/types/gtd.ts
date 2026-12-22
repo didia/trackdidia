@@ -13,7 +13,9 @@ export type TaskEventType =
   | "task_moved_to_next_action"
   | "task_scheduled_for_day"
   | "task_completed"
-  | "weekly_carryover";
+  | "weekly_carryover"
+  /** Undo: `metadata.voids` names a lifecycle event that no longer counts. */
+  | "event_voided";
 
 export interface TaskContext {
   id: string;
@@ -91,6 +93,8 @@ export interface TaskFilters {
 
 export interface TaskEventFilters {
   types?: TaskEventType[];
+  /** Return the raw ledger, voided events and `event_voided` markers included. */
+  includeVoided?: boolean;
 }
 
 export interface ProjectFilters {

@@ -23,6 +23,24 @@ import {
   toLocalDateString,
 } from "./shared";
 
+/** What a task write changed, for the assistant journal and undo. */
+export interface TaskChange {
+  before: Task;
+  after: Task;
+}
+
+export interface ReconcileProjectsResult {
+  eventIds: string[];
+  changes: TaskChange[];
+}
+
+export interface TaskWriteResult {
+  task: Task;
+  eventIds: string[];
+  /** Other tasks this write changed (a Planned task promoted, a queue compacted). */
+  sideEffects: TaskChange[];
+}
+
 const eventFor = (
   taskId: string,
   type: TaskEventType,
@@ -42,6 +60,37 @@ const eventFor = (
     metadata,
   };
 };
+
+/**
+ * The ledger as it counts: an `event_voided` marker removes the event it names, and markers
+ * themselves are not events. Order independent, so a marker that arrives before its target (sync)
+ * behaves the same. Daily counts, age, Today, project activity and carryover all read this.
+ */
+export const effectiveTaskEvents = (events: readonly TaskEvent[]): TaskEvent[] => {
+  const voided = new Set<string>();
+  for (const event of events) {
+    if (event.type === "event_voided" && event.metadata.voids) {
+      voided.add(event.metadata.voids);
+    }
+  }
+  return events.filter((event) => event.type !== "event_voided" && !voided.has(event.id));
+};
+
+export const voidEventDedupeKey = (eventId: string): string => `void:${eventId}`;
+
+/** Markers that void `events` (grow-only; voiding twice keeps one marker per event). */
+export const buildVoidEvents = (events: readonly TaskEvent[]): TaskEvent[] =>
+  events
+    .filter((event) => event.type !== "event_voided")
+    .map((event) =>
+      eventFor(
+        event.taskId,
+        "event_voided",
+        event.eventDate,
+        { voids: event.id },
+        voidEventDedupeKey(event.id),
+      ),
+    );
 
 export const cloneTasks = (tasks: Task[]): Task[] => tasks.map((task) => cloneTask(task));
 export const cloneProjects = (projects: Project[]): Project[] =>
