@@ -19,6 +19,8 @@ import {
   updateNote,
   updatePrinciple,
 } from "../domain/daily-entry";
+import { principleDefinitions } from "../domain/definitions";
+import type { PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
 
 export const EveningClosurePage = () => {
@@ -36,6 +38,17 @@ export const EveningClosurePage = () => {
   const nightReflectionRef = useRef<PersistedTextareaHandle>(null);
   const tomorrowFocusRef = useRef<PersistedTextareaHandle>(null);
   latestEntryRef.current = entry;
+  // What was already answered when the page opened stays folded; frozen so an answer given now
+  // does not make its row jump away.
+  const answeredAtOpenRef = useRef<{ date: string; keys: PrincipleKey[] } | null>(null);
+  if (entry && answeredAtOpenRef.current?.date !== entry.date) {
+    answeredAtOpenRef.current = {
+      date: entry.date,
+      keys: principleDefinitions
+        .filter(({ key }) => entry.principleChecks[key] !== null)
+        .map(({ key }) => key),
+    };
+  }
 
   const decisions = useProposalDecisions(coachResult, setCoachResult, {
     onAccept: async (proposal) => {
@@ -60,6 +73,11 @@ export const EveningClosurePage = () => {
       </div>
     );
   }
+
+  const foldedKeys = answeredAtOpenRef.current?.keys ?? [];
+  const openKeys = principleDefinitions
+    .map(({ key }) => key)
+    .filter((key) => !foldedKeys.includes(key));
 
   return (
     <div className="page">
@@ -90,11 +108,35 @@ export const EveningClosurePage = () => {
         />
       </SectionCard>
 
-      <SectionCard title={t("principles.title")} subtitle={t("principles.subtitle")}>
-        <PrincipleChecklist
-          entry={entry}
-          onChange={(key, value) => void save((current) => updatePrinciple(current, key, value))}
-        />
+      <SectionCard
+        title={t("principles.title")}
+        subtitle={t("principles.progress", {
+          count: principleDefinitions.filter(({ key }) => entry.principleChecks[key] !== null)
+            .length,
+          total: principleDefinitions.length,
+        })}
+      >
+        {openKeys.length === 0 ? (
+          <p className="empty-copy">{t("principles.allAnswered")}</p>
+        ) : (
+          <PrincipleChecklist
+            entry={entry}
+            keys={openKeys}
+            onChange={(key, value) => void save((current) => updatePrinciple(current, key, value))}
+          />
+        )}
+        {foldedKeys.length > 0 ? (
+          <details className="answered-principles">
+            <summary>{t("principles.answered", { count: foldedKeys.length })}</summary>
+            <PrincipleChecklist
+              entry={entry}
+              keys={foldedKeys}
+              onChange={(key, value) =>
+                void save((current) => updatePrinciple(current, key, value))
+              }
+            />
+          </details>
+        ) : null}
       </SectionCard>
 
       <SectionCard title={t("closure.title")} subtitle={t("closure.subtitle")}>

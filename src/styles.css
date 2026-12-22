@@ -899,16 +899,31 @@ textarea {
 
 .principle-list {
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 8px;
+}
+
+.answered-principles {
+  margin-top: 12px;
+}
+
+.answered-principles > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.answered-principles > .principle-list {
+  margin-top: 8px;
 }
 
 .principle-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px;
-  padding: 16px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.55);
 }
 
