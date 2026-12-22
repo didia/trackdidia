@@ -189,7 +189,9 @@ lists are shortened and named under `cut`.
 
 `get_task { taskId }` (finished ones included) and `get_project { projectId }` need `tasks`; lists only
 carry note previews. Notes come whole up to 40,000 characters (`notesTruncated` past that) with the
-task's link. A project also lists its open tasks with previews, at most 100. Titles of projects and
+task's link. A project also lists its open tasks with previews, at most 100 (`tasksTruncated` when
+some are left out, which the 60 KB cap can also cause); `hasNextAction` and the counts cover only
+the tasks the client may see. Titles of projects and
 context names need `names`. A hidden task or project answers like one that does not exist.
 
 `add_tasks` fields: `title` (required, ≤ 300), `notes`, `bucket` (default `inbox`),

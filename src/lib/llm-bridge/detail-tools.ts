@@ -1,9 +1,6 @@
 /** One task or one project in full: the lists only carry previews of the notes. */
 import type { Task } from "../../domain/types";
-import { getTodayDate } from "../date";
 import { effectiveTaskContextIds } from "../gtd/engine";
-import { daysBetweenLocalDates } from "../gtd/next-action-age";
-import { toLocalDateString } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
 import {
   type Args,
@@ -12,6 +9,7 @@ import {
   optionalString,
   textResult,
 } from "./common";
+import { capAnswer, MAX_ANSWER_BYTES } from "./snapshots/cap";
 import { loadVisibility } from "./visibility";
 
 export const MAX_FULL_NOTES_LENGTH = 40_000;
@@ -37,10 +35,16 @@ export const DETAIL_TOOLS: BridgeTool[] = [
     name: "get_project",
     requires: { section: "tasks" },
     description:
-      "One project in full: complete notes and its open tasks with short note previews. Read-only.",
+      "One project in full: complete notes and its open tasks with short note previews. " +
+      "hasNextAction and the counts cover only the tasks this client may see. Read-only.",
     inputSchema: idSchema("projectId"),
   },
 ];
+
+const size = (value: object): number =>
+  new TextEncoder().encode(JSON.stringify(value, null, 2)).length;
+
+const answer = (data: object) => textResult(capAnswer(data));
 
 const requiredId = (args: Args, key: string): string => {
   const id = optionalString(args, key, 200)?.trim();
@@ -78,13 +82,12 @@ const getTask = async (repository: AppRepository, args: Args, access: BridgeAcce
   const names = access.sections.includes("names");
   const contextNames = new Map(visibility.visibleContexts.map((c) => [c.id, c.name]));
   const project = visibility.visibleProjects.find((p) => p.id === task.projectId);
-  return textResult({
+  return answer({
     ...taskFields(task),
     ...fullNotes(task.notes),
     createdAt: task.createdAt,
     completedAt: task.completedAt,
     recurring: task.isRecurringInstance,
-    ageDays: daysBetweenLocalDates(toLocalDateString(task.createdAt), getTodayDate()),
     ...(names
       ? {
           project: project?.title ?? null,
@@ -116,7 +119,12 @@ const getProject = async (repository: AppRepository, args: Args, access: BridgeA
         a.createdAt.localeCompare(b.createdAt) ||
         a.id.localeCompare(b.id),
     );
-  return textResult({
+  const shown = open.slice(0, MAX_PROJECT_TASKS).map((task) => ({
+    ...taskFields(task),
+    notes:
+      task.notes.length > PREVIEW_LENGTH ? `${task.notes.slice(0, PREVIEW_LENGTH)}…` : task.notes,
+  }));
+  const data = {
     id: project.id,
     status: project.status,
     statusChangedAt: project.statusChangedAt,
@@ -132,11 +140,15 @@ const getProject = async (repository: AppRepository, args: Args, access: BridgeA
     hasNextAction: open.some((task) => task.bucket === "next_action"),
     openTaskCount: open.length,
     filter: visibility.filterInfo(tasks, names),
-    tasks: open.slice(0, MAX_PROJECT_TASKS).map((task) => ({
-      ...taskFields(task),
-      notes:
-        task.notes.length > PREVIEW_LENGTH ? `${task.notes.slice(0, PREVIEW_LENGTH)}…` : task.notes,
-    })),
+  };
+  // The list gives way before the project's own notes do.
+  while (shown.length > 0 && size({ ...data, tasks: shown }) > MAX_ANSWER_BYTES) {
+    shown.length = Math.floor(shown.length / 2);
+  }
+  return answer({
+    ...data,
+    ...(shown.length < open.length ? { tasksTruncated: true } : {}),
+    tasks: shown,
   });
 };
 
