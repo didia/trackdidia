@@ -19,6 +19,7 @@ import { MonthlyReviewPage } from "./pages/MonthlyReviewPage";
 import { MorningRoutinePage } from "./pages/MorningRoutinePage";
 import { NextActionsPage } from "./pages/NextActionsPage";
 import { PomodoroPage } from "./pages/PomodoroPage";
+import { PrinciplesPage } from "./pages/PrinciplesPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { RecurrencesPage } from "./pages/RecurrencesPage";
 import { ReferencesPage } from "./pages/ReferencesPage";
@@ -72,6 +73,7 @@ export const AppRoutes = () => {
             <Route path="mois" element={<MonthlyReviewPage />} />
             <Route path="objectifs-annuels" element={<AnnualGoalsPage />} />
             <Route path="historique" element={<HistoryPage />} />
+            <Route path="principes" element={<PrinciplesPage />} />
             <Route path="journal" element={<JournalPage />} />
           </>
         )}

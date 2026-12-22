@@ -33,6 +33,7 @@ const navigation = [
   { to: "/mi-semaine", labelKey: "midWeek", group: "reviews" },
   { to: "/mois", labelKey: "month", group: "reviews" },
   { to: "/objectifs-annuels", labelKey: "annualGoals", group: "life" },
+  { to: "/principes", labelKey: "principles", group: "life" },
   { to: "/historique", labelKey: "dailyHistory", group: "life" },
   { to: "/journal", labelKey: "journal", group: "life" },
   { to: "/finances", labelKey: "finances", flag: "financeEnabled", group: "more" },
