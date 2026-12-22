@@ -30,6 +30,7 @@ import type {
   TaskEvent,
 } from "../../domain/types";
 import { addDays, toLocalDateString } from "../date";
+import { effectiveTaskContextIds } from "./engine";
 import { daysBetweenLocalDates, nextActionAgeDays } from "./next-action-age";
 import { isTaskScheduledForDate } from "./shared";
 
@@ -94,19 +95,6 @@ export interface GtdHealthInput {
   windowDays?: number;
 }
 
-const taskItem = (
-  task: Task,
-  extra: Partial<Extract<GtdHealthItem, { type: "task" }>> = {},
-): GtdHealthItem => ({
-  type: "task",
-  id: task.id,
-  title: task.title,
-  bucket: task.bucket,
-  projectId: task.projectId,
-  contextIds: [...task.contextIds],
-  ...extra,
-});
-
 const severityRank = { watch: 0, info: 1, positive: 2 } as const;
 
 /**
@@ -122,6 +110,20 @@ export const buildGtdHealthReport = (input: GtdHealthInput): GtdHealthReport => 
   const inBucket = (bucket: TaskBucket) => active.filter((task) => task.bucket === bucket);
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const activeProjects = projects.filter((project) => project.status === "active");
+
+  // With the contexts a task inherits from its project, as the lists show it.
+  const taskItem = (
+    task: Task,
+    extra: Partial<Extract<GtdHealthItem, { type: "task" }>> = {},
+  ): GtdHealthItem => ({
+    type: "task",
+    id: task.id,
+    title: task.title,
+    bucket: task.bucket,
+    projectId: task.projectId,
+    contextIds: [...effectiveTaskContextIds(task, projects)],
+    ...extra,
+  });
 
   const legacy = new Map(
     computeGtdHealthFindings(tasks, projects, now).map((finding) => [finding.kind, finding]),

@@ -12,8 +12,15 @@ export interface BridgeVisibility {
   isHiddenTask(task: Task): boolean;
   visibleProjects: Project[];
   visibleContexts: TaskContext[];
-  /** What a read says about the filter: names of the excluded contexts and a count, never titles. */
-  filterInfo(tasks: Task[]): { excludedContexts: string[]; hiddenTaskCount: number };
+  /**
+   * What a read says about the filter: a count, never titles, and the names of the excluded
+   * contexts for a client that may read names. `tasks` must be the whole list: a count over a
+   * searched or filtered one would tell what hidden tasks contain.
+   */
+  filterInfo(
+    tasks: Task[],
+    withNames: boolean,
+  ): { excludedContexts?: string[]; hiddenTaskCount: number };
 }
 
 export const buildVisibility = (
@@ -35,10 +42,14 @@ export const buildVisibility = (
     isHiddenTask,
     visibleProjects: projects.filter((project) => !isHiddenProject(project)),
     visibleContexts: contexts.filter((context) => !excluded.has(context.id)),
-    filterInfo: (tasks) => ({
-      excludedContexts: contexts
-        .filter((context) => excluded.has(context.id))
-        .map((context) => context.name),
+    filterInfo: (tasks, withNames) => ({
+      ...(withNames
+        ? {
+            excludedContexts: contexts
+              .filter((context) => excluded.has(context.id))
+              .map((context) => context.name),
+          }
+        : {}),
       hiddenTaskCount: tasks.filter((task) => task.status === "active" && isHiddenTask(task))
         .length,
     }),
