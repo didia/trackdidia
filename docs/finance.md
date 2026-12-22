@@ -981,6 +981,9 @@ new groups and categories without further changes.
 
 ### FinanceTransactionsPage (`/finances/transactions`)
 
+The list is one table: selection, date, description (with its account and category source),
+category and amount. Scope, transfer, exclusion and split actions sit under "Plus" in the row.
+
 A paged (25 per page), filtered (date range, account, category, person, free
 text search, uncategorized-only) transaction list. Each row supports:
 
