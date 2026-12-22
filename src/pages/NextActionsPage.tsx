@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
@@ -15,6 +16,7 @@ import type { Task } from "../domain/types";
 import { getTodayDate } from "../lib/date";
 import { effectiveTaskContextIds } from "../lib/gtd/engine";
 import { nextActionAgeDays } from "../lib/gtd/next-action-age";
+import { PageLoading } from "../components/PageLoading";
 
 export type NextActionSortMode = "created" | "updated" | "deadline_asc" | "deadline_desc";
 
@@ -195,9 +197,14 @@ export const NextActionsPage = () => {
         />
 
         {loading ? (
-          <p>{t("nextActions.loading")}</p>
+          <PageLoading inline label={t("nextActions.loading")} />
         ) : nextActionTasks.length === 0 ? (
-          <p className="empty-copy">{t("nextActions.empty")}</p>
+          <div className="empty-state">
+            <p className="empty-copy">{t("nextActions.empty")}</p>
+            <Link className="button" to="/inbox">
+              {t("nextActions.emptyAction")}
+            </Link>
+          </div>
         ) : (
           groups.map((group) => (
             <section key={group.key} className="today-tasks__group">

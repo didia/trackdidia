@@ -146,7 +146,7 @@ describe("health suggestions on the daily screens", () => {
       </WithHealthRevision>,
       { repository, route: `/semaine?date=${today}` },
     );
-    await screen.findByText("Dépense calorique moyenne");
+    await screen.findByRole("rowheader", { name: "Activité physique" });
     expect(screen.queryByText("400 kcal")).not.toBeInTheDocument();
 
     await repository.upsertHealthDailyRecords([

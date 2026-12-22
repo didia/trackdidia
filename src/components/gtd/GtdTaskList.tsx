@@ -2,6 +2,7 @@ import { type KeyboardEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useHiddenIds } from "../../app/use-hidden-ids";
 import { useToast } from "../../app/toast";
+import { bucketLabelKeys } from "../../lib/gtd/labels";
 import type { Project, Task, TaskContext } from "../../domain/types";
 import { GtdTaskCard } from "../GtdTaskCard";
 
@@ -62,6 +63,7 @@ export const GtdTaskList = ({
   const promote = plannedActions?.onPromote ?? workspace.promotePlannedTask;
   const move = plannedActions?.onMove ?? workspace.movePlannedTask;
   const { t } = useTranslation("common");
+  const { t: tGtd } = useTranslation("gtd");
   const toast = useToast();
   // Completed or removed tasks leave the list at once and are written after the undo window.
   const leaving = useHiddenIds();
@@ -151,6 +153,18 @@ export const GtdTaskList = ({
           pomodoroActive={activePomodoroTaskId === task.id}
           onSave={async (nextTask) => {
             await workspace.saveTask(nextTask);
+            if (nextTask.bucket !== task.bucket) {
+              // A moved row leaves this list: say where it went. The move is already written,
+              // so undoing writes the task back as it was.
+              toast.undoable({
+                message: t("undo.moved", {
+                  title: nextTask.title,
+                  bucket: tGtd(bucketLabelKeys[nextTask.bucket]),
+                }),
+                commit: async () => {},
+                restore: () => void workspace.saveTask(task),
+              });
+            }
           }}
           onSaveContext={workspace.saveContext}
           onApplyRecurringEditScope={workspace.applyRecurringEditScope}

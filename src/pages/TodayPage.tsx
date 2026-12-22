@@ -25,6 +25,7 @@ import { formatTimestamp } from "../lib/format";
 import { getQuoteOfTheDay } from "../lib/quote-of-the-day";
 import { bucketLabelKeys } from "../lib/gtd/labels";
 import type { DailyTaskBreakdown } from "../lib/storage/repository";
+import { PageLoading } from "../components/PageLoading";
 
 /** From this hour, closing the day is the next thing to do. */
 const EVENING_HOUR = 17;
@@ -83,11 +84,7 @@ export const TodayPage = () => {
   });
 
   if (loading || !entry) {
-    return (
-      <div className="page">
-        <p>{t("loading")}</p>
-      </div>
-    );
+    return <PageLoading label={t("loading")} />;
   }
 
   // Morning asks for the intention, evening for the reflection; the other stays one line.

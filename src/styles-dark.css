@@ -970,6 +970,23 @@ select {
   color: var(--muted);
 }
 
+.scorecard th,
+.scorecard td {
+  border-bottom: 1px solid hsla(31, 25%, 80%, 0.12);
+}
+
+.scorecard__change--up {
+  color: var(--success);
+}
+
+.scorecard__change--down {
+  color: var(--accent-deep);
+}
+
+.skeleton__block {
+  background: rgba(55, 42, 28, 0.08);
+}
+
 .assistant-card {
   border: 1px solid var(--line);
 }
@@ -980,6 +997,10 @@ select {
 
 .health-watch {
   color: var(--accent);
+}
+
+.unsaved-mark {
+  color: var(--accent-deep);
 }
 
 .finance-page {
