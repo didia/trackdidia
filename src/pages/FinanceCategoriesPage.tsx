@@ -273,6 +273,31 @@ export const FinanceCategoriesPage = () => {
       <PageHeader eyebrow={t("categories.hero.eyebrow")} title={t("categories.hero.title")} />
       <FinanceTabs />
 
+      <SectionCard title={t("categories.listTitle")}>
+        {notice ? <p className="field-card__helper">{notice}</p> : null}
+        {rowError ? <p className="field-error">{rowError}</p> : null}
+        {activeTree.length === 0 ? <p>{t("categories.none")}</p> : null}
+        <div className="stack">
+          {activeTree.map(({ group, children }) => (
+            <article key={group.id} className="list-card">
+              <h3>
+                {group.name} <span className="tag-chip">{t(`categories.kind.${group.kind}`)}</span>
+              </h3>
+              {renderRow(group, true)}
+              {children.length === 0 ? <p>{t("categories.noChildren")}</p> : null}
+              <ul className="stack">
+                {children.map((child) => (
+                  <li key={child.id}>
+                    <strong>{child.name}</strong>
+                    {renderRow(child, false)}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </SectionCard>
+
       <SectionCard title={t("categories.addTitle")}>
         <div className="form-grid">
           <label>
@@ -316,31 +341,6 @@ export const FinanceCategoriesPage = () => {
           >
             {t("categories.add")}
           </button>
-        </div>
-      </SectionCard>
-
-      <SectionCard title={t("categories.listTitle")}>
-        {notice ? <p className="field-card__helper">{notice}</p> : null}
-        {rowError ? <p className="field-error">{rowError}</p> : null}
-        {activeTree.length === 0 ? <p>{t("categories.none")}</p> : null}
-        <div className="stack">
-          {activeTree.map(({ group, children }) => (
-            <article key={group.id} className="list-card">
-              <h3>
-                {group.name} <span className="tag-chip">{t(`categories.kind.${group.kind}`)}</span>
-              </h3>
-              {renderRow(group, true)}
-              {children.length === 0 ? <p>{t("categories.noChildren")}</p> : null}
-              <ul className="stack">
-                {children.map((child) => (
-                  <li key={child.id}>
-                    <strong>{child.name}</strong>
-                    {renderRow(child, false)}
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
         </div>
       </SectionCard>
 

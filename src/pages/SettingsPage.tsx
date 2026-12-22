@@ -720,16 +720,10 @@ export const SettingsPage = () => {
             </form>
           </SectionCard>
 
-          <AiCostDashboardSection repository={repository} costPerMillionTokens={parsedCostRate} />
-
-          <AiCoachAnalyticsSection repository={repository} />
-
           <AiMemoryProfileSection
             repository={repository}
             memoryEnabled={draftSettings.aiMemoryEnabled}
           />
-
-          {debugEnabled ? <AiPayloadPreviewSection repository={repository} /> : null}
 
           <SectionCard title={t("rescuetime.title")} subtitle={t("rescuetime.subtitle")}>
             {rescuetimeMessage ? <div className="banner">{rescuetimeMessage}</div> : null}
@@ -1395,6 +1389,15 @@ export const SettingsPage = () => {
 
       <MultiDeviceSyncSection />
       <SyncJoinSection />
+
+      {/* For looking under the hood, not for everyday settings. */}
+      {deviceProfile === "personal" && (
+        <>
+          <AiCostDashboardSection repository={repository} costPerMillionTokens={parsedCostRate} />
+          <AiCoachAnalyticsSection repository={repository} />
+          {debugEnabled ? <AiPayloadPreviewSection repository={repository} /> : null}
+        </>
+      )}
 
       {deviceProfile === "personal" && (
         <StorageOverviewSection

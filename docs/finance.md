@@ -1637,3 +1637,5 @@ run out, when it opens by itself.
 
 A transaction row shows its category selector; scope, exclusions and splitting open from
 "Portée, exclusion et division".
+On the Accounts, Categories and Rules screens the existing list comes before the add forms
+(the account form stays above the account list, where editing opens it).
