@@ -16,6 +16,7 @@ import * as pomodoroSegmentsRows from "./sqlite/rows/pomodoroSegments";
 import * as aiMessagesRows from "./sqlite/rows/aiMessages";
 import * as aiProposalsRows from "./sqlite/rows/aiProposals";
 import * as aiMemoriesRows from "./sqlite/rows/aiMemories";
+import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
   defaultAppSettings,
   normalizeAppSettings,
@@ -1365,6 +1366,78 @@ export class TauriSqliteRepository implements AppRepository {
       await db.execute("DELETE FROM ai_proposals WHERE message_id = $1 AND status = 'pending'", [
         messageId,
       ]);
+    });
+  }
+
+  async expireStaleAiProposals(today: string): Promise<number> {
+    return this.writeTransaction(async (tx) => {
+      const db = transactionDb(tx);
+      // Only the periods with something pending matter: the pending rows themselves and the
+      // messages of the same period, which may supersede them.
+      const period = (column: string) => `substr(${column}, 1, instr(${column} || '#', '#') - 1)`;
+      const pendingPeriods = `SELECT ${period("m.scope_key")} FROM ai_proposals p
+         JOIN ai_messages m ON m.id = p.message_id WHERE p.status = 'pending'`;
+      const proposalRows = await db.select<aiProposalsRows.AiProposalRow[]>(
+        `SELECT ${aiProposalsRows.COLUMNS} FROM ai_proposals
+         WHERE status = 'pending' OR message_id IN (
+           SELECT id FROM ai_messages WHERE ${period("scope_key")} IN (${pendingPeriods})
+         )`,
+      );
+      if (!proposalRows.some((row) => row.status === "pending")) return 0;
+      const messageRows = await db.select<
+        {
+          id: string;
+          surface: AiMessage["surface"];
+          scope_key: string;
+          created_at: string;
+          status: AiMessage["status"];
+        }[]
+      >(
+        `SELECT id, surface, scope_key, created_at, status FROM ai_messages
+         WHERE id IN (SELECT message_id FROM ai_proposals WHERE status = 'pending')
+            OR ${period("scope_key")} IN (${pendingPeriods})`,
+      );
+      const messages = new Map(
+        messageRows.map((row) => [
+          row.id,
+          {
+            surface: row.surface,
+            scopeKey: row.scope_key,
+            createdAt: row.created_at,
+            status: row.status,
+          },
+        ]),
+      );
+      const rows = proposalRows.map((row) => {
+        const proposal = aiProposalsRows.fromRow(row);
+        return { proposal, message: messages.get(proposal.messageId) ?? null };
+      });
+
+      const activeTaskIds = new Set<string>();
+      for (const taskId of referencedTaskIds(rows)) {
+        const task = await this.getTaskById(taskId);
+        if (task?.status === "active") activeTaskIds.add(taskId);
+      }
+      const closedWeeks = await db.select<{ week_start_date: string }[]>(
+        "SELECT week_start_date FROM weekly_reviews WHERE status = 'closed'",
+      );
+      const closedMonths = await db.select<{ month_key: string }[]>(
+        "SELECT month_key FROM monthly_reviews WHERE status = 'closed'",
+      );
+      const ids = selectExpiredProposalIds(rows, today, {
+        activeTaskIds,
+        closedWeeks: new Set(closedWeeks.map((row) => row.week_start_date)),
+        closedMonths: new Set(closedMonths.map((row) => row.month_key)),
+      });
+
+      const decidedAt = nowIso();
+      for (const id of ids) {
+        await db.execute(
+          "UPDATE ai_proposals SET status = 'expired', decided_at = $1 WHERE id = $2 AND status = 'pending'",
+          [decidedAt, id],
+        );
+      }
+      return ids.length;
     });
   }
 

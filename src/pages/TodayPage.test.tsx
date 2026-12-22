@@ -12,6 +12,9 @@ import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
 import { TodayPage } from "./TodayPage";
 
+// Suggestions expire, so fixtures shown on today's page must be recent.
+const freshIso = new Date().toISOString();
+
 const enabledAiSettings = (): AppSettings => {
   const settings = defaultAppSettings();
   settings.aiEnabled = true;
@@ -42,7 +45,7 @@ const buildCoachResult = (proposal: AiProposal): CoachPulseResult => ({
     tokensPrompt: null,
     tokensCompletion: null,
     latencyMs: null,
-    createdAt: "2026-08-29T08:00:00.000Z",
+    createdAt: freshIso,
   },
   pulse: {
     stance: "open",
@@ -67,7 +70,7 @@ describe("TodayPage coach proposals", () => {
       status: "pending",
       appliedEntityId: null,
       decidedAt: null,
-      createdAt: "2026-08-29T08:00:00.000Z",
+      createdAt: freshIso,
     };
 
     const coachService = {
@@ -132,7 +135,7 @@ describe("TodayPage coach proposals", () => {
       status: "pending",
       appliedEntityId: null,
       decidedAt: null,
-      createdAt: "2026-08-29T08:00:00.000Z",
+      createdAt: freshIso,
     };
 
     const coachService = {
@@ -271,7 +274,7 @@ describe("TodayPage", () => {
           tokensPrompt: null,
           tokensCompletion: null,
           latencyMs: null,
-          createdAt: "2026-08-29T08:00:00.000Z",
+          createdAt: freshIso,
         },
         pulse: {
           stance: "open" as const,
@@ -326,7 +329,7 @@ describe("TodayPage", () => {
           tokensPrompt: null,
           tokensCompletion: null,
           latencyMs: null,
-          createdAt: "2026-08-29T08:00:00.000Z",
+          createdAt: freshIso,
         },
         pulse: {
           stance: "open" as const,
@@ -391,7 +394,7 @@ describe("TodayPage", () => {
           tokensPrompt: null,
           tokensCompletion: null,
           latencyMs: null,
-          createdAt: "2026-08-29T08:00:00.000Z",
+          createdAt: freshIso,
         },
         pulse: {
           stance: "open" as const,
@@ -442,7 +445,7 @@ describe("TodayPage", () => {
       status: "pending",
       appliedEntityId: null,
       decidedAt: null,
-      createdAt: "2026-08-29T08:00:00.000Z",
+      createdAt: freshIso,
     };
     const stored = buildCoachResult(proposal);
     stored.message.status = "ok";
@@ -491,7 +494,7 @@ describe("TodayPage", () => {
       status: "pending",
       appliedEntityId: null,
       decidedAt: null,
-      createdAt: "2026-08-29T08:00:00.000Z",
+      createdAt: freshIso,
     };
     const stored = buildCoachResult(proposal);
     stored.message.status = "ok";
@@ -565,7 +568,7 @@ describe("TodayPage", () => {
         tokensPrompt: null,
         tokensCompletion: null,
         latencyMs: null,
-        createdAt: "2026-08-29T08:00:00.000Z",
+        createdAt: freshIso,
       },
       pulse: {
         stance: "open" as const,
@@ -633,7 +636,7 @@ describe("TodayPage", () => {
       status: "pending",
       appliedEntityId: null,
       decidedAt: null,
-      createdAt: "2026-08-29T08:00:00.000Z",
+      createdAt: freshIso,
     };
     const localResult = buildCoachResult(proposal);
     localResult.source = "local";
@@ -689,7 +692,7 @@ describe("TodayPage", () => {
       status: "pending",
       appliedEntityId: null,
       decidedAt: null,
-      createdAt: "2026-08-29T08:00:00.000Z",
+      createdAt: freshIso,
     };
     const localResult = buildCoachResult(proposal);
     localResult.source = "local";

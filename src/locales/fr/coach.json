@@ -161,6 +161,8 @@
   },
   "warningFallbackPrefix": "Fallback local : {{warning}}",
   "proposals": "Suggestions",
+  "proposalsShowMore_one": "Voir plus ({{count}})",
+  "proposalsShowMore_other": "Voir plus ({{count}})",
   "accept": "Accepter",
   "dismiss": "Ignorer",
   "request": "Demander au coach",

@@ -1,3 +1,4 @@
+import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
   defaultAppSettings,
   normalizeAppSettings,
@@ -913,6 +914,34 @@ export class MemoryRepository implements AppRepository {
         this.aiProposals.delete(id);
       }
     }
+  }
+
+  async expireStaleAiProposals(today: string): Promise<number> {
+    const rows = [...this.aiProposals.values()].map((proposal) => ({
+      proposal,
+      message: this.aiMessages.get(proposal.messageId) ?? null,
+    }));
+    const ids = selectExpiredProposalIds(rows, today, {
+      activeTaskIds: new Set(
+        referencedTaskIds(rows).filter((id) => this.tasks.get(id)?.status === "active"),
+      ),
+      closedWeeks: new Set(
+        [...this.weeklyReviews.values()]
+          .filter((review) => review.status === "closed")
+          .map((review) => review.weekStartDate),
+      ),
+      closedMonths: new Set(
+        [...this.monthlyReviews.values()]
+          .filter((review) => review.status === "closed")
+          .map((review) => review.monthKey),
+      ),
+    });
+    const decidedAt = nowIso();
+    for (const id of ids) {
+      const proposal = this.aiProposals.get(id);
+      if (proposal) this.aiProposals.set(id, { ...proposal, status: "expired", decidedAt });
+    }
+    return ids.length;
   }
 
   async decideAiProposal(

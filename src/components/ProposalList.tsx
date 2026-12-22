@@ -1,10 +1,16 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProposalDecisions } from "../app/use-proposal-decisions";
-import type { AiProposal } from "../domain/types";
+import type { AiMessage, AiProposal } from "../domain/types";
 import {
   type ProposalPreviewContext,
   proposalPreviewText,
 } from "../lib/ai/proposals/apply-proposal";
+import { proposalExpiry } from "../lib/ai/proposals/expiry";
+import { getTodayDate } from "../lib/date";
+
+/** Suggestions shown before "Voir plus". */
+export const VISIBLE_PROPOSALS = 3;
 
 export type ProposalSurface = "pulse" | "weekly" | "monthly";
 
@@ -37,6 +43,8 @@ interface ProposalListProps {
   surface: ProposalSurface;
   proposals: AiProposal[];
   decisions: ProposalDecisions;
+  /** The message the suggestions came from, so dates follow its period. */
+  message?: AiMessage | null;
   /** Names the goals an evaluation refers to. */
   previewContext?: ProposalPreviewContext;
 }
@@ -45,18 +53,28 @@ export const ProposalList = ({
   surface,
   proposals,
   decisions,
+  message = null,
   previewContext,
 }: ProposalListProps) => {
   const { t } = useTranslation("coach");
   const { t: tCommon } = useTranslation("common");
-  const pending = proposals.filter((proposal) => proposal.status === "pending");
+  const [expanded, setExpanded] = useState(false);
+  const today = getTodayDate();
+  // The stored sweep marks rows `expired`; this guard hides a suggestion whose date passed while
+  // the surface stayed mounted.
+  const pending = proposals.filter(
+    (proposal) =>
+      proposal.status === "pending" && !proposalExpiry(proposal, message, today).expired,
+  );
   if (pending.length === 0) return null;
+  const shown = expanded ? pending : pending.slice(0, VISIBLE_PROPOSALS);
+  const hidden = pending.length - shown.length;
   const labelKeys = proposalLabelKeys[surface];
 
   return (
     <div className="coach-pulse__proposals">
       <strong>{t("proposals")}</strong>
-      {pending.map((proposal) => {
+      {shown.map((proposal) => {
         const applying = decisions.isApplying(proposal.id);
         const labelKey = labelKeys[proposal.type];
         return (
@@ -84,6 +102,11 @@ export const ProposalList = ({
           </article>
         );
       })}
+      {hidden > 0 ? (
+        <button className="button button--ghost" type="button" onClick={() => setExpanded(true)}>
+          {t("proposalsShowMore", { count: hidden })}
+        </button>
+      ) : null}
     </div>
   );
 };

@@ -137,6 +137,17 @@ export const useLocalDayReconciliation = (
       }
     };
 
+    // Cheap when nothing is pending, so it runs on every pass: a completed task or a closed review
+    // ends its suggestions at the next focus.
+    const expireSuggestions = async (candidate: AppRepository, today: string) => {
+      try {
+        if ((await candidate.getSettings()).syncProfile !== "personal" || cancelled) return;
+        await candidate.expireStaleAiProposals(today);
+      } catch (error) {
+        logDebug("error", "app.localDay", "Echec de l'expiration des suggestions", error);
+      }
+    };
+
     const reconcile = async () => {
       const today = getTodayDate();
       const candidate = repositoryRef.current;
@@ -154,11 +165,15 @@ export const useLocalDayReconciliation = (
           requestCalendarSync();
         } catch (error) {
           logDebug("error", "app.localDay", "Echec de la reconciliation du jour local", error);
-          // Still attempt the finance snapshot below; the calendar day is not republished.
+          // Still sweep suggestions and attempt the finance snapshot; the calendar day is not
+          // republished.
+          await expireSuggestions(candidate, today);
           await snapshotFinance(candidate, today);
           return;
         }
       }
+
+      if (candidate) await expireSuggestions(candidate, today);
 
       // The upsert is idempotent per (account, day), so every pass refreshes today's point
       // instead of freezing the first observation of the day.

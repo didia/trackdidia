@@ -157,6 +157,8 @@ const acceptEffect = async (
   context: ProposalApplyContext,
 ): Promise<ProposalApplyResult> => {
   const accepted = await repository.acceptAiProposal(proposal.id, effect);
+  // Swept while the card was still on screen: hand the row back so the card goes away.
+  if (accepted.proposal.status === "expired") return { proposal: accepted.proposal };
   if (accepted.proposal.status !== "accepted" || !accepted.appliedEntityId) {
     if (
       effect.kind === "goalEvaluation" &&

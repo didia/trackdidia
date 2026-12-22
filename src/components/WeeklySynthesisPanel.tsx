@@ -68,7 +68,12 @@ export const WeeklySynthesisPanel = ({
         </small>
       ) : null}
 
-      <ProposalList surface="weekly" proposals={result?.proposals ?? []} decisions={decisions} />
+      <ProposalList
+        surface="weekly"
+        proposals={result?.proposals ?? []}
+        decisions={decisions}
+        message={result?.message}
+      />
 
       <div className="section-actions coach-pulse__actions">
         <button

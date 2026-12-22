@@ -129,7 +129,12 @@ export const CoachPulsePanel = ({
         </small>
       ) : null}
 
-      <ProposalList surface="pulse" proposals={result?.proposals ?? []} decisions={decisions} />
+      <ProposalList
+        surface="pulse"
+        proposals={result?.proposals ?? []}
+        decisions={decisions}
+        message={result?.message}
+      />
 
       <div className="section-actions coach-pulse__actions">
         {!autoloadAi && onRequestCoach ? (

@@ -222,6 +222,8 @@ describe("MonthlyReviewPage", () => {
     await user.type(monthInput, "2026-04");
     await user.click(screen.getByRole("button", { name: /charger le mois/i }));
 
+    // Only three suggestions show at once.
+    await user.click(await screen.findByRole("button", { name: /voir plus/i }));
     await waitFor(() => {
       expect(screen.getByText(/discipline : \d+\/100/i)).toBeInTheDocument();
     });
@@ -269,6 +271,7 @@ describe("MonthlyReviewPage", () => {
     await user.type(monthInput, "2026-04");
     await user.click(screen.getByRole("button", { name: /charger le mois/i }));
 
+    await user.click(await screen.findByRole("button", { name: /voir plus/i }));
     await waitFor(() => {
       expect(screen.getByText(/discipline : \d+\/100/i)).toBeInTheDocument();
     });

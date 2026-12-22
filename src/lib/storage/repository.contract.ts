@@ -576,6 +576,68 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         vi.useRealTimers();
       });
 
+      it("expires stale suggestions once and keeps the decided ones", async () => {
+        const repository = await factory();
+        const task = await repository.createTask({ title: "Trier", bucket: "next_action" });
+        const createdAt = new Date("2026-03-04T10:00:00").toISOString();
+        const message = {
+          id: "ai-message:expiry",
+          surface: "coach_pulse" as const,
+          scopeKey: "2026-03-04",
+          stance: "open" as const,
+          kind: "pulse",
+          inputHash: "expiry",
+          promptVersion: "v1",
+          model: "vendor/model",
+          status: "ok" as const,
+          bodyJson: null,
+          bodyText: null,
+          deltaClass: null,
+          notified: false,
+          tokensPrompt: null,
+          tokensCompletion: null,
+          latencyMs: null,
+          createdAt,
+        };
+        const item = (
+          id: string,
+          type: "intention_draft" | "memory" | "gtd_action",
+          payload: Record<string, unknown>,
+        ) => ({
+          id,
+          messageId: message.id,
+          type,
+          payloadJson: JSON.stringify(payload),
+          status: "pending" as const,
+          appliedEntityId: null,
+          decidedAt: null,
+          createdAt,
+        });
+        await repository.saveCoachPulseEpisode(message, [
+          item("p-intention", "intention_draft", { text: "Avancer" }),
+          item("p-memory", "memory", { kind: "pattern", statement: "x", confidence: 1 }),
+          item("p-task", "gtd_action", { taskId: task.id, action: "defer", reason: "r" }),
+          item("p-done", "memory", { kind: "pattern", statement: "y", confidence: 1 }),
+        ]);
+        await repository.decideAiProposal("p-done", "dismissed");
+
+        await expect(repository.expireStaleAiProposals("2026-03-04")).resolves.toBe(0);
+        await repository.completeTask(task.id);
+        await expect(repository.expireStaleAiProposals("2026-03-04")).resolves.toBe(1);
+        await expect(repository.expireStaleAiProposals("2026-03-05")).resolves.toBe(1);
+        await expect(repository.expireStaleAiProposals("2026-03-05")).resolves.toBe(0);
+
+        const statuses = Object.fromEntries(
+          (await repository.listAiProposals(message.id)).map((row) => [row.id, row.status]),
+        );
+        expect(statuses).toEqual({
+          "p-intention": "expired",
+          "p-memory": "pending",
+          "p-task": "expired",
+          "p-done": "dismissed",
+        });
+      });
+
       it("persists daily entries in memory", async () => {
         const repository = await factory();
 

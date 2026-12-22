@@ -160,19 +160,31 @@ describe("terminal beats pending whatever the clocks say", () => {
   });
 
   it.each([
-    ["accepted", "dismissed", "accepted"],
     ["dismissed", "expired", "dismissed"],
     ["accepted", "expired", "accepted"],
   ] as const)(
+    "%s on one laptop and %s on the other: the user decision wins without a conflict",
+    async (decided, automatic, winner) => {
+      const { sim, a, b } = await shared();
+      a.clock.advance(1_000);
+      b.clock.advance(600_000);
+      await a.repo.decideAiProposal("p1", decided);
+      await b.repo.saveAiProposal(proposal("p1", "m1", { status: automatic }));
+      await sim.syncAll("personal");
+      for (const device of [a, b]) {
+        expect(await statusRows(device)).toEqual([{ id: "p1", status: winner }]);
+        expect(await readConflicts(device)).toEqual([]);
+      }
+      await sim.expectConverged("personal", { snapshots: true });
+    },
+  );
+
+  it.each([["accepted", "dismissed", "accepted"]] as const)(
     "%s on one laptop and %s on the other: %s wins on both, with one terminal_divergence conflict with the same id",
     async (onA, onB, winner) => {
       const { sim, a, b } = await shared();
-      const decide = async (device: SyncDevice, status: "accepted" | "dismissed" | "expired") => {
-        if (status === "expired") {
-          await device.repo.saveAiProposal(proposal("p1", "m1", { status: "expired" }));
-        } else {
-          await device.repo.decideAiProposal("p1", status);
-        }
+      const decide = async (device: SyncDevice, status: "accepted" | "dismissed") => {
+        await device.repo.decideAiProposal("p1", status);
       };
       // The LATER decision is the loser, so the winner is not "last writer".
       const winnerOnA = onA === winner;

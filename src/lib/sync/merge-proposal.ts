@@ -16,7 +16,8 @@ import type { LiveVersion, RowRules } from "./merge-row";
  *   smaller status string, the deterministic answer of `mergeTerminalBeatsPending` (`accepted`
  *   before `dismissed` before `expired`, which is also the order of consequence: an accepted
  *   proposal already changed data), and an unresolved `terminal_divergence` conflict with a
- *   deterministic id records both rows for the user;
+ *   deterministic id records both rows for the user. No conflict when one side is `expired`:
+ *   expiry is automatic, so the user's decision simply wins;
  * - the same status on both sides, or two pending rows: the later clock, then the smaller JSON;
  * - a terminal row (`accepted`, `dismissed`, `expired`) also beats any tombstone, whatever the
  *   clocks (`survivesDelete`): the app only ever deletes pending proposals, so a delete racing a
@@ -60,6 +61,9 @@ export const PROPOSAL_RULES: RowRules = {
     if (!isTerminalProposalStatus(left) || !isTerminalProposalStatus(right) || left === right) {
       return [];
     }
+    // Expiry is automatic: a user decision against it is kept silently (`accepted` and
+    // `dismissed` both rank before `expired`).
+    if (left === "expired" || right === "expired") return [];
     const id = String(local.id ?? remote.id ?? "");
     return [
       {

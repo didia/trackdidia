@@ -1,3 +1,4 @@
+- 2026-12-22: Coach suggestions expire (`expireStaleAiProposals`), at most three show per surface with "Voir plus", and an automatic expiry never raises a sync conflict against a user decision.
 - 2026-12-21: Settings has a sticky section menu (`SectionIndex.tsx`).
 - 2026-12-21: Proposal previews name the section, goal and action in French instead of showing ids; a saved local coach message is no longer labelled "IA en cache" (`apply-proposal.ts`, `ProposalList.tsx`, `coach-pulse-service.ts`, `mid-week-steering-service.ts`).
 - 2026-12-10: Time allocation adds device-local `timeAllocation*` settings, a RescueTime interval read (window titles) with the existing key, and an opt-in, redacted AI pass over unattributed time. See [time-allocation.md](../time-allocation.md).
