@@ -3324,3 +3324,9 @@ button.tag-chip:active:not(:disabled) {
   vertical-align: top;
   padding: 6px 10px 6px 0;
 }
+
+.unsaved-mark {
+  align-self: center;
+  color: var(--accent-deep);
+  font-size: 0.85rem;
+}
