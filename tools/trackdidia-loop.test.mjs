@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -279,5 +279,37 @@ describe("runEvening", () => {
       kind: "weekly",
       date: "2026-03-08",
     });
+  });
+
+  it("runs the evening that fell due while a catch-up was still running", async () => {
+    const path = join(folder, "config.json");
+    writeFileSync(path, JSON.stringify(config()));
+    let now = at(8, 0, 15);
+
+    await main(
+      [path],
+      deps({
+        now: () => now,
+        runClaude: async () => {
+          now = at(20, 45, 15);
+          return "ok";
+        },
+      }),
+    );
+
+    const kinds = readFileSync(join(folder, "loop.log"), "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((line) => JSON.parse(line).kind);
+    expect(kinds).toEqual(["weekly", "evening"]);
+  });
+
+  it("logs nothing for a Saturday morning that has no review", async () => {
+    const path = join(folder, "config.json");
+    writeFileSync(path, JSON.stringify(config()));
+
+    await main([path], deps({ now: () => at(8, 0, 14) }));
+
+    expect(existsSync(join(folder, "loop.log"))).toBe(false);
   });
 });

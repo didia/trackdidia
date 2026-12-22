@@ -337,21 +337,38 @@ const FINE = ["ok", "already_done", "too_late"];
 export const main = async (argv, deps = systemDeps) => {
   const config = JSON.parse(readFileSync(argv[0], "utf8"));
   const forced = argv.includes("--now");
-  const jobs = dueJobs(deps.now(), config, forced);
+  let jobs = dueJobs(deps.now(), config, forced);
   if (jobs.length === 0) {
-    const at = deps.now().toISOString();
-    appendLog(config.log, { at, kind: "evening", date: null, status: "too_late", seconds: 0 });
+    // A Saturday morning fire that is not the month's: nothing was missed, so nothing is logged.
+    const now = deps.now();
+    const reviewFire =
+      now.getDay() === 6 &&
+      reached(now, config.weeklyTime ?? "08:00") &&
+      !reached(now, config.time);
+    if (!reviewFire) {
+      const at = now.toISOString();
+      appendLog(config.log, { at, kind: "evening", date: null, status: "too_late", seconds: 0 });
+    }
     return "too_late";
   }
   const statuses = [];
-  for (const [kind, date] of jobs) {
-    const started = deps.now();
-    const stillDue = () =>
-      dueJobs(deps.now(), config, forced).some(([due, about]) => due === kind && about === date);
-    const { status } = await runJob(config, deps, kind, date, stillDue);
-    const seconds = Math.round((deps.now() - started) / 1000);
-    appendLog(config.log, { at: started.toISOString(), kind, date, status, seconds });
-    statuses.push(status);
+  const tried = new Set();
+  // A long catch-up can run past the evening's time, and launchd starts no second copy meanwhile:
+  // what fell due during a run is run after it.
+  while (jobs.length > 0) {
+    for (const [kind, date] of jobs) {
+      tried.add(`${kind}:${date}`);
+      const started = deps.now();
+      const stillDue = () =>
+        dueJobs(deps.now(), config, forced).some(([due, about]) => due === kind && about === date);
+      const { status } = await runJob(config, deps, kind, date, stillDue);
+      const seconds = Math.round((deps.now() - started) / 1000);
+      appendLog(config.log, { at: started.toISOString(), kind, date, status, seconds });
+      statuses.push(status);
+    }
+    jobs = dueJobs(deps.now(), config, forced).filter(
+      ([kind, date]) => !tried.has(`${kind}:${date}`),
+    );
   }
   return statuses.find((status) => !FINE.includes(status)) ?? statuses.at(-1);
 };
