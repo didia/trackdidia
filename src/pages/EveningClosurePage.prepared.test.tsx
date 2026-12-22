@@ -2,9 +2,9 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { notifyGtdExternalChange } from "../app/gtd-external-change";
-import { defaultAppSettings } from "../domain/daily-entry";
+import { createEmptyDailyEntry, defaultAppSettings } from "../domain/daily-entry";
 import type { AppSettings, Task } from "../domain/types";
-import { getTodayDate } from "../lib/date";
+import { addDays, getTodayDate } from "../lib/date";
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
 import { EveningClosurePage } from "./EveningClosurePage";
@@ -167,5 +167,28 @@ describe("EveningClosurePage, prepared", () => {
         }),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it("asks for one line after days of work without closing one", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveDailyEntry({
+      ...createEmptyDailyEntry(addDays(today, -4)),
+      status: "closed",
+    });
+    const done = await repository.createTask({ title: "Faite", bucket: "next_action" });
+    await repository.completeTask(done.id);
+    await renderWithApp(<EveningClosurePage />, {
+      repository,
+      route: "/fermeture-soir",
+      contextOverrides: { settings: { ...defaultAppSettings(), assistantLoopsEnabled: true } },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("Un mot sur la journée ?")).toBeInTheDocument();
+    expect(screen.queryByText("Ce qui manque")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Voir toute la page" }));
+    expect(await screen.findByText("Ce qui manque")).toBeInTheDocument();
   });
 });

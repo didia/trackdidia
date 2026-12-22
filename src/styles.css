@@ -977,6 +977,20 @@ textarea {
   background: #5f6158;
 }
 
+.reprise-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.reprise-list label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
 .toggle--suggested {
   border: 2px dashed var(--accent);
 }

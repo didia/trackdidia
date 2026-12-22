@@ -4,6 +4,7 @@ import { AppShell } from "./components/AppShell";
 import { AnnualGoalsPage } from "./pages/AnnualGoalsPage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { EveningClosurePage } from "./pages/EveningClosurePage";
+import { ReprisePage } from "./pages/ReprisePage";
 import { FinanceAccountsPage } from "./pages/FinanceAccountsPage";
 import { FinanceBudgetPage } from "./pages/FinanceBudgetPage";
 import { FinanceCategoriesPage } from "./pages/FinanceCategoriesPage";
@@ -71,6 +72,7 @@ export const AppRoutes = () => {
           <>
             <Route path="routine-matin" element={<MorningRoutinePage />} />
             <Route path="fermeture-soir" element={<EveningClosurePage />} />
+            <Route path="reprise" element={<ReprisePage />} />
             <Route path="semaine" element={<WeeklyReviewPage />} />
             <Route path="mi-semaine" element={<MidWeekReviewPage />} />
             <Route path="mois" element={<MonthlyReviewPage />} />

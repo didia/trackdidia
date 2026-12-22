@@ -73,6 +73,12 @@
       "undo_one": "Annuler la confirmation ({{count}} bloc)",
       "undo_other": "Annuler la confirmation ({{count}} blocs)",
       "open": "Ouvrir Mon temps"
+    },
+    "short": {
+      "title": "En une ligne",
+      "line": "Aujourd'hui : tâches faites {{tasks}}, séances de focus {{focus}}.",
+      "question": "Un mot sur la journée ?",
+      "all": "Voir toute la page"
     }
   },
   "missed": {

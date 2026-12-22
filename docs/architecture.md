@@ -134,6 +134,7 @@ for the session). A query-string change on the same path keeps the position.
 | `/` | Today | Daily status, coach messages, Pomodoro/GTD summaries, ritual reminders |
 | `/routine-matin` | Morning routine | Intention, morning principles, initial GTD load |
 | `/fermeture-soir` | Evening closure | Metrics, all principles, reflection, tomorrow focus |
+| `/reprise` | Reprise | Restart after an absence (see [assistant.md](assistant.md#coming-back-after-a-break)); personal profile |
 | `/semaine` | Weekly review | Sunday-Saturday summary and eight-part ritual |
 | `/mi-semaine` | Mid-week check | Pro-rated pace of the current week, what to catch up, saved decisions |
 | `/mois` | Monthly review | Monthly aggregates, linked weeks/goals, ten-part ritual |

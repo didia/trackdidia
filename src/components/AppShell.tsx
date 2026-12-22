@@ -13,6 +13,7 @@ import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
 import { BackButton } from "./BackButton";
 import { DesktopTray } from "./DesktopTray";
+import { AbsenceReminder, RepriseRedirect } from "./Engagement";
 import { LoopNotice } from "./LoopNotice";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
 import { NavIcon } from "./NavIcon";
@@ -210,6 +211,8 @@ export const AppShell = () => {
         <FloatingPomodoroTimer />
         <DesktopTray />
         <LoopNotice />
+        <RepriseRedirect />
+        <AbsenceReminder />
       </div>
     </ToastProvider>
   );
