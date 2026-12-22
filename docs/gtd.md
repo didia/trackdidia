@@ -63,6 +63,10 @@ the session.
 opens the focused row, E completes it (with Undo) and F starts a Pomodoro on it where offered.
 Keys typed in fields are left alone.
 
+**Clarify one at a time:** the Inbox offers "Clarifier un à un": one item with single-key
+decisions (N next action, A waiting, U someday, R reference, F done, X drop; done and drop can
+be undone), an optional project, and scheduling on a date. Escape leaves.
+
 **Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
 that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and
 returns focus. When a task is completed or removed, keyboard focus moves to the next row.
