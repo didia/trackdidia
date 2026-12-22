@@ -732,3 +732,10 @@ preserve the old formula.
 
 A goal card shows its title, actions and a progress bar; its settings, logs, milestones and
 monthly evaluation open from "Détails, suivi et évaluation".
+
+## Guided ritual mode
+
+The weekly and monthly ritual lists offer "Guide-moi, une étape à la fois": one section at a
+time from the first unchecked one, "Fait, continuer" checks it and advances, and "Tout afficher"
+returns to the list. Hidden sections stay mounted, so drafts are unaffected. It does not remember
+the step across visits (the checkmarks do).

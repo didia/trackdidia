@@ -2864,6 +2864,18 @@ button.tag-chip:active:not(:disabled) {
   opacity: 0.7;
 }
 
+.ritual-guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.weekly-ritual-card[hidden] {
+  display: none;
+}
+
 .week-calendar {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));

@@ -1,4 +1,5 @@
 import { type MutableRefObject, type ReactNode, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { RitualSection } from "../app/reviews/ritual-sections";
 import { PersistedTextarea, type PersistedTextareaHandle } from "./PersistedTextarea";
@@ -86,82 +87,133 @@ export const RitualSectionList = <K extends string>({
   requiredKeys = [],
   renderAfterNotes,
   readOnlyKeys = [],
-}: RitualSectionListProps<K>) => (
-  <div className={className}>
-    {sections.map((section) => {
-      const required = requiredKeys.includes(section.key);
-      const readOnly = readOnlyKeys.includes(section.key);
-      const noteField = (
-        <label className="note-field">
-          <span className="note-field__label">{labels.notesLabel(section.title, section.key)}</span>
-          {readOnly ? (
-            <textarea
-              key={`${scopeKey}-${section.key}`}
-              readOnly
-              rows={required ? 10 : 6}
-              value={notes[section.key]}
-              placeholder={notesPlaceholder?.(section)}
-            />
-          ) : (
-            <PersistedTextarea
-              key={`${scopeKey}-${section.key}`}
-              ref={(handle) => {
-                noteRefs.current[section.key] = handle;
-              }}
-              rows={required ? 10 : 6}
-              debounceMs={0}
-              savedValue={notes[section.key]}
-              onPersist={(value) => onPersistNote(section.key, value)}
-              placeholder={notesPlaceholder?.(section)}
-            />
-          )}
-        </label>
-      );
-      return (
-        <article
-          key={section.key}
-          className={`weekly-ritual-card${required ? " weekly-ritual-card--required" : ""}`}
+}: RitualSectionListProps<K>) => {
+  const { t } = useTranslation("common");
+  // Guided mode shows one section at a time. The others stay mounted (only hidden), so drafts and
+  // note handles are untouched.
+  const [step, setStep] = useState<number | null>(null);
+  const current = step === null ? null : Math.min(step, sections.length - 1);
+
+  return (
+    <div className={className}>
+      <div className="ritual-guide">
+        <button
+          type="button"
+          className="button button--ghost"
+          aria-pressed={current !== null}
+          onClick={() => {
+            const firstOpen = sections.findIndex((section) => !checklist[section.key]);
+            setStep(current === null ? Math.max(0, firstOpen) : null);
+          }}
         >
-          <div className="weekly-ritual-card__header">
-            <div>
-              <h3>
-                {section.title}
-                {required ? <span className="ritual-badge">{labels.required}</span> : null}
-              </h3>
-              <p>{section.subtitle}</p>
-            </div>
-            <label className="switch-row">
-              <input
-                aria-label={labels.doneAria(section.title)}
-                type="checkbox"
-                checked={checklist[section.key]}
-                onChange={(event) => onToggle(section.key, event.target.checked)}
+          {current === null ? t("steps.start") : t("steps.showAll")}
+        </button>
+        {current !== null ? (
+          <span role="status">
+            {t("steps.progress", { current: current + 1, total: sections.length })}
+          </span>
+        ) : null}
+      </div>
+      {sections.map((section, index) => {
+        const required = requiredKeys.includes(section.key);
+        const readOnly = readOnlyKeys.includes(section.key);
+        const noteField = (
+          <label className="note-field">
+            <span className="note-field__label">
+              {labels.notesLabel(section.title, section.key)}
+            </span>
+            {readOnly ? (
+              <textarea
+                key={`${scopeKey}-${section.key}`}
+                readOnly
+                rows={required ? 10 : 6}
+                value={notes[section.key]}
+                placeholder={notesPlaceholder?.(section)}
               />
-              <span>{labels.done}</span>
-            </label>
-          </div>
-          <p className="empty-copy">{section.prompt}</p>
-          {required || readOnly ? (
-            noteField
-          ) : (
-            <OptionalNote
-              hasNote={notes[section.key].trim() !== ""}
-              addLabel={labels.addNote}
-              hideLabel={labels.hideNote}
-            >
-              {noteField}
-            </OptionalNote>
-          )}
-          {renderAfterNotes?.(section)}
-          {section.linkTo && section.linkLabel ? (
-            <div className="section-actions">
-              <Link className="button button--ghost" to={section.linkTo}>
-                {section.linkLabel}
-              </Link>
+            ) : (
+              <PersistedTextarea
+                key={`${scopeKey}-${section.key}`}
+                ref={(handle) => {
+                  noteRefs.current[section.key] = handle;
+                }}
+                rows={required ? 10 : 6}
+                debounceMs={0}
+                savedValue={notes[section.key]}
+                onPersist={(value) => onPersistNote(section.key, value)}
+                placeholder={notesPlaceholder?.(section)}
+              />
+            )}
+          </label>
+        );
+        return (
+          <article
+            key={section.key}
+            hidden={current !== null && current !== index}
+            className={`weekly-ritual-card${required ? " weekly-ritual-card--required" : ""}`}
+          >
+            <div className="weekly-ritual-card__header">
+              <div>
+                <h3>
+                  {section.title}
+                  {required ? <span className="ritual-badge">{labels.required}</span> : null}
+                </h3>
+                <p>{section.subtitle}</p>
+              </div>
+              <label className="switch-row">
+                <input
+                  aria-label={labels.doneAria(section.title)}
+                  type="checkbox"
+                  checked={checklist[section.key]}
+                  onChange={(event) => onToggle(section.key, event.target.checked)}
+                />
+                <span>{labels.done}</span>
+              </label>
             </div>
-          ) : null}
-        </article>
-      );
-    })}
-  </div>
-);
+            <p className="empty-copy">{section.prompt}</p>
+            {required || readOnly ? (
+              noteField
+            ) : (
+              <OptionalNote
+                hasNote={notes[section.key].trim() !== ""}
+                addLabel={labels.addNote}
+                hideLabel={labels.hideNote}
+              >
+                {noteField}
+              </OptionalNote>
+            )}
+            {renderAfterNotes?.(section)}
+            {section.linkTo && section.linkLabel ? (
+              <div className="section-actions">
+                <Link className="button button--ghost" to={section.linkTo}>
+                  {section.linkLabel}
+                </Link>
+              </div>
+            ) : null}
+          </article>
+        );
+      })}
+      {current !== null ? (
+        <div className="ritual-guide">
+          <button
+            type="button"
+            className="button"
+            disabled={current === 0}
+            onClick={() => setStep(current - 1)}
+          >
+            {t("steps.previous")}
+          </button>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => {
+              onToggle(sections[current].key, true);
+              setStep(current + 1 < sections.length ? current + 1 : null);
+            }}
+          >
+            {current + 1 < sections.length ? t("steps.next") : t("steps.finish")}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+};
