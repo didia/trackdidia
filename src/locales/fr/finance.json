@@ -647,6 +647,7 @@
       "taskAdded": "Ajoutée à l'Inbox",
       "taskTitle": "Payer {{merchant}}"
     },
+    "readFailed": "Les chiffres du budget n'ont pas pu être lus.",
     "week": {
       "title": "Enveloppes du mois",
       "spent": "{{spent}} dépensés sur {{assigned}}",
