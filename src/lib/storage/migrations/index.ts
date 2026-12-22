@@ -1520,6 +1520,21 @@ export const migrations: Migration[] = [
       ],
     },
   },
+  {
+    id: 55,
+    name: "add_task_estimate",
+    // How long a task is expected to take. Preserve-first: one nullable column.
+    sql: "ALTER TABLE gtd_tasks ADD COLUMN estimate_minutes INTEGER;",
+    guards: {
+      skipIfColumnExists: [
+        {
+          table: "gtd_tasks",
+          column: "estimate_minutes",
+          statement: "ALTER TABLE gtd_tasks ADD COLUMN estimate_minutes INTEGER;",
+        },
+      ],
+    },
+  },
 ];
 
 /** Retains all repeatable SQL while skipping only guarded statements already applied. */

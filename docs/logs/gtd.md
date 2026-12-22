@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | A task can carry an estimated duration, with a suggestion from the project's focus time | `docs/gtd.md` | `src/domain/task-estimate.test.ts` |
 | 2026-12-22 | Search from capture includes finished tasks and journal notes | `docs/gtd.md` | `src/domain/search.ts` |
 | 2026-12-22 | Waiting For records who and when to follow up | `docs/gtd.md` | `src/components/GtdTaskCard.tsx` |
 | 2026-12-22 | Each project has its own page | `docs/gtd.md` | `src/pages/ProjectsPage.tsx` |

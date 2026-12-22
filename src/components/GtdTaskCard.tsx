@@ -25,6 +25,7 @@ import {
 } from "../lib/gtd/engine";
 import { allTaskBuckets, bucketLabelKeys } from "../lib/gtd/labels";
 import { isWebUrl, openExternalUrl } from "../lib/open-external";
+import { EstimateField } from "./gtd/EstimateField";
 import { TaskContextEditor } from "./gtd/TaskContextEditor";
 import { RichTextarea } from "./RichTextarea";
 
@@ -234,6 +235,11 @@ export const GtdTaskCard = ({
                 className={`task-card__date-pill${isDeadlineMissed ? " task-card__date-pill--overdue" : ""}`}
               >
                 {t("task.deadlinePrefix", { date: formatDateShort(task.deadline) })}
+              </span>
+            ) : null}
+            {task.estimateMinutes ? (
+              <span className="task-card__date-pill">
+                {t("task.estimatePill", { count: task.estimateMinutes })}
               </span>
             ) : null}
             {task.bucket === "waiting_for" && task.waitingOn ? (
@@ -497,6 +503,15 @@ export const GtdTaskCard = ({
                 }
               />
             </label>
+
+            {draft.isRecurringInstance ? null : (
+              <EstimateField
+                task={draft}
+                onChange={(estimateMinutes) =>
+                  setDraft((current) => ({ ...current, estimateMinutes }))
+                }
+              />
+            )}
 
             {draft.bucket === "waiting_for" ? (
               <>

@@ -77,6 +77,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Migration 55 adds `gtd_tasks.estimate_minutes` | `docs/storage-and-backups.md` | `src/lib/storage/migrations/index.ts` |
 | 2026-12-22 | A backup can be restored from Settings; the current database is kept aside | `docs/storage-and-backups.md` | `src-tauri/src/restore.rs` |
 | 2026-12-22 | Migration 53 adds waiting person and follow-up date | `docs/storage-and-backups.md` | `src/lib/storage/migrations/index.ts` |
 | 2026-10-12 | Migration 41 adds nullable `finance_accounts.update_cadence_days` (guarded additive `ALTER TABLE`; null = default cadence) for per-account finance update tracking | `docs/storage-and-backups.md`, `docs/finance.md` | Migration `add_finance_account_update_cadence`, `finance-sqlite-store.ts`, `finance-account-update-cadence.test.ts` |

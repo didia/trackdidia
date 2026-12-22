@@ -62,6 +62,8 @@ export interface Task {
   waitingOn?: string | null;
   /** Waiting For: the local date to follow up, `YYYY-MM-DD`. */
   followUpOn?: string | null;
+  /** How long you expect it to take, in minutes. */
+  estimateMinutes?: number | null;
   createdAt: string;
   updatedAt: string;
 }

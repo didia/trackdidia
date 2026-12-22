@@ -247,6 +247,7 @@ its existing idempotent `dimancheNotesRelocatedAt` marker.
 | 51 | `create_time_allocation` | Creates `time_entries` (confirmed time entries, with a `start_at < end_at` check and indexes on date, start and batch) and `time_allocation_rules`. `CREATE ... IF NOT EXISTS` only: no data change. Both tables are device-local (never synced). See [time-allocation.md](time-allocation.md#storage) |
 | 52 | `create_assistant_journal` | Creates `assistant_clients` (token hashes, preset, rights), `assistant_runs` and `assistant_actions` (journal and approval queue, unique `(client_id, idempotency_key)`). `CREATE ... IF NOT EXISTS` only: no data change. All three are device-local (never synced) and covered by `VACUUM INTO` backups. See [assistant.md](assistant.md#journal-and-undo) |
 | 53 | `add_waiting_person_and_follow_up` | Adds nullable `waiting_on` and `follow_up_on` to `gtd_tasks`. No data change. Synced with the task; a laptop on an older schema must update before the two merge again |
+| 55 | `add_task_estimate` | Adds nullable `estimate_minutes` to `gtd_tasks`. No data change. Synced with the task, merged as its own field |
 | 54 | `add_assistant_action_edited` | Adds `edited` (integer, default 0) to the device-local `assistant_actions`: whether you changed a proposal before accepting it. Guarded `ALTER TABLE`, no backfill. See [assistant.md](assistant.md#earning-autonomy) |
 
 ## Table reference

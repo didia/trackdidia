@@ -379,3 +379,16 @@ describe("waiting details on a task row", () => {
     );
   });
 });
+
+describe("task estimate on a task row", () => {
+  it("round-trips the minutes and leaves them off when empty", () => {
+    const task = createTaskFromInput({ title: "Rapport" });
+    const stored = tasks.toParams({ ...task, estimateMinutes: 30 });
+    const row = Object.fromEntries(
+      tasks.COLUMNS.split(", ").map((column, index) => [column, stored[index]]),
+    ) as unknown as Parameters<typeof tasks.fromRow>[0];
+
+    expect(tasks.fromRow(row)).toMatchObject({ estimateMinutes: 30 });
+    expect(tasks.fromRow({ ...row, estimate_minutes: null })).not.toHaveProperty("estimateMinutes");
+  });
+});

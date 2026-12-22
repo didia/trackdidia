@@ -73,6 +73,7 @@ describe("stampDirtyEntities: field-clock tables", () => {
         "source_url",
         "waiting_on",
         "follow_up_on",
+        "estimate_minutes",
         "context_ids_json.context:a",
         "context_ids_json.context:b",
       ].sort(),
