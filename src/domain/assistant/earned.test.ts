@@ -22,7 +22,13 @@ const action = (overrides: Partial<AssistantAction> = {}): AssistantAction =>
 const many = (count: number, overrides: Partial<AssistantAction> = {}) =>
   Array.from({ length: count }, () => action(overrides));
 const offers = (actions: AssistantAction[]) =>
-  autonomyOffers({ actions, overrides: {}, routineIds: routines, today: "2026-03-20" });
+  autonomyOffers({
+    actions,
+    overrides: {},
+    routineIds: routines,
+    resets: {},
+    today: "2026-03-20",
+  });
 
 describe("autonomyOffers", () => {
   it("offers after twenty answers with nine in ten accepted as they were", () => {
@@ -37,6 +43,31 @@ describe("autonomyOffers", () => {
     expect(offers([...many(17), ...many(3, { edited: true })])).toEqual([]);
     const undone = action({ status: "undone", undoneAt: "2026-03-10T12:00:00.000Z" });
     expect(offers([...many(20), undone])).toEqual([]);
+  });
+
+  it("does not count an accepted proposal that was undone as a yes", () => {
+    const undone = { status: "undone" as const, undoneAt: "2026-02-20T12:00:00.000Z" };
+    expect(offers(many(20, undone))).toEqual([]);
+  });
+
+  it("asks again after autonomy was lost or taken back only on later answers", () => {
+    const lost = ["02", "03"].map((day) =>
+      action({ status: "undone", undoneAt: `2026-03-${day}T12:00:00.000Z` }),
+    );
+    const before = many(20, { decidedAt: "2026-03-01T12:00:00.000Z" });
+    const after = many(20, { decidedAt: "2026-03-04T12:00:00.000Z" });
+    const later = (actions: AssistantAction[], resets = {}) =>
+      autonomyOffers({
+        actions,
+        overrides: {},
+        routineIds: routines,
+        resets,
+        today: "2026-04-20",
+      });
+
+    expect(later([...before, ...lost])).toEqual([]);
+    expect(later([...after, ...lost])).toHaveLength(1);
+    expect(later(after, { complete_task: "2026-03-05T00:00:00.000Z" })).toEqual([]);
   });
 
   it("counts only routines", () => {
