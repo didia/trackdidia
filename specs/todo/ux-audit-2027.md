@@ -1,6 +1,6 @@
 # UX audit for the 2027 revamp
 
-**Status:** draft, awaiting review. This is an audit and a list of proposals; nothing here is approved or built.
+**Status:** in progress. See [Shipped so far](#shipped-so-far); the sections below describe the app as audited.
 **Audited:** 2026-12-21, on `master` at `bcf61ec`.
 
 ## The short version
@@ -23,6 +23,28 @@ Fix the first and fourth before the revamp: they are bugs, and a redesign would 
 ![Next Actions at the default window size: no task is visible](../assets/ux-audit-2027/next-actions-first-view.jpg)
 
 *Next Actions at 1440 × 960, the default window. All 24 tasks are below the fold.*
+
+## Shipped so far
+
+As of 2026-12-22 (PRs #294 to #315).
+
+| Done | Findings |
+|---|---|
+| Repairs | F1 to F14 |
+| Navigation and layout | N1 to N4, N6 (in-app), N8 (task lists) |
+| Today | T1, T3, T6 |
+| Tasks and projects | G1, G2, G3, G7, G8, G9 (overdue and today group), G10 (highlight), G11, P2 |
+| Focus | O1, O2 |
+| Daily | D1, D2, D3, D7 |
+| Goals, finance, settings | A4, M6, S1 (jump menu), S3 (reachable from the menu) |
+| Wording and accessibility | C2, C3 (task lists), Y1 to Y5 |
+| Reviews | R6, R7, R8 |
+| Delight | W2 |
+
+Everything not listed here is still open. The larger open pieces need a design or a product
+decision first: the guided Inbox (G5), the week calendar (G14), project pages (P1), the guided
+reviews (R1 to R5), goal pages and the yearly review (A1 to A3, A5, A6), the finance tables
+(M1 to M3), restore and editable principles (S5, S6), dark mode (V4) and the vocabulary (C1).
 
 ## How this was checked
 
