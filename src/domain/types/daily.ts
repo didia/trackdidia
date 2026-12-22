@@ -13,7 +13,9 @@ export type MetricKey =
   | "tachesDebut"
   | "tachesFin"
   | "tachesAjoutes"
-  | "tachesRealises";
+  | "tachesRealises"
+  /** A metric added by the user. */
+  | `custom_${string}`;
 
 export type PrincipleKey =
   | "priereDuMatin"
@@ -29,7 +31,9 @@ export type PrincipleKey =
   | "attentionAMonEpouse"
   | "respectTrc"
   | "respectReveil"
-  | "objectifsAtteints";
+  | "objectifsAtteints"
+  /** A principle added by the user. */
+  | `custom_${string}`;
 
 export type DailyMetrics = Record<MetricKey, number | null>;
 export type PrincipleChecks = Record<PrincipleKey, boolean | null>;

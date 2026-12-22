@@ -11,17 +11,16 @@ import type {
   ScreenItem,
 } from "../../domain/time-allocation/types";
 import type { AppSettings } from "../../domain/types";
-import { chatCompletion } from "../ai/openrouter-client";
+import { generateText, isAiConfigured } from "../ai/gateway";
 import { redactText } from "./redact";
 
 const MAX_ITEMS = 40;
 
-export type ResidueChat = typeof chatCompletion;
+export type ResidueChat = typeof generateText;
 
 export const isAiResidueAllowed = (settings: AppSettings): boolean =>
   settings.timeAllocationAiEnabled &&
-  settings.aiEnabled &&
-  settings.aiApiKey.trim().length > 0 &&
+  isAiConfigured(settings) &&
   settings.aiPayloadScope !== "metrics";
 
 /** The runs worth asking about: nothing to go on but, at most, a weak neighbour. */
@@ -77,7 +76,7 @@ export const askAiResidue = async (
   settings: AppSettings,
   proposal: DayProposal,
   projects: readonly AllocationProject[],
-  chat: ResidueChat = chatCompletion,
+  chat: ResidueChat = generateText,
 ): Promise<Record<string, AiSlotSuggestion>> => {
   if (!isAiResidueAllowed(settings)) return {};
   const items = residueItems(proposal);
@@ -85,19 +84,12 @@ export const askAiResidue = async (
   const payload = buildResiduePayload(items, projects);
 
   const result = await chat({
-    baseUrl: settings.aiBaseUrl,
-    apiKey: settings.aiApiKey,
-    model: settings.aiModel,
+    settings,
+    surface: "time_allocation",
+    system: SYSTEM_PROMPT,
+    user: JSON.stringify(payload),
     temperature: 0,
     maxTokens: settings.aiMaxTokens,
-    responseFormat: { type: "json_object" },
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: JSON.stringify(payload) },
-    ],
-    timeoutMs: settings.aiTimeoutMs,
-    transport: "fetch",
-    retry: true,
   });
 
   let parsed: unknown;

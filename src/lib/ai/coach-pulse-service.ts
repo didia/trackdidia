@@ -22,10 +22,10 @@ import {
 } from "./memory/commitment-resolution";
 import { resolveDueCommitmentsOnClose, runMemoryLifecycle } from "./memory/lifecycle";
 import { retrieveMemories } from "./memory/retrieval";
-import { normalizeAiBaseUrl } from "./openrouter-provider";
 import { buildLocalCoachPulse } from "./proposals/coach-pulse-fallback";
 import { parseCoachPulseJson } from "./proposals/coach-pulse-validator";
 import type { AiProvider } from "./provider";
+import { aiConfigFingerprint, isAiConfigured } from "./gateway";
 
 export const COACH_PULSE_PROMPT_VERSION = "coach_pulse.v2";
 
@@ -62,11 +62,6 @@ const buildScopeKey = (date: string, stance: CoachPulseStance, slotHour?: number
 
   return `${date}#${slotHour ?? (stance === "steer" ? 13 : 20)}`;
 };
-
-const buildConfigFingerprint = (settings: AppSettings): Record<string, string> => ({
-  model: settings.aiSurfaceModels.coach_pulse?.trim() || settings.aiModel,
-  baseUrl: normalizeAiBaseUrl(settings.aiBaseUrl),
-});
 
 const pulseToBodyText = (pulse: CoachPulseResponse): string =>
   [pulse.headline, pulse.read, pulse.move ? `${pulse.move.what} — ${pulse.move.why}` : null]
@@ -255,7 +250,7 @@ export class CoachPulseService {
       stance,
       scope: settings.aiPayloadScope,
       snapshot,
-      config: buildConfigFingerprint(settings),
+      config: aiConfigFingerprint(settings, "coach_pulse"),
       memoryIds,
       commitmentResolution,
     });
@@ -265,7 +260,7 @@ export class CoachPulseService {
       previousDayTomorrowFocus:
         stance === "open" ? snapshotInputs.previousEntry?.tomorrowFocus : undefined,
     });
-    const aiConfigured = settings.aiEnabled && settings.aiApiKey.trim().length > 0;
+    const aiConfigured = isAiConfigured(settings);
     // Morning open is allowed even on idle/unknown: there is no today-delta yet,
     // and the brief is anchored on yesterday. Other stances stay gated.
     const openIgnoresDeltaGate =

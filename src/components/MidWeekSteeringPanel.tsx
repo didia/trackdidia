@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { AppSettings, MidWeekSteeringResult } from "../domain/types";
 import { formatDateLong } from "../lib/date";
 import { t as translate } from "../i18n";
+import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
 
 interface MidWeekSteeringPanelProps {
   result: MidWeekSteeringResult | null;
@@ -36,12 +37,9 @@ export const MidWeekSteeringPanel = ({
     return <p className="empty-copy">{t("midWeekSteering.sundayLine")}</p>;
   }
 
-  const aiAvailable = settings.aiEnabled && settings.aiApiKey.trim().length > 0;
-  const disabledReason = !settings.aiEnabled
-    ? t("disabled.aiOff")
-    : !settings.aiApiKey.trim()
-      ? t("disabled.missingKey")
-      : null;
+  const unavailable = aiUnavailableReason(settings);
+  const aiAvailable = unavailable === null;
+  const disabledReason = unavailable ? t(AI_DISABLED_COPY[unavailable]) : null;
   const steering = result?.steering;
 
   return (
