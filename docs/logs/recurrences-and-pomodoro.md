@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Focus mode shows only the task, its notes and the time | `docs/recurrences-and-pomodoro.md` | `src/components/FocusMode.tsx` |
 | 2026-12-22 | The focus picker shows today first and can be searched | `docs/recurrences-and-pomodoro.md` | `src/lib/pomodoro/task-picker.ts` |
 | 2026-12-21 | The timer is a round progress ring that fills as the session runs | `docs/recurrences-and-pomodoro.md` | `PomodoroPage.tsx` |
 | 2026-12-21 | "Annuler" is now "Arrêter la série"; only search stays visible among recurrence filters | `docs/recurrences-and-pomodoro.md` | `RecurrencesPage.tsx` |
