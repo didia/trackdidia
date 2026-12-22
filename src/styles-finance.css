@@ -241,9 +241,9 @@
 .finance-page input:not([type="checkbox"]):not([type="radio"]),
 .finance-page select,
 .finance-page textarea {
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 10px 14px;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   transition:
     border-color 140ms ease,
     box-shadow 140ms ease;
@@ -271,7 +271,7 @@
   background: var(--accent-soft);
   color: var(--accent-deep);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -283,7 +283,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
   color: var(--ink);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 560;
   transition:
     background 120ms ease,
@@ -298,7 +298,7 @@
 
 .finance-page .button {
   padding: 9px 16px;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 560;
 }
 
@@ -310,7 +310,7 @@
   display: inline-flex;
   align-items: center;
   padding: 3px 10px;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -324,20 +324,20 @@
 
 .finance-page .field-card__helper {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 /* Tables */
 .finance-page .table-scroll {
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.5);
 }
 
 .finance-page table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.93rem;
+  font-size: 0.92rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -353,7 +353,7 @@
   top: 0;
   background: rgba(244, 236, 222, 0.95);
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -413,7 +413,7 @@
   gap: 18px;
   padding: 28px;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 24px;
   color: #fff7ec;
   background:
     radial-gradient(circle at 105% -10%, rgba(255, 196, 140, 0.42), transparent 55%),
@@ -425,7 +425,7 @@
 .finance-networth__label {
   margin: 0;
   font-family: inherit;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -433,7 +433,7 @@
 }
 
 .finance-page .finance-networth__label {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
 .finance-networth__value {
@@ -490,7 +490,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   color: rgba(255, 238, 220, 0.78);
 }
 
@@ -533,7 +533,7 @@
   gap: 6px;
   padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--fin-surface);
 }
 
@@ -542,7 +542,7 @@
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   font-weight: 600;
 }
 
@@ -552,7 +552,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   line-height: 1;
 }
 
@@ -636,7 +636,7 @@
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--fin-info);
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.6);
 }
 
@@ -699,7 +699,7 @@
   border-radius: 50%;
   background: var(--fin-positive-soft);
   color: var(--fin-positive);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 700;
 }
 
@@ -731,7 +731,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -776,7 +776,7 @@
 
 .finance-trend__label {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -813,7 +813,7 @@
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent-deep);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 700;
 }
 
@@ -862,7 +862,7 @@
   gap: 4px 14px;
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--fin-surface);
   transition:
     border-color 140ms ease,
@@ -880,11 +880,11 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: linear-gradient(135deg, var(--accent-soft), #f5e4d2);
   color: var(--accent-deep);
   font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -937,7 +937,7 @@
 
 .finance-row__amount {
   grid-area: amount;
-  font-size: 1.02rem;
+  font-size: 1rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -961,7 +961,7 @@
 
 .finance-page .finance-row__actions button {
   padding: 6px 12px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
 
 .finance-page .finance-row__actions button:first-child:not(:only-child) {
@@ -987,7 +987,7 @@
   min-width: 6.5rem;
   padding: 0 8px;
   text-align: center;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -996,7 +996,7 @@
   margin: 0;
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--fin-surface);
   font-variant-numeric: tabular-nums;
 }
@@ -1052,7 +1052,7 @@
 .finance-envelope__figure {
   align-self: center;
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
 }
@@ -1078,7 +1078,7 @@
   flex-wrap: wrap;
   gap: 4px 14px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
 
 .finance-envelope__pace .finance-meter__track {
@@ -1104,7 +1104,7 @@
 
 .finance-envelope__actions .button {
   padding: 6px 12px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
 
 .finance-page .list-card > .stack {
@@ -1171,9 +1171,9 @@
   padding: 0.6rem 0.75rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   border: 1px solid rgba(0, 0, 0, 0.15);
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .finance-row__late {
