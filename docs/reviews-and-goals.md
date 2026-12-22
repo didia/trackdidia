@@ -778,10 +778,13 @@ preserve the old formula.
 - [GTD](gtd.md)
 - [Storage and backups](storage-and-backups.md)
 
-## Goal cards
+## Goal list and goal page
 
-A goal card shows its title, actions and a progress bar; the rest opens in three separate folds: "Suivre" (progress, logs, milestones), "Évaluer" (the
-month's score, trend and notes) and "Définir" (the goal's settings).
+The list shows one line per goal: title, progress, pace and the latest trend noted up to the month
+being looked at. The title opens the goal's page (`/objectifs-annuels/:goalId`), which has three
+separate folds: "Suivre" (progress, logs, milestones; open), "Évaluer" (the month's score, trend and
+notes) and "Définir" (the goal's settings). A new goal opens on its page once created. The chosen
+year, month and status toggle are kept when moving between the two.
 
 A goal can be linked to one project ("Définir" → "Projet lié", stored in `goalProjectLinks`).
 `/semaine` then lists active linked goals whose project had no completed task and no focus time
