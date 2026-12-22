@@ -3462,3 +3462,25 @@ button.tag-chip:active:not(:disabled) {
   box-shadow: none;
   backdrop-filter: none;
 }
+
+/* Settings → Présence: one state per line, its fix beside it. */
+.presence-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.presence-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.presence-list dd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}

@@ -10,6 +10,7 @@ import { useScrollRestoration } from "../app/use-scroll-restoration";
 import { isSyncPageEnabled } from "../lib/sync/gate";
 import { shouldRenderFloatingPomodoro } from "../lib/pomodoro/floating-visibility";
 import { BackButton } from "./BackButton";
+import { DesktopTray } from "./DesktopTray";
 import { FloatingPomodoroTimer } from "./FloatingPomodoroTimer";
 import { NavIcon } from "./NavIcon";
 import { QuickCapture } from "./QuickCapture";
@@ -179,6 +180,7 @@ export const AppShell = () => {
         </main>
 
         <FloatingPomodoroTimer />
+        <DesktopTray />
       </div>
     </ToastProvider>
   );

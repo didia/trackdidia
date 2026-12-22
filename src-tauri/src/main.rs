@@ -46,7 +46,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec![]),
+            Some(vec![desktop_shell::HIDDEN_ARG]),
         ))
         .manage(db::DbState::default())
         .manage(oauth_loopback::OAuthLoopbackState::default())
@@ -55,6 +55,7 @@ fn main() {
         .manage(pomodoro_alarm::PomodoroAlarmState::default())
         .setup(|app| {
             desktop_shell::register_close_handler(app.handle());
+            desktop_shell::open_at_launch(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -81,11 +82,19 @@ fn main() {
             desktop_shell::desktop_set_run_in_tray,
             desktop_shell::desktop_set_exit_handshake,
             desktop_shell::desktop_exit,
+            desktop_shell::desktop_set_presence,
             pomodoro_alarm::pomodoro_alarm_set,
             pomodoro_alarm::pomodoro_alarm_clear,
             llm_bridge::llm_bridge_configure,
             llm_bridge::llm_bridge_respond
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Trackdidia");
+        .build(tauri::generate_context!())
+        .expect("error while running Trackdidia")
+        .run(|_app, _event| {
+            // A click on the Dock icon brings back a window that is hidden.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                desktop_shell::show_main_window(_app);
+            }
+        });
 }
