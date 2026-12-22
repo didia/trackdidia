@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The prepared evening shows the day's time by project and confirms only blocks with nothing guessed in them, as one undoable batch | [time-allocation.md](../time-allocation.md#from-the-evening) | `DayTime.test.tsx` |
 | 2026-12-10 | Fourth review fix: an "À vérifier" suggestion for a merged run names a task only when its slots agree. | [time-allocation.md](../time-allocation.md) | `engine.test.ts` |
 | 2026-12-10 | Third review fix: commit-subject words naming two tasks leave the project only (two projects suggest nothing), and a task named inside a filled hole counts toward the block's agreement. | [time-allocation.md](../time-allocation.md) | `engine.test.ts` |
 | 2026-12-10 | Second review fixes: keywords naming two tasks leave the project only; a task picked by hand is never merged away; a late retry no longer replaces a newer run. | [time-allocation.md](../time-allocation.md) | `engine.test.ts`, `TimeAllocationPage.test.tsx` |

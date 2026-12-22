@@ -197,7 +197,9 @@ page is arranged by `buildEveningPrep` (`src/domain/assistant/evening-prep.ts`),
 2. **Ce qui manque**: the metrics and principles still without a value.
 3. The questions and proposals an assistant left for the day, then **Ce qui reste ouvert**: tasks
    picked, due today or worked on and not finished, late tasks, and the Inbox count.
-4. The reflection and tomorrow's focus, then **Clôturer la journée**.
+4. **Temps de la journée**, with the sure blocks ready to confirm
+   ([time allocation](time-allocation.md#from-the-evening)).
+5. The reflection and tomorrow's focus, then **Clôturer la journée**.
 
 A button under the empty focus offers what tomorrow could start with: tomorrow's first pick, else a
 task due or scheduled tomorrow, else an unfinished or late one. Nothing is written without the tap.
@@ -345,6 +347,12 @@ calculated suggestion; a day saved before it existed reads as unanswered. Added 
 scored like the built-in ones, but the morning screen and the coach's verse catalog only know the
 built-in keys. Names shown are this year's. Removing a built-in metric only hides it: formulas
 that read its stored values still do.
+
+## Trends beside each item
+
+Every metric and principle field shows its last 14 days, ending on the day being edited
+(`RecentTrend`): a line for a metric, one mark per day for a principle. It appears once two days have
+a value, and the answer on screen counts at once.
 
 ## Journal
 
