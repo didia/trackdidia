@@ -5,7 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
-| 2026-12-22 | "Bilan de l'assistant" shows the plan's measures, with their targets; the evening screen notes when it was opened and closed. | [assistant.md](../assistant.md) | `measures.test.ts` |
+| 2026-12-22 | "Bilan de l'assistant" shows the plan's measures, with their targets; the evening screen notes when it was started and closed. | [assistant.md](../assistant.md) | `measures.test.ts`, `evening-timing.test.ts` |
 | 2026-12-22 | Morning run: the app asks the installed job to prepare the day plan at your first look; new `propose_day_plan` tool and `morning_run` prompt. | assistant, llm-bridge, daily-routines | `day-tools.test.ts`, `use-morning-run.test.ts` |
 | 2026-12-22 | The assistant can set follow-up fields and prepare a follow-up message under a task's notes | `docs/assistant.md` | `src/lib/llm-bridge/change-tools.test.ts` |
 | 2026-12-22 | The in-app coach stays silent for an evening, week or month a routine already prepared. | [assistant.md](../assistant.md#one-voice) | `src/lib/assistant/routine-ran.ts`, `coach-pulse-loader.test.ts` |

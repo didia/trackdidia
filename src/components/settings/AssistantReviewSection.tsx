@@ -14,11 +14,16 @@ import {
   decidedSince,
 } from "../../domain/assistant/refusals";
 import { addDays, atLocalNoon, getTodayDate } from "../../lib/date";
+import { proposalExpiry } from "../../lib/ai/proposals/expiry";
+import { readEveningTimings } from "../../lib/assistant/evening-timing";
 import { logDebug } from "../../lib/debug";
 import { EarnedAutonomy } from "../assistant/EarnedAutonomy";
 import { SectionCard } from "../SectionCard";
 
 const REVIEW_DAYS = 30;
+/** How far back coach suggestions are looked at for one that should have expired. */
+const COACH_DAYS = 120;
+const COACH_MESSAGES = 5_000;
 
 const percent = (share: number | null): string =>
   share === null ? "—" : `${Math.round(share * 100)} %`;
@@ -30,19 +35,23 @@ export const AssistantReviewSection = () => {
   const [review, setReview] = useState<AssistantReview | null>(null);
   const enabled = settings.llmBridgeEnabled;
   const [measures, setMeasures] = useState<AssistantMeasures | null>(null);
-  const timings = settings.eveningTimings;
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     const load = async () => {
       const today = getTodayDate();
-      const [entries, actions, runs] = await Promise.all([
+      const sinceIso = atLocalNoon(addDays(today, -COACH_DAYS)).toISOString();
+      const [entries, actions, runs, clients, proposals, messages] = await Promise.all([
         repository.listDailyEntriesInRange(addDays(today, -(MEASURE_DAYS - 1)), today),
         // All that is waiting or was decided, however old the suggestion.
         repository.listAssistantActions(),
         repository.listAssistantRuns(),
+        repository.listAssistantClients(),
+        repository.listAiProposalsSince(sinceIso),
+        repository.listAiMessagesSince(sinceIso, COACH_MESSAGES),
       ]);
+      const byId = new Map(messages.map((message) => [message.id, message]));
       if (cancelled) return;
       setMeasures(
         assistantMeasures({
@@ -51,9 +60,17 @@ export const AssistantReviewSection = () => {
           closedDates: entries
             .filter((entry) => entry.status === "closed")
             .map((entry) => entry.date),
-          timings,
+          timings: readEveningTimings(),
           actions,
           runs,
+          routineIds: new Set(
+            clients.filter((client) => client.preset === "loop").map((client) => client.id),
+          ),
+          overdueCoach: proposals.filter(
+            (proposal) =>
+              proposal.status === "pending" &&
+              proposalExpiry(proposal, byId.get(proposal.messageId) ?? null, today).expired,
+          ).length,
         }),
       );
     };
@@ -67,7 +84,7 @@ export const AssistantReviewSection = () => {
       cancelled = true;
       stop();
     };
-  }, [repository, enabled, timings]);
+  }, [repository, enabled]);
 
   useEffect(() => {
     if (!enabled) return;

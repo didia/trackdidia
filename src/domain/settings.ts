@@ -1,4 +1,3 @@
-import { normalizeEveningTimings } from "./assistant/measures";
 import { defaultBusyTimes, normalizeBusyTimes } from "./busy";
 import {
   defaultDayPlanProposal,
@@ -126,7 +125,6 @@ export const defaultAppSettings = (): AppSettings => ({
   assistantAutonomy: {},
   assistantAutonomyGrants: {},
   assistantAutonomyResets: {},
-  eveningTimings: [],
   assistantLoopsEnabled: false,
   assistantEveningTime: "20:30",
   assistantWeeklyTime: "08:00",
@@ -242,7 +240,6 @@ export const normalizeAppSettings = (
   assistantAutonomy: normalizeAutonomyOverrides(settings.assistantAutonomy),
   assistantAutonomyGrants: normalizeAutonomyGrants(settings.assistantAutonomyGrants),
   assistantAutonomyResets: normalizeAutonomyGrants(settings.assistantAutonomyResets),
-  eveningTimings: normalizeEveningTimings(settings.eveningTimings),
   llmBridgeExcludedContextIds: uniqueIds(settings.llmBridgeExcludedContextIds),
   assistantHiddenFinanceAccountIds: uniqueIds(settings.assistantHiddenFinanceAccountIds),
   assistantLoopsEnabled: settings.assistantLoopsEnabled === true,

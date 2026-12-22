@@ -1032,7 +1032,6 @@ describe("settings registry", () => {
         "assistantAutonomy",
         "assistantAutonomyGrants",
         "assistantAutonomyResets",
-        "eveningTimings",
         "assistantEveningTime",
         "busyTimes",
         "assistantLoopsEnabled",

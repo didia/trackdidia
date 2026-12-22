@@ -102,11 +102,15 @@ context, and the offer says so.
 - Settings → **Bilan de l'assistant** (while the bridge is on) counts the changes made without asking and the accepted, refused, expired
   and undone suggestions of the last 30 days. Time saved is not estimated.
 - The same card holds the plan's measures over the last 28 days (`assistantMeasures`,
-  `src/domain/assistant/measures.ts`): days closed per week, median time from the first opening of the
-  evening screen to the closing, suggestions waiting past their date, share accepted among those
-  decided, share of applied changes undone, and share of evening runs that completed (only runs that
-  started). The opening and closing times are noted while **Préparer mes soirées** is on
-  (`eveningTimings`, device-local). A measure with nothing to measure shows "—".
+  `src/domain/assistant/measures.ts`): days closed per week (since the first closed day of the
+  period), median time to close the evening (from opening the screen, or from the first touch after
+  half an hour away, to closing), suggestions of the assistant or the coach waiting past their date,
+  share accepted among those decided (accepted then undone is not a yes), share of applied changes
+  undone, and share of evenings a routine completed, among those it started: an evening where it never
+  started is not seen here ([missed run](#notice-and-missed-run) shows it). The times are noted while
+  **Préparer mes soirées** is on, in the browser storage of this device
+  (`src/lib/assistant/evening-timing.ts`), never synced or backed up. A measure with nothing to measure
+  shows "—".
 
 ## Coming back after a break
 

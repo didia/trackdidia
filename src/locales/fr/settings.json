@@ -699,7 +699,7 @@
     "overdue": "Suggestions en attente après leur date (objectif : 0)",
     "acceptedShare": "Propositions acceptées parmi les décidées (objectif : 60 % ou plus)",
     "undoneShare": "Changements appliqués puis annulés (objectif : 5 % ou moins)",
-    "eveningSuccess": "Préparations du soir réussies (objectif : 90 % ou plus)"
+    "eveningSuccess": "Soirées préparées, quand la routine a démarré (objectif : 90 % ou plus)"
   },
   "busy": {
     "title": "Heures occupées",

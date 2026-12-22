@@ -28,8 +28,7 @@ import {
 import { metricDefinitions, principleDefinitions } from "../domain/definitions";
 import type { MetricKey, PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
-import { closedEvening, openedEvening } from "../domain/assistant/measures";
-import { logDebug } from "../lib/debug";
+import { noteEveningActivity, noteEveningClosed } from "../lib/assistant/evening-timing";
 import { EveningFinanceCard } from "../components/finance/EveningFinanceCard";
 import { DayTime } from "../components/evening/DayTime";
 import { PageLoading } from "../components/PageLoading";
@@ -37,7 +36,7 @@ import { PageLoading } from "../components/PageLoading";
 export const EveningClosurePage = () => {
   const { t } = useTranslation("evening");
   const [recap, setRecap] = useState(false);
-  const { settings, triggerHealthSync, updateSettings } = useAppContext();
+  const { settings, triggerHealthSync } = useAppContext();
   const { entry, loading, save, applyProposal } = useDailyEntry(getTodayDate());
   const {
     result: coachResult,
@@ -66,16 +65,20 @@ export const EveningClosurePage = () => {
   useEffect(() => {
     if (prepared) void triggerHealthSync({ force: false });
   }, [prepared, triggerHealthSync]);
-  // Timed from the first opening to the closing, for "Bilan de l'assistant". On this device only.
-  const openedDate = prepared && entry && entry.status !== "closed" ? entry.date : null;
-  const timed = settings.eveningTimings.some((timing) => timing.date === openedDate);
+  // Timed for "Bilan de l'assistant", on this device only. Not in the settings: a settings write
+  // would make the coach load again.
+  const timedDate = prepared && entry && entry.status !== "closed" ? entry.date : null;
   useEffect(() => {
-    if (!openedDate || timed) return;
-    void updateSettings((current) => ({
-      ...current,
-      eveningTimings: openedEvening(current.eveningTimings, openedDate, new Date().toISOString()),
-    })).catch((error) => logDebug("warn", "evening.timing", "Failed to note the opening", error));
-  }, [openedDate, timed, updateSettings]);
+    if (!timedDate) return;
+    const touched = () => noteEveningActivity(timedDate);
+    touched();
+    window.addEventListener("pointerdown", touched);
+    window.addEventListener("keydown", touched);
+    return () => {
+      window.removeEventListener("pointerdown", touched);
+      window.removeEventListener("keydown", touched);
+    };
+  }, [timedDate]);
   // What was already answered when the page opened stays folded; frozen so an answer given now
   // does not make its row jump away.
   const answeredAtOpenRef = useRef<{
@@ -152,16 +155,7 @@ export const EveningClosurePage = () => {
         "close_day",
       ),
     );
-    if (prepared) {
-      void updateSettings((latest) => ({
-        ...latest,
-        eveningTimings: closedEvening(
-          latest.eveningTimings,
-          current.date,
-          new Date().toISOString(),
-        ),
-      })).catch((error) => logDebug("warn", "evening.timing", "Failed to note the closing", error));
-    }
+    if (prepared) noteEveningClosed(current.date);
     setRecap(true);
     window.scrollTo?.(0, 0);
   };
