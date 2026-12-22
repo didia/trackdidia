@@ -6,6 +6,28 @@ scheduled loop, an email triage. It reaches the app through the local
 [specs/todo/assistant-driven.md](../specs/todo/assistant-driven.md); this page describes only what
 is shipped.
 
+## What a client may read
+
+Sections are ticked per client (`src/domain/assistant/rights.ts`). An unticked one is absent from
+answers. Defaults:
+
+| Section | `loop` | `interactive` | `capture` | `legacy` |
+|---|---|---|---|---|
+| Project and context names | on | on | on | on |
+| Tasks, project notes, Pomodoro | on | on | never | on |
+| Daily metrics | on | on | never | never |
+| Reviews and weekly objectives, annual goals | on | on | never | never |
+| Principles, today's and yesterday's notes, coach memories | on | off | never | never |
+| Finance summary, finance transactions | on | off | never | never |
+| Older journal | off | off | never | never |
+
+Only the first two sections have tools today ([bridge tools](llm-bridge.md#tools)); only those two
+exist on the `work` profile. Turning on a private section for an `interactive` client shows a
+warning, since that client may also have web or mail tools.
+
+Writing tools come in groups (`capture`, `organize`, `tasks`, `day`, `finance`), set by the preset.
+How clients are created and revoked: [LLM bridge](llm-bridge.md#clients).
+
 ## Autonomy rules
 
 `decideAutonomy` (`src/domain/assistant/policy.ts`) is a pure function: it reads the client's preset,
@@ -50,6 +72,27 @@ run; a request touching more than 5 existing tasks becomes a proposal; so does a
 
 Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 `assistantLoopsEnabled`, `assistantEveningTime` (20:30), `assistantWeeklyTime` (08:00, Sunday).
+
+## The assistant screen
+
+`/assistant` (personal profile, in the "today" group of the sidebar with the number of suggestions
+waiting).
+
+- **À décider:** proposals grouped by kind, each with what would change (before → after), the
+  client's reason, and Accepter / Modifier / Refuser. With a card focused: `A` accepts, `E` edits,
+  `R` refuses, arrows move. "Tout accepter" stays within a group. Refusing offers an optional
+  reason. If the task changed since the proposal, the card says so and shows current values; only the
+  "Accepter avec les valeurs actuelles" button applies to those (not `A`, not "Tout accepter"). An
+  edit form keeps what you typed until the change applies.
+- The in-app coach's pending suggestions are listed below, accepted through their usual path for the
+  date they were made for, showing the note they would replace; those that need a review's draft link
+  to the review.
+- **Fait:** per run, undo one change or the whole run. A refused undo names what changed.
+- **Historique:** who, what, when, why and the outcome, filterable by client.
+- "Suspendre l'assistant" is at the top.
+
+Today and the Evening page show the same proposal cards for the runs of their date, and nothing when
+none waits. Model text is shown as plain text.
 
 ## Journal and undo
 

@@ -1,6 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRepository } from "../lib/storage/memory-repository";
+import { notifyAssistantClientsChange } from "./assistant-clients-change";
 import { subscribeGtdExternalChange } from "./gtd-external-change";
 import { useLlmBridge, type LlmBridgeStatus } from "./use-llm-bridge";
 
@@ -20,7 +21,25 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 
-const TOKEN = "t".repeat(40);
+const CLIENT = {
+  id: "assistant-client:test",
+  name: "Test",
+  preset: "interactive" as const,
+  tokenHash: "a".repeat(64),
+  scopes: ["capture" as const, "organize" as const],
+  readSections: ["names" as const, "tasks" as const],
+  createdAt: "2026-03-01T10:00:00.000Z",
+  lastUsedAt: null,
+  revokedAt: null,
+};
+const STARTED = [
+  "llm_bridge_configure",
+  {
+    enabled: true,
+    port: 47_821,
+    clients: [{ clientId: CLIENT.id, tokenHash: CLIENT.tokenHash }],
+  },
+];
 let latestStatus: LlmBridgeStatus = { state: "off" };
 let latestRetry: () => void = () => undefined;
 
@@ -29,7 +48,6 @@ const Mount = (props: {
   browserPreview?: boolean;
   allowStart?: boolean;
   enabled?: boolean;
-  token?: string;
   port?: number;
 }) => {
   const bridge = useLlmBridge(props.repository, {
@@ -37,7 +55,6 @@ const Mount = (props: {
     allowStart: props.allowStart ?? true,
     enabled: props.enabled ?? true,
     port: props.port ?? 47_821,
-    token: props.token ?? TOKEN,
   });
   latestStatus = bridge.status;
   latestRetry = bridge.retry;
@@ -63,6 +80,7 @@ describe("useLlmBridge", () => {
     latestStatus = { state: "off" };
     repository = new MemoryRepository();
     await repository.initialize();
+    await repository.saveAssistantClient(CLIENT);
   });
 
   afterEach(() => {
@@ -73,7 +91,6 @@ describe("useLlmBridge", () => {
     ["browser preview", { browserPreview: true }],
     ["startup not settled", { allowStart: false }],
     ["disabled", { enabled: false }],
-    ["no token", { token: "" }],
     ["no repository", { repository: null }],
   ])("never starts the server (%s)", async (_label, overrides) => {
     render(<Mount repository={repository} {...overrides} />);
@@ -89,9 +106,7 @@ describe("useLlmBridge", () => {
     await flush();
 
     expect(requestListener).not.toBeNull();
-    expect(configureCalls()).toEqual([
-      ["llm_bridge_configure", { enabled: true, port: 47_821, token: TOKEN }],
-    ]);
+    expect(configureCalls()).toEqual([STARTED]);
     expect(latestStatus).toEqual({ state: "running", port: 47_821 });
   });
 
@@ -104,7 +119,7 @@ describe("useLlmBridge", () => {
     expect(unlistenMock).toHaveBeenCalled();
     expect(configureCalls().at(-1)).toEqual([
       "llm_bridge_configure",
-      { enabled: false, port: 47_821, token: "" },
+      { enabled: false, port: 47_821, clients: [] },
     ]);
   });
 
@@ -129,6 +144,7 @@ describe("useLlmBridge", () => {
       requestListener?.({
         payload: {
           id: "llm-1",
+          clientId: CLIENT.id,
           method: "tools/call",
           params: { name: "add_tasks", arguments: { tasks: [{ title: "Depuis le LLM" }] } },
         },
@@ -151,7 +167,9 @@ describe("useLlmBridge", () => {
     await flush();
 
     await act(async () => {
-      requestListener?.({ payload: { id: "llm-2", method: "resources/list", params: null } });
+      requestListener?.({
+        payload: { id: "llm-2", clientId: CLIENT.id, method: "resources/list", params: null },
+      });
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
@@ -161,6 +179,21 @@ describe("useLlmBridge", () => {
       result: null,
       error: { code: -32601 },
     });
+  });
+
+  it("restarts without a revoked client, which cuts its connections", async () => {
+    render(<Mount repository={repository} />);
+    await flush();
+    await repository.updateAssistantClient(CLIENT.id, { revokedAt: "2026-03-02T10:00:00.000Z" });
+
+    act(() => notifyAssistantClientsChange());
+    await flush();
+
+    expect(configureCalls().map(([, args]) => args)).toEqual([
+      STARTED[1],
+      { enabled: false, port: 47_821, clients: [] },
+      { enabled: true, port: 47_821, clients: [] },
+    ]);
   });
 
   it("retries a failed start with unchanged settings", async () => {
@@ -189,6 +222,7 @@ describe("useLlmBridge", () => {
       staleListener?.({
         payload: {
           id: "llm-9",
+          clientId: CLIENT.id,
           method: "tools/call",
           params: { name: "add_tasks", arguments: { tasks: [{ title: "Après rotation" }] } },
         },

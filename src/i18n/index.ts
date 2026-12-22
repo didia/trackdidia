@@ -1,6 +1,7 @@
 import type { TOptions } from "i18next";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import assistant from "../locales/fr/assistant.json";
 import coach from "../locales/fr/coach.json";
 import common from "../locales/fr/common.json";
 import evening from "../locales/fr/evening.json";
@@ -52,6 +53,7 @@ export const resources = {
     finance,
     sync,
     timeAllocation,
+    assistant,
   },
 } as const;
 

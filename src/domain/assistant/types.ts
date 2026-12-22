@@ -1,5 +1,6 @@
 /** The assistant: what outside clients may do. See docs/assistant.md. */
 import type { Project, Task, TaskBucket } from "../types";
+import type { AssistantScope, AssistantSection } from "./rights";
 
 export const ASSISTANT_PRESETS = ["interactive", "loop", "capture", "legacy"] as const;
 export type AssistantPreset = (typeof ASSISTANT_PRESETS)[number];
@@ -63,12 +64,17 @@ export interface AssistantClient {
   preset: AssistantPreset;
   /** SHA-256 of the client's token; the token itself is never stored. */
   tokenHash: string;
-  scopes: string[];
-  readSections: string[];
+  scopes: AssistantScope[];
+  readSections: AssistantSection[];
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
 }
+
+/** What can change after a client exists. Revoking is final. */
+export type AssistantClientPatch = Partial<
+  Pick<AssistantClient, "name" | "readSections" | "tokenHash" | "lastUsedAt">
+> & { revokedAt?: string };
 
 export interface AssistantRun {
   id: string;

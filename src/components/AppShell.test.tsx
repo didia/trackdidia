@@ -173,3 +173,33 @@ describe("AppShell sync status chip", () => {
     });
   });
 });
+
+describe("AppShell assistant count", () => {
+  const shell = async (deviceProfile: "personal" | "work") => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    repository.listAssistantActions = async () => [{ id: "one" } as never, { id: "two" } as never];
+    return renderWithApp(
+      <Routes>
+        <Route path="/" element={<AppShell />}>
+          <Route index element={<p>today</p>} />
+        </Route>
+      </Routes>,
+      { repository, contextOverrides: { deviceProfile } },
+    );
+  };
+
+  it("counts the waiting suggestions beside Assistant", async () => {
+    await shell("personal");
+
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: /Assistant.*2/ })).toBeInTheDocument(),
+    );
+  });
+
+  it("has no Assistant entry on a work computer", async () => {
+    await shell("work");
+
+    expect(screen.queryByRole("link", { name: /Assistant/ })).not.toBeInTheDocument();
+  });
+});

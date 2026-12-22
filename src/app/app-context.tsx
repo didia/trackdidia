@@ -130,7 +130,6 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     allowStart: !loading && !startupError,
     enabled: settings.llmBridgeEnabled,
     port: settings.llmBridgePort,
-    token: settings.llmBridgeToken,
   });
 
   const getSettings = useCallback(() => settingsRef.current, []);

@@ -1,31 +1,81 @@
+import { decideAutonomy } from "../../domain/assistant/policy";
+import { effectiveScopes, effectiveSections } from "../../domain/assistant/rights";
+import type { AssistantActionType } from "../../domain/assistant/types";
+import { nowIso } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
 import {
+  type BridgeAccess,
   BridgeRpcError,
+  type BridgeTool,
   callBridgeTool,
   INVALID_PARAMS,
   LLM_BRIDGE_TOOLS,
   METHOD_NOT_FOUND,
+  toolsFor,
+  UNAUTHORIZED,
 } from "./tools";
 
 export interface BridgeRequest {
   method: string;
   params: unknown;
+  /** Which client's token the listener matched. */
+  clientId: string;
 }
+
+/** How often "last used" is written: enough to see a client is alive, without a write per call. */
+const TOUCH_INTERVAL_MS = 60_000;
+
+const loadAccess = async (repository: AppRepository, clientId: string): Promise<BridgeAccess> => {
+  const client = (await repository.listAssistantClients()).find(
+    (candidate) => candidate.id === clientId,
+  );
+  if (!client || client.revokedAt) {
+    throw new BridgeRpcError(UNAUTHORIZED, "Unknown or revoked client");
+  }
+  if (!client.lastUsedAt || Date.now() - Date.parse(client.lastUsedAt) > TOUCH_INTERVAL_MS) {
+    await repository.updateAssistantClient(client.id, { lastUsedAt: nowIso() });
+  }
+  const settings = await repository.getSettings();
+  return {
+    scopes: effectiveScopes(client, settings.syncProfile),
+    sections: effectiveSections(client, settings.syncProfile),
+    decide: (action: AssistantActionType) =>
+      decideAutonomy({
+        actions: [action],
+        preset: client.preset,
+        profile: settings.syncProfile,
+        paused: settings.assistantPaused,
+        overrides: settings.assistantAutonomy,
+        run: { applied: 0, proposed: 0, openQuestions: 0 },
+      }),
+  };
+};
 
 /**
  * Answers the MCP methods the Rust transport forwards (`tools/list`, `tools/call`). Rust
- * handles `initialize`, `ping`, and notifications itself. `onMutation` fires after a call
- * that wrote data so already-mounted GTD views can reload.
+ * handles `initialize`, `ping`, and notifications itself. The client's rights are read again for
+ * every request. `onMutation` fires after a call that wrote data so already-mounted GTD views can
+ * reload.
  */
 export const handleBridgeRequest = async (
   repository: AppRepository,
   request: BridgeRequest,
   onMutation: () => void,
+  tools: readonly BridgeTool[] = LLM_BRIDGE_TOOLS,
 ): Promise<unknown> => {
   switch (request.method) {
-    case "tools/list":
-      return { tools: LLM_BRIDGE_TOOLS };
+    case "tools/list": {
+      const access = await loadAccess(repository, request.clientId);
+      return {
+        tools: toolsFor(access, tools).map(({ name, description, inputSchema }) => ({
+          name,
+          description,
+          inputSchema,
+        })),
+      };
+    }
     case "tools/call": {
+      const access = await loadAccess(repository, request.clientId);
       const params = request.params;
       if (typeof params !== "object" || params === null || Array.isArray(params)) {
         throw new BridgeRpcError(INVALID_PARAMS, "params must be an object");
@@ -37,7 +87,11 @@ export const handleBridgeRequest = async (
       if (typeof name !== "string") {
         throw new BridgeRpcError(INVALID_PARAMS, "params.name must be a string");
       }
-      const outcome = await callBridgeTool(repository, name, toolArguments);
+      // A tool this client may not use answers like one that does not exist.
+      if (!toolsFor(access, tools).some((tool) => tool.name === name)) {
+        throw new BridgeRpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
+      }
+      const outcome = await callBridgeTool(repository, name, toolArguments, access);
       if (outcome.mutated) {
         onMutation();
       }

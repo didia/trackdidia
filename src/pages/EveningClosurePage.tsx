@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import { useCoachPulse } from "../app/use-coach-pulse";
 import { useDailyEntry } from "../app/use-daily-entry";
+import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
 import { DayRecap } from "../components/DayRecap";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
@@ -104,6 +105,8 @@ export const EveningClosurePage = () => {
         onRegenerate={() => void loadCoach({ trigger: "explicit", bypassCache: true })}
         decisions={decisions}
       />
+
+      <AssistantDecisions date={entry.date} />
 
       <SectionCard title={t("metrics.title")} subtitle={t("metrics.subtitle")}>
         <MetricGrid

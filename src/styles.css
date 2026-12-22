@@ -1463,6 +1463,28 @@ textarea {
     color 120ms ease;
 }
 
+.task-check--done,
+.task-check--done:hover {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+/* The row leaves while the circle fills; completion is sent when it has faded. */
+.task-card:has(.task-check--done) {
+  animation: task-leave 180ms ease-in forwards;
+}
+
+@keyframes task-leave {
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
 /* A 44px hit area around the 24px circle. */
 .task-check::before {
   content: "";
@@ -3218,4 +3240,61 @@ button.tag-chip:active:not(:disabled) {
   display: grid;
   justify-items: start;
   gap: 10px;
+}
+
+/* Assistant */
+.assistant-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.assistant-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.assistant-card__subject {
+  font-weight: 600;
+}
+
+.assistant-card__reason {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.assistant-lines {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.assistant-group__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.assistant-editor {
+  display: grid;
+  gap: 8px;
+}
+
+.assistant-editor label {
+  display: grid;
+  gap: 4px;
+}
+
+.assistant-history {
+  overflow-x: auto;
+}
+
+.assistant-history th,
+.assistant-history td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 10px 6px 0;
 }

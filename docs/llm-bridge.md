@@ -49,37 +49,52 @@ Consequences:
 
 ## Enabling and connecting
 
-Settings → "Connexion LLM (MCP)" (`LlmBridgeSection`): toggle, port (default
-`47821`, 1024–65535), status (with a "Réessayer" button after a failed start, e.g. the
-port was taken; saving the card also retries), endpoint, masked token with show/copy/regenerate, and a
-copy button for the Claude Code registration command. Enabling for the first time
-generates a 256-bit random token (`generateLlmBridgeToken`). Regenerating restarts the
-listener and locks out clients holding the old token.
+Settings → "Connexion LLM (MCP)" (`LlmBridgeSection`): toggle, port (default `47821`,
+1024–65535), status (with a "Réessayer" button after a failed start, e.g. the port was taken; saving
+the card also retries), endpoint, then the [clients](#clients): each one has its own 256-bit token,
+shown once when it is created or renewed, with copy buttons for the token and the Claude Code
+registration command. Without a client, every request is refused.
 
 | Client | How |
 |---|---|
 | Claude Code | `claude mcp add --transport http trackdidia http://127.0.0.1:47821/mcp --header "Authorization: Bearer <token>"` (the Settings copy button builds it) |
 | stdio-only clients (Claude Desktop) | Run `tools/trackdidia-mcp-stdio.mjs` (Node 18+, no dependencies). Set `TRACKDIDIA_MCP_TOKEN`, and optionally `TRACKDIDIA_MCP_URL` if the port changed. Example config: `{"mcpServers":{"trackdidia":{"command":"node","args":["/abs/path/tools/trackdidia-mcp-stdio.mjs"],"env":{"TRACKDIDIA_MCP_TOKEN":"<token>"}}}}` |
 
+## Clients
+
+A client is a row of `assistant_clients` (device-local, never synced): a name, a preset, the SHA-256
+of its token, the tool groups it may call and the [sections](assistant.md#what-a-client-may-read) it
+may read. Settings lists them with their last use, lets you tick sections, renew a token, revoke a
+client (final), and suspend every write at once ("Suspendre l'assistant").
+
+Creating, renewing or revoking restarts the listener with the new list, which also cuts the open
+connections. Rights are read again on every request, so a ticked section or a pause applies to the
+next call.
+
+The single token that existed before clients became, at the next startup, a `legacy` client with
+exactly the rights it had: the five tools below. `llmBridgeToken` is then cleared. Older backups
+still contain that token in plain text: renew it (Settings says so).
+
 ## Settings
 
-Stored in the settings JSON (no migration; `normalizeAppSettings` repairs missing or
-out-of-range values): `llmBridgeEnabled` (default `false`), `llmBridgePort`,
-`llmBridgeToken`. The token is stored in plaintext in the settings row like the
-OpenRouter key (see [AI, settings, and privacy](ai-settings-and-privacy.md#privacy-implications)),
-so backups contain it. Never log it.
+Stored in the settings JSON (no migration; `normalizeAppSettings` repairs missing or out-of-range
+values): `llmBridgeEnabled` (default `false`), `llmBridgePort`, and `llmBridgeToken`, which only
+holds the pre-client token until the next startup moves it. Tokens are never stored: keep them in the
+client's configuration.
 
 ## Security model
 
 - Binds `127.0.0.1` only and drops non-loopback peers.
-- Bearer token compared in constant time; an empty configured token never matches.
-  Authentication runs on the request head, before any body is read.
+- One bearer token per client. The listener knows only their SHA-256 hashes, compares the hash of
+  the presented token with every one in constant time, and passes the matching client id to the
+  webview. An empty token never matches. Authentication runs on the request head, before any body is
+  read.
 - `Host` must be `127.0.0.1:<port>` or `localhost:<port>` (DNS-rebinding defence).
 - Any request with an `Origin` header (a browser page) is refused even with a valid
   token. MCP clients do not send one.
 - Limits: 16 KiB headers, 256 KiB body, 10 s read timeout, 16 concurrent connections,
   `Content-Length` required (no chunked bodies), POST on `/mcp` only, no batches.
-- Neither Rust nor the webview logs request bodies or the token; failures log only
+- Neither Rust nor the webview logs request bodies, tokens or hashes; failures log only
   the method and JSON-RPC code.
 - The tool surface is append-only: there is no tool to complete, cancel, move, edit
   or delete existing data.
@@ -87,6 +102,21 @@ so backups contain it. Never log it.
   client as a data processor, as with the OpenRouter coach.
 
 ## Tools
+
+`tools/list` returns only what the calling client may use, and every call is checked again: a tool
+that is not allowed answers like an unknown one. On the `work` profile only the project and task
+sections exist.
+
+| Tool | Needs |
+|---|---|
+| `list_projects`, `list_contexts` | section `names`; project notes also need `tasks`, otherwise the answer names it under `withheld` |
+| `list_tasks` | section `tasks` |
+| `add_tasks` | scope `capture`; a list other than the Inbox, or a date, needs a client allowed to sort |
+| `create_project` | scope `organize` |
+
+Writes follow the [autonomy rules](assistant.md#autonomy-rules). Until a tool can propose, a change
+that may not apply at once is refused: a `loop` client only adds to the Inbox. While the assistant is
+paused, every write is refused. These tools do not go through the assistant journal yet.
 
 Defined in `src/lib/llm-bridge/tools.ts` (`LLM_BRIDGE_TOOLS`); tool-level failures
 return `isError: true` results so the model can self-correct, while unknown tools or
@@ -177,6 +207,8 @@ Settings after upgrading.
 | Webview listener, status, start/stop sequencing | `src/app/use-llm-bridge.ts` |
 | Reload signal for mounted GTD views | `src/app/gtd-external-change.ts`, `src/app/use-gtd.ts` |
 | Token/endpoint/command helpers | `src/lib/llm-bridge/connection.ts` |
+| Clients (create, renew, revoke, old token) | `src/lib/assistant/clients.ts`, `src/components/settings/AssistantClientsPanel.tsx` |
+| Sections and tool groups | `src/domain/assistant/rights.ts` |
 | Settings UI | `src/components/settings/LlmBridgeSection.tsx` |
 | stdio adapter | `tools/trackdidia-mcp-stdio.mjs` |
 
@@ -188,4 +220,4 @@ Settings after upgrading.
 - Pomodoro task pickers are not refreshed by an external write until they reload.
 - Writes while no GTD screen is mounted do not nudge calendar sync immediately; it
   picks them up on window focus or its 15-minute backstop.
-- No per-client tokens, scopes, or audit trail.
+- No audit trail yet: `add_tasks` and `create_project` are not journalled.

@@ -1,6 +1,7 @@
 import { applyLegacyAiMaxTokensUpgrade } from "../domain/settings";
 import type { AppSettings } from "../domain/types";
 import { t } from "../i18n";
+import { adoptLegacyToken } from "../lib/assistant/clients";
 import { getTodayDate } from "../lib/date";
 import { logDebug } from "../lib/debug";
 import { buildContextId } from "../lib/gtd/shared";
@@ -112,6 +113,15 @@ export const bootstrapApplication = async (
       // Defensive: the callback is documented not to throw. A sync problem never blocks startup.
       logDebug("warn", "app.bootstrap", "Pull de synchronisation au demarrage en echec", error);
     }
+  }
+
+  try {
+    // The single bridge token from before named clients keeps working, as a client of its own.
+    if (await adoptLegacyToken(repository)) {
+      settings = await repository.getSettings();
+    }
+  } catch (error) {
+    logDebug("error", "app.bootstrap", "Echec de la reprise du jeton MCP", error);
   }
 
   const gtdOverview = await repository.getGtdOverview();

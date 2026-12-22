@@ -5,5 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The `/assistant` screen, sidebar count, and the same cards on Today and Evening | `docs/assistant.md`, `docs/architecture.md` | `pages/AssistantPage.tsx`, `components/assistant/*`, `app/use-assistant-inbox.ts` |
+| 2026-12-22 | Clients of the bridge: presets, read sections, tool groups, pause | `docs/assistant.md`, `docs/llm-bridge.md` | `domain/assistant/rights.ts`, `lib/assistant/clients.ts` |
 | 2026-12-22 | Journal, transaction and undo (migration 52); no bridge tool uses it yet | `docs/assistant.md`, `docs/storage-and-backups.md` | `lib/assistant/journal.ts`, `assistant-journal.test.ts` |
 | 2026-12-22 | Autonomy rules, limits and assistant settings (device-local); nothing calls them yet | `docs/assistant.md` | `domain/assistant/policy.ts` |

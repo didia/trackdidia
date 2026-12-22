@@ -89,7 +89,7 @@ services shared by the pages:
 The application uses React hooks and this context instead of a global store.
 
 `AppShell` owns the persistent navigation, renders a deterministic quote of the day
-from `quotes.json` (local-date hash with a built-in fallback), and mounts the
+from the French entries of `quotes.json` (local-date hash with a built-in fallback), and mounts the
 floating Pomodoro timer while a session is running or paused, or while the current
 cycle is still idle after a recent completion. The overlay hides on `/pomodoro`,
 where the full timer controls already live, and after the usual 25-minute idle
@@ -145,6 +145,7 @@ for the session). A query-string change on the same path keeps the position.
 | `/next-actions` | Next Actions | Executable work, context/deadline filters |
 | `/projects` | Projects | Multi-step outcomes and status management |
 | `/pomodoro` | Pomodoro | Focus/break timer, task switching, daily history |
+| `/assistant` | Assistant | Proposals to decide, what was done with undo, history (see [assistant.md](assistant.md#the-assistant-screen)); personal profile |
 | `/temps` | Mon temps | Propose time entries from RescueTime activity, correct, confirm and undo them (see [time-allocation.md](time-allocation.md)) |
 | `/recurrences` | Recurrences | Create, filter, pause/resume/cancel recurring series |
 | `/finances` | Finance overview | Net worth, this month's cash flow, proactive runout/cash-flow alerts grouped by severity, account list with derived balances, 6-month spending trend, top categories, upcoming recurring bills; always registered, redirects to `/` while `financeEnabled` is false |
