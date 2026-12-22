@@ -393,3 +393,29 @@ and UI for the four dormant settings columns.
 - [GTD](gtd.md)
 - [Architecture](architecture.md)
 - [AI, settings, and privacy](ai-settings-and-privacy.md)
+
+## Busy times (reading)
+
+A separate, optional connection, unrelated to the sync above and to its permission: Settings →
+**Heures occupées** (`src/components/settings/BusyTimesSection.tsx`), on the desktop `personal`
+profile only. It asks for `https://www.googleapis.com/auth/calendar.freebusy`, which returns when
+you are taken and nothing else: no title, guest or description. Titles are private, and invitations
+are text written by other people.
+
+- The primary calendar is read, plus any calendar id you add. The sync's own TrackDidia calendar is
+  always left out, so tasks are not counted twice.
+- The ranges of the next 14 days and the calendar ids you added (often email addresses) are kept in
+  the settings row. They are not synced between devices, but **backups include them**, like the rest
+  of that row. The ranges are read again before use when older than 30 minutes
+  (`ensureFreshBusyTimes`, `src/lib/busy/`).
+- The refresh token is in the OS vault (`calendar_freebusy`), separate from the sync's.
+- A failed read keeps the last ranges and says so. It asks to reconnect only when Google says the
+  permission is gone (`invalid_grant`, a missing scope, or a token just made and still refused). An
+  answer without the primary calendar is a failure, never free time; an added calendar that cannot be
+  read is reported in the card. Disconnecting removes the token and ranges; if the vault refuses, the
+  card keeps the button so you can try again.
+
+Google may require the app to be verified for this permission before others can use it; this has not
+been checked against the project in Google Cloud. Without the connection, the day plan counts work
+hours only.
+

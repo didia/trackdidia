@@ -13,6 +13,8 @@ pub struct VaultAvailability {
 fn resolve_key(kind: &str) -> Result<&'static str, String> {
     match kind {
         "calendar_credentials" => Ok("calendar-sync-google-credentials"),
+        // Busy times (free/busy reading): its own permission, so its own refresh token.
+        "calendar_freebusy" => Ok("calendar-freebusy-google-credentials"),
         "oura_client" => Ok("health-oura-client"),
         "oura_tokens" => Ok("health-oura-tokens"),
         // Google Health (health sources): the user's OAuth client id/secret JSON and the
@@ -86,6 +88,10 @@ mod tests {
         assert_eq!(
             resolve_key("calendar_credentials").unwrap(),
             "calendar-sync-google-credentials"
+        );
+        assert_eq!(
+            resolve_key("calendar_freebusy").unwrap(),
+            "calendar-freebusy-google-credentials"
         );
     }
 

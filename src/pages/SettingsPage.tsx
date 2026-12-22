@@ -15,6 +15,7 @@ import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
 import { DesktopShellSection } from "../components/settings/DesktopShellSection";
 import { AssistantReviewSection } from "../components/settings/AssistantReviewSection";
+import { BusyTimesSection } from "../components/settings/BusyTimesSection";
 import { EveningLoopSection } from "../components/settings/EveningLoopSection";
 import { PresenceSection } from "../components/settings/PresenceSection";
 import { HealthSourcesSection } from "../components/settings/HealthSourcesSection";
@@ -1232,6 +1233,7 @@ export const SettingsPage = () => {
           </SectionCard>
 
           <HealthSourcesSection />
+          <BusyTimesSection />
         </SettingsGroup>
 
         <SettingsGroup id="quotidien">
