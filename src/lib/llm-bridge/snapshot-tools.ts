@@ -3,6 +3,7 @@
  * each part of an answer is given only for a section the client has; the others are named under
  * `withheld` so the model says "not shared" instead of inventing.
  */
+import { decidedSince, refusalCounts } from "../../domain/assistant/refusals";
 import { isFinanceRequest } from "../../domain/assistant/finance-requests";
 import { prioritiesFor } from "../../domain/priorities";
 import { ACTION_RULES } from "../../domain/assistant/policy";
@@ -10,6 +11,7 @@ import {
   MAX_APPLIED_PER_RUN,
   MAX_OPEN_QUESTIONS_PER_RUN,
   MAX_PROPOSED_PER_RUN,
+  PROPOSAL_DAYS,
 } from "../../domain/assistant/limits";
 import type { AssistantSection } from "../../domain/assistant/rights";
 import type {
@@ -26,6 +28,7 @@ import {
 import { isObjectiveActiveForWeek } from "../../domain/weekly-objectives";
 import {
   addDays,
+  atLocalNoon,
   getTodayDate,
   getWeekStartSunday,
   isValidLocalDate,
@@ -48,6 +51,8 @@ import { buildDayMetrics, buildDayNotes, buildDayPrinciples, buildDayTasks } fro
 import { buildReviewSections, buildWeekDays, buildWeekScores } from "./snapshots/week";
 import { type BridgeVisibility, loadVisibility } from "./visibility";
 
+/** Far enough back to learn from, without being a history. */
+const REFUSAL_COUNT_DAYS = 30;
 const DAY_SECTIONS = ["metrics", "principles", "recent_notes", "journal", "tasks"] as const;
 const WEEK_SECTIONS = ["metrics", "reviews", "tasks"] as const;
 /** Not `names` alone: an email triage client only captures. */
@@ -108,7 +113,7 @@ export const SNAPSHOT_TOOLS: BridgeTool[] = [
     requires: { anySection: ANY_SECTION },
     description:
       "Where the assistant stands: local date and time, device profile, what this client may do " +
-      "by itself, run limits, its recently refused suggestions, the loop schedule and what the " +
+      "by itself, run limits, how many of its suggestions were refused and why, the loop schedule and what the " +
       "coach remembers. Call it first. Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
@@ -474,7 +479,9 @@ const getAssistantContext = async (repository: AppRepository, access: BridgeAcce
         await repository.listAssistantActions({
           clientId: access.clientId,
           status: ["dismissed"],
-          limit: 10,
+          createdAfter: atLocalNoon(
+            addDays(getTodayDate(), -(REFUSAL_COUNT_DAYS + PROPOSAL_DAYS)),
+          ).toISOString(),
         })
       ).filter((action) => isVisible(action.request))
     : [];
@@ -490,12 +497,9 @@ const getAssistantContext = async (repository: AppRepository, access: BridgeAcce
       proposed: MAX_PROPOSED_PER_RUN,
       openQuestions: MAX_OPEN_QUESTIONS_PER_RUN,
     },
-    recentRefusals: refusals.map((action) => ({
-      actionType: action.actionType,
-      reason: action.reason,
-      refusedFor: action.decisionReason,
-      decidedAt: action.decidedAt,
-    })),
+    refusalCounts: refusalCounts(
+      decidedSince(refusals, addDays(getTodayDate(), -REFUSAL_COUNT_DAYS)),
+    ),
     loops: {
       enabled: settings.assistantLoopsEnabled,
       eveningTime: settings.assistantEveningTime,

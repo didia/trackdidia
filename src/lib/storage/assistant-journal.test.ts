@@ -196,6 +196,29 @@ describe.each(fixtures)("$name assistant journal", ({ create }) => {
     expect(accepted.status).toBe("applied");
   });
 
+  it("does not ask again for a refused change, however it is written", async () => {
+    const { repository, submit, task } = await setup("loop");
+    const target = await repository.createTask({ title: "Ship", bucket: "next_action" });
+    const rename = (changes: { title: string; deadline?: null }): AssistantRequest => ({
+      type: "update_task",
+      taskId: target.id,
+      expectedUpdatedAt: target.updatedAt,
+      changes,
+    });
+    const proposed = await submit(rename({ title: "Ship it" }));
+    await repository.decideAssistantAction(actionId(proposed), "dismiss", {
+      decisionReason: "wrong",
+    });
+
+    // The deadline it already lacks adds nothing to the change.
+    const again = await submit(rename({ title: "Ship it", deadline: null }));
+    const other = await submit(rename({ title: "Ship today" }));
+
+    expect(again).toEqual({ status: "suppressed", reason: "recently_dismissed" });
+    expect(other.status).toBe("proposed");
+    expect((await task(target.id)).title).toBe("Ship");
+  });
+
   it("keeps the reason of a refusal and changes nothing", async () => {
     const { repository, submit, task } = await setup("loop");
     const target = await repository.createTask({ title: "Ship", bucket: "next_action" });
