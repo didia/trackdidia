@@ -174,5 +174,27 @@
     "priereDuMatin": "Prière du matin",
     "priereDuSoir": "Prière du soir",
     "objectifsAtteints": "Objectifs atteints"
+  },
+  "yearReview": {
+    "eyebrow": "Revues",
+    "title": "Bilan {{year}}",
+    "figures": "L'année en chiffres",
+    "days": "Jours suivis",
+    "closed": "Jours clôturés",
+    "tasks": "Tâches terminées",
+    "focus": "Pomodoris",
+    "running": "Course",
+    "discipline": "Principes tenus",
+    "goals": "Que deviennent tes objectifs ?",
+    "goalsHint": "Une décision par objectif. « Garder » le laisse actif.",
+    "decisionAria": "Décision pour {{title}}",
+    "status": {
+      "active": "Garder",
+      "achieved": "Atteint",
+      "paused": "En pause",
+      "abandoned": "Laisser aller"
+    },
+    "intention": "Une intention pour {{year}}",
+    "intentionPlaceholder": "Un mot ou une phrase."
   }
 }

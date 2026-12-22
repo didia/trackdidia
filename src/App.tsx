@@ -32,6 +32,7 @@ import { TimeAllocationPage } from "./pages/TimeAllocationPage";
 import { MidWeekReviewPage } from "./pages/MidWeekReviewPage";
 import { TodayPage } from "./pages/TodayPage";
 import { WaitingForPage } from "./pages/WaitingForPage";
+import { YearReviewPage } from "./pages/YearReviewPage";
 import { WeeklyReviewPage } from "./pages/WeeklyReviewPage";
 
 /** `/finances*` stays registered but redirects to `/` while the feature flag is off. */
@@ -74,6 +75,7 @@ export const AppRoutes = () => {
             <Route path="objectifs-annuels" element={<AnnualGoalsPage />} />
             <Route path="historique" element={<HistoryPage />} />
             <Route path="principes" element={<PrinciplesPage />} />
+            <Route path="annee" element={<YearReviewPage />} />
             <Route path="journal" element={<JournalPage />} />
           </>
         )}

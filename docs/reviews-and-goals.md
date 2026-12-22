@@ -525,6 +525,15 @@ same `t(...)` value-and-fallback shape as the `/objectifs-annuels` card so the t
 pages report identical numbers for identical goal data. Coverage for all four
 measurement types lives in `src/pages/MonthlyReviewPage.test.tsx`.
 
+## Yearly review (`/annee`)
+
+In January the page reviews the year just ended, the rest of the time the current one. It
+shows days tracked and closed, tasks completed, pomodoros, running time and the share of
+answered principles that were kept (`buildYearSummary` in `src/domain/year-review.ts`).
+Each annual goal gets a status (keep, achieved, paused, let go), saved immediately. One
+intention for the following year is stored in `AppSettings.yearIntentions`, keyed by that
+year, and follows the personal profile across devices.
+
 ## Annual goals (`/objectifs-annuels`)
 
 Once a goal exists, the new-goal form opens from a "Nouvel objectif" button instead of always
