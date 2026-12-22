@@ -4,6 +4,7 @@
  */
 import { MAX_CHANGES_PER_CALL, MAX_RUN_SUMMARY_LENGTH } from "../../domain/assistant/limits";
 import { undoOrder } from "../assistant/journal";
+import { MAX_FOLLOW_UP_LENGTH } from "../../domain/assistant/requests";
 import type {
   AssistantAction,
   AssistantRequest,
@@ -32,10 +33,6 @@ import { type BridgeVisibility, loadVisibility } from "./visibility";
 
 /** Runs one client may start in a day: each has its own limits, so their number is one too. */
 export const MAX_RUNS_PER_DAY = 10;
-
-const MAX_FOLLOW_UP_LENGTH = 2_000;
-/** The app speaks French: the heading is read by the user, in the task's notes. */
-const FOLLOW_UP_HEADING = "Relance à envoyer (brouillon) :";
 
 const RUN_KINDS: readonly AssistantRunKind[] = ["evening", "morning", "weekly", "monthly", "adhoc"];
 const CHANGE_TYPES = [
@@ -172,8 +169,9 @@ export const CHANGE_TOOLS: BridgeTool[] = [
                   message: {
                     type: "string",
                     description:
-                      "For 'draft_follow_up': a message to the person waited on. It is added " +
-                      "to the task's notes for the user to send; nothing is ever sent.",
+                      "For 'draft_follow_up': a message to the person waited on. It is only " +
+                      "proposed; accepted, it is added to the task's notes for the user to send. " +
+                      "Nothing is ever sent.",
                   },
                 },
                 required: ["type"],
@@ -288,7 +286,6 @@ const buildRequest = (
   expectedUpdatedAt: string,
   raw: unknown,
   lookups: Lookups,
-  current: Task | null,
 ): AssistantRequest => {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     throw new Error("change must be an object");
@@ -311,14 +308,13 @@ const buildRequest = (
   if (type === "draft_follow_up") {
     const message = optionalString(change, "message", MAX_FOLLOW_UP_LENGTH)?.trim();
     if (!message) throw new Error("'draft_follow_up' needs message");
-    if (current && current.bucket !== "waiting_for") {
-      throw new Error("only a Waiting For task takes a follow-up draft");
-    }
-    // Added under the notes as they are: the model only sees their beginning.
-    changes.notes = [current?.notes, `${FOLLOW_UP_HEADING}\n${message}`]
-      .filter(Boolean)
-      .join("\n\n");
-    return { type: "update_task", taskId, expectedUpdatedAt, changes };
+    return {
+      type: "draft_follow_up",
+      taskId,
+      expectedUpdatedAt,
+      message,
+      ...(changes.followUpOn === undefined ? {} : { followUpOn: changes.followUpOn }),
+    };
   }
   if (change.waitingOn === null) changes.waitingOn = null;
   else if (change.waitingOn !== undefined) {
@@ -403,13 +399,7 @@ const changeTasks = async (repository: AppRepository, args: Args, access: Bridge
       const outcome = await writer.submit({
         idempotencyKey: `change:${key}`,
         reason: requiredString(item, "reason", 2_000),
-        request: buildRequest(
-          target,
-          expectedUpdatedAt,
-          item.change,
-          lookups,
-          tasks.find((task) => task.id === target) ?? null,
-        ),
+        request: buildRequest(target, expectedUpdatedAt, item.change, lookups),
         existingTasksInCall: touched,
       });
       const result: Record<string, unknown> = { index, taskId, status: outcome.status };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assistantReview, refusalCounts, sameChangeRefused } from "./refusals";
 import type { AssistantAction, AssistantRequest } from "./types";
+import type { Task } from "../types";
 
 const complete = (taskId = "task:a", expectedUpdatedAt = "v1"): AssistantRequest => ({
   type: "complete_task",
@@ -43,6 +44,28 @@ describe("sameChangeRefused", () => {
     const refusedMove = action({ request: move("someday_maybe") });
     expect(sameChangeRefused(move("next_action"), null, [refusedMove], "2026-03-02")).toBe(false);
     expect(sameChangeRefused(move("someday_maybe"), null, [refusedMove], "2026-03-02")).toBe(true);
+  });
+
+  it("keeps a new name and a new follow-up date apart, and every draft of one task together", () => {
+    const task = { id: "task:a", waitingOn: null, followUpOn: null } as Task;
+    const edit = (changes: { waitingOn?: string; followUpOn?: string }): AssistantRequest => ({
+      type: "update_task",
+      taskId: "task:a",
+      expectedUpdatedAt: "v1",
+      changes,
+    });
+    const refusedName = action({ request: edit({ waitingOn: "A" }) });
+    const date = edit({ followUpOn: "2027-02-01" });
+    expect(sameChangeRefused(date, task, [refusedName], "2026-03-02")).toBe(false);
+
+    const draft = (message: string): AssistantRequest => ({
+      type: "draft_follow_up",
+      taskId: "task:a",
+      expectedUpdatedAt: "v1",
+      message,
+    });
+    const refused = action({ request: draft("Bonjour") });
+    expect(sameChangeRefused(draft("Rebonjour"), task, [refused], "2026-03-02")).toBe(true);
   });
 
   it("does not take 'not now' or 'already done' as a no", () => {

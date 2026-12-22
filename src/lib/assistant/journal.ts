@@ -34,6 +34,9 @@ import { sameChangeRefused, TASK_REFUSAL_DAYS } from "../../domain/assistant/ref
 import {
   applyTaskChanges,
   MAX_IDEMPOTENCY_KEY_LENGTH,
+  applyFollowUp,
+  hasFollowUpDraft,
+  MAX_NOTES_LENGTH,
   requestActions,
   requestError,
   requestTaskId,
@@ -385,6 +388,14 @@ const dataError = async (
     if (!current) return "task not found";
     if (current.status !== "active") return "task is not active";
   }
+  if (request.type === "draft_follow_up" && current) {
+    const today = toLocalDateString(nowIso());
+    if (current.bucket !== "waiting_for") return "only a Waiting For task takes a follow-up draft";
+    if (hasFollowUpDraft(current, today)) return "the task already holds a draft to send";
+    return applyFollowUp(current, request, today).notes.length > MAX_NOTES_LENGTH
+      ? "the notes are too long to hold a draft"
+      : null;
+  }
   const fields =
     request.type === "add_task"
       ? request.task
@@ -516,6 +527,9 @@ const execute = async (
   let result: TaskWriteResult;
   if (request.type === "update_task") {
     result = await settle(host, await host.saveTask(applyTaskChanges(task, request.changes)));
+  } else if (request.type === "draft_follow_up") {
+    const drafted = applyFollowUp(task, request, toLocalDateString(nowIso()));
+    result = await settle(host, await host.saveTask(drafted));
   } else {
     result = await host.closeTask(
       task,
@@ -523,7 +537,8 @@ const execute = async (
     );
   }
 
-  const recurringClose = request.type !== "update_task" && Boolean(task.recurringTemplateId);
+  const closes = request.type === "complete_task" || request.type === "cancel_task";
+  const recurringClose = closes && Boolean(task.recurringTemplateId);
   return {
     entity: taskEntity(result.task),
     changes: recurringClose
@@ -587,6 +602,7 @@ const forClient = (client: AssistantClient, outcome: AssistantOutcome): Assistan
 const ONE_VALUE: readonly AssistantRequest["type"][] = [
   "set_priorities",
   "draft_note",
+  "draft_follow_up",
   "evaluate_goal",
   "categorize_transaction",
   "assign_budget",

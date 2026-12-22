@@ -113,7 +113,9 @@ opened, with its notes, tasks and planned queue.
 30, 60, 120 or any other number of minutes, in the task editor. When it is empty and the task has a
 project, the editor suggests the median focus time of that project's finished tasks over the past
 year, rounded to 5 minutes, once at least five of them have focus time (`suggestEstimateMinutes`,
-`src/domain/task-estimate.ts`). A suggestion is stored only when you tap it.
+`src/domain/task-estimate.ts`). A suggestion is stored only when you tap it. Recurring tasks have
+no estimate: the editor of an occurrence does not show the field (the recurrence template has nowhere
+to keep it), and they are left out of the suggestion, since all occurrences share one task.
 
 **Waiting For** rows show how long ago each item was noted. The task editor also has "En attente de"
 (`waitingOn`) and "Relancer le" (`followUpOn`); the row shows both, and the follow-up date is
@@ -359,6 +361,7 @@ Task writes can emit:
 | `task_created` | A task is first persisted |
 | `task_moved_to_next_action` | Created/moved into Next Actions, including a new recurrence date. A recurring instance pulled back to an EARLIER due date (a laptop whose local day is behind another's) emits it once, with a stable `dedupe_key` `task_moved_to_next_action:pullback:<taskId>:<dueDate>`, so repeated pull-backs do not add events |
 | `task_scheduled_for_day` | Created/moved into Scheduled for the event's local date. A pull-back of a scheduled-target recurring instance to an earlier due date keys it the same way (`task_scheduled_for_day:pullback:<taskId>:<dueDate>`) |
+| `task_moved_to_waiting_for` | Created/moved into Waiting For. The daily counts ignore it |
 | `task_completed` | Status transitions into completed |
 | `weekly_carryover` | Active actionable work exists before a Sunday boundary |
 | `event_voided` | An undo: `metadata.voids` names the event that no longer counts, with dedupe key `void:<eventId>` |

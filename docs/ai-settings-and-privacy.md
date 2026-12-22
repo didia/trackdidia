@@ -239,6 +239,11 @@ Evening closure (`/fermeture-soir`) auto-loads the `close` stance on page open:
 There is **no** gate requiring the user to write journal text first, and no
 **Demander au coach** button on Today or evening close while auto-load is active.
 
+One exception to automatic text: once an assistant routine completed the evening, week or month
+(`routineRan`, `src/lib/assistant/routine-ran.ts`), evening close, the `wind_down` slot and the weekly
+and monthly syntheses write nothing of their own for it. The card shows **Demander au coach** instead
+([assistant.md](assistant.md#one-voice)).
+
 ### Shared structured generation
 
 `src/lib/ai/structured-generation.ts` owns cache lookup, message construction,

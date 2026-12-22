@@ -36,6 +36,14 @@ describe("suggestEstimateMinutes", () => {
     expect(suggestEstimateMinutes({ ...asked, projectId: null }, tasks, sessions)).toBeNull();
   });
 
+  it("leaves recurring tasks out: a year of occurrences is not one long task", () => {
+    const recurring = task("daily", { isRecurringInstance: true });
+    const history = Array.from({ length: 40 }, () => focus("daily", 25));
+    expect(suggestEstimateMinutes(asked, [...tasks, recurring], [...sessions, ...history])).toBe(
+      35,
+    );
+  });
+
   it("keeps only whole minutes within a day", () => {
     expect(normalizeEstimate(30)).toBe(30);
     expect(normalizeEstimate(0)).toBeNull();
