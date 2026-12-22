@@ -359,6 +359,14 @@ select {
   background: #5f6158;
 }
 
+.toggle--suggested {
+  border: 2px dashed var(--accent);
+}
+
+.principle-item .principle-suggestion {
+  color: var(--ink);
+}
+
 .toggle--ghost.toggle--active {
   background: var(--accent-soft);
   color: var(--ink);

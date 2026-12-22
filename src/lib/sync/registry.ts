@@ -1163,6 +1163,7 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   assistantLoopsEnabled: device,
   assistantEveningTime: device,
   assistantWeeklyTime: device,
+  wakeTimeTarget: device,
   // Ambiguous (a base URL can embed credentials or name a LAN-only host): the more private scope.
   aiBaseUrl: device,
   aiPulseFirstOpenAt: device,

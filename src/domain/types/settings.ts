@@ -125,6 +125,8 @@ export interface AppSettings {
   /** Local `HH:mm` of the evening loop, and of the Sunday one. */
   assistantEveningTime: string;
   assistantWeeklyTime: string;
+  /** Local `HH:mm` the user means to wake by; empty when not set. */
+  wakeTimeTarget: string;
   /** Desktop only: closing the window hides it to the system tray instead of quitting. */
   runInTray: boolean;
   /** Desktop only: launch TrackDidia when the user logs in (macOS LaunchAgent). */

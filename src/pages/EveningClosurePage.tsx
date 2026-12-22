@@ -145,6 +145,7 @@ export const EveningClosurePage = () => {
           />
           <MissingFacts
             entry={entry}
+            evidence={prep?.evidence}
             metricKeys={metricDefinitions
               .map(({ key }) => key)
               .filter((key) => !knownMetrics.includes(key))}
