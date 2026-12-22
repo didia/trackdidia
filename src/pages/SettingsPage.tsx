@@ -14,6 +14,7 @@ import { RichTextarea } from "../components/RichTextarea";
 import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
 import { DesktopShellSection } from "../components/settings/DesktopShellSection";
+import { AssistantReviewSection } from "../components/settings/AssistantReviewSection";
 import { EveningLoopSection } from "../components/settings/EveningLoopSection";
 import { PresenceSection } from "../components/settings/PresenceSection";
 import { HealthSourcesSection } from "../components/settings/HealthSourcesSection";
@@ -906,6 +907,9 @@ export const SettingsPage = () => {
 
         <SettingsGroup id="quotidien">
           {deviceProfile === "personal" && <PresenceSection />}
+        </SettingsGroup>
+        <SettingsGroup id="quotidien">
+          <AssistantReviewSection />
         </SettingsGroup>
         <SettingsGroup id="quotidien">
           {deviceProfile === "personal" && <EveningLoopSection />}

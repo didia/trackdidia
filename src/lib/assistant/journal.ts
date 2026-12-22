@@ -2,6 +2,7 @@
  * The one way in for every assistant write. Both repositories run these functions inside one
  * transaction each, so a change and its journal row are saved or lost together.
  */
+import { toLocalDateString } from "../date";
 import {
   ACTION_RETENTION_DAYS,
   MAX_APPLIED_PER_DAY,
@@ -26,6 +27,7 @@ import {
   isFinanceRequest,
 } from "../../domain/assistant/finance-requests";
 import { decideAutonomy } from "../../domain/assistant/policy";
+import { sameChangeRefused, TASK_REFUSAL_DAYS } from "../../domain/assistant/refusals";
 import {
   applyTaskChanges,
   MAX_IDEMPOTENCY_KEY_LENGTH,
@@ -513,6 +515,22 @@ const execute = async (
   };
 };
 
+/** The same change on the same task, refused lately, is not asked again. */
+const taskChangeRefused = async (
+  host: AssistantHost,
+  request: AssistantRequest,
+  task: Task | null,
+  now: string,
+): Promise<boolean> => {
+  if (!requestTaskId(request)) return false;
+  // A refusal can be decided up to `PROPOSAL_DAYS` after the proposal was made.
+  const dismissed = await host.store.listActions({
+    status: ["dismissed"],
+    createdAfter: after(now, -(TASK_REFUSAL_DAYS + PROPOSAL_DAYS) * DAY_MS),
+  });
+  return sameChangeRefused(request, task, dismissed, toLocalDateString(now));
+};
+
 /** A client that may not read tasks gets ids and dates back, never a row. */
 const forClient = (client: AssistantClient, outcome: AssistantOutcome): AssistantOutcome => {
   if (client.readSections.includes("tasks")) return outcome;
@@ -629,9 +647,11 @@ const submitFor = async (
               ].map((action) => [action.id, action]),
             ).values(),
           ]),
-          refusedRecently: await refusedRecently(host, request),
+          refusedRecently:
+            (await refusedRecently(host, request)) ||
+            (await taskChangeRefused(host, request, current, now)),
         }
-      : {}),
+      : { refusedRecently: await taskChangeRefused(host, request, current, now) }),
   });
   if (decision.kind === "suppressed") return { status: "suppressed", reason: decision.reason };
   if (decision.kind === "denied") return { status: "denied", reason: decision.reason };
