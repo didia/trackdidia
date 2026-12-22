@@ -4,7 +4,8 @@ import { useAppContext } from "../app/app-context";
 import { PageHeader } from "../components/PageHeader";
 import { PersistedTextarea } from "../components/PersistedTextarea";
 import { SectionCard } from "../components/SectionCard";
-import type { AnnualGoal, AnnualGoalStatus } from "../domain/types";
+import { YearGrid } from "../components/YearGrid";
+import type { AnnualGoal, AnnualGoalStatus, DailyEntry } from "../domain/types";
 import { buildYearSummary, defaultReviewYear, type YearSummary } from "../domain/year-review";
 import { getTodayDate } from "../lib/date";
 import { formatDuration, formatPercent } from "../lib/format";
@@ -18,6 +19,7 @@ export const YearReviewPage = () => {
   const [year] = useState(() => defaultReviewYear(getTodayDate()));
   const [summary, setSummary] = useState<YearSummary | null>(null);
   const [goals, setGoals] = useState<AnnualGoal[]>([]);
+  const [days, setDays] = useState<DailyEntry[]>([]);
   const next = year + 1;
 
   const load = useCallback(async () => {
@@ -27,6 +29,7 @@ export const YearReviewPage = () => {
       repository.listAnnualGoals(),
     ]);
     setSummary(buildYearSummary(year, entries, completed));
+    setDays(entries);
     setGoals(allGoals);
   }, [repository, year]);
 
@@ -62,6 +65,12 @@ export const YearReviewPage = () => {
               </article>
             ))}
           </div>
+        </SectionCard>
+      ) : null}
+
+      {days.length > 0 ? (
+        <SectionCard title={t("yearReview.picture")} subtitle={t("yearReview.pictureHint")}>
+          <YearGrid year={year} entries={days} />
         </SectionCard>
       ) : null}
 

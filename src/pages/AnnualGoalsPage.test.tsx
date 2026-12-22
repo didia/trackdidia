@@ -182,7 +182,7 @@ describe("AnnualGoalsPage", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText(/dans les clous|hors rythme/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/dans les clous|hors rythme/i).length).toBeGreaterThan(0);
     });
 
     const yearInput = screen.getByLabelText(/^année$/i);

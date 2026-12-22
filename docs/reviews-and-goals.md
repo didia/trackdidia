@@ -418,6 +418,9 @@ stored `ok` result, reopening `/mois` only shows it; a new assessment needs an e
 
 ### Annual goal pacing
 
+Each goal card shows its own pace in one line ("Dans les clous" or "Hors rythme" plus the
+gap, two lines at most); the coach's full reading sits below the goal list.
+
 Opening `/objectifs-annuels` triggers the S4 `goal_pacing` surface for the selected year
 when the year is between 2000 and 2100 and the evaluation month is a valid `YYYY-MM`
 value. Changing the year clears the pacing panel until the new year's result loads.
@@ -543,6 +546,8 @@ content (`ReturnToReviewBar`).
 In January the page reviews the year just ended, the rest of the time the current one. It
 shows days tracked and closed, tasks completed, pomodoros, running time and the share of
 answered principles that were kept (`buildYearSummary` in `src/domain/year-review.ts`).
+Below the figures, "L'année en une image" draws one square per day, darker when more
+principles were kept; a recorded day opens in the history (`YearGrid`).
 Each annual goal gets a status (keep, achieved, paused, let go), saved immediately. One
 intention for the following year is stored in `AppSettings.yearIntentions`, keyed by that
 year, and follows the personal profile across devices.
