@@ -51,6 +51,11 @@ searchable by title, 50 at a time. A finished task is never reopened, because it
 is already in the daily counts; "Refaire" creates a new Next Action with the same title,
 notes, contexts and project.
 
+**Next Actions order:** in the default order, tasks whose deadline is today or past are listed
+first under "En retard et aujourd'hui", the others under "Le reste" (no headings when there is
+only one group). Choosing another sort leaves one flat list. An age pill over 30 days is
+highlighted as worth a decision.
+
 **Quick capture:** ⌘K (Ctrl+K) on any page, or the sidebar "Capturer" button, opens a dialog
 that adds one line to the Inbox on Enter and stays open for the next; Escape closes it and
 returns focus. When a task is completed or removed, keyboard focus moves to the next row.

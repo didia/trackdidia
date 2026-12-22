@@ -84,6 +84,17 @@ export const NextActionsPage = () => {
 
     return sortNextActionTasks(base, sortMode);
   }, [deadlineFilter, projects, selectedContextId, sortMode, tasks]);
+  // In the default order, what is overdue or due today goes first under its own heading. An explicit
+  // sort choice is left as chosen.
+  const groups = useMemo(() => {
+    const todayDate = getTodayDate();
+    const isUrgent = (task: Task) =>
+      sortMode === "created" && task.deadline !== null && task.deadline <= todayDate;
+    return [
+      { key: "urgent" as const, tasks: nextActionTasks.filter(isUrgent) },
+      { key: "rest" as const, tasks: nextActionTasks.filter((task) => !isUrgent(task)) },
+    ].filter((group) => group.tasks.length > 0);
+  }, [nextActionTasks, sortMode]);
   const ageByTaskId = useMemo(() => {
     const ages = new Map<string, number>();
     for (const task of nextActionTasks) {
@@ -180,21 +191,28 @@ export const NextActionsPage = () => {
         ) : nextActionTasks.length === 0 ? (
           <p className="empty-copy">{t("nextActions.empty")}</p>
         ) : (
-          <GtdTaskList
-            tasks={nextActionTasks}
-            workspace={workspace}
-            selection={selection}
-            showBucket={false}
-            nextActionAgeDays={ageByTaskId}
-            onFocusPomodoro={async (taskId) => {
-              await pomodoro.focusOnTask(taskId);
-            }}
-            activePomodoroTaskId={
-              pomodoro.state.activeSession?.kind === "focus"
-                ? (pomodoro.state.activeSession.activeTaskId ?? null)
-                : null
-            }
-          />
+          groups.map((group) => (
+            <section key={group.key} className="today-tasks__group">
+              {groups.length > 1 ? (
+                <h3 className="schedule-section__title">{t(`nextActions.groups.${group.key}`)}</h3>
+              ) : null}
+              <GtdTaskList
+                tasks={group.tasks}
+                workspace={workspace}
+                selection={selection}
+                showBucket={false}
+                nextActionAgeDays={ageByTaskId}
+                onFocusPomodoro={async (taskId) => {
+                  await pomodoro.focusOnTask(taskId);
+                }}
+                activePomodoroTaskId={
+                  pomodoro.state.activeSession?.kind === "focus"
+                    ? (pomodoro.state.activeSession.activeTaskId ?? null)
+                    : null
+                }
+              />
+            </section>
+          ))
         )}
       </SectionCard>
     </div>
