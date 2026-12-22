@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | The coach card moves below the ritual on the week and month reviews; Accept is a secondary button | `docs/reviews-and-goals.md` | `src/pages/WeeklyReviewPage.tsx` |
 | 2026-12-22 | The three weekly score cards are one scorecard with change from last week | `docs/reviews-and-goals.md` | `src/domain/weekly-scorecard.ts` |
 | 2026-12-22 | Weekly and monthly reviews show 8-week trend lines | `docs/reviews-and-goals.md` | `trends.ts`, `TrendsCard.tsx` |
 | 2026-12-22 | Weekly and monthly review saves send only the changed sections; an accepted draft writes only its section | `docs/reviews-and-goals.md` | `field-patch.ts`, `use-weekly-review-notes.ts`, `MonthlyReviewPage.tsx` |

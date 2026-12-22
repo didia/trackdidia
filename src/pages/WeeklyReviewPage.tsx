@@ -587,31 +587,6 @@ export const WeeklyReviewPage = () => {
         {hasValidSelectedWeek ? null : <p className="empty-copy">{t("weekly.picker.invalid")}</p>}
       </div>
 
-      <SectionCard title={t("weekly.coach.title")} subtitle={t("weekly.coach.subtitle")}>
-        <WeeklySynthesisPanel
-          result={synthesisResult}
-          loading={synthesisLoading}
-          settings={settings}
-          onRequestCoach={() => {
-            if (!summary) {
-              return;
-            }
-            void runSynthesis({ weekStartDate: summary.weekStartDate, trigger: "explicit" });
-          }}
-          onRegenerate={() => {
-            if (!summary) {
-              return;
-            }
-            void runSynthesis({
-              weekStartDate: summary.weekStartDate,
-              trigger: "explicit",
-              bypassCache: true,
-            });
-          }}
-          decisions={decisions}
-        />
-      </SectionCard>
-
       <SectionCard title={t("weekly.overview.title")} subtitle={t("weekly.overview.subtitle")}>
         <div className="weekly-overview-grid">
           <article className="status-card">
@@ -1071,6 +1046,31 @@ export const WeeklyReviewPage = () => {
               </label>
             ) : null
           }
+        />
+      </SectionCard>
+
+      <SectionCard title={t("weekly.coach.title")} subtitle={t("weekly.coach.subtitle")}>
+        <WeeklySynthesisPanel
+          result={synthesisResult}
+          loading={synthesisLoading}
+          settings={settings}
+          onRequestCoach={() => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({ weekStartDate: summary.weekStartDate, trigger: "explicit" });
+          }}
+          onRegenerate={() => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({
+              weekStartDate: summary.weekStartDate,
+              trigger: "explicit",
+              bypassCache: true,
+            });
+          }}
+          decisions={decisions}
         />
       </SectionCard>
 
