@@ -127,5 +127,14 @@
     "next": "Ensuite : {{title}}",
     "evening": "Aujourd'hui — tâches terminées : {{tasks}} · Pomodoros terminés : {{focus}}.",
     "close": "Fermer la journée"
+  },
+  "setup": {
+    "title": "Bien démarrer",
+    "subtitle": "Trois réglages, une fois.",
+    "principles": "Relire mes principes",
+    "backup": "Choisir un dossier de sauvegarde",
+    "features": "Activer les options : IA, finances, activités en famille",
+    "done": "Fait",
+    "dismiss": "Ne plus afficher"
   }
 }

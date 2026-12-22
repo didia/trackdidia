@@ -59,6 +59,12 @@ describe("LLM bridge tools", () => {
       "get_pomodoro_stats",
       "list_pomodoro_sessions",
       "get_task_activity",
+      "get_day",
+      "get_week",
+      "get_goals",
+      "get_assistant_context",
+      "get_task",
+      "get_project",
     ]);
     for (const tool of LLM_BRIDGE_TOOLS) {
       expect(tool.inputSchema.type).toBe("object");
@@ -516,6 +522,11 @@ describe("handleBridgeRequest", () => {
       "get_pomodoro_stats",
       "list_pomodoro_sessions",
       "get_task_activity",
+      "get_day",
+      "get_week",
+      "get_assistant_context",
+      "get_task",
+      "get_project",
     ]);
     expect(
       await body(call("add_tasks", { tasks: [{ title: "Sorted", bucket: "next_action" }] })),

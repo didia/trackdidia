@@ -3426,3 +3426,12 @@ button.tag-chip:active:not(:disabled) {
   margin: 0;
   font-size: 1.15rem;
 }
+
+.setup-steps {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+
+.setup-steps li span {
+  margin-left: 8px;
+}

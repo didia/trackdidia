@@ -156,6 +156,31 @@ export class RescueTimeGoalsService {
     return entry;
   }
 
+  /** The week's external score axes from what is already cached: never a network call. */
+  async readCachedScores(
+    weekStartDate: string,
+  ): Promise<{ goalsScore: number | null; productivityPulse: number | null }> {
+    const none = { goalsScore: null, productivityPulse: null };
+    const normalized = buildWeekDates(weekStartDate);
+    const apiKey = (await this.repository.getSettings()).rescuetimeApiKey.trim();
+    if (!apiKey) return none;
+    const fingerprint = await rescueTimeCredentialFingerprint(apiKey);
+    const [goals, pulse] = await Promise.all([
+      this.readCache(normalized, "goals", fingerprint),
+      this.readCache(normalized, "pulse", fingerprint),
+    ]);
+    const items = goals ? parseGoalsPayload(goals.payloadJson) : null;
+    const cachedPulse = pulse ? parsePulsePayload(pulse.payloadJson) : null;
+    return {
+      goalsScore: items
+        ? computeRescueTimeGoalsSnapshot(normalized, addDays(normalized, 6), items, {
+            rescuetimeConfigured: true,
+          }).score
+        : null,
+      productivityPulse: cachedPulse?.found ? cachedPulse.pulse : null,
+    };
+  }
+
   async computeGoalsSnapshot(
     weekStartDate: string,
     options: RescueTimeComputeOptions = {},

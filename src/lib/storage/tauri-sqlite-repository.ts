@@ -633,6 +633,20 @@ export class TauriSqliteRepository implements AppRepository {
     return this.decorateEntries(rows.map((row) => dailyEntriesRows.fromRow(row)));
   }
 
+  async listDailyEntryViews(dates: string[]): Promise<DailyEntry[]> {
+    if (dates.length === 0) return [];
+    const db = await this.getDb();
+    const rows = await db.select<dailyEntriesRows.DailyEntryRow[]>(
+      `SELECT ${dailyEntriesRows.COLUMNS} FROM daily_entries
+      WHERE date >= $1 AND date <= $2`,
+      [[...dates].sort()[0], [...dates].sort().at(-1)],
+    );
+    const stored = new Map(rows.map((row) => [row.date, dailyEntriesRows.fromRow(row)]));
+    return this.decorateEntries(
+      dates.map((date) => stored.get(date) ?? createEmptyDailyEntry(date)),
+    );
+  }
+
   async getWeeklyReview(weekStartDate: string): Promise<WeeklyReview | null> {
     const db = await this.getDb();
     const normalized = buildWeekDates(weekStartDate);

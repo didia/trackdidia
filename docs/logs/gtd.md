@@ -4,6 +4,7 @@ Back to [Documentation Log](../log.md). Canonical page: [gtd.md](../gtd.md).
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2026-12-22 | Waiting For rows show how long ago they were noted | `docs/gtd.md` | `src/components/gtd/BucketTaskListPage.tsx` |
 | 2026-12-22 | Someday has a keep/activate/drop pass; References show note excerpts | `docs/gtd.md` | `src/components/gtd/SomedayPass.tsx` |
 | 2026-12-22 | GTD health report, `/gtd-health` page and Next Actions line | `docs/gtd.md` | `lib/gtd/health-report.ts`, `pages/GtdHealthPage.tsx` |
 | 2026-12-22 | Moving a task to another list is confirmed and can be undone | `docs/gtd.md` | `src/components/gtd/GtdTaskList.tsx` |

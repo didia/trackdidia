@@ -37,6 +37,7 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
   }
   const settings = await repository.getSettings();
   return {
+    clientId: client.id,
     scopes: effectiveScopes(client, settings.syncProfile),
     sections: effectiveSections(client, settings.syncProfile),
     decide: (action: AssistantActionType) =>
