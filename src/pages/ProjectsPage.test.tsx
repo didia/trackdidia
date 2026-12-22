@@ -215,3 +215,35 @@ describe("ProjectsPage search and context filtering", () => {
     expect(screen.queryByText("Projet sans lien")).not.toBeInTheDocument();
   });
 });
+
+describe("ProjectsPage next actions", () => {
+  it("flags an active project without a next action and adds one in place", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveProject({
+      id: "project:idle",
+      title: "Projet sans suite",
+      status: "active",
+      statusChangedAt: `${getTodayDate()}T00:00:00.000Z`,
+      notes: "",
+      contextIds: [],
+      source: "manual",
+      sourceExternalId: null,
+      createdAt: `${getTodayDate()}T00:00:00.000Z`,
+      updatedAt: `${getTodayDate()}T00:00:00.000Z`,
+    });
+
+    await renderWithApp(<ProjectsPage />, { repository });
+
+    expect(await screen.findByText("Sans prochaine action")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Projet sans suite/ }));
+    await user.type(screen.getByLabelText("Quelle est la prochaine action ?"), "Appeler{Enter}");
+
+    await waitFor(() =>
+      expect(screen.queryByText("Sans prochaine action")).not.toBeInTheDocument(),
+    );
+    const tasks = await repository.listTasks({ projectId: "project:idle" });
+    expect(tasks.map((task) => [task.title, task.bucket])).toEqual([["Appeler", "next_action"]]);
+  });
+});
