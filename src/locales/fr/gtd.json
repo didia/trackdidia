@@ -324,7 +324,15 @@
     "waitingOn": "En attente de",
     "followUpOn": "Relancer le",
     "waitingOnPill": "Attend {{name}}",
-    "followUpPill": "Relancer : {{date}}"
+    "followUpPill": "Relancer : {{date}}",
+    "estimate": "Durée estimée",
+    "estimateMinutes_one": "{{count}} min",
+    "estimateMinutes_other": "{{count}} min",
+    "estimateOther": "Autre (min)",
+    "estimateSuggestion_one": "Suggestion : {{count}} min",
+    "estimateSuggestion_other": "Suggestion : {{count}} min",
+    "estimatePill_one": "Environ {{count}} min",
+    "estimatePill_other": "Environ {{count}} min"
   },
   "bulk": {
     "selectedCount_one": "{{count}} tâche sélectionnée sur {{total}}",

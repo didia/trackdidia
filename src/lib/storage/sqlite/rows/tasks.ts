@@ -1,3 +1,4 @@
+import { normalizeEstimate } from "../../../../domain/task-estimate";
 import type { Task } from "../../../../domain/types";
 
 export interface TaskRow {
@@ -23,11 +24,12 @@ export interface TaskRow {
   source_url: string | null;
   waiting_on?: string | null;
   follow_up_on?: string | null;
+  estimate_minutes?: number | null;
   created_at: string;
   updated_at: string;
 }
 export const COLUMNS =
-  "id, title, notes, status, bucket, context_ids_json, project_id, parent_task_id, scheduled_for, deadline, recurring_template_id, recurrence_due_date, is_recurring_instance, completed_at, recurrence_group_id, pending_past_recurrences, planned_order, source, source_external_id, source_url, created_at, updated_at, waiting_on, follow_up_on";
+  "id, title, notes, status, bucket, context_ids_json, project_id, parent_task_id, scheduled_for, deadline, recurring_template_id, recurrence_due_date, is_recurring_instance, completed_at, recurrence_group_id, pending_past_recurrences, planned_order, source, source_external_id, source_url, created_at, updated_at, waiting_on, follow_up_on, estimate_minutes";
 export const fromRow = (row: TaskRow): Task => {
   return {
     id: row.id,
@@ -58,6 +60,7 @@ export const fromRow = (row: TaskRow): Task => {
     // Left off when empty, so a task that never waited keeps its old shape.
     ...(row.waiting_on ? { waitingOn: row.waiting_on } : {}),
     ...(row.follow_up_on ? { followUpOn: row.follow_up_on } : {}),
+    ...(row.estimate_minutes ? { estimateMinutes: Number(row.estimate_minutes) } : {}),
   };
 };
 export const toParams = (entity: Task): unknown[] => [
@@ -85,6 +88,7 @@ export const toParams = (entity: Task): unknown[] => [
   entity.updatedAt,
   entity.waitingOn?.trim() || null,
   entity.followUpOn || null,
+  normalizeEstimate(entity.estimateMinutes),
 ];
 
 const placeholders = COLUMNS.split(", ")
@@ -117,5 +121,6 @@ export const insertSql = (conflict: "update" | "ignore") =>
         source_url = excluded.source_url,
         waiting_on = excluded.waiting_on,
         follow_up_on = excluded.follow_up_on,
+        estimate_minutes = excluded.estimate_minutes,
         updated_at = excluded.updated_at`
   }`;

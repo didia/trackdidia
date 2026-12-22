@@ -231,7 +231,7 @@ still load when opened.
   The record is never cleared: a first merge that stalls for weeks (a peer that keeps failing) later continues
   against the old pre-merge backup, which is stale by then; take a manual backup before resuming such a merge.
 - **Schema skew.** A peer on a newer schema is refused until this device is updated. Merging an older
-  schema takes a `schema_skew` safety backup. This release uses schema 53 and format 3.
+  schema takes a `schema_skew` safety backup. This release uses schema 55 and format 3.
 - **Automatic publishing is per domain.** A task edit rebuilds the `gtd` bundle only; a periodic manifest
   heartbeat (30 days) keeps the untouched folder from looking absent
   ([details](storage-and-backups.md#per-domain-change-detection-and-the-manifest-heartbeat)).
@@ -314,7 +314,7 @@ values of the deleted row** next to its clocks. Consequences you can rely on:
 - **Row-clock data** (finance, Pomodoro history, AI proposals) keeps a tombstone without values: they are compared
   as whole rows, which needs none. Pomodoro tombstones are still never published.
 
-**Updating devices.** Tombstone values arrived in schema 48 and format 2; this release writes format 3 and schema 53. A laptop that is
+**Updating devices.** Tombstone values arrived in schema 48 and format 2; this release writes format 3 and schema 55. A laptop that is
 already on the new version reads format 1 and 2 bundles and manifests. An older laptop refuses format 3 and shows an update warning and merges nothing from it until it is updated (its own
 changes keep being published and the updated laptop keeps reading them); update both within the same few days. The first
 merge after the update takes the usual safety backup because the schema differs. Details and the format decision:
