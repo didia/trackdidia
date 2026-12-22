@@ -181,6 +181,24 @@ describe("TodayPage review prompts", () => {
     ).toHaveAttribute("href", "/semaine?date=2026-09-13");
   });
 
+  it("keeps the weekly prompt until it is skipped", async () => {
+    vi.spyOn(dateModule, "getTodayDate").mockReturnValue("2026-09-22");
+    const user = userEvent.setup();
+
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveDailyEntry(createEmptyDailyEntry("2026-09-15"));
+
+    await renderWithApp(<TodayPage />, { repository, route: "/" });
+
+    const card = await screen.findByRole("link", { name: /ouvrir la revue hebdomadaire/i });
+    expect(card).toHaveAttribute("href", "/semaine?date=2026-09-13");
+    await user.click(screen.getByRole("button", { name: "Passer cette fois" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: /ouvrir la revue hebdomadaire/i })).toBeNull(),
+    );
+  });
+
   it("opens last month's review from the first-Saturday prompt", async () => {
     vi.spyOn(dateModule, "getTodayDate").mockReturnValue("2026-04-04");
 
