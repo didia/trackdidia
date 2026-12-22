@@ -188,7 +188,7 @@ export const LlmBridgeSection = () => {
 
       <div className="form-actions">
         <button
-          className="button button--primary"
+          className="button"
           type="button"
           disabled={browserPreview || save.saving}
           onClick={() => void save.run(t("llmBridge.saved"), t("llmBridge.saveError"))}

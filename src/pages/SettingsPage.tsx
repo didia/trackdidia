@@ -694,7 +694,11 @@ export const SettingsPage = () => {
               </label>
 
               <div className="form-actions">
-                <button className="button button--primary" type="submit" disabled={savingSettings}>
+                <button
+                  className={`button${aiUnsaved ? " button--primary" : ""}`}
+                  type="submit"
+                  disabled={savingSettings}
+                >
                   {savingSettings ? t("ai.saving") : t("ai.save")}
                 </button>
                 <UnsavedMark when={aiUnsaved} />
@@ -762,7 +766,7 @@ export const SettingsPage = () => {
 
               <div className="form-actions">
                 <button
-                  className="button button--primary"
+                  className={`button${differs(["rescuetimeApiKey"]) ? " button--primary" : ""}`}
                   type="submit"
                   disabled={savingRescuetimeSettings}
                 >
@@ -852,7 +856,7 @@ export const SettingsPage = () => {
 
             <div className="form-actions">
               <button
-                className="button button--primary"
+                className={`button${differs(relationshipPreferenceKeys) ? " button--primary" : ""}`}
                 type="button"
                 disabled={relationshipSave.saving}
                 onClick={() =>
@@ -983,7 +987,7 @@ export const SettingsPage = () => {
 
           <div className="form-actions">
             <button
-              className="button button--primary"
+              className={`button${financeUnsaved ? " button--primary" : ""}`}
               type="button"
               disabled={financeSave.saving}
               onClick={() => void financeSave.run(t("finance.saved"), t("finance.saveError"))}
@@ -1044,7 +1048,7 @@ export const SettingsPage = () => {
 
             <div className="form-actions">
               <button
-                className="button button--primary"
+                className="button"
                 type="button"
                 disabled={calendarBusy}
                 onClick={() => void handleSaveCalendarSyncSettings()}
@@ -1117,7 +1121,7 @@ export const SettingsPage = () => {
                     : t("calendar.needsConfirmation.bodyUnknown")}
                 </p>
                 <button
-                  className="button button--primary"
+                  className="button"
                   type="button"
                   disabled={
                     calendarSyncRunning ||
@@ -1334,7 +1338,7 @@ export const SettingsPage = () => {
             when={differs(["autoBackupEnabled", "autoBackupIntervalHours", "backupDestinationDir"])}
           />
           <button
-            className="button button--primary"
+            className="button"
             type="button"
             disabled={
               creatingBackup ||

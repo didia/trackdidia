@@ -57,7 +57,7 @@ export const DesktopShellSection = () => {
 
       <div className="form-actions">
         <button
-          className="button button--primary"
+          className="button"
           type="button"
           disabled={browserPreview || save.saving}
           onClick={() => void save.run(t("desktopShell.saved"), t("desktopShell.saveError"))}
