@@ -1,27 +1,28 @@
 import { requestActions } from "../../domain/assistant/requests";
-import type { AssistantScope, AssistantSection } from "../../domain/assistant/rights";
-import type { AutonomyDecision } from "../../domain/assistant/policy";
+import type { AssistantSection } from "../../domain/assistant/rights";
 import type { AssistantActionType } from "../../domain/assistant/types";
 import type { CreateTaskInput, Project, ProjectStatus, Task, TaskBucket } from "../../domain/types";
 import { buildIsoFromLocalDateAndTime, getTodayDate, isValidLocalDate } from "../date";
-import { buildContextId, createEntityId, nowIso } from "../gtd/shared";
+import { effectiveTaskContextIds } from "../gtd/engine";
+import { daysBetweenLocalDates, nextActionAgeDays } from "../gtd/next-action-age";
+import { buildContextId, createEntityId, nowIso, toLocalDateString } from "../gtd/shared";
 import { isWebUrl } from "../open-external";
 import type { AppRepository } from "../storage/repository";
+import { callCoachTool, COACH_TOOLS } from "./coach-tools";
+import {
+  type Args,
+  type BridgeAccess,
+  BridgeRpcError,
+  type BridgeTool,
+  INVALID_PARAMS,
+  METHOD_NOT_FOUND,
+  optionalString,
+  textResult,
+  UNAUTHORIZED,
+} from "./common";
+import { loadVisibility } from "./visibility";
 
-/** JSON-RPC error carrying the code the Rust transport forwards to the MCP client. */
-export class BridgeRpcError extends Error {
-  constructor(
-    readonly code: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "BridgeRpcError";
-  }
-}
-
-const UNAUTHORIZED = -32001;
-const INVALID_PARAMS = -32602;
-const METHOD_NOT_FOUND = -32601;
+export { type BridgeAccess, BridgeRpcError, type BridgeTool };
 
 export const MAX_TASKS_PER_CALL = 50;
 const MAX_TITLE_LENGTH = 300;
@@ -42,21 +43,6 @@ const bucketValues: TaskBucket[] = [
   "planned",
 ];
 const projectStatusValues: ProjectStatus[] = ["active", "on_hold", "completed", "cancelled"];
-
-export interface BridgeTool {
-  name: string;
-  description: string;
-  inputSchema: Record<string, unknown>;
-  /** A read tool needs its section ticked, a writing tool its scope. Never sent to clients. */
-  requires: { section: AssistantSection } | { scope: AssistantScope };
-}
-
-/** What the calling client may do, read again for every request. */
-export interface BridgeAccess {
-  scopes: readonly AssistantScope[];
-  sections: readonly AssistantSection[];
-  decide(action: AssistantActionType): AutonomyDecision;
-}
 
 export const toolsFor = (
   access: BridgeAccess,
@@ -148,14 +134,26 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
     name: "list_tasks",
     requires: { section: "tasks" },
     description:
-      "List active (not completed or cancelled) tasks, newest first. Use it to avoid adding " +
-      "duplicates. Read-only.",
+      "List active (not completed or cancelled) tasks, newest first unless 'order' says " +
+      "otherwise. Use it to avoid adding duplicates. To walk a long list, pass nextOffset back " +
+      "as offset; offsets are positions, so a task clarified mid-walk shifts later pages by one. " +
+      "Read-only.",
     inputSchema: {
       type: "object",
       properties: {
         bucket: { type: "string", enum: bucketValues },
         projectId: { type: "string" },
         search: { type: "string", description: "Case-insensitive text search." },
+        context: {
+          type: "string",
+          description: "Context name or id, including contexts inherited from the project.",
+        },
+        order: {
+          type: "string",
+          enum: ["newest", "oldest"],
+          description: "By creation date, applied before offset and limit. Defaults to newest.",
+        },
+        offset: { type: "integer", minimum: 0 },
         limit: { type: "integer", minimum: 1, maximum: MAX_LIST_LIMIT },
       },
       additionalProperties: false,
@@ -199,9 +197,8 @@ export const LLM_BRIDGE_TOOLS: BridgeTool[] = [
       additionalProperties: false,
     },
   },
+  ...COACH_TOOLS,
 ];
-
-type Args = Record<string, unknown>;
 
 const asRecord = (value: unknown, label: string): Args => {
   if (value === undefined || value === null) {
@@ -211,20 +208,6 @@ const asRecord = (value: unknown, label: string): Args => {
     throw new BridgeRpcError(INVALID_PARAMS, `${label} must be an object`);
   }
   return value as Args;
-};
-
-const optionalString = (args: Args, key: string, maxLength: number): string | undefined => {
-  const value = args[key];
-  if (value === undefined || value === null) {
-    return undefined;
-  }
-  if (typeof value !== "string") {
-    throw new Error(`${key} must be a string`);
-  }
-  if (value.length > maxLength) {
-    throw new Error(`${key} is longer than ${maxLength} characters`);
-  }
-  return value;
 };
 
 const requiredTitle = (args: Args): string => {
@@ -288,11 +271,6 @@ const taskSummary = (task: Task, notesLimit = NOTES_PREVIEW_LENGTH) => ({
   notes: task.notes.length > notesLimit ? `${task.notes.slice(0, notesLimit)}…` : task.notes,
 });
 
-const textResult = (data: unknown, isError = false) => ({
-  content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
-  ...(isError ? { isError: true } : {}),
-});
-
 /** Names what was left out, so the model says "not shared" instead of inventing. */
 const withheld = (result: ReturnType<typeof textResult>, sections: AssistantSection[]) => ({
   ...result,
@@ -308,10 +286,10 @@ const listProjects = async (repository: AppRepository, args: Args, access: Bridg
   if (status !== "active" && !access.sections.includes("tasks")) {
     throw new Error("This client may only list active projects.");
   }
-  const [projects, contexts] = await Promise.all([
-    repository.listProjects(status === "all" ? undefined : { status: status as ProjectStatus }),
-    repository.listContexts(),
-  ]);
+  const { visibility, contexts } = await loadVisibility(repository);
+  const projects = visibility.visibleProjects.filter(
+    (project) => status === "all" || project.status === status,
+  );
   const contextNames = new Map(contexts.map((context) => [context.id, context.name]));
   const showNotes = access.sections.includes("tasks");
   const result = textResult(
@@ -335,8 +313,17 @@ const listProjects = async (repository: AppRepository, args: Args, access: Bridg
 
 const listContexts = async (repository: AppRepository) =>
   textResult(
-    (await repository.listContexts()).map((context) => ({ id: context.id, name: context.name })),
+    (await loadVisibility(repository)).visibility.visibleContexts.map((context) => ({
+      id: context.id,
+      name: context.name,
+    })),
   );
+
+const ageDays = (task: Task, events: Parameters<typeof nextActionAgeDays>[1], today: string) => {
+  if (task.bucket === "next_action") return nextActionAgeDays(task, events, today);
+  const since = task.bucket === "inbox" ? task.createdAt : task.updatedAt;
+  return daysBetweenLocalDates(toLocalDateString(since), today);
+};
 
 const listTasks = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   const bucket = optionalString(args, "bucket", 20);
@@ -351,22 +338,73 @@ const listTasks = async (repository: AppRepository, args: Args, access: BridgeAc
     throw new Error("limit must be a positive integer");
   }
   const limit = Math.min((limitValue as number | undefined) ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT);
-  const tasks = await repository.listTasks({
-    includeCompleted: false,
-    bucket: bucket as TaskBucket | undefined,
-    projectId: optionalString(args, "projectId", 200),
-    search: optionalString(args, "search", MAX_TITLE_LENGTH),
-  });
+  const offsetValue = args.offset ?? 0;
+  if (typeof offsetValue !== "number" || !Number.isInteger(offsetValue) || offsetValue < 0) {
+    throw new Error("offset must be a non-negative integer");
+  }
+  const order = optionalString(args, "order", 10) ?? "newest";
+  if (order !== "newest" && order !== "oldest") {
+    throw new Error("order must be newest or oldest");
+  }
+  const contextRef = optionalString(args, "context", 300);
+  const names = access.sections.includes("names");
+  if (contextRef !== undefined && !names) {
+    throw new Error("This client may not filter by context.");
+  }
+
+  const [tasks, events, { visibility, projects }] = await Promise.all([
+    repository.listTasks({
+      includeCompleted: false,
+      bucket: bucket as TaskBucket | undefined,
+      projectId: optionalString(args, "projectId", 200),
+      search: optionalString(args, "search", MAX_TITLE_LENGTH),
+    }),
+    repository.listTaskEvents(),
+    loadVisibility(repository),
+  ]);
+  // Resolved against the visible contexts only: a hidden one reads as unknown.
+  const contextId =
+    contextRef === undefined
+      ? null
+      : resolveContextIds([contextRef], visibility.visibleContexts)[0];
+  const direction = order === "oldest" ? 1 : -1;
   const active = tasks
-    .filter((task) => task.status === "active")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .filter((task) => task.status === "active" && !visibility.isHiddenTask(task))
+    .filter(
+      (task) => contextId === null || effectiveTaskContextIds(task, projects).includes(contextId),
+    )
+    .sort(
+      (a, b) =>
+        direction * (a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
+    );
+  const page = active.slice(offsetValue, offsetValue + limit);
+  const today = getTodayDate();
+  const contextNames = new Map(visibility.visibleContexts.map((c) => [c.id, c.name]));
+  const projectTitles = new Map(visibility.visibleProjects.map((p) => [p.id, p.title]));
+  const nextOffset = offsetValue + page.length;
+
   return textResult({
     total: active.length,
-    returned: Math.min(active.length, limit),
+    returned: page.length,
+    offset: offsetValue,
+    nextOffset: page.length > 0 && nextOffset < active.length ? nextOffset : null,
+    filter: visibility.filterInfo(tasks),
     // A context id is made from its name: without the names section, neither is sent.
-    tasks: active.slice(0, limit).map((task) => {
+    tasks: page.map((task) => {
       const { contextIds, ...summary } = taskSummary(task);
-      return access.sections.includes("names") ? { ...summary, contextIds } : summary;
+      return {
+        ...summary,
+        ageDays: ageDays(task, events, today),
+        ...(names
+          ? {
+              contextIds,
+              project: task.projectId ? (projectTitles.get(task.projectId) ?? null) : null,
+              contexts: effectiveTaskContextIds(task, projects).map(
+                (id) => contextNames.get(id) ?? id,
+              ),
+            }
+          : {}),
+      };
     }),
   });
 };
@@ -374,6 +412,8 @@ const listTasks = async (repository: AppRepository, args: Args, access: BridgeAc
 interface AddTaskOutcome {
   index: number;
   status: "created" | "duplicate" | "error";
+  /** The existing task is in a context the user hides: nothing of it is described. */
+  hidden?: true;
   taskId?: string;
   title?: string;
   bucket?: TaskBucket;
@@ -484,12 +524,15 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
   requireApply(access, "add_to_inbox");
   const readsTasks = access.sections.includes("tasks");
 
-  const [projects, contexts, existingTasks] = await Promise.all([
-    repository.listProjects(),
-    repository.listContexts(),
+  const [{ visibility }, existingTasks] = await Promise.all([
+    loadVisibility(repository),
     repository.listTasks({ includeCompleted: true }),
   ]);
-  const lookups: Lookups = { projects, contexts };
+  // A hidden project does not resolve and a hidden context reads as unknown.
+  const lookups: Lookups = {
+    projects: visibility.visibleProjects,
+    contexts: visibility.visibleContexts,
+  };
   const existingByExternalId = new Map(
     existingTasks
       .filter((task) => task.sourceExternalId?.startsWith(LLM_SOURCE_PREFIX))
@@ -503,6 +546,10 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
       const clientId = optionalString(asRecord(raw, "task"), "clientId", 200)?.trim();
       const externalId = `${LLM_SOURCE_PREFIX}${clientId || createEntityId("task")}`;
       const duplicate = clientId ? existingByExternalId.get(externalId) : undefined;
+      if (duplicate && visibility.isHiddenTask(duplicate)) {
+        outcomes.push({ index, status: "duplicate", hidden: true });
+        continue;
+      }
       if (duplicate) {
         outcomes.push({
           index,
@@ -569,14 +616,16 @@ const addTasks = async (repository: AppRepository, args: Args, access: BridgeAcc
 const createProject = async (repository: AppRepository, args: Args, access: BridgeAccess) => {
   requireApply(access, "create_project");
   const title = requiredTitle(args);
-  const [projects, contexts] = await Promise.all([
-    repository.listProjects(),
-    repository.listContexts(),
-  ]);
-  const existing = projects.find(
+  const { visibility, projects } = await loadVisibility(repository);
+  const sameTitle = projects.filter(
     (project) =>
       project.status === "active" && project.title.trim().toLowerCase() === title.toLowerCase(),
   );
+  const existing = sameTitle.find((project) => !visibility.isHiddenProject(project));
+  if (!existing && sameTitle.length > 0) {
+    // Not created twice, and nothing stored about the hidden one is said.
+    return { created: false, result: textResult({ created: false, hidden: true }) };
+  }
   if (existing) {
     return {
       created: false,
@@ -590,7 +639,7 @@ const createProject = async (repository: AppRepository, args: Args, access: Brid
     status: "active",
     statusChangedAt: timestamp,
     notes: optionalString(args, "notes", MAX_NOTES_LENGTH)?.trim() ?? "",
-    contextIds: resolveContextIds(args.contexts, contexts),
+    contextIds: resolveContextIds(args.contexts, visibility.visibleContexts),
     source: "manual",
     sourceExternalId: `${LLM_SOURCE_PREFIX}${createEntityId("project")}`,
     createdAt: timestamp,
@@ -631,8 +680,13 @@ export const callBridgeTool = async (
         const { created, result } = await createProject(repository, args, access);
         return { result, mutated: created };
       }
-      default:
-        throw new BridgeRpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
+      default: {
+        const read = callCoachTool(repository, name, args, access);
+        if (read === null) {
+          throw new BridgeRpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
+        }
+        return { result: await read, mutated: false };
+      }
     }
   } catch (error) {
     if (error instanceof BridgeRpcError) {
