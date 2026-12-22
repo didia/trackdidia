@@ -666,5 +666,13 @@
       "launchd_failed": "macOS a refusé d'installer la tâche planifiée.",
       "other": "La routine n'a pas pu être modifiée."
     }
+  },
+  "review": {
+    "title": "Bilan de l'assistant",
+    "subtitle": "Les {{days}} derniers jours. Le temps gagné n'est pas estimé.",
+    "accepted": "Acceptées",
+    "refused": "Refusées",
+    "expired": "Expirées",
+    "undone": "Annulées"
   }
 }

@@ -14,6 +14,7 @@ import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
 import { DesktopShellSection } from "../components/settings/DesktopShellSection";
 import { EveningLoopSection } from "../components/settings/EveningLoopSection";
+import { AssistantReviewSection } from "../components/settings/AssistantReviewSection";
 import { PresenceSection } from "../components/settings/PresenceSection";
 import { HealthSourcesSection } from "../components/settings/HealthSourcesSection";
 import { LlmBridgeSection } from "../components/settings/LlmBridgeSection";
@@ -872,6 +873,7 @@ export const SettingsPage = () => {
       {deviceProfile === "personal" && <DesktopShellSection />}
 
       {deviceProfile === "personal" && <PresenceSection />}
+      <AssistantReviewSection />
       {deviceProfile === "personal" && <EveningLoopSection />}
 
       {deviceProfile === "personal" && (

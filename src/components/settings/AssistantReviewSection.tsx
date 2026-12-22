@@ -1,0 +1,53 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useAppContext } from "../../app/app-context";
+import { subscribeAssistantChange } from "../../app/assistant-change";
+import { type AssistantReview, assistantReview } from "../../domain/assistant/refusals";
+import { addDays, atLocalNoon, getTodayDate } from "../../lib/date";
+import { logDebug } from "../../lib/debug";
+import { SectionCard } from "../SectionCard";
+
+const REVIEW_DAYS = 30;
+
+/** What became of the assistant's work lately. Time saved is not estimated. */
+export const AssistantReviewSection = () => {
+  const { t } = useTranslation("settings");
+  const { repository, settings } = useAppContext();
+  const [review, setReview] = useState<AssistantReview | null>(null);
+  const enabled = settings.llmBridgeEnabled;
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    const load = () =>
+      repository
+        .listAssistantActions({
+          createdAfter: atLocalNoon(addDays(getTodayDate(), -REVIEW_DAYS)).toISOString(),
+        })
+        .then((actions) => {
+          if (!cancelled) setReview(assistantReview(actions));
+        })
+        .catch((error) => logDebug("warn", "settings.review", "Failed to read actions", error));
+    void load();
+    const stop = subscribeAssistantChange(load);
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [repository, enabled]);
+
+  if (!enabled || !review) return null;
+
+  return (
+    <SectionCard title={t("review.title")} subtitle={t("review.subtitle", { days: REVIEW_DAYS })}>
+      <dl className="presence-list">
+        {(["accepted", "refused", "expired", "undone"] as const).map((key) => (
+          <div key={key}>
+            <dt>{t(`review.${key}`)}</dt>
+            <dd>{review[key]}</dd>
+          </div>
+        ))}
+      </dl>
+    </SectionCard>
+  );
+};

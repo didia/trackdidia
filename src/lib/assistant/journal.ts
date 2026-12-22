@@ -1,7 +1,9 @@
+import { toLocalDateString } from "../date";
 /**
  * The one way in for every assistant write. Both repositories run these functions inside one
  * transaction each, so a change and its journal row are saved or lost together.
  */
+import { sameChangeRefused, TASK_REFUSAL_DAYS } from "../../domain/assistant/refusals";
 import {
   ACTION_RETENTION_DAYS,
   MAX_APPLIED_PER_DAY,
@@ -502,6 +504,21 @@ const execute = async (
 };
 
 /** A client that may not read tasks gets ids and dates back, never a row. */
+/** The same change on the same task, refused lately, is not asked again. */
+const taskChangeRefused = async (
+  host: AssistantHost,
+  request: AssistantRequest,
+  now: string,
+): Promise<boolean> => {
+  if (!requestTaskId(request)) return false;
+  // A refusal can be decided up to `PROPOSAL_DAYS` after the proposal was made.
+  const dismissed = await host.store.listActions({
+    status: ["dismissed"],
+    createdAfter: after(now, -(TASK_REFUSAL_DAYS + PROPOSAL_DAYS) * DAY_MS),
+  });
+  return sameChangeRefused(request, dismissed, toLocalDateString(now));
+};
+
 const forClient = (client: AssistantClient, outcome: AssistantOutcome): AssistantOutcome => {
   if (client.readSections.includes("tasks")) return outcome;
   switch (outcome.status) {
@@ -617,9 +634,10 @@ const submitFor = async (
               ].map((action) => [action.id, action]),
             ).values(),
           ]),
-          refusedRecently: await refusedRecently(host, request),
+          refusedRecently:
+            (await refusedRecently(host, request)) || (await taskChangeRefused(host, request, now)),
         }
-      : {}),
+      : { refusedRecently: await taskChangeRefused(host, request, now) }),
   });
   if (decision.kind === "suppressed") return { status: "suppressed", reason: decision.reason };
   if (decision.kind === "denied") return { status: "denied", reason: decision.reason };

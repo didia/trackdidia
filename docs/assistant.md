@@ -75,6 +75,17 @@ at most 100 applied and 40 proposed changes a day (Inbox additions aside), and o
 Settings (device-local, never synced): `assistantPaused`, `assistantAutonomy`,
 `assistantLoopsEnabled`, `assistantEveningTime` (20:30), `assistantWeeklyTime` (08:00, Sunday).
 
+### Learning from refusals
+
+- The same change on the same task, refused in the last 14 days, is `suppressed`
+  (`recently_dismissed`), whichever client asks (`src/domain/assistant/refusals.ts`). "Same change"
+  ignores the task version it was based on; another value, such as another list, is another change.
+  "Not now" and "already done" do not count as a no.
+- `get_assistant_context` gives this client's refusals of the last 30 days as counts by action and
+  reason (`refusalCounts`), with no free text.
+- Settings → **Bilan de l'assistant** (while the bridge is on) counts the accepted, refused, expired
+  and undone suggestions of the last 30 days. Time saved is not estimated.
+
 ## The assistant screen
 
 `/assistant` (personal profile, in the "today" group of the sidebar with the number of suggestions
