@@ -404,7 +404,7 @@ describe("FinanceAccountsPage", () => {
     });
 
     const banner = await screen.findByTestId("finance-account-stale-finance-account:1");
-    expect(banner).toHaveTextContent(/1 transaction\(s\) antérieure\(s\) au 2026-03-01/);
+    expect(banner).toHaveTextContent(/1 transaction antérieure au 2026-03-01/);
 
     // Nothing is deleted until the confirmation step is accepted.
     await user.click(screen.getByText("Supprimer ces transactions"));
@@ -420,7 +420,7 @@ describe("FinanceAccountsPage", () => {
         screen.queryByTestId("finance-account-stale-finance-account:1"),
       ).not.toBeInTheDocument(),
     );
-    expect(await screen.findByText("1 transaction(s) supprimée(s).")).toBeInTheDocument();
+    expect(await screen.findByText("1 transaction supprimée.")).toBeInTheDocument();
     expect((await repository.listFinanceTransactions({})).map((txn) => txn.id)).toEqual([
       "txn-edge",
     ]);

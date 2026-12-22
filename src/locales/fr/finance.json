@@ -126,13 +126,16 @@
     "reopen": "Rouvrir",
     "close": "Fermer",
     "stale": {
-      "banner": "{{count}} transaction(s) antérieure(s) au {{date}} sont comptées en double : le solde d'ouverture les inclut déjà (écart de {{amount}}).",
+      "banner_one": "{{count}} transaction antérieure au {{date}} est comptée en double : le solde d'ouverture l'inclut déjà (écart de {{amount}}).",
+      "banner_other": "{{count}} transactions antérieures au {{date}} sont comptées en double : le solde d'ouverture les inclut déjà (écart de {{amount}}).",
       "delete": "Supprimer ces transactions",
-      "confirm": "Supprimer définitivement {{count}} transaction(s) antérieure(s) au {{date}} ? Elles disparaîtront aussi des rapports et du budget. Faites une sauvegarde manuelle d'abord : il n'y a pas d'annulation.",
+      "confirm_one": "Supprimer définitivement {{count}} transaction antérieure au {{date}} ? Elle disparaîtra aussi des rapports et du budget. Fais d'abord une sauvegarde manuelle : il n'y a pas d'annulation.",
+      "confirm_other": "Supprimer définitivement {{count}} transactions antérieures au {{date}} ? Elles disparaîtront aussi des rapports et du budget. Fais d'abord une sauvegarde manuelle : il n'y a pas d'annulation.",
       "confirmUser": "{{count}} d'entre elles ont une catégorie choisie à la main.",
       "confirmYes": "Oui, supprimer",
       "cancel": "Annuler",
-      "done": "{{count}} transaction(s) supprimée(s).",
+      "done_one": "{{count}} transaction supprimée.",
+      "done_other": "{{count}} transactions supprimées.",
       "failed": "La suppression a échoué."
     }
   },
@@ -181,7 +184,8 @@
     "runImport": "Importer",
     "errors": {
       "noAccount": "Choisis ou crée un compte avant d'importer.",
-      "rowErrors": "{{count}} ligne(s) n'ont pas pu être importées.",
+      "rowErrors_one": "{{count}} ligne n'a pas pu être importée.",
+      "rowErrors_other": "{{count}} lignes n'ont pas pu être importées.",
       "importFailed": "Échec de l'import."
     },
     "resultTitle": "Résultat de l'import",
@@ -198,7 +202,8 @@
     "historyTitle": "Historique des imports",
     "noHistory": "Aucun import pour le moment.",
     "undo": "Annuler ce lot",
-    "undoRefused": "{{count}} ligne(s) catégorisées manuellement n'ont pas été supprimées.",
+    "undoRefused_one": "{{count}} ligne catégorisée manuellement n'a pas été supprimée.",
+    "undoRefused_other": "{{count}} lignes catégorisées manuellement n'ont pas été supprimées.",
     "undoFailed": "Échec de l'annulation.",
     "aiRun": {
       "result": "Classification IA terminée : {{merchants}} marchand(s) analysé(s), {{suggestions}} suggestion(s) à vérifier, {{autoApplied}} appliquée(s) automatiquement. Les suggestions sous le seuil de confiance automatique attendent ta validation dans la file de révision.",
@@ -234,7 +239,8 @@
       "all": "Toutes",
       "allAccounts": "Tous"
     },
-    "bulkTitle": "{{count}} sélectionnée(s)",
+    "bulkTitle_one": "{{count}} sélectionnée",
+    "bulkTitle_other": "{{count}} sélectionnées",
     "bulkApplyCategory": "Appliquer une catégorie",
     "bulkExcludeBudget": "Exclure du budget",
     "bulkExcludeReports": "Exclure des rapports",
@@ -305,7 +311,8 @@
     },
     "backfill": {
       "title": "Recatégorisation groupée",
-      "message": "{{count}} autre(s) transaction(s) du même marchand ont aussi été mises à jour.",
+      "message_one": "{{count}} autre transaction du même marchand a aussi été mise à jour.",
+      "message_other": "{{count}} autres transactions du même marchand ont aussi été mises à jour.",
       "undo": "Annuler la recatégorisation groupée"
     },
     "selectAria": "Sélectionner la transaction {{description}}",
@@ -322,8 +329,10 @@
     "reclassifyResult": "{{reclassified}} transaction(s) recatégorisée(s), {{suggestions}} nouvelle(s) suggestion(s).",
     "queueTitle": "File d'attente ({{count}})",
     "noPending": "Aucune suggestion en attente.",
-    "suggestedCategory": "Catégorie suggérée : {{category}} — {{count}} transaction(s) · confiance {{confidence}} · {{origin}}",
-    "showTransactions": "Voir les {{count}} transaction(s)",
+    "suggestedCategory_one": "Catégorie suggérée : {{category}} — {{count}} transaction · confiance {{confidence}} · {{origin}}",
+    "suggestedCategory_other": "Catégorie suggérée : {{category}} — {{count}} transactions · confiance {{confidence}} · {{origin}}",
+    "showTransactions_one": "Voir les {{count}} transaction",
+    "showTransactions_other": "Voir les {{count}} transactions",
     "origin": {
       "ai": "IA",
       "memory": "mémoire des marchands",
@@ -340,7 +349,8 @@
     "classifyPendingResult": "{{merchants}} marchand(s) envoyé(s) à l'IA, {{suggestions}} suggestion(s) créée(s), {{autoApplied}} appliquée(s) automatiquement.",
     "classifyPendingNothing": "Aucun marchand inconnu à classer.",
     "classifyPendingResultNoRequest": "Aucun marchand envoyé à l'IA (réponse déjà en mémoire) : {{suggestions}} suggestion(s) créée(s), {{autoApplied}} appliquée(s) automatiquement.",
-    "classifyPendingDismissedNote": "{{count}} suggestion(s) ignorée(s) car déjà refusée(s) récemment.",
+    "classifyPendingDismissedNote_one": "{{count}} suggestion ignorée car déjà refusée récemment.",
+    "classifyPendingDismissedNote_other": "{{count}} suggestions ignorées car déjà refusées récemment.",
     "classifyPendingWarning": "La classification IA a échoué pour au moins un lot de marchands ; aucune suggestion n'a été créée pour ce lot. Réessaie plus tard.",
     "classifyPendingPartialWarning": "La classification IA a échoué pour au moins un lot de marchands. Les autres lots ont créé {{suggestions}} suggestion(s), dont {{autoApplied}} appliquée(s) automatiquement. Réessaie plus tard pour le reste.",
     "classifyPendingError": "Échec de la classification IA. Réessaie plus tard."
@@ -412,7 +422,8 @@
     "archive": "Archiver",
     "reassignTo": "Déplacer les transactions de « {{name}} » vers",
     "confirmArchive": "Archiver",
-    "archived": "« {{name}} » est archivée ({{count}} élément(s) déplacé(s)).",
+    "archived_one": "« {{name}} » est archivée ({{count}} élément déplacé).",
+    "archived_other": "« {{name}} » est archivée ({{count}} éléments déplacés).",
     "archivedTitle": "Catégories archivées",
     "restore": "Restaurer"
   },

@@ -152,7 +152,8 @@
       "publish": "Publication",
       "totals": "{{bundles}} paquet(s) appliqué(s) · {{applied}} élément(s) mis à jour · {{skipped}} déjà à jour · {{tombstones}} suppression(s) · {{conflicts}} conflit(s) enregistré(s)",
       "noBundles": "Rien de nouveau à recevoir.",
-      "incomplete": "Réception incomplète : {{count}} élément(s) à reprendre à la prochaine synchronisation.",
+      "incomplete_one": "Réception incomplète : {{count}} élément à reprendre à la prochaine synchronisation.",
+      "incomplete_other": "Réception incomplète : {{count}} éléments à reprendre à la prochaine synchronisation.",
       "backup": {
         "title": "Sauvegarde de sécurité",
         "taken": "Faite avant la première fusion : {{path}}",

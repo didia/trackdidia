@@ -488,8 +488,10 @@
     "annual": {
       "title": "Objectifs annuels",
       "none": "Tous tes objectifs annuels sont dans le rythme.",
-      "line": "{{count}} objectif(s) annuel(s) hors rythme : {{titles}}",
-      "more": "et {{count}} autre(s)",
+      "line_one": "{{count}} objectif annuel hors rythme : {{titles}}",
+      "line_other": "{{count}} objectifs annuels hors rythme : {{titles}}",
+      "more_one": "et {{count}} autre",
+      "more_other": "et {{count}} autres",
       "open": "Voir les objectifs annuels"
     },
     "decisions": {

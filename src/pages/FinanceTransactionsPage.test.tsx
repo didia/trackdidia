@@ -269,9 +269,7 @@ describe("FinanceTransactionsPage", () => {
     await user.selectOptions(categorySelects[1], "fincat:alimentation.epicerie");
 
     expect(
-      await screen.findByText(
-        "1 autre(s) transaction(s) du même marchand ont aussi été mises à jour.",
-      ),
+      await screen.findByText("1 autre transaction du même marchand a aussi été mise à jour."),
     ).toBeInTheDocument();
     // finance-txn:3 (posted 2024-01-06) sorts first and is the direct target
     // (categorySource becomes "user"); finance-txn:1 (2024-01-05) is the

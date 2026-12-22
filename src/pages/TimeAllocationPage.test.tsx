@@ -148,8 +148,8 @@ describe("TimeAllocationPage", () => {
       ),
     );
 
-    await user.click(screen.getByRole("button", { name: "Confirmer (2 bloc(s), 25 min)" }));
-    expect(await screen.findByText("2 entrée(s) créée(s).")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirmer (2 blocs, 25 min)" }));
+    expect(await screen.findByText("2 entrées créées.")).toBeInTheDocument();
     await expect(repository.listTimeEntries({ from: DATE, to: DATE })).resolves.toHaveLength(2);
     expect(
       await screen.findByRole("button", { name: "Annuler cette confirmation (2)" }),
@@ -161,7 +161,7 @@ describe("TimeAllocationPage", () => {
       expect(await repository.listTimeEntries({ from: DATE, to: DATE })).toEqual([]),
     );
     expect(
-      await screen.findByRole("button", { name: "Confirmer (2 bloc(s), 25 min)" }),
+      await screen.findByRole("button", { name: "Confirmer (2 blocs, 25 min)" }),
     ).toBeEnabled();
   });
 
@@ -272,7 +272,7 @@ describe("TimeAllocationPage", () => {
     expect(screen.getByRole("button", { name: "Annuler mes corrections" })).toBeDisabled();
 
     await act(async () => release());
-    expect(await screen.findByText(/entrée\(s\) créée\(s\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/entrées? créées?/)).toBeInTheDocument();
   });
 
   it("ignores a retry that answers after a newer run", async () => {
