@@ -104,6 +104,7 @@ export const defaultAppSettings = (): AppSettings => ({
   upcomingPriorities: { date: "", taskIds: [] },
   goalProjectLinks: {},
   principles: { names: {}, order: [], hidden: [] },
+  yearLists: {},
   financeEnabled: false,
   financeBaseCurrency: "CAD",
   financeAiCategorizationEnabled: false,
@@ -182,6 +183,7 @@ export const normalizeAppSettings = (
   busyTimes: normalizeBusyTimes(settings.busyTimes),
   workHours: normalizeWorkHours(settings.workHours),
   dayPlanProposal: normalizeDayPlanProposal(settings.dayPlanProposal),
+  yearLists: { ...settings.yearLists },
   goalProjectLinks:
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
       ? settings.goalProjectLinks

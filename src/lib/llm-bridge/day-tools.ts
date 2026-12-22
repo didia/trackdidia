@@ -95,7 +95,13 @@ export const DAY_TOOLS: BridgeTool[] = [
         date,
         values: items(
           {
-            metric: { type: "string", enum: metricDefinitions.map((item) => item.key) },
+            metric: {
+              type: "string",
+              // Read when listed, so metrics added after launch are accepted.
+              get enum() {
+                return metricDefinitions.map((item) => item.key);
+              },
+            },
             value: { type: "number" },
           },
           ["metric", "value"],

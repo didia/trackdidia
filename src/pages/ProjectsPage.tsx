@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSessionState } from "../app/use-session-state";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
@@ -54,9 +55,15 @@ export const ProjectsPage = () => {
   const workspace = useGtdWorkspace();
   const { tasks, projects, contexts, loading, saveProject } = workspace;
   const [title, setTitle] = useState("");
-  const [selectedContextId, setSelectedContextId] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>("open");
-  const [query, setQuery] = useState("");
+  const [selectedContextId, setSelectedContextId] = useSessionState(
+    "projects.selectedContextId",
+    "all",
+  );
+  const [statusFilter, setStatusFilter] = useSessionState<ProjectStatusFilter>(
+    "projects.statusFilter",
+    "open",
+  );
+  const [query, setQuery] = useSessionState("projects.query", "");
   const { repository } = useAppContext();
   const [completedTasks, setCompletedTasks] = useState<Task[]>([]);
 
