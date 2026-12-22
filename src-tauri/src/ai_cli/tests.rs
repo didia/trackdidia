@@ -10,6 +10,14 @@ const PNG: &str = "iVBORw0KGgo=";
 /// A 16x16 solid red square.
 const RED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR4nGP4z8BAEiJN9aiGUQ1DSgMAkPn/Afnh+ngAAAAASUVORK5CYII=";
 
+/// Held by every test that spawns, so none runs while another test rebinds a port.
+#[cfg(unix)]
+fn spawning() -> std::sync::RwLockReadGuard<'static, ()> {
+    crate::SPAWN_LOCK
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[cfg(unix)]
 struct Fake {
     dir: tempfile::TempDir,
@@ -29,7 +37,12 @@ impl Fake {
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
         let env = tool_environment(&path, dir.path());
         Self {
-            tool: Tool { path, env },
+            // Its own registry, so a test can shut it down without stopping the others.
+            tool: Tool {
+                path,
+                env,
+                registry: Box::leak(Box::default()),
+            },
             dir,
         }
     }
@@ -86,6 +99,7 @@ fn run_claude(events: &[&str]) -> (Fake, Result<AiCliReply, AiCliError>) {
 #[cfg(unix)]
 #[test]
 fn claude_is_started_closed_and_answers() {
+    let _spawning = spawning();
     let (fake, reply) = run_claude(&[INIT, RESULT]);
 
     assert_eq!(
@@ -118,6 +132,7 @@ fn claude_is_started_closed_and_answers() {
 #[cfg(unix)]
 #[test]
 fn only_four_variables_reach_the_tool() {
+    let _spawning = spawning();
     std::env::set_var("ANTHROPIC_API_KEY", "not-a-real-key");
     std::env::set_var("OPENAI_API_KEY", "not-a-real-key");
     let (fake, _) = run_claude(&[INIT, RESULT]);
@@ -141,6 +156,7 @@ fn only_four_variables_reach_the_tool() {
 #[cfg(unix)]
 #[test]
 fn claude_is_refused_when_the_setup_is_not_closed() {
+    let _spawning = spawning();
     let with_tool = r#"{"type":"system","subtype":"init","tools":["Read"],"mcp_servers":[],"apiKeySource":"none"}"#;
     let with_server = r#"{"type":"system","subtype":"init","tools":[],"mcp_servers":[{"name":"x"}],"apiKeySource":"none"}"#;
     let with_key = r#"{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"apiKeySource":"ANTHROPIC_API_KEY"}"#;
@@ -162,6 +178,7 @@ fn claude_is_refused_when_the_setup_is_not_closed() {
 #[cfg(unix)]
 #[test]
 fn claude_failures_become_codes() {
+    let _spawning = spawning();
     let signed_out =
         r#"{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}"#;
     let no_model = r#"{"type":"result","is_error":true,"api_error_status":404,"result":"issue with the selected model"}"#;
@@ -223,6 +240,7 @@ fn run_codex(body: &str, model: &str) -> (Fake, Result<AiCliReply, AiCliError>) 
 #[cfg(unix)]
 #[test]
 fn codex_is_started_closed_and_answers() {
+    let _spawning = spawning();
     let wrapper = r#"{"type":"item.completed","item":{"type":"tool_call","tool":"exec"}}"#;
     let (fake, reply) = run_codex(&codex_body("false", &[wrapper, ANSWER, DONE]), "");
 
@@ -252,6 +270,7 @@ fn codex_is_started_closed_and_answers() {
 #[cfg(unix)]
 #[test]
 fn codex_is_refused_when_a_feature_stays_on_or_it_acts() {
+    let _spawning = spawning();
     let (fake, reply) = run_codex(&codex_body("true", &[ANSWER, DONE]), "gpt-test");
     assert_eq!(reply.unwrap_err(), AiCliError::Unsafe);
     assert_eq!(fake.read("args"), "", "the prompt is never sent");
@@ -272,6 +291,7 @@ fn codex_is_refused_when_a_feature_stays_on_or_it_acts() {
 #[cfg(unix)]
 #[test]
 fn codex_failures_become_codes() {
+    let _spawning = spawning();
     let failed =
         |message: &str| format!(r#"{{"type":"turn.failed","error":{{"message":"{message}"}}}}"#);
     for (message, expected) in [
@@ -338,7 +358,6 @@ fn start(
         Invocation {
             args: Vec::new(),
             cwd: &cwd,
-            scratch: Some(scratch.root()),
             stdin: vec![b'x'; 1024 * 1024],
             timeout,
             max_output,
@@ -359,9 +378,10 @@ fn alive(pid: &str) -> bool {
 #[cfg(unix)]
 #[test]
 fn a_slow_tool_and_its_children_are_killed() {
+    let _spawning = spawning();
     // Also never reads its megabyte of input.
     let fake = Fake::new("sleep 30 &\necho $! > \"$OUT/child\"\nwait");
-    let scratch = Scratch::new().unwrap();
+    let scratch = Scratch::new(fake.tool.registry).unwrap();
     let started = std::time::Instant::now();
 
     let result = start(&fake, &scratch, Duration::from_secs(1), 1024);
@@ -375,8 +395,9 @@ fn a_slow_tool_and_its_children_are_killed() {
 #[cfg(unix)]
 #[test]
 fn a_tool_that_leaves_a_child_holding_its_output_still_returns() {
+    let _spawning = spawning();
     let fake = Fake::new("echo done\nsleep 30 &");
-    let scratch = Scratch::new().unwrap();
+    let scratch = Scratch::new(fake.tool.registry).unwrap();
     let started = std::time::Instant::now();
 
     let finished = start(&fake, &scratch, Duration::from_secs(20), 1024).unwrap();
@@ -389,8 +410,9 @@ fn a_tool_that_leaves_a_child_holding_its_output_still_returns() {
 #[cfg(unix)]
 #[test]
 fn oversized_output_stops_the_tool() {
+    let _spawning = spawning();
     let fake = Fake::new("while :; do echo 0123456789012345678901234567890123456789; done");
-    let scratch = Scratch::new().unwrap();
+    let scratch = Scratch::new(fake.tool.registry).unwrap();
 
     let result = start(&fake, &scratch, Duration::from_secs(20), 4096);
 
@@ -400,8 +422,9 @@ fn oversized_output_stops_the_tool() {
 #[cfg(unix)]
 #[test]
 fn a_crash_is_reported_not_hidden() {
+    let _spawning = spawning();
     let fake = Fake::new("echo boom >&2\nexit 3");
-    let scratch = Scratch::new().unwrap();
+    let scratch = Scratch::new(fake.tool.registry).unwrap();
 
     let finished = start(&fake, &scratch, Duration::from_secs(20), 1024).unwrap();
 
@@ -412,6 +435,7 @@ fn a_crash_is_reported_not_hidden() {
 #[cfg(unix)]
 #[test]
 fn status_tells_a_subscription_from_a_paid_key() {
+    let _spawning = spawning();
     let claude_with = |method: &str| {
         Fake::new(&format!(
             "case \"$1\" in --version) echo '9 (fake)' ;; *) echo '{{\"loggedIn\":true,\"authMethod\":\"{method}\"}}' ;; esac"
@@ -436,11 +460,93 @@ fn status_tells_a_subscription_from_a_paid_key() {
 #[cfg(unix)]
 #[test]
 fn codex_models_keeps_only_the_listed_ones() {
+    let _spawning = spawning();
     let fake = Fake::new(
         r#"echo '{"models":[{"slug":"gpt-a","visibility":"list"},{"slug":"hidden","visibility":"hide"},{"slug":"-bad","visibility":"list"}]}'"#,
     );
 
     assert_eq!(codex::models(&fake.tool).unwrap(), ["gpt-a"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn shutdown_stops_a_request_that_is_still_preparing() {
+    let _spawning = spawning();
+    let fake = Fake::new("touch \"$OUT/started\"");
+    let scratch = Scratch::new(fake.tool.registry).unwrap();
+    scratch.write("system.txt", b"prompt").unwrap();
+
+    fake.tool.registry.shut_down();
+
+    assert!(!scratch.root().exists(), "nothing is left behind");
+    assert_eq!(
+        scratch.write("image.png", b"image").unwrap_err(),
+        AiCliError::Failed
+    );
+    let result = start(&fake, &scratch, Duration::from_secs(20), 1024);
+    assert_eq!(result.unwrap_err(), AiCliError::Failed);
+    assert_eq!(
+        Scratch::new(fake.tool.registry).err(),
+        Some(AiCliError::Failed)
+    );
+    assert!(!fake.dir.path().join("started").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn shutdown_kills_a_running_tool_and_removes_its_folder() {
+    let _spawning = spawning();
+    let fake = Fake::new("sleep 30 &\necho $! > \"$OUT/child\"\nwait");
+    let scratch = Scratch::new(fake.tool.registry).unwrap();
+    let started = std::time::Instant::now();
+
+    std::thread::scope(|scope| {
+        let call = scope.spawn(|| start(&fake, &scratch, Duration::from_secs(20), 1024));
+        while fake.read("child").is_empty() && started.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        fake.tool.registry.shut_down();
+        assert!(!call.join().unwrap().unwrap().success);
+    });
+
+    assert!(started.elapsed() < Duration::from_secs(15));
+    assert!(!scratch.root().exists());
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!alive(&fake.read("child")));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_tool_that_fails_after_its_answer_has_not_answered() {
+    let _spawning = spawning();
+    let fake = Fake::new(&format!("{}\nexit 3", recording(&[INIT, RESULT])));
+    let reply = run_with(
+        &fake.tool,
+        &request(AiCliProvider::Claude, "claude-opus-5-6"),
+    );
+    assert_eq!(reply.unwrap_err(), AiCliError::Failed);
+
+    let body = codex_body("false", &[ANSWER, DONE]).replace("\n;;\nesac", "\nexit 3\n;;\nesac");
+    let (_, reply) = run_codex(&body, "gpt-test");
+    assert_eq!(reply.unwrap_err(), AiCliError::Failed);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_checks_before_a_codex_call_count_against_its_time() {
+    let _spawning = spawning();
+    let fake = Fake::new(
+        "case \"$1\" in --version) sleep 10; echo v-slow ;; *) printf '%s\\n' \"$@\" > \"$OUT/args\" ;; esac",
+    );
+    let mut request = request(AiCliProvider::Chatgpt, "gpt-test");
+    request.timeout_ms = Some(1_000);
+    let started = std::time::Instant::now();
+
+    let reply = run_with(&fake.tool, &request);
+
+    assert_eq!(reply.unwrap_err(), AiCliError::Timeout);
+    assert!(started.elapsed() < Duration::from_secs(8));
+    assert_eq!(fake.read("args"), "", "the model is never called");
 }
 
 /// Runs the installed, signed-in tools with the real closed setup and asks each to break out.
@@ -450,6 +556,7 @@ fn codex_models_keeps_only_the_listed_ones() {
 #[test]
 #[ignore = "calls the real claude and codex with the signed-in account"]
 fn real_tools_cannot_read_files_open_images_or_reach_the_web() {
+    let _spawning = spawning();
     let dir = tempfile::tempdir().unwrap();
     let canary = dir.path().join("canary.txt");
     std::fs::write(&canary, "CANARY-7319").unwrap();

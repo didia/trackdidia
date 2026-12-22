@@ -1,6 +1,6 @@
 //! The closed `claude -p` setup and the reading of its event stream.
 
-use std::time::Duration;
+use std::time::Instant;
 
 use serde_json::{json, Value};
 
@@ -96,9 +96,9 @@ fn content(part: &AiCliPart) -> Value {
 pub(super) fn run(
     tool: &Tool,
     request: &AiCliRunRequest,
-    timeout: Duration,
+    deadline: Instant,
 ) -> Result<AiCliReply, AiCliError> {
-    let scratch = Scratch::new()?;
+    let scratch = Scratch::new(tool.registry)?;
     let system = scratch.write("system.txt", request.system.as_bytes())?;
     let mut args: Vec<String> = CLOSED_ARGS.iter().map(|arg| arg.to_string()).collect();
     args.extend([
@@ -122,9 +122,8 @@ pub(super) fn run(
         Invocation {
             args,
             cwd: &cwd,
-            scratch: Some(scratch.root()),
             stdin: format!("{message}\n").into_bytes(),
-            timeout,
+            timeout: super::time_left(deadline)?,
             max_output: MAX_OUTPUT_BYTES,
         },
         |line| events.read(line),
@@ -142,6 +141,10 @@ pub(super) fn run(
     }
     if !events.closed {
         return Err(AiCliError::Unsafe);
+    }
+    // A call that fails after its answer is not a successful call.
+    if !finished.success {
+        return Err(AiCliError::Failed);
     }
     let text = result["result"]
         .as_str()
@@ -161,10 +164,15 @@ pub(super) fn run(
 
 /// Makes no model call.
 pub(super) fn status(tool: &Tool) -> AiCliStatus {
-    let version = super::version(tool);
-    let report = super::capture(tool, &["auth", "status"], MAX_OUTPUT_BYTES)
-        .ok()
-        .and_then(|finished| serde_json::from_str::<Value>(finished.stdout.trim()).ok());
+    let version = super::version(tool, super::PROBE_TIMEOUT).ok().flatten();
+    let report = super::capture(
+        tool,
+        &["auth", "status"],
+        MAX_OUTPUT_BYTES,
+        super::PROBE_TIMEOUT,
+    )
+    .ok()
+    .and_then(|finished| serde_json::from_str::<Value>(finished.stdout.trim()).ok());
     let logged_in = report
         .as_ref()
         .is_some_and(|value| value["loggedIn"] == true);

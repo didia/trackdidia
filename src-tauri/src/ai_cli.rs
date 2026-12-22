@@ -12,12 +12,12 @@ mod process;
 mod tests;
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
 pub use process::kill_all;
-use process::{Finished, Invocation, Tool};
+use process::{Finished, Invocation, Registry, Tool};
 
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 const MAX_TIMEOUT_MS: u64 = 300_000;
@@ -221,30 +221,45 @@ fn tool_for(provider: AiCliProvider) -> Result<Tool, AiCliError> {
         .ok_or(AiCliError::NotInstalled)?;
     let path = find_program(provider.program(), &home).ok_or(AiCliError::NotInstalled)?;
     let env = tool_environment(&path, &home);
-    Ok(Tool { path, env })
+    Ok(Tool {
+        path,
+        env,
+        registry: Registry::app(),
+    })
 }
 
 /// A short command that makes no model call.
-fn capture(tool: &Tool, args: &[&str], max_output: usize) -> Result<Finished, AiCliError> {
+fn capture(
+    tool: &Tool,
+    args: &[&str],
+    max_output: usize,
+    timeout: Duration,
+) -> Result<Finished, AiCliError> {
     let folder = std::env::temp_dir();
     process::run(
         tool,
         Invocation {
             args: args.iter().map(|arg| arg.to_string()).collect(),
             cwd: &folder,
-            scratch: None,
             stdin: Vec::new(),
-            timeout: PROBE_TIMEOUT,
+            timeout,
             max_output,
         },
         |_| Ok(()),
     )
 }
 
-fn version(tool: &Tool) -> Option<String> {
-    let finished = capture(tool, &["--version"], 4 * 1024).ok()?;
-    let line = finished.stdout.lines().next()?.trim();
-    (finished.success && !line.is_empty()).then(|| line.to_string())
+fn version(tool: &Tool, timeout: Duration) -> Result<Option<String>, AiCliError> {
+    let finished = capture(tool, &["--version"], 4 * 1024, timeout)?;
+    let line = finished.stdout.lines().next().unwrap_or_default().trim();
+    Ok((finished.success && !line.is_empty()).then(|| line.to_string()))
+}
+
+/// What is left of a request's time, so no step gets a budget of its own.
+fn time_left(deadline: Instant) -> Result<Duration, AiCliError> {
+    Some(deadline.saturating_duration_since(Instant::now()))
+        .filter(|left| !left.is_zero())
+        .ok_or(AiCliError::Timeout)
 }
 
 fn run_with(tool: &Tool, request: &AiCliRunRequest) -> Result<AiCliReply, AiCliError> {
@@ -255,9 +270,10 @@ fn run_with(tool: &Tool, request: &AiCliRunRequest) -> Result<AiCliReply, AiCliE
             .unwrap_or(DEFAULT_TIMEOUT_MS)
             .clamp(1_000, MAX_TIMEOUT_MS),
     );
+    let deadline = Instant::now() + timeout;
     match request.provider {
-        AiCliProvider::Claude => claude::run(tool, request, timeout),
-        AiCliProvider::Chatgpt => codex::run(tool, request, timeout),
+        AiCliProvider::Claude => claude::run(tool, request, deadline),
+        AiCliProvider::Chatgpt => codex::run(tool, request, deadline),
     }
 }
 

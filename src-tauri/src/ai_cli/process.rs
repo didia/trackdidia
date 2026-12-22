@@ -1,11 +1,11 @@
 //! Runs one command-line tool with a cleared environment, a private folder and hard limits.
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::AiCliError;
@@ -16,10 +16,49 @@ const POLL: Duration = Duration::from_millis(50);
 /// After the tool exits, how long its remaining output is still read.
 const DRAIN: Duration = Duration::from_millis(500);
 
-/// Running children and their private folders, so quitting the app leaves neither behind.
-fn active() -> &'static Mutex<HashMap<u32, Option<PathBuf>>> {
-    static ACTIVE: OnceLock<Mutex<HashMap<u32, Option<PathBuf>>>> = OnceLock::new();
-    ACTIVE.get_or_init(Default::default)
+/// Running children and private folders, so quitting the app leaves neither behind. A folder is
+/// created and filled, and a child started, only under this lock and only before the shutdown.
+#[derive(Debug, Default)]
+pub struct Registry(Mutex<Live>);
+
+#[derive(Debug, Default)]
+struct Live {
+    /// Set when the app quits: nothing new may be created or started.
+    closed: bool,
+    children: HashSet<u32>,
+    folders: HashSet<PathBuf>,
+}
+
+impl Registry {
+    pub fn app() -> &'static Registry {
+        static APP: OnceLock<Registry> = OnceLock::new();
+        APP.get_or_init(Default::default)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Live> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Refused once the app is quitting. A shutdown waits while the guard is held.
+    fn open(&self) -> Result<MutexGuard<'_, Live>, AiCliError> {
+        let live = self.lock();
+        if live.closed {
+            Err(AiCliError::Failed)
+        } else {
+            Ok(live)
+        }
+    }
+
+    pub fn shut_down(&self) {
+        let mut live = self.lock();
+        live.closed = true;
+        for pid in live.children.drain() {
+            kill_group(pid);
+        }
+        for folder in live.folders.drain() {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
 }
 
 fn kill_group(pid: u32) {
@@ -34,31 +73,29 @@ fn kill_group(pid: u32) {
 
 /// Called when the app quits.
 pub fn kill_all() {
-    let Ok(mut running) = active().lock() else {
-        return;
-    };
-    for (pid, folder) in running.drain() {
-        kill_group(pid);
-        if let Some(folder) = folder {
-            let _ = std::fs::remove_dir_all(folder);
-        }
-    }
+    Registry::app().shut_down();
 }
 
 /// A folder only the current user can read, removed when dropped.
 pub struct Scratch {
     root: PathBuf,
+    registry: &'static Registry,
 }
 
 impl Scratch {
-    pub fn new() -> Result<Self, AiCliError> {
+    pub fn new(registry: &'static Registry) -> Result<Self, AiCliError> {
         let root = std::env::temp_dir().join(format!("trackdidia-ai-{}", uuid::Uuid::new_v4()));
-        private_dir(&root)?;
-        let scratch = Self { root };
+        {
+            let mut live = registry.open()?;
+            private_dir(&root)?;
+            live.folders.insert(root.clone());
+        }
+        let scratch = Self { root, registry };
         private_dir(&scratch.cwd())?;
         Ok(scratch)
     }
 
+    #[cfg(test)]
     pub fn root(&self) -> &Path {
         &self.root
     }
@@ -69,6 +106,7 @@ impl Scratch {
     }
 
     pub fn write(&self, name: &str, bytes: &[u8]) -> Result<PathBuf, AiCliError> {
+        let _live = self.registry.open()?;
         let path = self.root.join(name);
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
@@ -84,7 +122,9 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
+        let mut live = self.registry.lock();
         let _ = std::fs::remove_dir_all(&self.root);
+        live.folders.remove(&self.root);
     }
 }
 
@@ -100,13 +140,12 @@ fn private_dir(path: &Path) -> Result<(), AiCliError> {
 pub struct Tool {
     pub path: PathBuf,
     pub env: Vec<(String, String)>,
+    pub registry: &'static Registry,
 }
 
 pub struct Invocation<'a> {
     pub args: Vec<String>,
     pub cwd: &'a Path,
-    /// The private folder to remove if the app quits during the call.
-    pub scratch: Option<&'a Path>,
     pub stdin: Vec<u8>,
     pub timeout: Duration,
     pub max_output: usize,
@@ -144,17 +183,17 @@ pub fn run(
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
 
-    let mut child = command.spawn().map_err(|_| AiCliError::Failed)?;
+    let mut child = {
+        let mut live = tool.registry.open()?;
+        let child = command.spawn().map_err(|_| AiCliError::Failed)?;
+        live.children.insert(child.id());
+        child
+    };
     let pid = child.id();
-    if let Ok(mut running) = active().lock() {
-        running.insert(pid, invocation.scratch.map(Path::to_path_buf));
-    }
     let result = drive(&mut child, invocation, &mut on_line);
     // Anything the tool left running in its group goes with it.
     kill_group(pid);
-    if let Ok(mut running) = active().lock() {
-        running.remove(&pid);
-    }
+    tool.registry.lock().children.remove(&pid);
     result
 }
 

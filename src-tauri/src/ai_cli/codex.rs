@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::Instant;
 
 use base64::Engine;
 use serde_json::Value;
@@ -74,13 +74,14 @@ pub(super) fn closed_args() -> Vec<String> {
 }
 
 /// Checks once per installed version that the switches really are off.
-fn verify_features(tool: &Tool) -> Result<(), AiCliError> {
+fn verify_features(tool: &Tool, deadline: Instant) -> Result<(), AiCliError> {
+    let probe_time = || super::time_left(deadline).map(|left| left.min(super::PROBE_TIMEOUT));
     static VERIFIED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     let verified = VERIFIED.get_or_init(Default::default);
     let key = format!(
         "{}\u{1f}{}",
         tool.path.display(),
-        super::version(tool).ok_or(AiCliError::Unsafe)?
+        super::version(tool, probe_time()?)?.ok_or(AiCliError::Unsafe)?
     );
     if verified.lock().is_ok_and(|seen| seen.contains(&key)) {
         return Ok(());
@@ -89,7 +90,7 @@ fn verify_features(tool: &Tool) -> Result<(), AiCliError> {
     let mut args = vec!["features".to_string(), "list".to_string()];
     args.extend(disable_args());
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let listed = super::capture(tool, &args, MAX_OUTPUT_BYTES)?;
+    let listed = super::capture(tool, &args, MAX_OUTPUT_BYTES, probe_time()?)?;
     if !listed.success {
         return Err(AiCliError::Unsafe);
     }
@@ -172,10 +173,10 @@ fn extension(media_type: &str) -> &'static str {
 pub(super) fn run(
     tool: &Tool,
     request: &AiCliRunRequest,
-    timeout: Duration,
+    deadline: Instant,
 ) -> Result<AiCliReply, AiCliError> {
-    verify_features(tool)?;
-    let scratch = Scratch::new()?;
+    verify_features(tool, deadline)?;
+    let scratch = Scratch::new(tool.registry)?;
     let mut args = closed_args();
     if !request.model.is_empty() {
         args.extend(["-m".to_string(), request.model.clone()]);
@@ -209,9 +210,8 @@ pub(super) fn run(
         Invocation {
             args,
             cwd: &cwd,
-            scratch: Some(scratch.root()),
             stdin: prompt.into_bytes(),
-            timeout,
+            timeout: super::time_left(deadline)?,
             max_output: MAX_OUTPUT_BYTES,
         },
         |line| events.read(line),
@@ -232,6 +232,11 @@ pub(super) fn run(
                 classify(&finished.stderr)
             },
         );
+    }
+    // A call that fails after its answer is not a successful call.
+    if !finished.success {
+        let failure = events.failure.as_deref();
+        return Err(failure.map_or(AiCliError::Failed, classify));
     }
     let text = events
         .answer
@@ -255,11 +260,16 @@ pub(super) fn run(
 
 /// Makes no model call.
 pub(super) fn status(tool: &Tool) -> AiCliStatus {
-    let version = super::version(tool);
-    let report = super::capture(tool, &["login", "status"], MAX_OUTPUT_BYTES)
-        .ok()
-        .filter(|finished| finished.success)
-        .map(|finished| format!("{}{}", finished.stdout, finished.stderr));
+    let version = super::version(tool, super::PROBE_TIMEOUT).ok().flatten();
+    let report = super::capture(
+        tool,
+        &["login", "status"],
+        MAX_OUTPUT_BYTES,
+        super::PROBE_TIMEOUT,
+    )
+    .ok()
+    .filter(|finished| finished.success)
+    .map(|finished| format!("{}{}", finished.stdout, finished.stderr));
     let logged_in = report
         .as_ref()
         .is_some_and(|text| text.contains("Logged in"));
@@ -269,7 +279,12 @@ pub(super) fn status(tool: &Tool) -> AiCliStatus {
 
 /// The models this account is offered, from the installed tool's catalog.
 pub(super) fn models(tool: &Tool) -> Result<Vec<String>, AiCliError> {
-    let listed = super::capture(tool, &["debug", "models"], 4 * MAX_OUTPUT_BYTES)?;
+    let listed = super::capture(
+        tool,
+        &["debug", "models"],
+        4 * MAX_OUTPUT_BYTES,
+        super::PROBE_TIMEOUT,
+    )?;
     let catalog: Value =
         serde_json::from_str(listed.stdout.trim()).map_err(|_| AiCliError::InvalidOutput)?;
     let entries = catalog["models"]

@@ -981,13 +981,14 @@ in-app AI call still goes to OpenRouter. The design is in
 - It receives only `HOME`, `PATH`, `USER` and `TMPDIR`, so an API key or base URL in the environment cannot
   redirect the call. A tool signed in with an API key is reported as not signed in.
 - It runs in a new private folder, removed afterwards, with its tools turned off. An answer is refused when
-  that cannot be confirmed or when the tool reports using one.
+  that cannot be confirmed, when the tool reports using one, or when the tool exits with an error.
 - TrackDidia does not read or store the tools' tokens. Errors are stable codes; the tools' own messages are
   not forwarded.
-- One call runs at a time per provider. A call ends after 120 seconds by default, and running tools are
-  stopped when the app exits.
+- One call runs at a time per provider. A call, its version checks included, ends after 120 seconds by
+  default. Quitting the app stops running tools, removes their folders and starts nothing more.
 - Unix only. On other systems the tools are reported as not installed.
 
+## RescueTime request
 
 The weekly review loads **RescueTime Goals** when a non-empty `rescuetimeApiKey`
 is stored in app settings. The bundled desktop app reads this key **only** from
