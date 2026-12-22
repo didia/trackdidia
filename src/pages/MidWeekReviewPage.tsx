@@ -632,7 +632,7 @@ export const MidWeekReviewPage = () => {
             {keyMissing ? (
               <div className="banner">
                 {t("midWeek.unknown.missingKey")}{" "}
-                <Link to="/parametres">{t("midWeek.unknown.settingsLink")}</Link>{" "}
+                <Link to="/parametres?section=connexions">{t("midWeek.unknown.settingsLink")}</Link>{" "}
                 {t("midWeek.unknown.missingKeySuffix")}
               </div>
             ) : null}

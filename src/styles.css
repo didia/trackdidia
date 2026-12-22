@@ -1141,28 +1141,56 @@ textarea {
   border-bottom: 1px solid var(--line);
 }
 
-.section-index {
+.settings-layout {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.settings-menu {
   position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 0;
-  background: rgba(247, 240, 228, 0.96);
+  top: 12px;
+  display: grid;
+  gap: 4px;
 }
 
-.section-index .tag-chip {
-  padding: 5px 10px;
-  font-size: 0.85rem;
+.settings-menu a {
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
 }
 
-.section-index .tag-chip::after {
-  content: attr(data-label);
+.settings-menu a[aria-current="page"] {
+  background: var(--line);
+  font-weight: 600;
 }
 
-.panel h2 {
-  scroll-margin-top: 110px;
+/* Cards keep the page's spacing, whichever group wraps them. */
+.settings-layout__content {
+  display: grid;
+  gap: 22px;
+}
+
+.settings-group {
+  display: contents;
+}
+
+.settings-group[hidden] {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-menu {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+  }
 }
 
 .list-toolbar {
@@ -3548,6 +3576,27 @@ button.tag-chip:active:not(:disabled) {
   color: var(--accent);
   cursor: pointer;
   font-size: 1rem;
+}
+
+/* One compact strip above a list, in place of a card per control. */
+.filter-strip {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.filter-strip--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.filter-strip--row > label:first-child {
+  flex: 1 1 220px;
+}
+
+.filter-strip--row > .filter-more {
+  flex: 1 0 auto;
 }
 
 .txn-table {

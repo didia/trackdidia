@@ -712,7 +712,7 @@ describe("pending work and superseded publishes", () => {
     const row = screen.getByText(/Première fusion arrêtée/).closest("tr") as HTMLElement;
     expect(within(row).getByRole("link", { name: "Ouvrir les Paramètres" })).toHaveAttribute(
       "href",
-      "/parametres",
+      "/parametres?section=sauvegarde",
     );
   });
 
