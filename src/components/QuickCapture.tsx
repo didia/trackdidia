@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
+import { DESKTOP_CAPTURE_EVENT, onDesktopEvent } from "../lib/desktop-menu";
 import { notifyGtdExternalChange } from "../app/gtd-external-change";
 import { parseCapture } from "../domain/capture-syntax";
 import { type SearchHit, type SearchPage, searchEverything } from "../domain/search";
@@ -94,6 +95,9 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // The menu-bar item and the Mac-wide shortcut ask for the same dialog.
+  useEffect(() => onDesktopEvent(DESKTOP_CAPTURE_EVENT, () => showRef.current()), []);
 
   useEffect(() => {
     if (open) {

@@ -13,7 +13,7 @@ type Quote = {
 // The app is in French; the English entries stay in the file but are not shown.
 const quoteList = (quotes as Quote[]).filter((quote) => quote.language === "fr");
 
-export const getQuoteOfTheDay = (date = new Date()) => {
+export const getQuoteOfTheDay = (date = new Date(), favorites: readonly string[] = []) => {
   if (quoteList.length === 0) {
     return {
       quote: t("quoteFallback", { ns: "common" }),
@@ -23,7 +23,9 @@ export const getQuoteOfTheDay = (date = new Date()) => {
     };
   }
 
-  const index = hashString(toLocalDateString(date)) % quoteList.length;
+  // A favourite comes back three times as often as the others.
+  const liked = quoteList.filter((entry) => favorites.includes(entry.quote));
+  const pool = [...quoteList, ...liked, ...liked];
 
-  return quoteList[index];
+  return pool[hashString(toLocalDateString(date)) % pool.length];
 };
