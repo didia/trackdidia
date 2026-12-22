@@ -11,6 +11,7 @@ import { usePastorVerse } from "../app/use-pastor-verse";
 import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
 import { DailyTruthLine } from "../components/DailyTruthLine";
+import { DayMoment } from "../components/DayMoment";
 import { FamilyMomentsCard } from "../components/FamilyMomentsCard";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { FinanceAlertsCard } from "../components/FinanceAlertsCard";
@@ -144,6 +145,8 @@ export const TodayPage = () => {
       </p>
 
       {browserPreview ? <div className="banner">{t("banner.browserPreview")}</div> : null}
+
+      <DayMoment entry={entry} />
 
       <EntrySummaryStrip entry={entry} />
 

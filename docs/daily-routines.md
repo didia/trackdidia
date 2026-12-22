@@ -69,6 +69,9 @@ health suggestions (see [architecture](architecture.md#daily-entry-decoration)).
 
 The day's intention comes first; "Finaliser hier" (shown only when yesterday is incomplete)
 follows it.
+The top of Today follows the time: from 11:00, the current task and the next priority; from 18:00,
+what was done and a link to close the day (`DayMoment`).
+
 Today can show one observation from the last 90 days (`findDailyTruths`): the share of the other
 principles kept on days with a given principle against days without it. It needs 10 answered days
 on each side and a 10-point gap, changes daily, and states no cause.

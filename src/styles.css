@@ -3421,3 +3421,8 @@ button.tag-chip:active:not(:disabled) {
   color: var(--muted);
   font-style: italic;
 }
+
+.day-moment {
+  margin: 0;
+  font-size: 1.15rem;
+}
