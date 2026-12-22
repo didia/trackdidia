@@ -1,3 +1,4 @@
+import { overridesWithGrants } from "../../domain/assistant/earned";
 import { decideAutonomy } from "../../domain/assistant/policy";
 import { effectiveScopes, effectiveSections } from "../../domain/assistant/rights";
 import type { AssistantActionType } from "../../domain/assistant/types";
@@ -38,6 +39,20 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
   }
   const settings = await repository.getSettings();
   const scopes = effectiveScopes(client, settings.syncProfile);
+  const overrides =
+    client.preset === "loop" && Object.keys(settings.assistantAutonomyGrants).length > 0
+      ? overridesWithGrants({
+          overrides: settings.assistantAutonomy,
+          grants: settings.assistantAutonomyGrants,
+          actions: await repository.listAssistantActions({ status: ["undone"] }),
+          routineIds: new Set(
+            (await repository.listAssistantClients())
+              .filter((candidate) => candidate.preset === "loop")
+              .map((candidate) => candidate.id),
+          ),
+          now: nowIso(),
+        })
+      : settings.assistantAutonomy;
   return {
     clientId: client.id,
     // Only a client that can open a run can be asked for one: on a work profile it cannot.
@@ -53,7 +68,7 @@ const loadAccess = async (repository: AppRepository, clientId: string): Promise<
         preset: client.preset,
         profile: settings.syncProfile,
         paused: settings.assistantPaused,
-        overrides: settings.assistantAutonomy,
+        overrides,
         run: { applied: 0, proposed: 0, openQuestions: 0 },
       }),
   };
