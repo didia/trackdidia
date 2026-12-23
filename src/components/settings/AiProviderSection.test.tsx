@@ -132,6 +132,16 @@ describe("AI provider switch", () => {
     });
   });
 
+  it("can test OpenRouter while a Claude model reset is left unsaved", async () => {
+    const user = userEvent.setup();
+    await open({ aiProvider: "claude", aiClaudeModel: "claude-sonnet-5-6" });
+
+    await user.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    await user.click(openrouterChoice());
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Tester" })).toBeEnabled());
+  });
+
   it("remembers Claude's model", async () => {
     const user = userEvent.setup();
     const repository = await open({ aiProvider: "claude" });

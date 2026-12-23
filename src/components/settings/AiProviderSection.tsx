@@ -70,7 +70,10 @@ export const AiProviderSection = ({
   const ready = provider === "claude" ? claudeState === "ready" : openrouterState === "ready";
 
   // Only a saved choice is tested: a request uses what is saved.
-  const saved = provider === settings.aiProvider && claudeModel === settings.aiClaudeModel;
+  // A model draft of a provider that is not chosen is hidden and does not count.
+  const saved =
+    provider === settings.aiProvider &&
+    (provider !== "claude" || claudeModel === settings.aiClaudeModel);
 
   const test = async () => {
     setTesting(true);

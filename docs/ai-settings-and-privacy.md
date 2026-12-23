@@ -262,8 +262,9 @@ reason.
 The services pass their existing policies explicitly:
 
 - Weekly, monthly and goal pacing reuse successful AI cache entries, or skipped
-  local entries when AI is unconfigured. Monthly and goal pacing reuse the existing
-  message ID for the same input hash.
+  local entries when AI is unconfigured. A cache hit keeps its stored message; every new
+  attempt is a new one. A new attempt on the same input replaces the pending drafts of an earlier
+  failed or local one, and a failed attempt adds none beside a successful one.
 - Coach pulse reuses successful episodes, retains its delta gate and resolves
   due close commitments on cached and persisted outcomes. Automatic local paint
   without a delta remains ephemeral.

@@ -18,7 +18,7 @@ describe("usePastorVerse and a plan limit", () => {
     invoke.mockRejectedValue("ai_cli_failed");
   });
 
-  it("asks again the same day once the limit has reset", async () => {
+  const setup = async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
     const settings = {
@@ -29,6 +29,27 @@ describe("usePastorVerse and a plan limit", () => {
     };
     const mount = () =>
       renderHook(() => usePastorVerse("2026-12-22", settings, repository, vi.fn()));
+    return { repository, mount };
+  };
+
+  it("asks again the same day when the first call met the limit", async () => {
+    const { repository, mount } = await setup();
+    invoke.mockRejectedValueOnce("ai_cli_limit_reached");
+
+    const first = mount();
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    expect(first.result.current.result?.warning).toContain("limite de l'abonnement Claude");
+    expect(await repository.listAiMessages("pastor_verse")).toEqual([]);
+    first.unmount();
+
+    resumeAllAiProviders();
+    mount();
+
+    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+  });
+
+  it("asks again the same day once the limit has reset", async () => {
+    const { mount } = await setup();
     pauseAiProvider("claude", null);
 
     const first = mount();

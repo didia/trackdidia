@@ -215,6 +215,48 @@ describe("the scheduled coach across a plan limit", () => {
   });
 });
 
+describe("a slot held across the next one", () => {
+  it("is not spoilt by the record of the slot it replaced", async () => {
+    const date = "2026-12-22";
+    const repository = await setup();
+    const settings = {
+      ...claude(),
+      aiPulseEnabled: true,
+      aiPulseNotifyEnabled: true,
+      aiPulseSlots: [8, 13, 20],
+    };
+    await repository.saveSettings(settings);
+    const service = new CoachPulseService(new GatewayAiProvider());
+    const evaluate = (time: string) =>
+      runPulseEngine({
+        repository,
+        coachService: service,
+        settings,
+        updateSettings: (updater) => repository.updateSettings(updater),
+        nowIso: `${date}T${time}`,
+        appOpenIntervals: [{ startedAt: `${date}T12:00:00.000`, endedAt: `${date}T${time}.000` }],
+        focusSessionActive: false,
+      });
+    pauseAiProvider("claude", null);
+
+    await evaluate("12:30:00");
+    await evaluate("13:00:00");
+    const stillHeld = await evaluate("13:05:00");
+    expect(stillHeld.result?.held).toBe(true);
+    expect(
+      (await repository.listAiMessagesForDate(date)).map((message) => message.inputHash),
+    ).toEqual([`missed:${date}`]);
+
+    resumeAllAiProviders();
+    invoke.mockResolvedValue(
+      reply(JSON.stringify({ stance: "steer", headline: "Cap", read: "Midi", move: null })),
+    );
+    const after = await evaluate("13:35:00");
+    expect(after.ranSlot?.scopeKey).toBe(`${date}#13`);
+    expect(after.result?.source).toBe("ai");
+  });
+});
+
 describe("pause and the finance categorization", () => {
   it("sends no merchant after an import, stores nothing, and says why", async () => {
     pauseAiProvider("claude", null);
@@ -241,6 +283,18 @@ describe("pause and the finance categorization", () => {
     expect(invoke).not.toHaveBeenCalled();
     expect(result.merchantsSent).toBe(0);
     expect(result.reason).toContain("Limite Claude atteinte");
+    expect(await repository.listAiMessages("finance_categorization")).toEqual([]);
+
+    // The call that meets the limit keeps nothing either.
+    resumeAllAiProviders();
+    invoke.mockRejectedValueOnce("ai_cli_limit_reached");
+    const refused = await new FinanceCategorizationService(new GatewayAiProvider()).classifyPending(
+      repository,
+      { ...claude(), financeEnabled: true, financeAiCategorizationEnabled: true },
+      { automatic: true },
+    );
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(refused.reason).toContain("limite de l'abonnement Claude");
     expect(await repository.listAiMessages("finance_categorization")).toEqual([]);
   });
 });

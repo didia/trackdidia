@@ -93,4 +93,45 @@ describe.each(factories)("retrying after a failure (%s)", (_name, factory) => {
     expect(retried.message.id).not.toBe(failed.message.id);
     expect(await repository.listAiMessages(surface)).toHaveLength(2);
   });
+
+  it("keeps one set of pending monthly drafts across attempts, and a success's", async () => {
+    const repository = await factory();
+    await repository.initialize();
+    const failing: AiProvider = {
+      generateStructured: async () => {
+        throw new Error("refused");
+      },
+    };
+    const working: AiProvider = {
+      generateStructured: async () => ({
+        text: JSON.stringify({
+          headline: "Mois invente",
+          weekPattern: "Signal",
+          sectionDrafts: { bilan: "Brouillon" },
+          goalEvaluationDrafts: [],
+        }),
+        model: "test-model",
+        usage: { tokensPrompt: 1, tokensCompletion: 1, latencyMs: 1 },
+      }),
+    };
+    const pending = async () =>
+      (await repository.listAiProposalsSince("2000-01-01")).filter(
+        (proposal) => proposal.status === "pending",
+      );
+    const build = (provider: AiProvider) => services.monthly_synthesis(provider, repository);
+
+    await build(failing);
+    const drafts = (await pending()).length;
+    expect(drafts).toBeGreaterThan(0);
+    await build(failing);
+    expect(await pending()).toHaveLength(drafts);
+
+    const success = await build(working);
+    expect(success.source).toBe("ai");
+    const kept = (await pending()).map((proposal) => proposal.id).sort();
+    expect(kept).toEqual(success.proposals.map((proposal) => proposal.id).sort());
+
+    await build(failing);
+    expect((await pending()).map((proposal) => proposal.id).sort()).toEqual(kept);
+  });
 });

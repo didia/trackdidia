@@ -22,7 +22,13 @@ import {
 import { buildAiInputHash } from "./input-hash";
 import { parseFinanceCategorizationJson } from "./proposals/finance-categorization-validator";
 import type { AiProvider } from "./provider";
-import { AiProviderError, aiModelLabel, aiPauseNotice, isAiConfigured } from "./gateway";
+import {
+  AiProviderError,
+  aiModelLabel,
+  aiPauseNotice,
+  isAiConfigured,
+  isAiPlanLimit,
+} from "./gateway";
 
 export const FINANCE_CATEGORIZATION_PROMPT_VERSION = "finance_categorization.v1";
 
@@ -327,6 +333,15 @@ export class FinanceCategorizationService {
         sent,
       };
     } catch (error) {
+      // Refused for the plan limit on a call nobody clicked for: like a held one, nothing is kept.
+      if (automatic && isAiPlanLimit(error)) {
+        return {
+          ...ZERO_OUTCOME,
+          sent,
+          warning: "provider paused",
+          reason: (error as Error).message,
+        };
+      }
       await repository.saveCoachPulseEpisode({ ...baseMessage(), status: "fallback" }, []);
       return {
         ...ZERO_OUTCOME,

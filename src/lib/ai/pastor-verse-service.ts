@@ -127,6 +127,7 @@ export class PastorVerseService {
       inputHash,
       createdAt,
       cachePolicy: "none",
+      automatic: trigger === "auto",
       localStatus: "local",
       persistFallback: trigger !== "explicit",
       model: aiModelLabel(settings, "pastor_verse"),

@@ -139,8 +139,29 @@ export async function runStructuredSurface<T>(
     createdAt: options.createdAt,
   });
   const persist = async (message: AiMessage, response: T): Promise<PersistedSurfaceResult<T>> => {
-    const proposals = options.buildProposals?.(message.id, response, message.createdAt) ?? [];
+    let proposals = options.buildProposals?.(message.id, response, message.createdAt) ?? [];
     await options.ensureAuthorized?.();
+    if (options.buildProposals) {
+      // Attempts on the same input must not pile up drafts: a failed or local one is replaced, and
+      // a failure adds none beside a success.
+      if (
+        message.status !== "ok" &&
+        (await repository.getAiMessage(surface, scopeKey, inputHash))
+      ) {
+        proposals = [];
+      }
+      // All of them, not the latest: two attempts can share a timestamp.
+      for (const earlier of await repository.listAiMessages(surface)) {
+        if (
+          earlier.scopeKey === scopeKey &&
+          earlier.inputHash === inputHash &&
+          earlier.status !== "ok"
+        ) {
+          await repository.clearPendingAiProposals(earlier.id);
+        }
+      }
+      await options.ensureAuthorized?.();
+    }
     const saved = await repository.saveCoachPulseEpisode(message, proposals);
     await options.ensureAuthorized?.();
     await options.finalize?.();
