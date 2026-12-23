@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../app/app-context";
@@ -117,87 +118,91 @@ export const QuickCapture = ({ pages = [] }: { pages?: readonly SearchPage[] }) 
         <span>{t("capture.button")}</span>
         <kbd>⌘K</kbd>
       </button>
-      {open ? (
-        // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop closes on click.
-        <div
-          className="capture-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              close();
-            }
-          }}
-        >
-          <div
-            ref={dialogRef}
-            className="capture-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("capture.title")}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                close();
-              } else if (event.key === "Tab") {
-                // Keep focus inside the dialog.
-                const nodes = [
-                  ...event.currentTarget.querySelectorAll<HTMLElement>(
-                    "input, a[href], button:not(:disabled)",
-                  ),
-                ];
-                const edge = event.shiftKey ? nodes[0] : nodes[nodes.length - 1];
-                if (document.activeElement === edge) {
-                  event.preventDefault();
-                  (event.shiftKey ? nodes[nodes.length - 1] : nodes[0])?.focus();
+      {/* In <body>: the sticky sidebar is its own stacking context, under the page's panels. */}
+      {open
+        ? createPortal(
+            // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop closes on click.
+            <div
+              className="capture-backdrop"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  close();
                 }
-              }
-            }}
-          >
-            <h2>{t("capture.title")}</h2>
-            <QuickAddForm
-              value={title}
-              onChange={setTitle}
-              placeholder={t("capture.placeholder")}
-              buttonLabel={t("capture.add")}
-              onSubmit={async () => {
-                await repository.createTask({
-                  title: parsed.title,
-                  bucket: parsed.date ? "scheduled" : "inbox",
-                  scheduledFor: parsed.date
-                    ? buildIsoFromLocalDateAndTime(parsed.date, "09:00")
-                    : null,
-                  projectId: parsed.project?.id ?? null,
-                  contextIds: parsed.contexts.map((context) => context.id),
-                });
-                setAdded(parsed.title);
-                setTitle("");
-                notifyGtdExternalChange();
               }}
-            />
-            {understood.length > 0 ? (
-              <p className="capture-understood">
-                {parsed.title} → {understood.join(" · ")}
-              </p>
-            ) : null}
-            {hits.length > 0 ? (
-              <ul className="search-hits" aria-label={t("capture.results")}>
-                {hits.map((hit) => (
-                  <li key={hit.key}>
-                    <button type="button" onClick={() => openHit(hit)}>
-                      <span>{hit.label}</span>
-                      <small>{t(`capture.kind.${hit.kind}`)}</small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <p className="muted-copy" role="status">
-              {added ? t("capture.added", { title: added }) : t("capture.hint")}
-            </p>
-            <button className="button button--ghost" type="button" onClick={close}>
-              {t("capture.close")}
-            </button>
-          </div>
-        </div>
-      ) : null}
+            >
+              <div
+                ref={dialogRef}
+                className="capture-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-label={t("capture.title")}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    close();
+                  } else if (event.key === "Tab") {
+                    // Keep focus inside the dialog.
+                    const nodes = [
+                      ...event.currentTarget.querySelectorAll<HTMLElement>(
+                        "input, a[href], button:not(:disabled)",
+                      ),
+                    ];
+                    const edge = event.shiftKey ? nodes[0] : nodes[nodes.length - 1];
+                    if (document.activeElement === edge) {
+                      event.preventDefault();
+                      (event.shiftKey ? nodes[nodes.length - 1] : nodes[0])?.focus();
+                    }
+                  }
+                }}
+              >
+                <h2>{t("capture.title")}</h2>
+                <QuickAddForm
+                  value={title}
+                  onChange={setTitle}
+                  placeholder={t("capture.placeholder")}
+                  buttonLabel={t("capture.add")}
+                  onSubmit={async () => {
+                    await repository.createTask({
+                      title: parsed.title,
+                      bucket: parsed.date ? "scheduled" : "inbox",
+                      scheduledFor: parsed.date
+                        ? buildIsoFromLocalDateAndTime(parsed.date, "09:00")
+                        : null,
+                      projectId: parsed.project?.id ?? null,
+                      contextIds: parsed.contexts.map((context) => context.id),
+                    });
+                    setAdded(parsed.title);
+                    setTitle("");
+                    notifyGtdExternalChange();
+                  }}
+                />
+                {understood.length > 0 ? (
+                  <p className="capture-understood">
+                    {parsed.title} → {understood.join(" · ")}
+                  </p>
+                ) : null}
+                {hits.length > 0 ? (
+                  <ul className="search-hits" aria-label={t("capture.results")}>
+                    {hits.map((hit) => (
+                      <li key={hit.key}>
+                        <button type="button" onClick={() => openHit(hit)}>
+                          <span>{hit.label}</span>
+                          <small>{t(`capture.kind.${hit.kind}`)}</small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="muted-copy" role="status">
+                  {added ? t("capture.added", { title: added }) : t("capture.hint")}
+                </p>
+                <button className="button button--ghost" type="button" onClick={close}>
+                  {t("capture.close")}
+                </button>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 };
