@@ -1,6 +1,6 @@
 import type { SettingsUpdater } from "../domain/settings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AppSettings, PastorVerseResult } from "../domain/types";
+import type { AiProviderId, AppSettings, PastorVerseResult } from "../domain/types";
 import { t } from "../i18n";
 import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { latestPastorFallbackAt, loadLatestPastorVerse } from "../lib/ai/pastor-verse-loader";
@@ -11,7 +11,7 @@ import { buildCustomVerseFromOffListPick, addCustomVerse } from "../lib/pastor/c
 import { pickLocalVerse } from "../lib/pastor/local-pick";
 import { buildCatalogWithCustomVerses } from "../lib/pastor/verse-catalog";
 import type { AppRepository } from "../lib/storage/repository";
-import { isAiConfigured } from "../lib/ai/gateway";
+import { isAiConfigured, withAiProvider } from "../lib/ai/gateway";
 
 const FALLBACK_COOLDOWN_MS = 60 * 60 * 1000;
 
@@ -70,7 +70,8 @@ export interface UsePastorVerseValue {
   result: PastorVerseResult | null;
   loading: boolean;
   regenerating: boolean;
-  regenerate: () => Promise<void>;
+  /** With a provider, asks that AI for this one verse. */
+  regenerate: (provider?: AiProviderId) => Promise<void>;
   aiConfigured: boolean;
   /** Saves the current off-list pick to `settings.aiPastorCustomVerses` ("Ajouter à ma liste"). */
   addToCatalog: () => Promise<void>;
@@ -231,52 +232,55 @@ export const usePastorVerse = (
     };
   }, [date, repository, service, aiPastorEnabled, aiConfigured, payloadScope]);
 
-  const regenerate = useCallback(async () => {
-    if (!settingsRef.current.aiPastorEnabled) {
-      return;
-    }
-
-    const requestDate = date;
-    setRegenerating(true);
-    try {
-      const current = resultRef.current;
-      const excludeVerseIds = current?.body.verseId ? [current.body.verseId] : [];
-      const nextResult = await service.buildVerse(repository, {
-        date: requestDate,
-        settings: settingsRef.current,
-        trigger: "explicit",
-        excludeVerseIds,
-      });
-
-      // The local day may have rolled over (or the user navigated away and back to a different
-      // date) while this request was in flight; a result for a date that is no longer displayed
-      // must never overwrite what's on screen for the current date.
-      if (dateRef.current !== requestDate) {
+  const regenerate = useCallback(
+    async (provider?: AiProviderId) => {
+      if (!settingsRef.current.aiPastorEnabled) {
         return;
       }
 
-      if (nextResult.source === "fallback" && current) {
-        setResult({ ...current, warning: nextResult.warning });
-      } else {
-        setResult(nextResult);
-        // A stale "add to catalog" failure from the previous verse must not linger under the new
-        // one regenerate just replaced it with.
-        setAddToCatalogError(null);
-      }
-    } catch (error) {
-      // A repository failure here must not throw past this `void`-invoked callback (it would be
-      // an unhandled rejection); keep whatever is already on screen and attach a warning instead.
-      logPastorVerseError("Echec de la regeneration du verset du jour", error);
-      if (dateRef.current === requestDate) {
+      const requestDate = date;
+      setRegenerating(true);
+      try {
         const current = resultRef.current;
-        if (current) {
-          setResult({ ...current, warning: t("pastor.loadError", { ns: "today" }) });
+        const excludeVerseIds = current?.body.verseId ? [current.body.verseId] : [];
+        const nextResult = await service.buildVerse(repository, {
+          date: requestDate,
+          settings: withAiProvider(settingsRef.current, provider),
+          trigger: "explicit",
+          excludeVerseIds,
+        });
+
+        // The local day may have rolled over (or the user navigated away and back to a different
+        // date) while this request was in flight; a result for a date that is no longer displayed
+        // must never overwrite what's on screen for the current date.
+        if (dateRef.current !== requestDate) {
+          return;
         }
+
+        if (nextResult.source === "fallback" && current) {
+          setResult({ ...current, warning: nextResult.warning });
+        } else {
+          setResult(nextResult);
+          // A stale "add to catalog" failure from the previous verse must not linger under the new
+          // one regenerate just replaced it with.
+          setAddToCatalogError(null);
+        }
+      } catch (error) {
+        // A repository failure here must not throw past this `void`-invoked callback (it would be
+        // an unhandled rejection); keep whatever is already on screen and attach a warning instead.
+        logPastorVerseError("Echec de la regeneration du verset du jour", error);
+        if (dateRef.current === requestDate) {
+          const current = resultRef.current;
+          if (current) {
+            setResult({ ...current, warning: t("pastor.loadError", { ns: "today" }) });
+          }
+        }
+      } finally {
+        setRegenerating(false);
       }
-    } finally {
-      setRegenerating(false);
-    }
-  }, [date, repository, service]);
+    },
+    [date, repository, service],
+  );
 
   const addToCatalog = useCallback(async () => {
     const body = resultRef.current?.body;

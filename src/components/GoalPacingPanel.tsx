@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
-import type { AppSettings, GoalPacingResult } from "../domain/types";
+import type { AiProviderId, AppSettings, GoalPacingResult } from "../domain/types";
 import { t as translate } from "../i18n";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
+import { AiCardHeader, AiRetry } from "./AiProviderMenu";
 
 interface GoalPacingPanelProps {
   result: GoalPacingResult | null;
@@ -10,6 +11,7 @@ interface GoalPacingPanelProps {
   goalTitlesById: Map<string, string>;
   onRequestCoach: () => void;
   onRegenerate: () => void;
+  onRetryWith: (provider: AiProviderId) => void;
 }
 
 export const GoalPacingPanel = ({
@@ -19,6 +21,7 @@ export const GoalPacingPanel = ({
   goalTitlesById,
   onRequestCoach,
   onRegenerate,
+  onRetryWith,
 }: GoalPacingPanelProps) => {
   const { t } = useTranslation("coach");
   const { t: tCommon } = useTranslation("common");
@@ -34,14 +37,12 @@ export const GoalPacingPanel = ({
 
   return (
     <section className="coach-card coach-pulse">
-      <div className="coach-card__label">
-        <span>{t("pacing.title")}</span>
-        <small>
-          {result
-            ? translate(`source.${result.source}`, { ns: "coach" })
-            : tCommon("status.loading")}
-        </small>
-      </div>
+      <AiCardHeader
+        title={t("pacing.title")}
+        settings={settings}
+        result={result}
+        loadingLabel={loading ? tCommon("status.loading") : null}
+      />
 
       {loading && !pacing ? <p>{t("pacing.preparing")}</p> : null}
 
@@ -76,6 +77,7 @@ export const GoalPacingPanel = ({
           {t("warningFallbackPrefix", { warning: result.warning })}
         </small>
       ) : null}
+      {result?.warning && !loading ? <AiRetry settings={settings} onRetry={onRetryWith} /> : null}
 
       <div className="section-actions coach-pulse__actions">
         <button

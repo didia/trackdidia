@@ -24,7 +24,9 @@ import type {
   MidWeekSteeringResult,
   WeeklyObjectivesSnapshot,
   WeeklyReviewSummary,
+  AiProviderId,
 } from "../domain/types";
+import { withAiProvider } from "../lib/ai/gateway";
 import { loadLatestMidWeekSteering } from "../lib/ai/mid-week-steering-loader";
 import { MidWeekSteeringService } from "../lib/ai/mid-week-steering-service";
 import { GatewayAiProvider } from "../lib/ai/structured-provider";
@@ -242,7 +244,11 @@ export const MidWeekReviewPage = () => {
   const steeringKey = loadKey;
 
   const runSteering = useCallback(
-    async (options: { trigger: "auto" | "explicit"; bypassCache?: boolean }) => {
+    async (options: {
+      trigger: "auto" | "explicit";
+      bypassCache?: boolean;
+      provider?: AiProviderId;
+    }) => {
       if (sunday || !summary || !entries.data) {
         return;
       }
@@ -259,7 +265,7 @@ export const MidWeekReviewPage = () => {
         setSteeringError(false);
         try {
           const result = await steeringService.buildSteering(repository, {
-            settings,
+            settings: withAiProvider(settings, options.provider),
             snapshotInputs: inputs,
             trigger: options.trigger,
             bypassCache: options.bypassCache,
@@ -607,6 +613,9 @@ export const MidWeekReviewPage = () => {
               }
               onRequestCoach={() => void runSteering({ trigger: "explicit" })}
               onRegenerate={() => void runSteering({ trigger: "explicit", bypassCache: true })}
+              onRetryWith={(provider) =>
+                void runSteering({ trigger: "explicit", bypassCache: true, provider })
+              }
             />
           </SectionCard>
 

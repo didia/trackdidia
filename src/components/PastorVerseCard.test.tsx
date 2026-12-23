@@ -32,6 +32,7 @@ const renderCard = (body: PastorVerseBody) =>
       settings={defaultAppSettings()}
       aiConfigured={false}
       onRegenerate={() => undefined}
+      onRetryWith={() => undefined}
       onAddToCatalog={() => undefined}
       addingToCatalog={false}
       addedToCatalog={false}

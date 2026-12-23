@@ -193,6 +193,7 @@ export const TodayPage = () => {
           settings={settings}
           aiConfigured={pastorVerse.aiConfigured}
           onRegenerate={() => void pastorVerse.regenerate()}
+          onRetryWith={(provider) => void pastorVerse.regenerate(provider)}
           onAddToCatalog={() => void pastorVerse.addToCatalog()}
           addingToCatalog={pastorVerse.addingToCatalog}
           addedToCatalog={pastorVerse.addedToCatalog}
@@ -207,6 +208,9 @@ export const TodayPage = () => {
         settings={settings}
         autoloadAi
         onRegenerate={() => void loadCoach({ trigger: "explicit", bypassCache: true })}
+        onRetryWith={(provider) =>
+          void loadCoach({ trigger: "explicit", bypassCache: true, provider })
+        }
         decisions={decisions}
       />
 

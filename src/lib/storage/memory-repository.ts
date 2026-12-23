@@ -88,6 +88,8 @@ import type {
   AiMessage,
   AiProposal,
   AiSurface,
+  AiProviderId,
+  AiProviderUsage,
   AiUsageTotals,
   AnnualGoal,
   AppSettings,
@@ -228,7 +230,7 @@ import { CalendarSyncMemoryStore } from "./calendar-sync-memory-store";
 import { HealthMemoryStore } from "./health-memory-store";
 import { TimeAllocationMemoryStore } from "./time-allocation-memory-store";
 import { FinanceMemoryStore } from "./finance-memory-store";
-import { isSubscriptionModel } from "../ai/analytics/cost";
+import { aiProviderOfModel, buildAiUsageTotals } from "../ai/analytics/cost";
 
 export class MemoryRepository implements AppRepository {
   private assistantStore = new AssistantMemoryStore();
@@ -969,37 +971,25 @@ export class MemoryRepository implements AppRepository {
 
   async computeAiUsageForMonth(monthKey: string): Promise<AiUsageTotals> {
     const { startIso, endIso } = monthKeyToLocalRange(monthKey);
-    const messages = [...this.aiMessages.values()].filter(
-      (message) =>
-        message.createdAt >= startIso &&
-        message.createdAt < endIso &&
-        // `local` rows never called the model (no AI configured) — they must not count as a
-        // "call" in the cost dashboard.
-        message.status !== "local",
-    );
-
-    const tokensPrompt = messages.reduce(
-      (total, message) => total + (message.tokensPrompt ?? 0),
-      0,
-    );
-    const tokensCompletion = messages.reduce(
-      (total, message) => total + (message.tokensCompletion ?? 0),
-      0,
-    );
-
-    return {
-      monthKey,
-      callCount: messages.length,
-      tokensPrompt,
-      tokensCompletion,
-      tokensTotal: tokensPrompt + tokensCompletion,
-      tokensInSubscription: messages
-        .filter((message) => isSubscriptionModel(message.model))
-        .reduce(
-          (total, message) => total + (message.tokensPrompt ?? 0) + (message.tokensCompletion ?? 0),
-          0,
-        ),
-    };
+    const rows = new Map<AiProviderId, AiProviderUsage>();
+    for (const message of this.aiMessages.values()) {
+      // What the app wrote itself called no model, so it is not a call.
+      const provider = message.status === "local" ? null : aiProviderOfModel(message.model);
+      if (!provider || message.createdAt < startIso || message.createdAt >= endIso) continue;
+      const row = rows.get(provider) ?? {
+        provider,
+        callCount: 0,
+        tokensPrompt: 0,
+        tokensCompletion: 0,
+      };
+      rows.set(provider, {
+        provider,
+        callCount: row.callCount + 1,
+        tokensPrompt: row.tokensPrompt + (message.tokensPrompt ?? 0),
+        tokensCompletion: row.tokensCompletion + (message.tokensCompletion ?? 0),
+      });
+    }
+    return buildAiUsageTotals(monthKey, [...rows.values()]);
   }
 
   async saveAiProposal(proposal: AiProposal): Promise<AiProposal> {

@@ -1,32 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CLAUDE_MODELS } from "../../domain/settings";
 import type { AiProviderId, AppSettings } from "../../domain/types";
-import {
-  type AiCliProviderId,
-  type AiCliStatus,
-  generateText,
-  getAiCliModels,
-  getAiCliStatus,
-} from "../../lib/ai/gateway";
-import { isTauriRuntime } from "../../lib/storage/factory";
-
-const CHOICES = ["openrouter", "claude", "chatgpt"] as const satisfies readonly AiProviderId[];
-
-type CliState =
-  | "desktopOnly"
-  | "checking"
-  | "checkFailed"
-  | "notInstalled"
-  | "signedOut"
-  | "unsupportedSignIn"
-  | "ready";
-
-const cliStateOf = (status: AiCliStatus): CliState => {
-  if (!status.installed) return "notInstalled";
-  if (status.signedIn) return "ready";
-  return status.unsupportedSignIn ? "unsupportedSignIn" : "signedOut";
-};
+import { generateText, getAiCliModels } from "../../lib/ai/gateway";
+import { AI_PROVIDER_CHOICES, useAiProviderStates } from "../../app/use-ai-provider-states";
 
 interface AiProviderSectionProps {
   /** Saved settings: what a request would use now. */
@@ -54,41 +31,13 @@ export const AiProviderSection = ({
   onChatgptModelChange,
 }: AiProviderSectionProps) => {
   const { t } = useTranslation("settings");
-  const desktop = isTauriRuntime();
-  const unchecked: CliState = desktop ? "checking" : "desktopOnly";
-  const [cliStates, setCliStates] = useState<Record<AiCliProviderId, CliState>>({
-    claude: unchecked,
-    chatgpt: unchecked,
-  });
+  const { desktop, cliStates, states, recheck } = useAiProviderStates(settings);
   /** Codex's catalog, or null when it could not be read. */
   const [chatgptModels, setChatgptModels] = useState<string[] | null>([]);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ provider: AiProviderId; text: string } | null>(
     null,
   );
-
-  const checkCli = useCallback(
-    async (id: AiCliProviderId) => {
-      if (!desktop) return;
-      const set = (state: CliState) => setCliStates((current) => ({ ...current, [id]: state }));
-      set("checking");
-      try {
-        set(cliStateOf(await getAiCliStatus(id)));
-      } catch {
-        set("checkFailed");
-      }
-    },
-    [desktop],
-  );
-
-  const checkBoth = useCallback(() => {
-    void checkCli("claude");
-    void checkCli("chatgpt");
-  }, [checkCli]);
-
-  useEffect(() => {
-    checkBoth();
-  }, [checkBoth]);
 
   const listModels = provider === "chatgpt" && cliStates.chatgpt === "ready";
   useEffect(() => {
@@ -105,8 +54,6 @@ export const AiProviderSection = ({
     };
   }, [listModels]);
 
-  const openrouterState: "ready" | "missingKey" = settings.aiApiKey.trim() ? "ready" : "missingKey";
-  const states = { openrouter: openrouterState, ...cliStates };
   const ready = states[provider] === "ready";
   const help =
     provider === "openrouter"
@@ -156,7 +103,7 @@ export const AiProviderSection = ({
   return (
     <fieldset className="form-section">
       <legend>{t("provider.legend")}</legend>
-      {CHOICES.map((choice) => (
+      {AI_PROVIDER_CHOICES.map((choice) => (
         <div key={choice}>
           <label className="switch-row">
             <input
@@ -237,7 +184,7 @@ export const AiProviderSection = ({
             className="button button--ghost"
             type="button"
             disabled={Object.values(cliStates).includes("checking")}
-            onClick={checkBoth}
+            onClick={recheck}
           >
             {t("provider.recheck")}
           </button>

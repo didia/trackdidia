@@ -25,7 +25,10 @@ import type {
   MonthlyReviewSectionKey,
   MonthlyReviewSummary,
   MonthlySynthesisResult,
+  AiProviderId,
 } from "../domain/types";
+import { withAiProvider } from "../lib/ai/gateway";
+import { useRequestSettings } from "../app/use-request-settings";
 import { MonthInput } from "../components/MonthInput";
 import { MonthlySynthesisPanel } from "../components/MonthlySynthesisPanel";
 import type { PersistedTextareaHandle } from "../components/PersistedTextarea";
@@ -55,6 +58,7 @@ interface MonthlySynthesisRunOptions {
   monthKey: string;
   trigger: "auto" | "explicit";
   bypassCache?: boolean;
+  provider?: AiProviderId;
 }
 
 const monthlySectionMeta: ReadonlyArray<RitualSectionMeta<MonthlyReviewSectionKey>> = [
@@ -77,6 +81,7 @@ const monthlySectionMeta: ReadonlyArray<RitualSectionMeta<MonthlyReviewSectionKe
 export const MonthlyReviewPage = () => {
   const { t } = useTranslation("reviews");
   const { repository, settings } = useAppContext();
+  const { latest: requestSettings, reloadKey } = useRequestSettings(settings);
   const synthesisService = useMemo(() => new MonthlySynthesisService(new GatewayAiProvider()), []);
   const today = getTodayDate();
   const [searchParams] = useSearchParams();
@@ -146,7 +151,7 @@ export const MonthlyReviewPage = () => {
 
       const result = await synthesisService.buildSynthesis(repository, {
         monthKey: options.monthKey,
-        settings,
+        settings: withAiProvider(requestSettings.current, options.provider),
         snapshotInputs,
         trigger: options.trigger,
         bypassCache: options.bypassCache,
@@ -158,7 +163,7 @@ export const MonthlyReviewPage = () => {
 
       setResult(result);
     },
-    [repository, settings, synthesisService],
+    [reloadKey, repository, requestSettings, synthesisService],
   );
   const {
     visibleResult: synthesisResult,
@@ -632,6 +637,17 @@ export const MonthlyReviewPage = () => {
               return;
             }
             void runSynthesis({ monthKey: summary.monthKey, trigger: "explicit" });
+          }}
+          onRetryWith={(provider) => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({
+              monthKey: summary.monthKey,
+              trigger: "explicit",
+              bypassCache: true,
+              provider,
+            });
           }}
           onRegenerate={() => {
             if (!summary) {

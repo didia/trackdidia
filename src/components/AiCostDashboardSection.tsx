@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AiUsageSummary, AiUsageTotals } from "../domain/types";
-import { applyCostEstimate } from "../lib/ai/analytics/cost";
+import { applyCostEstimate, estimateTokenCostUsd } from "../lib/ai/analytics/cost";
+import { AI_PROVIDER_NAMES } from "../lib/ai/gateway";
 import { getCurrentMonthKey } from "../lib/ai/analytics/month-range";
 import type { AppRepository } from "../lib/storage/repository";
 import { SectionCard } from "./SectionCard";
@@ -95,10 +96,41 @@ export const AiCostDashboardSection = ({
           ? t("cost.enterRateHint")
           : t("cost.calculatedWithRate", { rate: costPerMillionTokens })}
       </p>
-      {totals && totals.tokensInSubscription > 0 ? (
-        <p className="muted-copy">
-          {t("cost.inSubscription", { tokens: formatInteger(totals.tokensInSubscription) })}
-        </p>
+      {totals && totals.byProvider.length > 0 ? (
+        <table className="analytics-table">
+          <caption className="muted-copy">{t("cost.byProvider")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("cost.provider")}</th>
+              <th scope="col">{t("cost.columns.calls")}</th>
+              <th scope="col">{t("cost.columns.prompt")}</th>
+              <th scope="col">{t("cost.columns.completion")}</th>
+              <th scope="col">{t("cost.columns.cost")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {totals.byProvider.map((row) => (
+              <tr key={row.provider}>
+                <th scope="row">{AI_PROVIDER_NAMES[row.provider]}</th>
+                <td>{formatInteger(row.callCount)}</td>
+                <td>{formatInteger(row.tokensPrompt)}</td>
+                <td>{formatInteger(row.tokensCompletion)}</td>
+                <td>
+                  {row.provider !== "openrouter"
+                    ? t("cost.inSubscription")
+                    : costPerMillionTokens === null
+                      ? tCommon("emDash")
+                      : formatUsd(
+                          estimateTokenCostUsd(
+                            row.tokensPrompt + row.tokensCompletion,
+                            costPerMillionTokens,
+                          ),
+                        )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       ) : null}
     </SectionCard>
   );

@@ -46,7 +46,10 @@ import type {
   WeeklyReviewSummary,
   WeeklyRitualSectionKey,
   WeeklySynthesisResult,
+  AiProviderId,
 } from "../domain/types";
+import { withAiProvider } from "../lib/ai/gateway";
+import { useRequestSettings } from "../app/use-request-settings";
 import {
   applyWeeklyReviewTransition,
   applyWeeklyScoreExternalAxes,
@@ -88,6 +91,7 @@ interface WeeklySynthesisRunOptions {
   trigger: "auto" | "explicit";
   bypassCache?: boolean;
   skipHashCheck?: boolean;
+  provider?: AiProviderId;
 }
 
 const formatMidWeekValue = (value: number | null, unit: string | null): string => {
@@ -106,6 +110,7 @@ export const WeeklyReviewPage = () => {
   const toast = useToast();
   const deletedObjectives = useHiddenIds();
   const { repository, settings, calendarDay } = useAppContext();
+  const { latest: requestSettings, reloadKey } = useRequestSettings(settings);
   const objectivesService = useMemo(() => new WeeklyObjectivesService(repository), [repository]);
   const synthesisService = useMemo(() => new WeeklySynthesisService(new GatewayAiProvider()), []);
   const [searchParams] = useSearchParams();
@@ -196,8 +201,8 @@ export const WeeklyReviewPage = () => {
         productivityPulse: pulse?.pulse ?? null,
         rescueTimeGoalsScore: goals?.score ?? null,
         rescueTimeGoalItems: goals?.items ?? [],
-        rescuetimeConfigured: Boolean(settings.rescuetimeApiKey.trim()),
-        rescueTimeVocabulary: settings.rescuetimeApiKey.trim()
+        rescuetimeConfigured: Boolean(requestSettings.current.rescuetimeApiKey.trim()),
+        rescueTimeVocabulary: requestSettings.current.rescuetimeApiKey.trim()
           ? await objectivesService.loadVocabulary(options.weekStartDate)
           : null,
       });
@@ -208,7 +213,7 @@ export const WeeklyReviewPage = () => {
 
       const result = await synthesisService.buildSynthesis(repository, {
         weekStartDate: options.weekStartDate,
-        settings,
+        settings: withAiProvider(requestSettings.current, options.provider),
         snapshotInputs,
         trigger: options.trigger,
         bypassCache: options.bypassCache,
@@ -220,7 +225,14 @@ export const WeeklyReviewPage = () => {
 
       setResult(result);
     },
-    [getRescueTimeSnapshots, objectivesService, repository, settings, synthesisService],
+    [
+      getRescueTimeSnapshots,
+      objectivesService,
+      reloadKey,
+      repository,
+      requestSettings,
+      synthesisService,
+    ],
   );
   const {
     visibleResult: synthesisResult,
@@ -1130,6 +1142,17 @@ export const WeeklyReviewPage = () => {
               return;
             }
             void runSynthesis({ weekStartDate: summary.weekStartDate, trigger: "explicit" });
+          }}
+          onRetryWith={(provider) => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({
+              weekStartDate: summary.weekStartDate,
+              trigger: "explicit",
+              bypassCache: true,
+              provider,
+            });
           }}
           onRegenerate={() => {
             if (!summary) {

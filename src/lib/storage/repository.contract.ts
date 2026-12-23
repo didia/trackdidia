@@ -8197,11 +8197,18 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
       await save("chatgpt:default", 3_000);
       // The prefix is exact: this is a plain model name that happens to look alike.
       await save("Claude:custom", 5);
+      // Written by the app itself: nobody was called.
+      await save("local", 0);
 
       await expect(repository.computeAiUsageForMonth("2026-08")).resolves.toMatchObject({
         callCount: 4,
         tokensTotal: 6_430,
         tokensInSubscription: 6_400,
+        byProvider: [
+          { provider: "openrouter", callCount: 2, tokensPrompt: 15, tokensCompletion: 15 },
+          { provider: "claude", callCount: 1, tokensPrompt: 200, tokensCompletion: 200 },
+          { provider: "chatgpt", callCount: 1, tokensPrompt: 3_000, tokensCompletion: 3_000 },
+        ],
       });
     });
   });

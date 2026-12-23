@@ -2,9 +2,9 @@ import type { ProposalDecisions } from "../app/use-proposal-decisions";
 import { ProposalList } from "./ProposalList";
 import { outsideSections } from "./SectionDraft";
 import { useTranslation } from "react-i18next";
-import type { AppSettings, MonthlySynthesisResult } from "../domain/types";
-import { t as translate } from "../i18n";
+import type { AiProviderId, AppSettings, MonthlySynthesisResult } from "../domain/types";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
+import { AiCardHeader, AiRetry } from "./AiProviderMenu";
 
 interface MonthlySynthesisPanelProps {
   result: MonthlySynthesisResult | null;
@@ -15,6 +15,7 @@ interface MonthlySynthesisPanelProps {
   waiting?: boolean;
   onRequestCoach: () => void;
   onRegenerate: () => void;
+  onRetryWith: (provider: AiProviderId) => void;
   decisions: ProposalDecisions;
   /** Annual goal titles by id, so goal evaluations are readable. */
   goalTitles?: Readonly<Record<string, string>>;
@@ -28,6 +29,7 @@ export const MonthlySynthesisPanel = ({
   waiting = false,
   onRequestCoach,
   onRegenerate,
+  onRetryWith,
   decisions,
   goalTitles,
 }: MonthlySynthesisPanelProps) => {
@@ -46,16 +48,12 @@ export const MonthlySynthesisPanel = ({
 
   return (
     <section className="coach-card coach-pulse">
-      <div className="coach-card__label">
-        <span>{t("monthly.title")}</span>
-        {silent ? null : (
-          <small>
-            {result
-              ? translate(`source.${result.source}`, { ns: "coach" })
-              : tCommon("status.loading")}
-          </small>
-        )}
-      </div>
+      <AiCardHeader
+        title={t("monthly.title")}
+        settings={settings}
+        result={result}
+        loadingLabel={loading ? tCommon("status.loading") : null}
+      />
 
       {silent ? <p>{t("waiting")}</p> : null}
 
@@ -73,6 +71,7 @@ export const MonthlySynthesisPanel = ({
           {t("warningFallbackPrefix", { warning: result.warning })}
         </small>
       ) : null}
+      {result?.warning && !loading ? <AiRetry settings={settings} onRetry={onRetryWith} /> : null}
 
       {notice ? <small className="coach-card__warning">{notice}</small> : null}
 

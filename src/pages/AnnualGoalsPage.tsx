@@ -44,7 +44,10 @@ import type {
   GoalPacingItem,
   GoalPacingResult,
   PrincipleKey,
+  AiProviderId,
 } from "../domain/types";
+import { withAiProvider } from "../lib/ai/gateway";
+import { useRequestSettings } from "../app/use-request-settings";
 import { resolveGoalPacingSnapshotInputs } from "../lib/ai/context/goal-pacing-snapshot";
 import { loadLatestGoalPacing } from "../lib/ai/goal-pacing-loader";
 import { GoalPacingService } from "../lib/ai/goal-pacing-service";
@@ -906,6 +909,7 @@ export const AnnualGoalsPage = () => {
   const { t: tCommon } = useTranslation("common");
   const toast = useToast();
   const { repository, settings, updateSettings } = useAppContext();
+  const { latest: requestSettings, reloadKey } = useRequestSettings(settings);
   const [projects, setProjects] = useState<Project[]>([]);
   useEffect(() => {
     void repository.listProjects().then(setProjects);
@@ -971,7 +975,12 @@ export const AnnualGoalsPage = () => {
   }, [load]);
 
   const runPacing = useCallback(
-    async (options: { year: number; trigger: "auto" | "explicit"; bypassCache?: boolean }) => {
+    async (options: {
+      year: number;
+      trigger: "auto" | "explicit";
+      bypassCache?: boolean;
+      provider?: AiProviderId;
+    }) => {
       await pacingRequest.run(async (signal) => {
         setPacingLoading(true);
         if (options.trigger !== "auto") {
@@ -984,7 +993,7 @@ export const AnnualGoalsPage = () => {
           });
           const result = await pacingService.buildPacing(repository, {
             year: options.year,
-            settings,
+            settings: withAiProvider(requestSettings.current, options.provider),
             snapshotInputs,
             trigger: options.trigger,
             bypassCache: options.bypassCache,
@@ -1000,7 +1009,7 @@ export const AnnualGoalsPage = () => {
         }
       });
     },
-    [evaluationMonthKey, pacingRequest, pacingService, repository, settings],
+    [evaluationMonthKey, pacingRequest, pacingService, repository, reloadKey, requestSettings],
   );
 
   useEffect(() => {
@@ -1254,6 +1263,14 @@ export const AnnualGoalsPage = () => {
           settings={settings}
           goalTitlesById={goalTitlesById}
           onRequestCoach={() => void runPacing({ year: selectedYear, trigger: "explicit" })}
+          onRetryWith={(provider) =>
+            void runPacing({
+              year: selectedYear,
+              trigger: "explicit",
+              bypassCache: true,
+              provider,
+            })
+          }
           onRegenerate={() =>
             void runPacing({ year: selectedYear, trigger: "explicit", bypassCache: true })
           }
