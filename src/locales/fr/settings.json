@@ -83,6 +83,7 @@
     "testOk": "Réponse reçue de {{model}} en {{seconds}} s.",
     "testEmpty": "La réponse est vide.",
     "testFailed": "Le test a échoué.",
+    "saveFailed": "Ce choix n'a pas pu être enregistré. Le précédent reste actif.",
     "recheck": "Vérifier à nouveau"
   },
   "payloadPreview": {

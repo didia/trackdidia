@@ -12,7 +12,7 @@ import type { CoachPulseService } from "./coach-pulse-service";
 import { resolveDailySnapshotInputs } from "./context/preview";
 import { resolveDueCommitmentsOnClose } from "./memory/lifecycle";
 import { parseSlotHourFromScopeKey } from "./pulse/slot-resolution";
-import { isAiConfigured } from "./gateway";
+import { aiPauseNotice, isAiConfigured } from "./gateway";
 
 const latestPulseMessage = (
   messages: AiMessage[],
@@ -156,8 +156,11 @@ export const loadPassiveCoachPulse = async (
   if (!isCurrent()) {
     return;
   }
+  // The scheduler stores nothing while it waits for a plan limit, so the reason is added here.
+  const held = settings.aiPulseEnabled && isAiConfigured(settings) && aiPauseNotice(settings);
+  const withNotice = (result: CoachPulseResult) => (held ? { ...result, warning: held } : result);
   if (stored) {
-    publish(stored);
+    publish(withNotice(stored));
     return;
   }
 
@@ -176,7 +179,7 @@ export const loadPassiveCoachPulse = async (
   if (!isCurrent()) {
     return;
   }
-  publish(localResult);
+  publish(withNotice(localResult));
 
   // Scheduled pulses own persistence when the pulse engine is enabled.
   if (settings.aiPulseEnabled || !isAiConfigured(settings)) {

@@ -235,7 +235,6 @@ export class WeeklySynthesisService {
       createdAt,
       bypassCache,
       automatic: request.trigger === "auto",
-      reuseMessageId: false,
       persistFallback: false,
       localFallback,
       toBodyText: synthesisToBodyText,
@@ -262,8 +261,8 @@ export class WeeklySynthesisService {
       },
     });
 
-    // "local" with a warning is an automatic call held back after a plan limit.
-    if (result.source === "local" && result.warning) {
+    // Waiting for a plan limit: the last good reading is better than the local one.
+    if (result.held) {
       const lastGood = await lastGoodResult(repository, scopeKey);
       if (lastGood) return { ...lastGood, warning: result.warning };
     }

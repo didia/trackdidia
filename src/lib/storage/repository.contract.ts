@@ -8195,10 +8195,12 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
       await save("vendor/model", 10);
       await save("claude:claude-opus-5-6", 200);
       await save("chatgpt:default", 3_000);
+      // The prefix is exact: this is a plain model name that happens to look alike.
+      await save("Claude:custom", 5);
 
       await expect(repository.computeAiUsageForMonth("2026-08")).resolves.toMatchObject({
-        callCount: 3,
-        tokensTotal: 6_420,
+        callCount: 4,
+        tokensTotal: 6_430,
         tokensInSubscription: 6_400,
       });
     });

@@ -13,7 +13,7 @@ import { retrieveMemoriesForWeekly } from "./memory/retrieval";
 import { buildLocalMidWeekSteering } from "./proposals/mid-week-steering-fallback";
 import { parseMidWeekSteeringJson } from "./proposals/mid-week-steering-validator";
 import type { AiProvider } from "./provider";
-import { aiModelLabel, aiPauseNotice, isAiConfigured } from "./gateway";
+import { aiModelLabel, aiPauseNotice, isAiConfigured, isAiPlanLimit } from "./gateway";
 
 export const MID_WEEK_STEERING_PROMPT_VERSION = "mid_week_steering.v1";
 
@@ -158,16 +158,15 @@ export class MidWeekSteeringService {
       );
     }
 
+    // Shown, not stored: the week can still get its AI reading once the limit has reset.
+    const held = (warning: string) => ({
+      message: { ...baseMessage(), status: "skipped" as const, model: "local" },
+      steering: localSteering,
+      source: "local" as const,
+      warning,
+    });
     const pausedNotice = request.trigger === "auto" ? aiPauseNotice(settings) : null;
-    if (pausedNotice) {
-      // Shown, not stored: the week can still get its AI reading once the pause is over.
-      return {
-        message: { ...baseMessage(), status: "skipped", model: "local" },
-        steering: localSteering,
-        source: "local",
-        warning: pausedNotice,
-      };
-    }
+    if (pausedNotice) return held(pausedNotice);
 
     try {
       const first = await this.provider.generateStructured({
@@ -225,6 +224,9 @@ export class MidWeekSteeringService {
       const result = await persistResult(repository, message, steering);
       return { ...result, source: "ai" };
     } catch (error) {
+      if (request.trigger === "auto" && isAiPlanLimit(error)) {
+        return held((error as Error).message);
+      }
       const result = await persistResult(
         repository,
         { ...baseMessage(), status: "fallback" },

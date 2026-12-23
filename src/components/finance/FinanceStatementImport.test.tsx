@@ -5,8 +5,15 @@ import { defaultAppSettings } from "../../domain/daily-entry";
 import type { FinanceAccount } from "../../domain/finance";
 import { MemoryRepository } from "../../lib/storage/memory-repository";
 import { renderWithApp } from "../../test/test-utils";
+import { pauseAiProvider, resumeAllAiProviders } from "../../lib/ai/gateway";
 import { StatementPdfError } from "../../lib/finance/statement-pdf";
 import { FinanceStatementImport, suggestAccountForStatement } from "./FinanceStatementImport";
+
+const invoke = vi.fn();
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (...args: unknown[]) => invoke(...args),
+}));
+vi.mock("../../lib/storage/factory", () => ({ isTauriRuntime: () => true }));
 
 const STATEMENT = [
   "Relevé de compte",
@@ -367,5 +374,47 @@ describe("FinanceStatementImport", () => {
     expect(screen.getByRole("button", { name: "Utiliser comme solde de départ" })).toBeDisabled();
     await user.type(screen.getByLabelText("Nom du compte"), "Chèques");
     expect(screen.getByRole("button", { name: "Utiliser comme solde de départ" })).toBeEnabled();
+  });
+
+  it("does not read with the AI on its own while a plan limit holds, but still on a click", async () => {
+    invoke.mockReset();
+    invoke.mockResolvedValue({
+      text: "{}",
+      model: "claude-opus-5-6",
+      tokensPrompt: 1,
+      tokensCompletion: 1,
+    });
+    resumeAllAiProviders();
+    pauseAiProvider("claude", null);
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const user = userEvent.setup();
+    await renderWithApp(
+      <FinanceStatementImport
+        repository={repository}
+        settings={{
+          ...defaultAppSettings(),
+          aiEnabled: true,
+          aiProvider: "claude",
+          financeEnabled: true,
+          financeAiStatementEnabled: true,
+        }}
+        accounts={[]}
+        extractText={vi.fn().mockResolvedValue(STATEMENT)}
+      />,
+      { repository },
+    );
+    await user.upload(
+      document.querySelector('input[type="file"]') as HTMLInputElement,
+      new File(["%PDF"], "x.pdf", { type: "application/pdf" }),
+    );
+
+    expect(await screen.findByText(/Limite Claude atteinte/)).toBeInTheDocument();
+    expect(invoke).not.toHaveBeenCalled();
+
+    await user.click(screen.getByText("Essayer l'IA pour relire le relevé"));
+    await user.click(screen.getByRole("button", { name: "Analyser avec l'IA" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("ai_cli_run", expect.anything()));
+    resumeAllAiProviders();
   });
 });

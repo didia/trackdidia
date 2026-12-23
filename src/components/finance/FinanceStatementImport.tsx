@@ -37,7 +37,7 @@ import {
 import { logDebug } from "../../lib/debug";
 import type { AppRepository } from "../../lib/storage/repository";
 import { SectionCard } from "../SectionCard";
-import { AiProviderError } from "../../lib/ai/gateway";
+import { AiProviderError, aiPauseNotice } from "../../lib/ai/gateway";
 
 const readFileAsArrayBuffer = (file: File): Promise<ArrayBuffer> =>
   new Promise((resolve, reject) => {
@@ -223,7 +223,14 @@ export const FinanceStatementImport = ({
       fillFromExtraction(parsedReading, false);
       if (autoAi) {
         // Opted in (Settings → Finances): read the statement with the AI too, then reconcile.
-        void runAi(text, parsedReading, generation);
+        const held = aiPauseNotice(settings);
+        if (held) {
+          // Waiting for a plan limit: the local reading stays, and the button can still ask.
+          setAiNote(held);
+          setAiFailed(true);
+        } else {
+          void runAi(text, parsedReading, generation);
+        }
       }
     } catch (error) {
       if (generation !== generationRef.current) {

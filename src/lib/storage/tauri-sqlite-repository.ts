@@ -1451,7 +1451,7 @@ export class TauriSqliteRepository implements AppRepository {
       `SELECT COUNT(*) AS call_count,
               COALESCE(SUM(tokens_prompt), 0) AS tokens_prompt,
               COALESCE(SUM(tokens_completion), 0) AS tokens_completion,
-              COALESCE(SUM(CASE WHEN model LIKE 'claude:%' OR model LIKE 'chatgpt:%'
+              COALESCE(SUM(CASE WHEN model GLOB 'claude:*' OR model GLOB 'chatgpt:*'
                 THEN COALESCE(tokens_prompt, 0) + COALESCE(tokens_completion, 0)
                 ELSE 0 END), 0) AS tokens_subscription
        FROM ai_messages

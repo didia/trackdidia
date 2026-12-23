@@ -964,8 +964,9 @@ with its reset time when the tool gives one, model not offered, unsupported setu
 answer). It never contains anything the tool or the model wrote.
 
 After a plan limit, **calls nobody clicked for** to that provider pause until the reset time, or for one
-hour: coach pulses, the verse of the day, review and goal pacing loads, and the categorization after an
-import. The local answer is shown with the reason, and only a scheduled coach slot stores it. Buttons still
+hour: coach pulses, the verse of the day, review and goal pacing loads, and the categorization and PDF
+statement reading after an import. The local answer is shown with the reason and nothing is stored, the call that hit the limit included, so
+a coach slot, a day or a week is tried again once the pause is over. Buttons still
 call, and a call that works ends the pause. The pause is forgotten when the app restarts.
 
 ## OpenRouter request

@@ -28,6 +28,8 @@ interface AiProviderSectionProps {
   settings: AppSettings;
   provider: AiProviderId;
   claudeModel: string;
+  /** Why the last choice could not be saved. */
+  saveError: string;
   onProviderChange: (provider: AiProviderId) => void;
   onClaudeModelChange: (model: string) => void;
 }
@@ -37,6 +39,7 @@ export const AiProviderSection = ({
   settings,
   provider,
   claudeModel,
+  saveError,
   onProviderChange,
   onClaudeModelChange,
 }: AiProviderSectionProps) => {
@@ -66,13 +69,16 @@ export const AiProviderSection = ({
   const states = { openrouter: openrouterState, claude: claudeState };
   const ready = provider === "claude" ? claudeState === "ready" : openrouterState === "ready";
 
+  // Only a saved choice is tested: a request uses what is saved.
+  const saved = provider === settings.aiProvider && claudeModel === settings.aiClaudeModel;
+
   const test = async () => {
     setTesting(true);
     setTestResult(null);
     const startedAt = Date.now();
     try {
       const result = await generateText({
-        settings: { ...settings, aiProvider: provider, aiClaudeModel: claudeModel },
+        settings,
         surface: "time_allocation",
         system: 'Reponds uniquement avec ce JSON : {"ok": true}',
         user: "Test de connexion de TrackDidia.",
@@ -143,11 +149,17 @@ export const AiProviderSection = ({
         </>
       ) : null}
 
+      {saveError ? (
+        <p className="field-error" role="alert">
+          {saveError}
+        </p>
+      ) : null}
+
       <div className="form-actions">
         <button
           className="button"
           type="button"
-          disabled={testing || !ready}
+          disabled={testing || !ready || !saved}
           onClick={() => void test()}
         >
           {testing ? t("provider.testing") : t("provider.test")}

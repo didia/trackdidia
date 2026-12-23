@@ -321,6 +321,7 @@ export class CoachPulseService {
       proposals: result.proposals,
       source: result.source,
       warning: result.warning,
+      held: result.held,
     };
   }
 }

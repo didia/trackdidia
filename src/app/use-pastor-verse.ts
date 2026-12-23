@@ -200,6 +200,8 @@ export const usePastorVerse = (
         }
 
         const finalResult = await attemptPromise;
+        // A call held for a plan limit was not an attempt: the next visit may try again.
+        if (finalResult?.held) autoAttemptsByDate.delete(date);
         if (finalResult) {
           applyResult(finalResult);
         }

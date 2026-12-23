@@ -64,6 +64,10 @@ export const formatResetTime = (at: number): string =>
     minute: "2-digit",
   }).format(new Date(at));
 
+/** The subscription refused because of its plan limit: the call is worth making again later. */
+export const isAiPlanLimit = (error: unknown): boolean =>
+  error instanceof AiProviderError && error.code === "limit_reached";
+
 /** Reads the string a native command rejects with, `ai_cli_<code>[:<epoch seconds>]`. */
 export const toAiProviderError = (provider: AiCliProviderId, error: unknown): AiProviderError => {
   if (error instanceof AiProviderError) return error;

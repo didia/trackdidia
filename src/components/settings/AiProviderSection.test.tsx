@@ -41,8 +41,10 @@ const LiveSettings = () => {
   );
 };
 
-const open = async (overrides: Partial<AppSettings> = {}) => {
-  const repository = new MemoryRepository();
+const open = async (
+  overrides: Partial<AppSettings> = {},
+  repository: MemoryRepository = new MemoryRepository(),
+) => {
   await repository.initialize();
   const settings = {
     ...defaultAppSettings(),
@@ -100,6 +102,34 @@ describe("AI provider switch", () => {
     expect(screen.getByLabelText("Modèle OpenRouter")).toHaveValue("vendor/unsaved");
     // Switching alone calls no model.
     expect(calls()).not.toContain("ai_cli_run");
+  });
+
+  it("shows the saved choice again when the new one cannot be saved", async () => {
+    const user = userEvent.setup();
+    const repository = await open();
+    vi.spyOn(repository, "updateSettings").mockRejectedValue(new Error("disk full"));
+
+    await user.click(claudeChoice());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Le précédent reste actif");
+    expect(openrouterChoice()).toBeChecked();
+    expect(screen.getByLabelText("Modèle OpenRouter")).toHaveValue("vendor/kept-model");
+  });
+
+  it("resets and saves only what is shown, so the other provider keeps its fields", async () => {
+    const user = userEvent.setup();
+    const repository = await open({ aiProvider: "claude", aiClaudeModel: "claude-sonnet-5-6" });
+
+    await user.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer les paramètres" }));
+
+    await waitFor(async () =>
+      expect((await repository.getSettings()).aiClaudeModel).toBe("claude-opus-5-6"),
+    );
+    expect(await repository.getSettings()).toMatchObject({
+      aiApiKey: "test-key",
+      aiModel: "vendor/kept-model",
+    });
   });
 
   it("remembers Claude's model", async () => {

@@ -14,6 +14,10 @@ import { WeeklySynthesisService } from "../weekly-synthesis-service";
 import { buildMidWeekInputs } from "../test-support/mid-week-fixtures";
 import { runStructuredSurface } from "../structured-generation";
 import { pauseAiProvider, resumeAllAiProviders } from "./pause";
+import { CoachPulseService } from "../coach-pulse-service";
+import { loadPassiveCoachPulse } from "../coach-pulse-loader";
+import { runPulseEngine } from "../pulse/pulse-engine";
+import { createEmptyDailyEntry } from "../../../domain/daily-entry";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({
@@ -84,18 +88,17 @@ describe("pause after a plan limit", () => {
     expect(await repository.listAiMessages("goal_pacing")).toEqual([]);
   });
 
-  it("still marks a scheduled coach slot as done", async () => {
+  it("stores nothing for a coach slot either, so it stays due", async () => {
     const repository = await setup();
-    await surface(repository, {
+    const result = await surface(repository, {
       surface: "coach_pulse",
       cachePolicy: "ok-only",
       automatic: true,
     });
 
     expect(invoke).not.toHaveBeenCalled();
-    expect(await repository.listAiMessages("coach_pulse")).toMatchObject([
-      { status: "skipped", model: "local" },
-    ]);
+    expect(result.held).toBe(true);
+    expect(await repository.listAiMessages("coach_pulse")).toEqual([]);
   });
 
   it("still calls when the user asked", async () => {
@@ -132,6 +135,83 @@ describe("pause after a plan limit", () => {
 
     await service.buildSteering(repository, { ...base, trigger: "explicit" });
     expect(invoke).toHaveBeenCalled();
+  });
+});
+
+describe("an automatic call that hits the limit", () => {
+  it("stores nothing, so it can be made again after the reset", async () => {
+    const repository = await setup();
+    invoke.mockRejectedValueOnce("ai_cli_limit_reached");
+
+    const refused = await surface(repository, { automatic: true });
+    expect(refused).toMatchObject({ source: "local", held: true });
+    expect(refused.warning).toContain("limite de l'abonnement Claude");
+    expect(await repository.listAiMessages("goal_pacing")).toEqual([]);
+
+    resumeAllAiProviders();
+    expect((await surface(repository, { automatic: true })).source).toBe("ai");
+  });
+
+  it("stores no mid-week reading", async () => {
+    const repository = await setup();
+    invoke.mockRejectedValueOnce("ai_cli_limit_reached");
+
+    const result = await new MidWeekSteeringService(new GatewayAiProvider()).buildSteering(
+      repository,
+      { settings: claude(), snapshotInputs: buildMidWeekInputs(), trigger: "auto" },
+    );
+
+    expect(result.source).toBe("local");
+    expect(result.warning).toContain("limite de l'abonnement Claude");
+    expect(await repository.listAiMessages("mid_week_steering")).toEqual([]);
+  });
+});
+
+describe("the scheduled coach across a plan limit", () => {
+  it("keeps the slot due, says why, and writes it once the limit has reset", async () => {
+    const date = "2026-12-22";
+    const repository = await setup();
+    const settings = { ...claude(), aiPulseEnabled: true, aiPulseNotifyEnabled: true };
+    await repository.saveSettings(settings);
+    const service = new CoachPulseService(new GatewayAiProvider());
+    const evaluate = (time: string) =>
+      runPulseEngine({
+        repository,
+        coachService: service,
+        settings,
+        updateSettings: (updater) => repository.updateSettings(updater),
+        nowIso: `${date}T${time}`,
+        appOpenIntervals: [],
+        focusSessionActive: false,
+      });
+    pauseAiProvider("claude", null);
+
+    const held = await evaluate("08:00:00");
+    expect(held.result?.held).toBe(true);
+    expect(held.ranSlot).toBeNull();
+    expect(invoke).not.toHaveBeenCalled();
+    expect(await repository.listAiMessagesForDate(date)).toEqual([]);
+
+    const published: (string | undefined)[] = [];
+    await loadPassiveCoachPulse(
+      { repository, coachService: service, settings },
+      {
+        entry: createEmptyDailyEntry(date),
+        stance: "open",
+        publish: (result) => published.push(result.warning),
+        isCurrent: () => true,
+      },
+    );
+    expect(published).toEqual([expect.stringContaining("Limite Claude atteinte")]);
+
+    resumeAllAiProviders();
+    invoke.mockResolvedValue(
+      reply(JSON.stringify({ stance: "open", headline: "Cap", read: "Hier", move: null })),
+    );
+    const after = await evaluate("09:05:00");
+    expect(after.ranSlot?.stance).toBe("open");
+    expect(after.result?.source).toBe("ai");
+    expect(invoke).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -234,6 +314,46 @@ describe("the weekly review", () => {
     });
     expect(invoke).not.toHaveBeenCalled();
     expect(held.warning).toContain("Limite Claude atteinte");
+  });
+
+  it("shows the last good reading, with the reason, while the limit holds", async () => {
+    const repository = await setup();
+    const service = new WeeklySynthesisService(new GatewayAiProvider());
+    const base = { weekStartDate: "2026-12-13", settings: claude() };
+    invoke.mockResolvedValue(
+      reply(
+        JSON.stringify({
+          headline: "Bonne lecture",
+          scoreExplanation: "Semaine inventee",
+          strongestAxis: "Sommeil",
+          weakestAxes: ["Lecture", "Marche"],
+          nextWeekObjectives: [],
+          gtdActions: [],
+        }),
+      ),
+    );
+    const good = await service.buildSynthesis(repository, {
+      ...base,
+      snapshotInputs: weeklyInputs(),
+      trigger: "explicit",
+    });
+    expect(good.source).toBe("ai");
+    const stored = await repository.listAiMessages("weekly_synthesis");
+
+    pauseAiProvider("claude", null);
+    invoke.mockClear();
+    // Other inputs, so the stored reading is not an exact cache hit.
+    const held = await service.buildSynthesis(repository, {
+      ...base,
+      snapshotInputs: { ...weeklyInputs(), completedFocusSessionCount: 3, productivityPulse: 70 },
+      trigger: "auto",
+    });
+
+    expect(invoke).not.toHaveBeenCalled();
+    expect(held.message?.id).toBe(good.message?.id);
+    expect(held.synthesis).toEqual(good.synthesis);
+    expect(held.warning).toContain("Limite Claude atteinte");
+    expect(await repository.listAiMessages("weekly_synthesis")).toEqual(stored);
   });
 });
 

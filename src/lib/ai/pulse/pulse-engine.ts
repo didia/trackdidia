@@ -270,6 +270,11 @@ export const runPulseEngine = async (context: PulseEngineContext): Promise<Pulse
     ensureAuthorized,
   });
 
+  // Waiting for a plan limit: nothing was stored, so the slot stays due and nothing is announced.
+  if (result.held) {
+    return { ranSlot: null, result, recordedMissed: missedSlots.length };
+  }
+
   const notification = evaluatePulseNotification({
     settings,
     deltaClass: window.deltaClass,

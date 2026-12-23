@@ -108,7 +108,7 @@ export class PastorVerseService {
         body: localBody,
         verse: verseForBody(localBody),
         source: "local",
-        ...(pausedNotice ? { warning: pausedNotice } : {}),
+        ...(pausedNotice ? { warning: pausedNotice, held: true } : {}),
       };
     }
     const ctx: PastorVerseValidationContext = {
@@ -137,11 +137,12 @@ export class PastorVerseService {
       request: (repairHint) => ({ surface: "pastor_verse", settings, snapshot, repairHint }),
     });
     return {
-      message: result.message,
+      message: result.held ? null : result.message,
       body: result.response,
       verse: verseForBody(result.response),
       source: result.source,
       warning: result.warning,
+      held: result.held,
     };
   }
 }

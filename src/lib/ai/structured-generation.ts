@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { createEntityId } from "../gtd/shared";
 import type { AppRepository } from "../storage/repository";
 import type { AiProvider, AiStructuredRequest, AiUsage } from "./provider";
-import { aiModelLabel, aiPauseNotice, isAiConfigured } from "./gateway";
+import { aiModelLabel, aiPauseNotice, isAiConfigured, isAiPlanLimit } from "./gateway";
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 export type SurfaceSource = "ai" | "cache" | "fallback" | "local";
@@ -19,6 +19,8 @@ export interface StructuredSurfaceResult<T> {
   proposals: AiProposal[];
   source: SurfaceSource;
   warning?: string;
+  /** An automatic call waiting for a plan limit to reset: nothing was stored, so it is retried. */
+  held?: boolean;
 }
 type PersistedSurfaceResult<T> = StructuredSurfaceResult<T> & { message: AiMessage };
 
@@ -56,9 +58,8 @@ interface StructuredSurfaceOptions<T> {
   bypassCache?: boolean;
   /** Pastor is date-sticky via its loader; coach only reuses successful AI episodes. */
   cachePolicy?: "configured" | "ok-only" | "none";
-  reuseMessageId?: boolean;
   shouldCallProvider?: boolean;
-  /** Nobody clicked: the call waits while the provider is paused after a plan limit. */
+  /** Nobody clicked: the call waits while a plan limit holds, and nothing is stored meanwhile. */
   automatic?: boolean;
   localStatus?: "skipped" | "local";
   persistLocal?: boolean;
@@ -117,11 +118,9 @@ export async function runStructuredSurface<T>(
     }
   }
 
-  const existing = options.reuseMessageId
-    ? await repository.getAiMessageRecord(surface, scopeKey, inputHash)
-    : null;
   const baseMessage = (): AiMessage => ({
-    id: existing?.id ?? createEntityId("ai-message"),
+    // ai_messages is append-only: every attempt needs its own primary key, even for a known hash.
+    id: createEntityId("ai-message"),
     surface,
     scopeKey,
     stance: options.stance ?? null,
@@ -153,18 +152,22 @@ export async function runStructuredSurface<T>(
     };
   };
   const wouldCall = options.shouldCallProvider ?? aiConfigured;
+  // Storing a held call would mark its slot or day as done, so it is only shown.
+  const heldResult = (warning: string): StructuredSurfaceResult<T> => ({
+    message: { ...baseMessage(), status: "skipped", model: "local" },
+    response: localFallback,
+    proposals: [],
+    source: "local",
+    warning,
+    held: true,
+  });
   const pausedNotice = wouldCall && options.automatic ? aiPauseNotice(settings) : null;
-  if (!wouldCall || pausedNotice) {
+  if (pausedNotice) return heldResult(pausedNotice);
+  if (!wouldCall) {
     const message = { ...baseMessage(), status: options.localStatus ?? "skipped", model: "local" };
-    // A stored local answer can be shown again for its whole period (the verse of the day), so one
-    // written during a pause would outlive it. Coach pulses ("ok-only") keep theirs: a scheduled
-    // slot is only done once it has a row.
-    const ephemeral =
-      options.persistLocal === false || (pausedNotice !== null && cachePolicy !== "ok-only");
-    const result: StructuredSurfaceResult<T> = ephemeral
+    return options.persistLocal === false
       ? { message, response: localFallback, proposals: [], source: "local" }
-      : await persist(message, localFallback);
-    return pausedNotice ? { ...result, warning: pausedNotice } : result;
+      : persist(message, localFallback);
   }
 
   try {
@@ -220,6 +223,7 @@ export async function runStructuredSurface<T>(
     await options.ensureAuthorized?.();
     const warning =
       error instanceof Error ? error.message : t("aiGenerationFailed", { ns: "common" });
+    if (options.automatic && isAiPlanLimit(error)) return heldResult(warning);
     if (options.persistFallback === false)
       return { message: null, response: localFallback, proposals: [], source: "fallback", warning };
     // Preserve the original policy: exceptions record no usage and the configured model,

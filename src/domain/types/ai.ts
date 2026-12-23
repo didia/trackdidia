@@ -178,6 +178,8 @@ export interface CoachPulseResult {
   proposals: AiProposal[];
   source: "ai" | "local" | "fallback" | "cache";
   warning?: string;
+  /** Waiting for a plan limit to reset: `message` is not stored. */
+  held?: boolean;
 }
 
 export interface WeeklySynthesisObjectiveDraft {
@@ -354,4 +356,6 @@ export interface PastorVerseResult {
   verse: CatalogVerse | null;
   source: "ai" | "local" | "fallback" | "cache";
   warning?: string;
+  /** Waiting for a plan limit to reset: nothing was stored for this day. */
+  held?: boolean;
 }
