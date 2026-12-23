@@ -187,6 +187,7 @@
     "high": "Élevé"
   },
   "warningFallbackPrefix": "Fallback local : {{warning}}",
+  "reloadedFailure": "la dernière demande à l'IA a échoué.",
   "proposals": "Suggestions",
   "proposalsShowMore_one": "Voir plus ({{count}})",
   "proposalsShowMore_other": "Voir plus ({{count}})",

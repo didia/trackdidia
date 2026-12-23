@@ -4,7 +4,7 @@ import { outsideSections } from "./SectionDraft";
 import { useTranslation } from "react-i18next";
 import type { AiProviderId, AppSettings, MonthlySynthesisResult } from "../domain/types";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
-import { AiCardHeader, AiRetry } from "./AiProviderMenu";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 
 interface MonthlySynthesisPanelProps {
   result: MonthlySynthesisResult | null;
@@ -66,12 +66,7 @@ export const MonthlySynthesisPanel = ({
         </div>
       ) : null}
 
-      {result?.warning ? (
-        <small className="coach-card__warning">
-          {t("warningFallbackPrefix", { warning: result.warning })}
-        </small>
-      ) : null}
-      {result?.warning && !loading ? <AiRetry settings={settings} onRetry={onRetryWith} /> : null}
+      <AiFailure settings={settings} result={result} busy={loading} onRetry={onRetryWith} />
 
       {notice ? <small className="coach-card__warning">{notice}</small> : null}
 

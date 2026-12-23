@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { AiProviderId, AppSettings, GoalPacingResult } from "../domain/types";
 import { t as translate } from "../i18n";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
-import { AiCardHeader, AiRetry } from "./AiProviderMenu";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 
 interface GoalPacingPanelProps {
   result: GoalPacingResult | null;
@@ -72,12 +72,7 @@ export const GoalPacingPanel = ({
         <p className="empty-copy">{t("pacing.empty")}</p>
       ) : null}
 
-      {result?.warning ? (
-        <small className="coach-card__warning">
-          {t("warningFallbackPrefix", { warning: result.warning })}
-        </small>
-      ) : null}
-      {result?.warning && !loading ? <AiRetry settings={settings} onRetry={onRetryWith} /> : null}
+      <AiFailure settings={settings} result={result} busy={loading} onRetry={onRetryWith} />
 
       <div className="section-actions coach-pulse__actions">
         <button

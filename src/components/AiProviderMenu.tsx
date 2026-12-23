@@ -37,7 +37,8 @@ const useDisclosure = () => {
     onClick: () => setOpen((current) => !current),
     onKeyDown,
   };
-  return { open, listId, trigger, close, onKeyDown };
+  const dismiss = () => setOpen(false);
+  return { open, listId, trigger, triggerRef, close, dismiss, onKeyDown };
 };
 
 interface ProviderChoicesProps {
@@ -108,6 +109,8 @@ export const AiCardHeader = ({ title, settings, result, loadingLabel }: AiCardHe
   const { open, listId, trigger, close, onKeyDown } = useDisclosure();
   /** What the last choice made here gave: the provider saved, or that saving failed. */
   const [picked, setPicked] = useState<AiProviderId | "failed" | null>(null);
+  /** The choice being saved, which a second click is compared with. */
+  const savingRef = useRef<AiProviderId | null>(null);
   // Another card or Settings may have changed it since: an old confirmation would be wrong.
   const confirmation =
     picked === "failed"
@@ -127,18 +130,23 @@ export const AiCardHeader = ({ title, settings, result, loadingLabel }: AiCardHe
   const choosable = app !== null && (result != null || !loadingLabel);
 
   const pick = async (provider: AiProviderId) => {
-    if (!app || provider === settings.aiProvider) {
+    if (!app || provider === (savingRef.current ?? settings.aiProvider)) {
       close();
       return;
     }
+    savingRef.current = provider;
     setPicked(null);
+    // Writes are queued in order; only the last choice speaks.
+    let saved = true;
     try {
       await app.updateSettings((current) => ({ ...current, aiProvider: provider }));
-      setPicked(provider);
-      close();
     } catch {
-      setPicked("failed");
+      saved = false;
     }
+    if (savingRef.current !== provider) return;
+    savingRef.current = null;
+    setPicked(saved ? provider : "failed");
+    if (saved) close();
   };
 
   return (
@@ -180,16 +188,38 @@ export const AiCardHeader = ({ title, settings, result, loadingLabel }: AiCardHe
   );
 };
 
+interface AiFailureProps {
+  settings: AppSettings;
+  result: { source: SurfaceSource; warning?: string } | null | undefined;
+  /** While a request runs, the warning stays and the retry waits. */
+  busy: boolean;
+  onRetry: (provider: AiProviderId) => void;
+}
+
+/** Why the card shows the local guide, and the way to ask another AI. */
+export const AiFailure = ({ settings, result, busy, onRetry }: AiFailureProps) => {
+  const { t } = useTranslation("coach");
+  // A failure read back from storage has no reason saved with it.
+  const warning = result?.warning ?? (result?.source === "fallback" ? t("reloadedFailure") : null);
+  if (!warning) return null;
+  return (
+    <>
+      <small className="coach-card__warning">{t("warningFallbackPrefix", { warning })}</small>
+      {busy ? null : <AiRetry settings={settings} onRetry={onRetry} />}
+    </>
+  );
+};
+
 interface AiRetryProps {
   settings: AppSettings;
   onRetry: (provider: AiProviderId) => void;
 }
 
 /** Runs this one request with another AI. The saved choice stays as it is. */
-export const AiRetry = ({ settings, onRetry }: AiRetryProps) => {
+const AiRetry = ({ settings, onRetry }: AiRetryProps) => {
   const { t } = useTranslation("coach");
   const app = useCanChooseAi(settings);
-  const { open, listId, trigger, close, onKeyDown } = useDisclosure();
+  const { open, listId, trigger, triggerRef, dismiss, onKeyDown } = useDisclosure();
 
   if (!app) {
     return null;
@@ -206,7 +236,13 @@ export const AiRetry = ({ settings, onRetry }: AiRetryProps) => {
           settings={settings}
           choices={AI_PROVIDER_CHOICES.filter((choice) => choice !== settings.aiProvider)}
           onPick={(provider) => {
-            close();
+            dismiss();
+            // The retry button leaves while the request runs: focus stays on its card.
+            const card = triggerRef.current?.closest<HTMLElement>(".coach-card");
+            if (card) {
+              card.tabIndex = -1;
+              card.focus();
+            }
             onRetry(provider);
           }}
           onKeyDown={onKeyDown}

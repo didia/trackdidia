@@ -217,7 +217,7 @@ Each slice is one pull request and leaves the app working.
 | 2. Native runner | Shipped. The closed setup passed its independent review |
 | 3. Claude and the switch | Shipped. It works with Claude in the installed app |
 | 4. ChatGPT | Shipped. It works with ChatGPT in the installed app |
-| 5. Switch from the cards | Built. Waiting for review and for the check in the installed app |
+| 5. Switch from the cards | Shipped. Not yet checked in the installed app |
 
 ### 1. One gateway, no visible change (M)
 
@@ -288,7 +288,8 @@ Choices made while building it:
 
 - The choices open inside the card rather than in a floating menu, which the cards' blur would cover.
 - A failed close pulse or review summary is not stored as an answer, so reloading the card after a
-  switch would have called the new provider. Automatic loads ignore the provider choice.
+  switch would have called the new provider. Automatic loads follow a short list of settings and
+  keep the provider they started with.
 - "Réessayer avec …" is on the six AI cards only, not on finance import, invoice split or time allocation.
 
 Slices 1 and 2 can be built in parallel. Then 3, 4, 5.

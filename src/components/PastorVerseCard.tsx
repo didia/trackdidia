@@ -8,7 +8,7 @@ import {
   TRANSLATION_NOTICES,
 } from "../lib/pastor/translations";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
-import { AiCardHeader, AiRetry } from "./AiProviderMenu";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 
 interface PastorVerseCardProps {
   title: string;
@@ -141,14 +141,12 @@ export const PastorVerseCard = ({
         </div>
       ) : null}
 
-      {result?.warning ? (
-        <small className="coach-card__warning">
-          {tCoach("warningFallbackPrefix", { warning: result.warning })}
-        </small>
-      ) : null}
-      {result?.warning && !loading && !regenerating ? (
-        <AiRetry settings={settings} onRetry={onRetryWith} />
-      ) : null}
+      <AiFailure
+        settings={settings}
+        result={result}
+        busy={loading || regenerating}
+        onRetry={onRetryWith}
+      />
 
       <div className="section-actions coach-pulse__actions">
         <button

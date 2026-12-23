@@ -138,7 +138,7 @@ it("reuses skipped local cache while an ephemeral local outcome creates no row",
   expect(await options.repository.listAiMessages()).toEqual([]);
   const first = await runStructuredSurface(options);
   const cached = await runStructuredSurface(options);
-  expect(cached).toMatchObject({ source: "cache", message: first.message });
+  expect(cached).toMatchObject({ source: "local", message: first.message });
   expect(generateStructured).not.toHaveBeenCalled();
 });
 
@@ -156,4 +156,47 @@ it("persists a fallback if saving the valid response fails, preserving the origi
     message: { status: "fallback", tokensPrompt: null },
   });
   expect(await options.repository.listAiMessages()).toEqual([result.message]);
+});
+
+it("never calls a saved local or failed answer cached", async () => {
+  const generateStructured = vi.fn().mockRejectedValue(new Error("down"));
+  const options = await makeOptions({ generateStructured });
+  await runStructuredSurface(options);
+  expect((await runStructuredSurface(options)).source).toBe("fallback");
+
+  options.settings.aiEnabled = false;
+  const local = { ...options, inputHash: "local-input" };
+  await runStructuredSurface(local);
+  expect((await runStructuredSurface(local)).source).toBe("local");
+});
+
+it("drops the drafts of a failed attempt when a retry with another input replaces it", async () => {
+  const generateStructured = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("down"))
+    .mockResolvedValue({ text: '{"text":"ok"}', model: "claude:x", usage });
+  const options = await makeOptions({ generateStructured });
+  let drafts = 0;
+  const buildProposals = (messageId: string) =>
+    ["kept", "pending"].map((name) => ({
+      id: `${name}-${++drafts}`,
+      messageId,
+      type: "intention_draft" as const,
+      payloadJson: "{}",
+      status: name === "kept" ? ("dismissed" as const) : ("pending" as const),
+      appliedEntityId: null,
+      decidedAt: null,
+      createdAt: options.createdAt,
+    }));
+  const failed = await runStructuredSurface({ ...options, buildProposals });
+  const retried = await runStructuredSurface({
+    ...options,
+    buildProposals,
+    inputHash: "other-provider-input",
+  });
+
+  const statuses = async (messageId: string) =>
+    (await options.repository.listAiProposals(messageId)).map((proposal) => proposal.status);
+  expect(await statuses(failed.message.id)).toEqual(["dismissed"]);
+  expect(await statuses(retried.message.id)).toEqual(["dismissed", "pending"]);
 });

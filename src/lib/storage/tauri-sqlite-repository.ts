@@ -1442,7 +1442,7 @@ export class TauriSqliteRepository implements AppRepository {
   async computeAiUsageForMonth(monthKey: string): Promise<AiUsageTotals> {
     const { startIso, endIso } = monthKeyToLocalRange(monthKey);
     const db = await this.getDb();
-    // `local` rows and model are what the app wrote itself: no model was called.
+    // `local` rows, and the `local` and `derived` models, are the app's own: no model was called.
     const rows = await db.select<
       Array<{
         provider: AiProviderId;
@@ -1459,7 +1459,7 @@ export class TauriSqliteRepository implements AppRepository {
               COALESCE(SUM(tokens_completion), 0) AS tokens_completion
        FROM ai_messages
        WHERE created_at >= $1 AND created_at < $2 AND status != 'local'
-         AND model != 'local' AND model != ''
+         AND model NOT IN ('local', 'derived', '')
        GROUP BY 1`,
       [startIso, endIso],
     );

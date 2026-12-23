@@ -11,7 +11,7 @@ import type { AppRepository } from "../storage/repository";
 import type { CoachPulseService } from "./coach-pulse-service";
 import { resolveDailySnapshotInputs } from "./context/preview";
 import { resolveDueCommitmentsOnClose } from "./memory/lifecycle";
-import { parseSlotHourFromScopeKey } from "./pulse/slot-resolution";
+import { parseSlotHourFromScopeKey, resolvePulseSlots } from "./pulse/slot-resolution";
 import { aiPauseNotice, isAiConfigured } from "./gateway";
 
 const latestPulseMessage = (
@@ -208,7 +208,21 @@ export interface ExplicitCoachPulseRequest {
   /** Open-stance only: overrides the stance of the latest stored pulse. */
   pulseStance?: CoachPulseStance;
   slotHour?: number;
+  /** A scheduled pulse is waiting for a plan limit: answer that one, not the stored one. */
+  heldSlot?: boolean;
 }
+
+/** The slot the scheduler has not stored yet, which is the one it is holding. */
+const dueScheduledSlot = async (repository: AppRepository, settings: AppSettings, date: string) => {
+  const messages = await repository.listAiMessagesForDate(date);
+  return resolvePulseSlots({
+    date,
+    nowIso: nowIso(),
+    slotHours: settings.aiPulseSlots,
+    firstOpenAtIso: settings.aiPulseFirstOpenAt[date] ?? null,
+    processedScopeKeys: new Set(messages.map((message) => message.scopeKey)),
+  }).dueSlot;
+};
 
 /**
  * Explicit refresh. On the open surface the stance and slot default to the latest stored
@@ -237,9 +251,12 @@ export const refreshCoachPulse = async (
     entry,
   });
   const latest = await loadLatestCoachPulseForDate(repository, coachService, entry.date);
-  const stance = request.pulseStance ?? latest?.pulse.stance ?? "open";
+  const held = request.heldSlot ? await dueScheduledSlot(repository, settings, entry.date) : null;
+  const stance = request.pulseStance ?? held?.stance ?? latest?.pulse.stance ?? "open";
   const slotHour =
-    request.slotHour ?? (latest ? parseSlotHourFromScopeKey(latest.message.scopeKey) : undefined);
+    request.slotHour ??
+    held?.hour ??
+    (latest ? parseSlotHourFromScopeKey(latest.message.scopeKey) : undefined);
 
   return coachService.buildPulse(repository, {
     stance,

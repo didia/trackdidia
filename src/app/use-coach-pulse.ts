@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiProviderId, CoachPulseResult, CoachPulseStance, DailyEntry } from "../domain/types";
-import { withAiProvider } from "../lib/ai/gateway";
+import { aiPauseNotice, withAiProvider } from "../lib/ai/gateway";
 import { loadPassiveCoachPulse, refreshCoachPulse } from "../lib/ai/coach-pulse-loader";
 import { logDebug } from "../lib/debug";
 import { useAppContext } from "./app-context";
@@ -84,12 +84,16 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
       await explicitRequest.run(async (signal) => {
         explicitInFlightRef.current = true;
         setLoading(true);
+        const saved = requestSettings.current;
+        // Retrying elsewhere while the scheduler waits for this AI's limit.
+        const heldSlot =
+          options.provider !== undefined && saved.aiPulseEnabled && aiPauseNotice(saved) !== null;
         try {
           const refreshed = await refreshCoachPulse(
             {
               repository,
               coachService,
-              settings: withAiProvider(requestSettings.current, options.provider),
+              settings: withAiProvider(saved, options.provider),
             },
             {
               entry: currentEntry,
@@ -99,6 +103,7 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
               skipRescueTimeFetch: options.skipRescueTimeFetch,
               pulseStance: options.stance,
               slotHour: options.slotHour,
+              heldSlot,
             },
           );
           if (signal.isLatest()) {

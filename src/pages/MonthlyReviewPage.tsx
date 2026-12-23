@@ -117,6 +117,8 @@ export const MonthlyReviewPage = () => {
       options: MonthlySynthesisRunOptions,
       { signal, setResult }: ReviewSynthesisContext<MonthlySynthesisResult>,
     ) => {
+      // Read once, before any wait: an AI picked meanwhile is for later requests.
+      const startSettings = requestSettings.current;
       if (options.trigger === "auto") {
         const stored = await loadLatestMonthlySynthesis(
           repository,
@@ -151,7 +153,7 @@ export const MonthlyReviewPage = () => {
 
       const result = await synthesisService.buildSynthesis(repository, {
         monthKey: options.monthKey,
-        settings: withAiProvider(requestSettings.current, options.provider),
+        settings: withAiProvider(startSettings, options.provider),
         snapshotInputs,
         trigger: options.trigger,
         bypassCache: options.bypassCache,

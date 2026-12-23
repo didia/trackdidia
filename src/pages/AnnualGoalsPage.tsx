@@ -34,6 +34,7 @@ import {
 } from "../domain/annual-goal-measurement";
 import { getMonthKey } from "../domain/monthly-review";
 import type {
+  AppSettings,
   AnnualGoal,
   Project,
   AnnualGoalCadencePeriod,
@@ -980,7 +981,10 @@ export const AnnualGoalsPage = () => {
       trigger: "auto" | "explicit";
       bypassCache?: boolean;
       provider?: AiProviderId;
+      /** Read before an earlier wait by the automatic load. */
+      settings?: AppSettings;
     }) => {
+      const startSettings = options.settings ?? requestSettings.current;
       await pacingRequest.run(async (signal) => {
         setPacingLoading(true);
         if (options.trigger !== "auto") {
@@ -993,7 +997,7 @@ export const AnnualGoalsPage = () => {
           });
           const result = await pacingService.buildPacing(repository, {
             year: options.year,
-            settings: withAiProvider(requestSettings.current, options.provider),
+            settings: withAiProvider(startSettings, options.provider),
             snapshotInputs,
             trigger: options.trigger,
             bypassCache: options.bypassCache,
@@ -1021,6 +1025,7 @@ export const AnnualGoalsPage = () => {
       return;
     }
 
+    const startSettings = requestSettings.current;
     void (async () => {
       const stored = await loadLatestGoalPacing(repository, pacingService, selectedYear);
       if (stored && stored.message.scopeKey === String(selectedYear)) {
@@ -1028,7 +1033,7 @@ export const AnnualGoalsPage = () => {
         setPacingResult(stored);
         return;
       }
-      await runPacing({ year: selectedYear, trigger: "auto" });
+      await runPacing({ year: selectedYear, trigger: "auto", settings: startSettings });
     })();
   }, [
     hasValidEvaluationMonth,

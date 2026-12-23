@@ -105,6 +105,8 @@ export const usePastorVerse = (
   const aiPastorEnabled = settings.aiPastorEnabled;
   const aiConfigured = isAiConfigured(settings);
   const payloadScope = settings.aiPayloadScope;
+  const aiEnabled = settings.aiEnabled;
+  const hasKey = Boolean(settings.aiApiKey.trim());
 
   useEffect(() => {
     if (!aiPastorEnabled) {
@@ -121,6 +123,9 @@ export const usePastorVerse = (
     // stale run's `cancelled` guard also suppresses the `setLoading(false)` that would clear it.
     let cancelled = false;
     setLoading(true);
+    // Read once: an AI picked while storage answers is for later requests, not for this one.
+    const startSettings = settingsRef.current;
+    const startConfigured = isAiConfigured(startSettings);
 
     // Tracked outside React state so the `catch` below can attach a warning to whatever was last
     // shown without depending on a render having committed `setResult` yet.
@@ -143,9 +148,7 @@ export const usePastorVerse = (
           return;
         }
 
-        const currentSettings = settingsRef.current;
-
-        if (aiConfigured) {
+        if (startConfigured) {
           // AI configured: instant local paint (ephemeral placeholder, never persisted) while the
           // real attempt runs in the background below. Safe to run from every invocation — it
           // never touches the repository, so a StrictMode double-invoke just computes the same
@@ -153,7 +156,7 @@ export const usePastorVerse = (
           applyResult(
             await service.buildVerse(repository, {
               date,
-              settings: currentSettings,
+              settings: startSettings,
               trigger: "auto",
               localOnly: true,
             }),
@@ -169,16 +172,18 @@ export const usePastorVerse = (
         // the same date would otherwise race to insert two rows — a UNIQUE constraint violation
         // on SQLite, or two redundant `local` rows in the more lenient in-memory repository.
         let attemptPromise = autoAttemptsByDate.get(date);
+        // A card that has gone, or restarted, sends nothing of its own.
+        if (!attemptPromise && cancelled) return;
         if (!attemptPromise) {
           attemptPromise = (async (): Promise<PastorVerseResult | null> => {
-            if (!aiConfigured) {
+            if (!startConfigured) {
               // No AI: this local pick is final for today, so `buildVerse` persists it (`status:
               // "local"`) — the next mount finds it above via `loadLatestPastorVerse` instead of
               // picking again, and it enters `summarizePastorHistory` so the 7-day no-repeat rule
               // holds without AI.
               return service.buildVerse(repository, {
                 date,
-                settings: settingsRef.current,
+                settings: startSettings,
                 trigger: "auto",
               });
             }
@@ -193,7 +198,7 @@ export const usePastorVerse = (
 
             return service.buildVerse(repository, {
               date,
-              settings: settingsRef.current,
+              settings: startSettings,
               trigger: "auto",
             });
           })();
@@ -230,7 +235,8 @@ export const usePastorVerse = (
     return () => {
       cancelled = true;
     };
-  }, [date, repository, service, aiPastorEnabled, aiConfigured, payloadScope]);
+    // Not `aiConfigured`: picking another AI can change it, and a switch alone sends nothing.
+  }, [date, repository, service, aiPastorEnabled, aiEnabled, hasKey, payloadScope]);
 
   const regenerate = useCallback(
     async (provider?: AiProviderId) => {

@@ -25,7 +25,7 @@ export const applyCostEstimate = (
 /** Who was asked for a saved answer, or null for one the app wrote itself. A subscription stores
  * `claude:<id>` or `chatgpt:<id>`, OpenRouter the plain id. */
 export const aiProviderOfModel = (model: string): AiProviderId | null => {
-  if (!model || model === "local") return null;
+  if (!model || model === "local" || model === "derived") return null;
   if (model.startsWith("claude:")) return "claude";
   return model.startsWith("chatgpt:") ? "chatgpt" : "openrouter";
 };

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { type PropsWithChildren, useState } from "react";
 import { AppContext, useAppContext } from "../app/app-context";
 import { useCoachPulse } from "../app/use-coach-pulse";
+import { resetPastorVerseAutoAttemptsForTesting } from "../app/use-pastor-verse";
 import { createEmptyDailyEntry, defaultAppSettings } from "../domain/daily-entry";
 import type { AppSettings, DailyEntry } from "../domain/types";
 import { CoachPulseService } from "../lib/ai/coach-pulse-service";
@@ -11,8 +12,9 @@ import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { getTodayDate } from "../lib/date";
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { MonthlyReviewPage } from "../pages/MonthlyReviewPage";
+import { TodayPage } from "../pages/TodayPage";
 import { renderWithApp } from "../test/test-utils";
-import { AiCardHeader } from "./AiProviderMenu";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 import { CoachPulsePanel } from "./CoachPulsePanel";
 
 const invoke = vi.fn();
@@ -228,6 +230,97 @@ describe("switching the AI from a card", () => {
     await waitFor(() => expect(chatCompletion).toHaveBeenCalledTimes(2));
     expect(subscriptionCalls()).toEqual([]);
     expect((await repository.getSettings()).aiProvider).toBe("claude");
+    // The retry button left while the request ran: focus stayed on the card, not on the page.
+    await screen.findByRole("button", { name: "Réessayer avec …" });
+    expect(document.activeElement).toHaveClass("coach-card");
+  });
+
+  /** On Today, the daily entry writes bookkeeping the context has not seen yet. */
+  it("sends nothing when the AI is switched on Today while the verse is still loading", async () => {
+    resetPastorVerseAutoAttemptsForTesting();
+    const user = userEvent.setup();
+    // No OpenRouter key: picking Claude is what makes the AI usable.
+    const settings = settingsWith({ aiApiKey: "", aiPulseEnabled: false, aiPastorEnabled: true });
+    const repository = await seeded(settings);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const latest = repository.getLatestAiMessage.bind(repository);
+    vi.spyOn(repository, "getLatestAiMessage").mockImplementation(
+      async (surface, scope, status) => {
+        if (surface === "pastor_verse") await gate;
+        return latest(surface, scope, status);
+      },
+    );
+    await renderWithApp(
+      <LiveSettings initial={settings}>
+        <TodayPage />
+      </LiveSettings>,
+      { repository },
+    );
+    const coach = await screen.findByRole("button", { name: /Guide local. Changer d'IA/ });
+    await repository.updateSettings((current) => ({
+      ...current,
+      aiPulseFirstOpenAt: { "2026-01-01": "2026-01-01T08:00:00.000Z" },
+    }));
+
+    await user.click(coach);
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Claude/ })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /^Claude/ }));
+    await screen.findByText("Les prochaines demandes iront à Claude.");
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(subscriptionCalls()).toEqual([]);
+    expect(chatCompletion).not.toHaveBeenCalled();
+  });
+
+  it("keeps the last choice when a second one is made while the first is saving", async () => {
+    const user = userEvent.setup();
+    const repository = await seeded(settingsWith());
+    const write = repository.updateSettings.bind(repository);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(repository, "updateSettings").mockImplementation(async (updater) => {
+      await gate;
+      return write(updater);
+    });
+    await renderWithApp(
+      <LiveSettings initial={settingsWith()}>
+        <HeaderCard />
+      </LiveSettings>,
+      { repository },
+    );
+
+    await user.click(screen.getByRole("button", { name: /Changer d'IA/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Claude/ })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /^Claude/ }));
+    await user.click(screen.getByRole("button", { name: /^OpenRouter/ }));
+    release();
+
+    await screen.findByText("Les prochaines demandes iront à OpenRouter.");
+    expect((await repository.getSettings()).aiProvider).toBe("openrouter");
+  });
+
+  it("says a failure read back from storage failed, and offers the retry", async () => {
+    const settings = settingsWith();
+    await renderWithApp(
+      <div className="coach-card">
+        <AiFailure
+          settings={settings}
+          result={{ source: "fallback" }}
+          busy={false}
+          onRetry={() => {}}
+        />
+      </div>,
+      { repository: await seeded(settings) },
+    );
+
+    expect(screen.getByText(/la dernière demande à l'IA a échoué/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Réessayer avec …" })).toBeInTheDocument();
   });
 
   it("sends nothing when the AI is switched on a review whose summary failed", async () => {

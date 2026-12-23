@@ -5,7 +5,7 @@ import { principleDefinitions } from "../domain/definitions";
 import type { AiProviderId, AppSettings, CoachPulseResult, PrincipleKey } from "../domain/types";
 import { t as translate } from "../i18n";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
-import { AiCardHeader, AiRetry } from "./AiProviderMenu";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 
 const principleLabel = (key: PrincipleKey | null | undefined): string | null => {
   if (!key) {
@@ -128,12 +128,7 @@ export const CoachPulsePanel = ({
         </div>
       ) : null}
 
-      {result?.warning ? (
-        <small className="coach-card__warning">
-          {t("warningFallbackPrefix", { warning: result.warning })}
-        </small>
-      ) : null}
-      {result?.warning && !loading ? <AiRetry settings={settings} onRetry={onRetryWith} /> : null}
+      <AiFailure settings={settings} result={result} busy={loading} onRetry={onRetryWith} />
 
       <ProposalList
         surface="pulse"

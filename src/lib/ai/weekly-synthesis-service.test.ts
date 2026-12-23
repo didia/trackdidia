@@ -163,7 +163,7 @@ describe("WeeklySynthesisService", () => {
       trigger: "auto",
     });
 
-    expect(second.source).toBe("cache");
+    expect(second.source).toBe("local");
     expect(provider.generateStructured).not.toHaveBeenCalled();
   });
 

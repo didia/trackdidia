@@ -274,6 +274,24 @@ describe("loadPassiveCoachPulse / refreshCoachPulse", () => {
     );
   });
 
+  it("refresh (open) answers the held slot, not the pulse already stored", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T15:00:00`) });
+    const { repository, coachService, settings } = await setup(
+      { ...aiOn, aiPulseEnabled: true, aiPulseSlots: [8, 13, 18] },
+      [message("m", "open", `${today}T08:00:00`, "stored")],
+    );
+    await refreshCoachPulse(
+      { repository, coachService: coachService as unknown as CoachPulseService, settings },
+      { entry, stance: "open", trigger: "explicit", bypassCache: true, heldSlot: true },
+    );
+    vi.useRealTimers();
+
+    expect(coachService.buildPulse).toHaveBeenCalledWith(
+      repository,
+      expect.objectContaining({ stance: "steer", slotHour: 13 }),
+    );
+  });
+
   it("refresh (close) always uses the close stance", async () => {
     const { repository, coachService, settings } = await setup(aiOn);
     await refreshCoachPulse(

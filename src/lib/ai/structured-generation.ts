@@ -113,7 +113,8 @@ export async function runStructuredSurface<T>(
       if (cached) {
         await options.ensureAuthorized?.();
         await options.finalize?.();
-        return { message, ...cached, source: "cache" };
+        // Only a saved model answer is "en cache": a saved local or fallback one stays that.
+        return { message, ...cached, source: sourceFromStatus(message.status, { cached: true }) };
       }
     }
   }
@@ -142,8 +143,9 @@ export async function runStructuredSurface<T>(
     let proposals = options.buildProposals?.(message.id, response, message.createdAt) ?? [];
     await options.ensureAuthorized?.();
     if (options.buildProposals) {
-      // Attempts on the same input must not pile up drafts: a failed or local one is replaced, and
-      // a failure adds none beside a success.
+      // Attempts at the same moment must not pile up drafts: a failed or local one is replaced,
+      // even when the retry asked another AI or saw newer data, and a failure adds none beside a
+      // success on the same input.
       if (
         message.status !== "ok" &&
         (await repository.getAiMessage(surface, scopeKey, inputHash))
@@ -152,11 +154,7 @@ export async function runStructuredSurface<T>(
       }
       // All of them, not the latest: two attempts can share a timestamp.
       for (const earlier of await repository.listAiMessages(surface)) {
-        if (
-          earlier.scopeKey === scopeKey &&
-          earlier.inputHash === inputHash &&
-          earlier.status !== "ok"
-        ) {
+        if (earlier.scopeKey === scopeKey && earlier.status !== "ok") {
           await repository.clearPendingAiProposals(earlier.id);
         }
       }

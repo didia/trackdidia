@@ -8199,6 +8199,7 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
       await save("Claude:custom", 5);
       // Written by the app itself: nobody was called.
       await save("local", 0);
+      await save("derived", 0);
 
       await expect(repository.computeAiUsageForMonth("2026-08")).resolves.toMatchObject({
         callCount: 4,
