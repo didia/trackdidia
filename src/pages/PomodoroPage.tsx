@@ -24,14 +24,16 @@ export const PomodoroPage = () => {
   const [taskQuery, setTaskQuery] = useState("");
   const lastSyncedSourceRef = useRef<string>("");
 
+  // Read once on entry: `reload` toggles `loading`, so depending on it would reload forever.
+  const loadingOnEntryRef = useRef(pomodoro.loading);
+
   useEffect(() => {
-    if (pomodoro.loading) {
+    // A cold start on this route already runs `refreshEverything` in the controller boot effect.
+    if (loadingOnEntryRef.current) {
       return;
     }
     void pomodoro.reload();
-    // Intentionally omit `pomodoro.loading`: a cold start on this route already
-    // runs `refreshEverything` in the controller boot effect.
-  }, [pomodoro.reload, pomodoro.loading]);
+  }, [pomodoro.reload]);
 
   useEffect(() => {
     const currentTaskId = pomodoro.currentTask?.id;

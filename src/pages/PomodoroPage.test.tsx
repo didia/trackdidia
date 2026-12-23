@@ -1,5 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useCallback, useState } from "react";
+import { AppContext, useAppContext } from "../app/app-context";
 import type { PomodoroControllerValue } from "../app/use-pomodoro-controller";
 import { buildPomodoroSessionDetails, buildPomodoroState } from "../lib/pomodoro/engine";
 import { renderWithApp } from "../test/test-utils";
@@ -54,6 +56,31 @@ describe("PomodoroPage", () => {
     });
 
     expect(await screen.findByRole("button", { name: /rafraîchir les tâches/i })).toBeDisabled();
+  });
+
+  it("reloads once on entry, although a reload toggles loading", async () => {
+    const calls = vi.fn();
+    const Harness = () => {
+      const app = useAppContext();
+      const [loading, setLoading] = useState(false);
+      const reload = useCallback(async () => {
+        calls();
+        // Capped so that a regression fails the test instead of hanging it.
+        if (calls.mock.calls.length > 5) return;
+        setLoading(true);
+        await Promise.resolve();
+        setLoading(false);
+      }, []);
+      return (
+        <AppContext.Provider value={{ ...app, pomodoro: buildPomodoro({ loading, reload }) }}>
+          <PomodoroPage />
+        </AppContext.Provider>
+      );
+    };
+
+    await renderWithApp(<Harness />);
+
+    expect(calls).toHaveBeenCalledTimes(1);
   });
 
   it("does not reload on mount when the controller is already loading", async () => {
