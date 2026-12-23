@@ -186,6 +186,19 @@ const draftsFor = (createdAt: string) => {
   ];
 };
 
+it("keeps the earlier drafts when the replacement cannot be saved", async () => {
+  const generateStructured = vi.fn().mockRejectedValue(new Error("down"));
+  const options = await makeOptions({ generateStructured });
+  const buildProposals = draftsFor(options.createdAt);
+  const first = await runStructuredSurface({ ...options, buildProposals });
+  vi.spyOn(options.repository, "saveCoachPulseEpisode").mockRejectedValue(new Error("disk"));
+
+  await expect(
+    runStructuredSurface({ ...options, buildProposals, inputHash: "elsewhere" }),
+  ).rejects.toThrow("disk");
+  expect(await options.repository.listAiProposals(first.message.id)).toHaveLength(1);
+});
+
 it("keeps one set of drafts when the retry fails too", async () => {
   const generateStructured = vi.fn().mockRejectedValue(new Error("down"));
   const options = await makeOptions({ generateStructured });

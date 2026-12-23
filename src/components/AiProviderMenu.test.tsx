@@ -10,6 +10,8 @@ import { CoachPulseService } from "../lib/ai/coach-pulse-service";
 import { pauseAiProvider, resumeAllAiProviders } from "../lib/ai/gateway/pause";
 import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { getTodayDate } from "../lib/date";
+import { RescueTimeGoalsService } from "../lib/rescuetime/rescuetime-goals-service";
+import { WeeklyObjectivesService } from "../lib/rescuetime/weekly-objectives-service";
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { MidWeekReviewPage } from "../pages/MidWeekReviewPage";
 import { MonthlyReviewPage } from "../pages/MonthlyReviewPage";
@@ -316,6 +318,55 @@ describe("switching the AI from a card", () => {
     );
 
     await user.click(await screen.findByRole("button", { name: /Changer d'IA/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Claude/ })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /^Claude/ }));
+    await screen.findByText("Les prochaines demandes iront à Claude.");
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(subscriptionCalls()).toEqual([]);
+  });
+
+  it("keeps the AI chosen at Actualiser when it is switched while that reload runs", async () => {
+    const user = userEvent.setup();
+    // The button shows with a RescueTime key; RescueTime itself answers nothing.
+    const week = {
+      weekStartDate: "2026-08-02",
+      weekEndDate: "2026-08-08",
+      rescuetimeConfigured: true,
+    };
+    const empty = { ...week, items: [], totalAchievement: 0, score: null };
+    vi.spyOn(RescueTimeGoalsService.prototype, "computeGoalsSnapshot").mockResolvedValue(empty);
+    vi.spyOn(RescueTimeGoalsService.prototype, "computeProductivityPulse").mockResolvedValue({
+      ...week,
+      pulse: null,
+    });
+    vi.spyOn(
+      WeeklyObjectivesService.prototype,
+      "computeWeeklyObjectivesSnapshot",
+    ).mockResolvedValue(empty);
+    const settings = settingsWith({ aiApiKey: "", rescuetimeApiKey: "cle-inventee" });
+    const repository = await seeded(settings);
+    let gate = Promise.resolve();
+    const summary = repository.computeWeeklyReviewSummary.bind(repository);
+    vi.spyOn(repository, "computeWeeklyReviewSummary").mockImplementation(async (week) => {
+      await gate;
+      return summary(week);
+    });
+    await renderWithApp(
+      <LiveSettings initial={settings}>
+        <MidWeekReviewPage />
+      </LiveSettings>,
+      { repository, contextOverrides: { calendarDay: "2026-08-05" } },
+    );
+    await screen.findByRole("button", { name: /Guide local. Changer d'IA/ });
+    let release!: () => void;
+    gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Actualiser" }));
+    await user.click(screen.getByRole("button", { name: /Changer d'IA/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /^Claude/ })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: /^Claude/ }));
     await screen.findByText("Les prochaines demandes iront à Claude.");

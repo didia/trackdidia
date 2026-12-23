@@ -190,7 +190,7 @@ export const MonthlyReviewPage = () => {
         return;
       }
 
-      hold(requestedMonthKey);
+      hold();
       invalidateSynthesis();
       clearSynthesis();
       setLoading(true);

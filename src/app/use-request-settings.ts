@@ -21,14 +21,11 @@ const withProviderOf = (now: AppSettings, from: AppSettings): AppSettings => ({
 export const useRequestSettings = (settings: AppSettings) => {
   const latest = useRef(settings);
   latest.current = settings;
-  // Who was chosen when the period on screen was asked for, until its automatic run takes it.
-  const asked = useRef<{ period: string | null; from: AppSettings | null }>({
-    period: null,
-    from: settings,
-  });
-  /** Call when a period is asked for, before anything is read for it. */
-  const hold = useCallback((period: string) => {
-    if (asked.current.period !== period) asked.current = { period, from: latest.current };
+  // Who was chosen when the load under way was asked for, until its automatic run takes it.
+  const asked = useRef<AppSettings | null>(settings);
+  /** Call when a load or a reload is asked for, before anything is read for it. */
+  const hold = useCallback(() => {
+    asked.current = latest.current;
   }, []);
   const readerFrom = useCallback(
     (from: AppSettings) => () => withProviderOf(latest.current, from),
@@ -39,8 +36,8 @@ export const useRequestSettings = (settings: AppSettings) => {
   /** For the automatic run. `keep` it for a first pass that sends nothing. */
   const forLoad = useCallback(
     (keep = false) => {
-      const from = asked.current.from ?? latest.current;
-      asked.current.from = keep ? from : null;
+      const from = asked.current ?? latest.current;
+      asked.current = keep ? from : null;
       return readerFrom(from);
     },
     [readerFrom],

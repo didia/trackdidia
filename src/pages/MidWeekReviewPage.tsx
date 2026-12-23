@@ -403,9 +403,11 @@ export const MidWeekReviewPage = () => {
     !decisions.error &&
     !review.loading;
 
+  // A new week or "Actualiser" is a new load.
   useEffect(() => {
-    hold(weekStart);
-  }, [hold, weekStart]);
+    hold();
+    void loadKey;
+  }, [hold, loadKey]);
 
   useEffect(() => {
     setSteeringResult(null);

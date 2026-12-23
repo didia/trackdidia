@@ -34,17 +34,17 @@ describe("useRequestSettings", () => {
     },
   );
 
-  it("holds the choice of when a period was asked for until its automatic run takes it", () => {
+  it("holds the choice made when a load was asked for until its automatic run takes it", () => {
     const { result, rerender } = setup();
-    result.current.hold("2026-08-02");
+    result.current.hold();
     rerender(later);
 
     // A first pass that sends nothing leaves it for the next.
     expect(result.current.forLoad(true)().aiProvider).toBe("openrouter");
     expect(result.current.forLoad()().aiProvider).toBe("openrouter");
-    // A later automatic run follows the new choice, as does another period.
+    // A later automatic run follows the new choice, as does a reload of the same period.
     expect(result.current.forLoad()().aiProvider).toBe("claude");
-    result.current.hold("2026-08-09");
+    result.current.hold();
     expect(result.current.forLoad()().aiProvider).toBe("claude");
   });
 

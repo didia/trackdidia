@@ -160,10 +160,15 @@ export const loadPassiveCoachPulse = async (
   }
   // The scheduler stores nothing while it waits for a plan limit, so the reason is added here.
   const held = settings.aiPulseEnabled && isAiConfigured(settings) && aiPauseNotice(settings);
+  // A pause covers the whole provider: it concerns this card only if a slot is really waiting.
+  const slotWaiting = Boolean(held) && (await dueScheduledSlot(repository, settings, entry.date));
+  if (!isCurrent()) {
+    return;
+  }
   const withNotice = (result: CoachPulseResult) =>
-    held ? { ...result, warning: held, slotWaiting: true } : result;
+    held ? { ...result, warning: held, slotWaiting: Boolean(slotWaiting) } : result;
   if (stored) {
-    publish(withNotice(stored));
+    publish(slotWaiting ? withNotice(stored) : stored);
     return;
   }
 
@@ -255,6 +260,8 @@ export const refreshCoachPulse = async (
   });
   const latest = await loadLatestCoachPulseForDate(repository, coachService, entry.date);
   const held = request.heldSlot ? await dueScheduledSlot(repository, settings, entry.date) : null;
+  // Answered since the card said it was waiting: show that, rather than send an older one again.
+  if (request.heldSlot && !held && latest) return latest;
   const stance = request.pulseStance ?? held?.stance ?? latest?.pulse.stance ?? "open";
   const slotHour =
     request.slotHour ??

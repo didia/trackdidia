@@ -252,7 +252,7 @@ export const WeeklyReviewPage = () => {
     async (requestedWeekStart: string) => {
       await weekRequest.run(async (signal) => {
         const normalized = buildWeekDates(requestedWeekStart);
-        hold(normalized);
+        hold();
         setLoading(true);
         clearSynthesis();
         try {

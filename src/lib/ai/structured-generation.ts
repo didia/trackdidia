@@ -31,13 +31,13 @@ type PersistedSurfaceResult<T> = StructuredSurfaceResult<T> & { message: AiMessa
  */
 export const retireReplacedDrafts = async (
   repository: AppRepository,
-  { surface, scopeKey, inputHash }: Pick<AiMessage, "surface" | "scopeKey" | "inputHash">,
+  { id, surface, scopeKey, inputHash }: AiMessage,
 ): Promise<void> => {
   // All of them, not the latest: two attempts can share a timestamp.
   for (const earlier of await repository.listAiMessages(surface)) {
     const replaced =
       earlier.status === "fallback" || (earlier.status !== "ok" && earlier.inputHash === inputHash);
-    if (earlier.scopeKey === scopeKey && replaced) {
+    if (earlier.id !== id && earlier.scopeKey === scopeKey && replaced) {
       await repository.clearPendingAiProposals(earlier.id);
     }
   }
@@ -169,10 +169,14 @@ export async function runStructuredSurface<T>(
       ) {
         proposals = [];
       }
-      await retireReplacedDrafts(repository, message);
       await options.ensureAuthorized?.();
     }
     const saved = await repository.saveCoachPulseEpisode(message, proposals);
+    // After the save: a write that fails leaves the earlier drafts in place.
+    if (options.buildProposals) {
+      await options.ensureAuthorized?.();
+      await retireReplacedDrafts(repository, saved.message);
+    }
     await options.ensureAuthorized?.();
     await options.finalize?.();
     return {

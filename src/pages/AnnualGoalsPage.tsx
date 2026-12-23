@@ -1017,7 +1017,7 @@ export const AnnualGoalsPage = () => {
   );
 
   useEffect(() => {
-    hold(String(selectedYear));
+    hold();
     setPacingResult(null);
   }, [hold, selectedYear]);
 

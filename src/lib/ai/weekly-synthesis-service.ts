@@ -324,8 +324,8 @@ export class WeeklySynthesisService {
         snapshotInputs.rescueTimeVocabulary,
         snapshotInputs.rescueTimeGoalItems.map((goal) => goal.title),
       );
-      await retireReplacedDrafts(repository, fallbackMessage);
       const saved = await repository.saveCoachPulseEpisode(fallbackMessage, proposals);
+      await retireReplacedDrafts(repository, saved.message);
       return {
         message: saved.message,
         synthesis: result.response,
