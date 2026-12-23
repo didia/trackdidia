@@ -44,6 +44,14 @@ describe("QuickCapture", () => {
     expect(opener).toHaveFocus();
   });
 
+  it("renders the dialog in <body>, outside the sidebar's stacking context", async () => {
+    const { user } = await setup();
+
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    expect(screen.getByRole("dialog").parentElement?.parentElement).toBe(document.body);
+  });
+
   it("finds an open task and closes on picking it", async () => {
     const { repository, user } = await setup();
     await repository.createTask({ title: "Appeler le notaire", bucket: "next_action" });
