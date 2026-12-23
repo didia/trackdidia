@@ -216,7 +216,7 @@ Each slice is one pull request and leaves the app working.
 | 1. One gateway | Shipped. Fence removal moves to slice 3, so this slice changes no behaviour |
 | 2. Native runner | Shipped. The closed setup passed its independent review |
 | 3. Claude and the switch | Shipped. It works with Claude in the installed app |
-| 4. ChatGPT | Not started |
+| 4. ChatGPT | Built. Waiting for review and for the check in the installed app |
 | 5. Switch from the cards | Not started |
 
 ### 1. One gateway, no visible change (M)

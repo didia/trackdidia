@@ -180,7 +180,7 @@ export const SettingsPage = () => {
   };
   const [aiChoiceError, setAiChoiceError] = useState("");
   // Who answers must never look different from what is saved: a failed write is undone on screen.
-  const saveAiChoice = async <K extends "aiProvider" | "aiClaudeModel">(
+  const saveAiChoice = async <K extends "aiProvider" | "aiClaudeModel" | "aiChatgptModel">(
     key: K,
     value: AppSettings[K],
   ) => {
@@ -575,9 +575,11 @@ export const SettingsPage = () => {
                     settings={settings}
                     provider={draftSettings.aiProvider}
                     claudeModel={draftSettings.aiClaudeModel}
+                    chatgptModel={draftSettings.aiChatgptModel}
                     saveError={aiChoiceError}
                     onProviderChange={(provider) => void saveAiChoice("aiProvider", provider)}
                     onClaudeModelChange={(model) => void saveAiChoice("aiClaudeModel", model)}
+                    onChatgptModelChange={(model) => void saveAiChoice("aiChatgptModel", model)}
                   />
 
                   {draftSettings.aiProvider === "openrouter" ? (

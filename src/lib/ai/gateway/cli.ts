@@ -48,6 +48,10 @@ export const toCliParts = (
 export const getAiCliStatus = (provider: AiCliProviderId): Promise<AiCliStatus> =>
   invoke<AiCliStatus>("ai_cli_status", { provider });
 
+/** The models the signed-in Codex offers. Claude's short list lives in the app. No model is called. */
+export const getAiCliModels = (provider: AiCliProviderId): Promise<string[]> =>
+  invoke<string[]>("ai_cli_models", { provider });
+
 /** One request to the signed-in tool. `model` is empty for Codex's default. */
 export const callAiCli = async (
   provider: AiCliProviderId,

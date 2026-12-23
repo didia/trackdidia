@@ -1474,7 +1474,7 @@ All three must be true, checked both by the service and by the
 
 - `settings.aiEnabled`
 - a [provider that is ready](ai-settings-and-privacy.md#who-answers) (a key for OpenRouter, the desktop
-  app for Claude)
+  app for a subscription)
 - `settings.financeAiCategorizationEnabled`
 
 `settings.aiPayloadScope === "metrics"` additionally disables the stage
