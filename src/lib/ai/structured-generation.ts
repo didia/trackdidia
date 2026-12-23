@@ -24,6 +24,25 @@ export interface StructuredSurfaceResult<T> {
 }
 type PersistedSurfaceResult<T> = StructuredSurfaceResult<T> & { message: AiMessage };
 
+/**
+ * Attempts at the same moment must not pile up drafts. A failed one is never read back from cache,
+ * so any later attempt for that moment replaces its drafts. A local one is, so only an attempt on
+ * the same input does.
+ */
+export const retireReplacedDrafts = async (
+  repository: AppRepository,
+  { surface, scopeKey, inputHash }: Pick<AiMessage, "surface" | "scopeKey" | "inputHash">,
+): Promise<void> => {
+  // All of them, not the latest: two attempts can share a timestamp.
+  for (const earlier of await repository.listAiMessages(surface)) {
+    const replaced =
+      earlier.status === "fallback" || (earlier.status !== "ok" && earlier.inputHash === inputHash);
+    if (earlier.scopeKey === scopeKey && replaced) {
+      await repository.clearPendingAiProposals(earlier.id);
+    }
+  }
+};
+
 export const sumUsage = (a: AiUsage, b: AiUsage): AiUsage => ({
   tokensPrompt: a.tokensPrompt + b.tokensPrompt,
   tokensCompletion: a.tokensCompletion + b.tokensCompletion,
@@ -143,21 +162,14 @@ export async function runStructuredSurface<T>(
     let proposals = options.buildProposals?.(message.id, response, message.createdAt) ?? [];
     await options.ensureAuthorized?.();
     if (options.buildProposals) {
-      // Attempts at the same moment must not pile up drafts: a failed or local one is replaced,
-      // even when the retry asked another AI or saw newer data, and a failure adds none beside a
-      // success on the same input.
+      // A failure adds no drafts beside a success on the same input.
       if (
         message.status !== "ok" &&
         (await repository.getAiMessage(surface, scopeKey, inputHash))
       ) {
         proposals = [];
       }
-      // All of them, not the latest: two attempts can share a timestamp.
-      for (const earlier of await repository.listAiMessages(surface)) {
-        if (earlier.scopeKey === scopeKey && earlier.status !== "ok") {
-          await repository.clearPendingAiProposals(earlier.id);
-        }
-      }
+      await retireReplacedDrafts(repository, message);
       await options.ensureAuthorized?.();
     }
     const saved = await repository.saveCoachPulseEpisode(message, proposals);

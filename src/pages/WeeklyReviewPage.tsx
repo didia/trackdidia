@@ -42,7 +42,6 @@ import {
   type MidWeekStatus,
 } from "../domain/mid-week-review";
 import type {
-  AppSettings,
   AiProposal,
   WeeklyReviewSummary,
   WeeklyRitualSectionKey,
@@ -111,9 +110,7 @@ export const WeeklyReviewPage = () => {
   const toast = useToast();
   const deletedObjectives = useHiddenIds();
   const { repository, settings, calendarDay } = useAppContext();
-  const { latest: requestSettings, reloadKey } = useRequestSettings(settings);
-  /* The settings of a week's automatic load that is still waiting for RescueTime. */
-  const waitingLoadRef = useRef<{ weekStartDate: string; settings: AppSettings } | null>(null);
+  const { hold, forRequest, forLoad, reloadKey } = useRequestSettings(settings);
   const objectivesService = useMemo(() => new WeeklyObjectivesService(repository), [repository]);
   const synthesisService = useMemo(() => new WeeklySynthesisService(new GatewayAiProvider()), []);
   const [searchParams] = useSearchParams();
@@ -167,13 +164,8 @@ export const WeeklyReviewPage = () => {
         setResult,
       }: { signal: { isLatest: () => boolean }; setResult: (r: WeeklySynthesisResult) => void },
     ) => {
-      // Read once, before any wait: an AI picked meanwhile is for later requests.
-      const waiting = waitingLoadRef.current;
-      const startSettings =
-        options.trigger === "auto" && waiting?.weekStartDate === options.weekStartDate
-          ? waiting.settings
-          : requestSettings.current;
-      if (options.trigger === "auto" && !options.skipHashCheck) waitingLoadRef.current = null;
+      // The pass still waiting for RescueTime sends nothing, so it leaves the choice to the next.
+      const current = options.trigger === "auto" ? forLoad(options.skipHashCheck) : forRequest();
       if (options.trigger === "auto") {
         const stored = await loadLatestWeeklySynthesis(
           repository,
@@ -201,7 +193,6 @@ export const WeeklyReviewPage = () => {
       }
 
       if (options.skipHashCheck) {
-        waitingLoadRef.current = { weekStartDate: options.weekStartDate, settings: startSettings };
         return;
       }
 
@@ -212,8 +203,8 @@ export const WeeklyReviewPage = () => {
         productivityPulse: pulse?.pulse ?? null,
         rescueTimeGoalsScore: goals?.score ?? null,
         rescueTimeGoalItems: goals?.items ?? [],
-        rescuetimeConfigured: Boolean(startSettings.rescuetimeApiKey.trim()),
-        rescueTimeVocabulary: startSettings.rescuetimeApiKey.trim()
+        rescuetimeConfigured: Boolean(current().rescuetimeApiKey.trim()),
+        rescueTimeVocabulary: current().rescuetimeApiKey.trim()
           ? await objectivesService.loadVocabulary(options.weekStartDate)
           : null,
       });
@@ -224,7 +215,7 @@ export const WeeklyReviewPage = () => {
 
       const result = await synthesisService.buildSynthesis(repository, {
         weekStartDate: options.weekStartDate,
-        settings: withAiProvider(startSettings, options.provider),
+        settings: withAiProvider(current(), options.provider),
         snapshotInputs,
         trigger: options.trigger,
         bypassCache: options.bypassCache,
@@ -239,9 +230,10 @@ export const WeeklyReviewPage = () => {
     [
       getRescueTimeSnapshots,
       objectivesService,
+      forLoad,
+      forRequest,
       reloadKey,
       repository,
-      requestSettings,
       synthesisService,
     ],
   );
@@ -260,6 +252,7 @@ export const WeeklyReviewPage = () => {
     async (requestedWeekStart: string) => {
       await weekRequest.run(async (signal) => {
         const normalized = buildWeekDates(requestedWeekStart);
+        hold(normalized);
         setLoading(true);
         clearSynthesis();
         try {
@@ -285,7 +278,7 @@ export const WeeklyReviewPage = () => {
         }
       });
     },
-    [clearSynthesis, loadNotes, loadRescueTimeData, repository, weekRequest],
+    [clearSynthesis, hold, loadNotes, loadRescueTimeData, repository, weekRequest],
   );
 
   useEffect(() => {

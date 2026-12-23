@@ -910,7 +910,7 @@ export const AnnualGoalsPage = () => {
   const { t: tCommon } = useTranslation("common");
   const toast = useToast();
   const { repository, settings, updateSettings } = useAppContext();
-  const { latest: requestSettings, reloadKey } = useRequestSettings(settings);
+  const { hold, forRequest, forLoad, reloadKey } = useRequestSettings(settings);
   const [projects, setProjects] = useState<Project[]>([]);
   useEffect(() => {
     void repository.listProjects().then(setProjects);
@@ -981,10 +981,10 @@ export const AnnualGoalsPage = () => {
       trigger: "auto" | "explicit";
       bypassCache?: boolean;
       provider?: AiProviderId;
-      /** Read before an earlier wait by the automatic load. */
-      settings?: AppSettings;
+      /** Taken by the automatic load before its own wait. */
+      current?: () => AppSettings;
     }) => {
-      const startSettings = options.settings ?? requestSettings.current;
+      const current = options.current ?? forRequest();
       await pacingRequest.run(async (signal) => {
         setPacingLoading(true);
         if (options.trigger !== "auto") {
@@ -997,7 +997,7 @@ export const AnnualGoalsPage = () => {
           });
           const result = await pacingService.buildPacing(repository, {
             year: options.year,
-            settings: withAiProvider(startSettings, options.provider),
+            settings: withAiProvider(current(), options.provider),
             snapshotInputs,
             trigger: options.trigger,
             bypassCache: options.bypassCache,
@@ -1013,19 +1013,20 @@ export const AnnualGoalsPage = () => {
         }
       });
     },
-    [evaluationMonthKey, pacingRequest, pacingService, repository, reloadKey, requestSettings],
+    [evaluationMonthKey, forRequest, pacingRequest, pacingService, repository, reloadKey],
   );
 
   useEffect(() => {
+    hold(String(selectedYear));
     setPacingResult(null);
-  }, [selectedYear]);
+  }, [hold, selectedYear]);
 
   useEffect(() => {
     if (loading || !hasValidSelectedYear || !hasValidEvaluationMonth) {
       return;
     }
 
-    const startSettings = requestSettings.current;
+    const current = forLoad();
     void (async () => {
       const stored = await loadLatestGoalPacing(repository, pacingService, selectedYear);
       if (stored && stored.message.scopeKey === String(selectedYear)) {
@@ -1033,9 +1034,10 @@ export const AnnualGoalsPage = () => {
         setPacingResult(stored);
         return;
       }
-      await runPacing({ year: selectedYear, trigger: "auto", settings: startSettings });
+      await runPacing({ year: selectedYear, trigger: "auto", current });
     })();
   }, [
+    forLoad,
     hasValidEvaluationMonth,
     hasValidSelectedYear,
     loading,

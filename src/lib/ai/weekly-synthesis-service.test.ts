@@ -135,6 +135,35 @@ describe("WeeklySynthesisService", () => {
     expect(provider.generateStructured).not.toHaveBeenCalled();
   });
 
+  it("keeps one set of pending drafts after two failures", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const service = new WeeklySynthesisService({
+      generateStructured: vi.fn().mockRejectedValue(new Error("down")),
+    });
+    const settings = { ...defaultAppSettings(), aiEnabled: true, aiApiKey: "cle-inventee" };
+    // The second attempt sees other data, so it has another input hash.
+    const build = (aiPayloadScope: "metrics" | "full") =>
+      service.buildSynthesis(repository, {
+        weekStartDate: "2026-08-02",
+        settings: { ...settings, aiPayloadScope },
+        snapshotInputs: buildWeeklyInputs(),
+        trigger: "explicit",
+        bypassCache: true,
+      });
+    const first = await build("metrics");
+    expect(first.proposals.length).toBeGreaterThan(0);
+    const second = await build("full");
+
+    expect(second.source).toBe("fallback");
+    expect(second.message.inputHash).not.toBe(first.message.inputHash);
+    expect(await repository.listAiProposals(first.message.id)).toEqual([]);
+    expect(await repository.listAiProposals(second.message.id)).toHaveLength(
+      second.proposals.length,
+    );
+    expect(second.proposals.length).toBeGreaterThan(0);
+  });
+
   it("persists local proposals on auto trigger when AI is disabled", async () => {
     const provider: AiProvider = {
       generateStructured: vi.fn(),

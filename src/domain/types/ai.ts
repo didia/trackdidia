@@ -191,6 +191,8 @@ export interface CoachPulseResult {
   warning?: string;
   /** Waiting for a plan limit to reset: `message` is not stored. */
   held?: boolean;
+  /** Shown while a scheduled pulse waits for a plan limit, which this result does not answer. */
+  slotWaiting?: boolean;
 }
 
 export interface WeeklySynthesisObjectiveDraft {

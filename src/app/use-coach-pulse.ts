@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiProviderId, CoachPulseResult, CoachPulseStance, DailyEntry } from "../domain/types";
-import { aiPauseNotice, withAiProvider } from "../lib/ai/gateway";
+import { withAiProvider } from "../lib/ai/gateway";
 import { loadPassiveCoachPulse, refreshCoachPulse } from "../lib/ai/coach-pulse-loader";
 import { logDebug } from "../lib/debug";
 import { useAppContext } from "./app-context";
@@ -37,7 +37,9 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
   const [loading, setLoading] = useState(true);
   /* The day whose moment a routine prepared: the coach then waits to be asked. */
   const [silentDate, setSilentDate] = useState<string | null>(null);
-  const { latest: requestSettings, reloadKey } = useRequestSettings(settings);
+  const { forRequest, forLoad, reloadKey } = useRequestSettings(settings);
+  const resultRef = useRef(result);
+  resultRef.current = result;
   const entryRef = useRef(entry);
   entryRef.current = entry;
   const passiveRequest = useLatestRequest();
@@ -53,9 +55,10 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
     await passiveRequest.run(async (signal) => {
       const isCurrent = () => signal.isLatest() && !explicitInFlightRef.current;
       setLoading(true);
+      const current = forLoad();
       try {
         await loadPassiveCoachPulse(
-          { repository, coachService, settings: requestSettings.current },
+          { repository, coachService, settings: current(), settingsAtCall: current },
           {
             entry: currentEntry,
             stance,
@@ -72,7 +75,7 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
         }
       }
     });
-  }, [coachService, passiveRequest, reloadKey, repository, requestSettings, stance]);
+  }, [coachService, forLoad, passiveRequest, reloadKey, repository, stance]);
 
   const refresh = useCallback(
     async (options: CoachPulseRefreshOptions) => {
@@ -84,16 +87,17 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
       await explicitRequest.run(async (signal) => {
         explicitInFlightRef.current = true;
         setLoading(true);
-        const saved = requestSettings.current;
-        // Retrying elsewhere while the scheduler waits for this AI's limit.
-        const heldSlot =
-          options.provider !== undefined && saved.aiPulseEnabled && aiPauseNotice(saved) !== null;
+        const current = forRequest();
+        const chosen = () => withAiProvider(current(), options.provider);
+        // The card said a scheduled pulse was waiting: a retry elsewhere answers that one.
+        const heldSlot = options.provider !== undefined && resultRef.current?.slotWaiting === true;
         try {
           const refreshed = await refreshCoachPulse(
             {
               repository,
               coachService,
-              settings: withAiProvider(saved, options.provider),
+              settings: chosen(),
+              settingsAtCall: chosen,
             },
             {
               entry: currentEntry,
@@ -119,7 +123,7 @@ export const useCoachPulse = ({ date, entry, stance, pulseRevision }: UseCoachPu
         }
       });
     },
-    [coachService, explicitRequest, repository, requestSettings, stance],
+    [coachService, explicitRequest, forRequest, repository, stance],
   );
 
   useEffect(() => {

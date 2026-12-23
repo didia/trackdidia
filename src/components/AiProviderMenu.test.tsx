@@ -7,10 +7,11 @@ import { resetPastorVerseAutoAttemptsForTesting } from "../app/use-pastor-verse"
 import { createEmptyDailyEntry, defaultAppSettings } from "../domain/daily-entry";
 import type { AppSettings, DailyEntry } from "../domain/types";
 import { CoachPulseService } from "../lib/ai/coach-pulse-service";
-import { resumeAllAiProviders } from "../lib/ai/gateway/pause";
+import { pauseAiProvider, resumeAllAiProviders } from "../lib/ai/gateway/pause";
 import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { getTodayDate } from "../lib/date";
 import { MemoryRepository } from "../lib/storage/memory-repository";
+import { MidWeekReviewPage } from "../pages/MidWeekReviewPage";
 import { MonthlyReviewPage } from "../pages/MonthlyReviewPage";
 import { TodayPage } from "../pages/TodayPage";
 import { renderWithApp } from "../test/test-utils";
@@ -98,6 +99,24 @@ const EveningCard = ({ entry }: { entry: DailyEntry }) => {
     entry,
     stance: "close",
   });
+  return (
+    <CoachPulsePanel
+      title="Coach"
+      result={result}
+      loading={loading}
+      settings={settings}
+      autoloadAi
+      onRegenerate={() => void refresh({ trigger: "explicit", bypassCache: true })}
+      onRetryWith={(provider) => void refresh({ trigger: "explicit", bypassCache: true, provider })}
+      decisions={{} as never}
+    />
+  );
+};
+
+/** The Today card, on the pulse the scheduler owns. */
+const OpenCard = ({ entry }: { entry: DailyEntry }) => {
+  const { settings } = useAppContext();
+  const { result, loading, refresh } = useCoachPulse({ date: entry.date, entry, stance: "open" });
   return (
     <CoachPulsePanel
       title="Coach"
@@ -274,6 +293,127 @@ describe("switching the AI from a card", () => {
 
     expect(subscriptionCalls()).toEqual([]);
     expect(chatCompletion).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the AI is switched while the mid-week page is still loading", async () => {
+    const user = userEvent.setup();
+    const settings = settingsWith({ aiApiKey: "" });
+    const repository = await seeded(settings);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const decisions = repository.getMidWeekDecisions.bind(repository);
+    vi.spyOn(repository, "getMidWeekDecisions").mockImplementation(async (week) => {
+      await gate;
+      return decisions(week);
+    });
+    await renderWithApp(
+      <LiveSettings initial={settings}>
+        <MidWeekReviewPage />
+      </LiveSettings>,
+      { repository, contextOverrides: { calendarDay: "2026-08-05" } },
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Changer d'IA/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Claude/ })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /^Claude/ }));
+    await screen.findByText("Les prochaines demandes iront à Claude.");
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(subscriptionCalls()).toEqual([]);
+  });
+
+  it("answers the waiting slot on a retry made after a switch", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${getTodayDate()}T15:00:00`) });
+    const user = userEvent.setup();
+    invoke.mockImplementation(async (command: string) => {
+      if (command !== "ai_cli_status") throw "ai_cli_failed";
+      return { installed: true, version: "1", signedIn: true, unsupportedSignIn: false };
+    });
+    const settings = settingsWith({
+      aiProvider: "claude",
+      aiPulseEnabled: true,
+      aiPulseSlots: [8, 13, 18],
+    });
+    const repository = await seeded(settings);
+    const date = getTodayDate();
+    await repository.saveAiMessage({
+      id: "morning",
+      surface: "coach_pulse",
+      scopeKey: date,
+      stance: "open",
+      kind: "open",
+      inputHash: "morning",
+      promptVersion: "coach_pulse.v1",
+      model: "claude:claude-opus-5-6",
+      status: "ok",
+      bodyJson: JSON.stringify({ stance: "open", headline: "Matin", read: "Lecture", move: null }),
+      bodyText: "Matin",
+      deltaClass: null,
+      notified: false,
+      tokensPrompt: null,
+      tokensCompletion: null,
+      latencyMs: null,
+      createdAt: new Date(`${date}T08:00:00`).toISOString(),
+    });
+    pauseAiProvider("claude", null);
+    await renderWithApp(
+      <LiveSettings initial={settings}>
+        <OpenCard entry={createEmptyDailyEntry(date)} />
+      </LiveSettings>,
+      { repository },
+    );
+    await screen.findByText(/Limite Claude atteinte/);
+
+    await user.click(screen.getByRole("button", { name: /Changer d'IA/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^ChatGPT/ })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /^ChatGPT/ }));
+    await screen.findByText("Les prochaines demandes iront à ChatGPT.");
+    await user.click(screen.getByRole("button", { name: "Réessayer avec …" }));
+    await user.click(within(screen.getByRole("list")).getByRole("button", { name: /^OpenRouter/ }));
+
+    await waitFor(async () =>
+      expect(
+        (await repository.listAiMessagesForDate(date)).map((message) => message.scopeKey),
+      ).toContain(`${date}#13`),
+    );
+    vi.useRealTimers();
+  });
+
+  it("lets the last click win across two cards", async () => {
+    const user = userEvent.setup();
+    const settings = settingsWith();
+    const repository = await seeded(settings);
+    const write = repository.updateSettings.bind(repository);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(repository, "updateSettings").mockImplementation(async (updater) => {
+      await gate;
+      return write(updater);
+    });
+    await renderWithApp(
+      <LiveSettings initial={settings}>
+        <HeaderCard />
+        <HeaderCard />
+      </LiveSettings>,
+      { repository },
+    );
+    const [first, second] = screen.getAllByRole("button", { name: /Changer d'IA/ });
+
+    await user.click(first);
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Claude/ })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /^Claude/ }));
+    await user.click(first);
+    await user.click(second);
+    await user.click(screen.getByRole("button", { name: /^OpenRouter/ }));
+    release();
+
+    await screen.findByText("Les prochaines demandes iront à OpenRouter.");
+    expect((await repository.getSettings()).aiProvider).toBe("openrouter");
   });
 
   it("keeps the last choice when a second one is made while the first is saving", async () => {

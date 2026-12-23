@@ -170,6 +170,44 @@ it("never calls a saved local or failed answer cached", async () => {
   expect((await runStructuredSurface(local)).source).toBe("local");
 });
 
+const draftsFor = (createdAt: string) => {
+  let drafts = 0;
+  return (messageId: string) => [
+    {
+      id: `draft-${++drafts}`,
+      messageId,
+      type: "intention_draft" as const,
+      payloadJson: "{}",
+      status: "pending" as const,
+      appliedEntityId: null,
+      decidedAt: null,
+      createdAt,
+    },
+  ];
+};
+
+it("keeps one set of drafts when the retry fails too", async () => {
+  const generateStructured = vi.fn().mockRejectedValue(new Error("down"));
+  const options = await makeOptions({ generateStructured });
+  const buildProposals = draftsFor(options.createdAt);
+  const first = await runStructuredSurface({ ...options, buildProposals });
+  const second = await runStructuredSurface({ ...options, buildProposals, inputHash: "elsewhere" });
+
+  expect(await options.repository.listAiProposals(first.message.id)).toEqual([]);
+  expect(await options.repository.listAiProposals(second.message.id)).toHaveLength(1);
+});
+
+it("keeps the drafts of a saved local answer, which can be read back", async () => {
+  const options = await makeOptions({ generateStructured: vi.fn() });
+  options.settings.aiEnabled = false;
+  const buildProposals = draftsFor(options.createdAt);
+  await runStructuredSurface({ ...options, buildProposals });
+  await runStructuredSurface({ ...options, buildProposals, inputHash: "changed" });
+
+  const reread = await runStructuredSurface({ ...options, buildProposals });
+  expect(reread.proposals).toHaveLength(1);
+});
+
 it("drops the drafts of a failed attempt when a retry with another input replaces it", async () => {
   const generateStructured = vi
     .fn()

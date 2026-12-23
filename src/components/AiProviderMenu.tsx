@@ -109,8 +109,7 @@ export const AiCardHeader = ({ title, settings, result, loadingLabel }: AiCardHe
   const { open, listId, trigger, close, onKeyDown } = useDisclosure();
   /** What the last choice made here gave: the provider saved, or that saving failed. */
   const [picked, setPicked] = useState<AiProviderId | "failed" | null>(null);
-  /** The choice being saved, which a second click is compared with. */
-  const savingRef = useRef<AiProviderId | null>(null);
+  const lastPickRef = useRef(0);
   // Another card or Settings may have changed it since: an old confirmation would be wrong.
   const confirmation =
     picked === "failed"
@@ -130,21 +129,21 @@ export const AiCardHeader = ({ title, settings, result, loadingLabel }: AiCardHe
   const choosable = app !== null && (result != null || !loadingLabel);
 
   const pick = async (provider: AiProviderId) => {
-    if (!app || provider === (savingRef.current ?? settings.aiProvider)) {
-      close();
-      return;
-    }
-    savingRef.current = provider;
+    if (!app) return close();
+    lastPickRef.current += 1;
+    const pickNumber = lastPickRef.current;
     setPicked(null);
-    // Writes are queued in order; only the last choice speaks.
+    // Always written: another card may be saving a choice this one has not seen. Writes are queued
+    // in order, so the last click wins.
     let saved = true;
     try {
-      await app.updateSettings((current) => ({ ...current, aiProvider: provider }));
+      await app.updateSettings((current) =>
+        current.aiProvider === provider ? current : { ...current, aiProvider: provider },
+      );
     } catch {
       saved = false;
     }
-    if (savingRef.current !== provider) return;
-    savingRef.current = null;
+    if (pickNumber !== lastPickRef.current) return;
     setPicked(saved ? provider : "failed");
     if (saved) close();
   };

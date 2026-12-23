@@ -67,6 +67,8 @@ export interface CoachPulseLoaderDeps {
   repository: AppRepository;
   coachService: CoachPulseService;
   settings: AppSettings;
+  /** The settings as they stand when a call leaves, after the waits before it. */
+  settingsAtCall?: () => AppSettings;
 }
 
 export interface PassiveCoachPulseRequest {
@@ -92,7 +94,7 @@ export interface PassiveCoachPulseRequest {
  * Errors propagate to the caller.
  */
 export const loadPassiveCoachPulse = async (
-  { repository, coachService, settings }: CoachPulseLoaderDeps,
+  { repository, coachService, settings, settingsAtCall = () => settings }: CoachPulseLoaderDeps,
   { entry, stance, publish, isCurrent, onSilent }: PassiveCoachPulseRequest,
 ): Promise<void> => {
   if (stance === "close") {
@@ -128,7 +130,7 @@ export const loadPassiveCoachPulse = async (
       const localResult = await coachService.buildPulse(repository, {
         stance: "close",
         entry,
-        settings,
+        settings: settingsAtCall(),
         snapshotInputs,
         trigger: "auto",
         localOnly: true,
@@ -142,7 +144,7 @@ export const loadPassiveCoachPulse = async (
     const aiResult = await coachService.buildPulse(repository, {
       stance: "close",
       entry,
-      settings,
+      settings: settingsAtCall(),
       snapshotInputs,
       trigger: "auto",
     });
@@ -158,7 +160,8 @@ export const loadPassiveCoachPulse = async (
   }
   // The scheduler stores nothing while it waits for a plan limit, so the reason is added here.
   const held = settings.aiPulseEnabled && isAiConfigured(settings) && aiPauseNotice(settings);
-  const withNotice = (result: CoachPulseResult) => (held ? { ...result, warning: held } : result);
+  const withNotice = (result: CoachPulseResult) =>
+    held ? { ...result, warning: held, slotWaiting: true } : result;
   if (stored) {
     publish(withNotice(stored));
     return;
@@ -171,7 +174,7 @@ export const loadPassiveCoachPulse = async (
   const localResult = await coachService.buildPulse(repository, {
     stance: "open",
     entry,
-    settings,
+    settings: settingsAtCall(),
     snapshotInputs: fastInputs,
     trigger: "auto",
     localOnly: true,
@@ -190,7 +193,7 @@ export const loadPassiveCoachPulse = async (
   const aiResult = await coachService.buildPulse(repository, {
     stance: "open",
     entry,
-    settings,
+    settings: settingsAtCall(),
     snapshotInputs: fullInputs,
     trigger: "auto",
   });
@@ -229,7 +232,7 @@ const dueScheduledSlot = async (repository: AppRepository, settings: AppSettings
  * scheduled pulse so a refresh keeps its slot; the close surface always uses `close`.
  */
 export const refreshCoachPulse = async (
-  { repository, coachService, settings }: CoachPulseLoaderDeps,
+  { repository, coachService, settings, settingsAtCall = () => settings }: CoachPulseLoaderDeps,
   request: ExplicitCoachPulseRequest,
 ): Promise<CoachPulseResult> => {
   const { entry } = request;
@@ -239,7 +242,7 @@ export const refreshCoachPulse = async (
     return coachService.buildPulse(repository, {
       stance: "close",
       entry,
-      settings,
+      settings: settingsAtCall(),
       snapshotInputs,
       trigger: request.trigger,
       bypassCache: request.bypassCache ?? false,
@@ -261,7 +264,7 @@ export const refreshCoachPulse = async (
   return coachService.buildPulse(repository, {
     stance,
     entry,
-    settings,
+    settings: settingsAtCall(),
     snapshotInputs,
     trigger: request.trigger,
     bypassCache: request.bypassCache ?? false,

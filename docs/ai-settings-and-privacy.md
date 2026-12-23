@@ -984,16 +984,19 @@ the answer on screen ("IA · Claude") and opens the three choices. Before there 
 "IA : …", the one the next request goes to. A choice that is not ready is disabled, gives its reason
 and links to Settings. The tools are asked for their state only while the list is open.
 
-- Switching saves the same setting as Settings, for the whole app; of two quick choices, the last one
-  stays. It keeps the answer on screen and sends nothing. A card's automatic load follows only AI
-  on or off, whether OpenRouter and RescueTime have a key, the data shared and scheduled pulses
-  (`app/use-request-settings.ts`), and a load already under way keeps the provider it started with.
+- Switching saves the same setting as Settings, for the whole app; the last click wins, even across
+  cards. It keeps the answer on screen and sends nothing.
+- **Who answers is fixed when a load or a click begins; whether and what may be sent is read when the
+  request leaves.** A switch made while something is loading is for later requests, while AI, memory
+  or the verse switched off meanwhile still applies (`app/use-request-settings.ts`).
+- A card's automatic load follows only AI on or off, whether OpenRouter and RescueTime have a key,
+  the data shared and scheduled pulses.
 - When a card shows why a request failed or is waiting, **Réessayer avec …** runs that one request
-  with another ready provider and leaves the setting alone. While a scheduled pulse is waiting for a
-  plan limit, the retry answers that slot. A failure read back from storage has no saved reason, so
-  the card only says that the last request failed.
+  with another ready provider and leaves the setting alone. On a card saying a scheduled pulse is
+  waiting for a plan limit, the retry answers that slot. A failure read back from storage has no
+  saved reason, so the card only says that the last request failed.
 - A new attempt for the same moment (week, month, year or pulse slot) removes the pending suggestions
-  of its failed attempts, including those made with another provider.
+  of its failed attempts, including those made with another provider. Decided ones stay.
 - There is no list with AI off or on the work computer.
 - Finance import, invoice split and time allocation show their own errors and have no retry button;
   they use whatever is chosen.

@@ -8,6 +8,7 @@ import {
   waitForMidWeekDecisionSaves,
 } from "../app/mid-week-decision-saves";
 import { useAsyncResource, useLatestRequest } from "../app/use-latest-request";
+import { useRequestSettings } from "../app/use-request-settings";
 import { MidWeekSteeringPanel } from "../components/MidWeekSteeringPanel";
 import { PageHeader } from "../components/PageHeader";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
@@ -233,6 +234,8 @@ export const MidWeekReviewPage = () => {
   const [steeringResult, setSteeringResult] = useState<MidWeekSteeringResult | null>(null);
   const [steeringLoading, setSteeringLoading] = useState(false);
   const [steeringError, setSteeringError] = useState(false);
+  // The page's own load follows its data, so only the choice of AI is taken from here.
+  const { hold, forRequest, forLoad } = useRequestSettings(settings);
   const steeringRanRef = useRef<string | null>(null);
   // Load cycle currently mounted: an obsolete hydration must not launch steering after it moves on.
   const steeringCycleRef = useRef<string | null>(null);
@@ -260,12 +263,13 @@ export const MidWeekReviewPage = () => {
             ? confirmedDecisions.text
             : (decisions.data?.decisions ?? null),
       };
+      const current = options.trigger === "auto" ? forLoad() : forRequest();
       await steeringRequest.run(async (signal) => {
         setSteeringLoading(true);
         setSteeringError(false);
         try {
           const result = await steeringService.buildSteering(repository, {
-            settings: withAiProvider(settings, options.provider),
+            settings: withAiProvider(current(), options.provider),
             snapshotInputs: inputs,
             trigger: options.trigger,
             bypassCache: options.bypassCache,
@@ -289,6 +293,8 @@ export const MidWeekReviewPage = () => {
       confirmedDecisions,
       decisions.data,
       entries.data,
+      forLoad,
+      forRequest,
       repository,
       settings,
       steeringRequest,
@@ -396,6 +402,10 @@ export const MidWeekReviewPage = () => {
     !decisions.loading &&
     !decisions.error &&
     !review.loading;
+
+  useEffect(() => {
+    hold(weekStart);
+  }, [hold, weekStart]);
 
   useEffect(() => {
     setSteeringResult(null);

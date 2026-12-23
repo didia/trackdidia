@@ -123,9 +123,15 @@ export const usePastorVerse = (
     // stale run's `cancelled` guard also suppresses the `setLoading(false)` that would clear it.
     let cancelled = false;
     setLoading(true);
-    // Read once: an AI picked while storage answers is for later requests, not for this one.
-    const startSettings = settingsRef.current;
-    const startConfigured = isAiConfigured(startSettings);
+    // The AI is the one chosen now; whether and what may be sent is read when the request leaves.
+    const start = settingsRef.current;
+    const current = () => ({
+      ...settingsRef.current,
+      aiProvider: start.aiProvider,
+      aiClaudeModel: start.aiClaudeModel,
+      aiChatgptModel: start.aiChatgptModel,
+    });
+    const startConfigured = isAiConfigured(start);
 
     // Tracked outside React state so the `catch` below can attach a warning to whatever was last
     // shown without depending on a render having committed `setResult` yet.
@@ -156,7 +162,7 @@ export const usePastorVerse = (
           applyResult(
             await service.buildVerse(repository, {
               date,
-              settings: startSettings,
+              settings: current(),
               trigger: "auto",
               localOnly: true,
             }),
@@ -183,7 +189,7 @@ export const usePastorVerse = (
               // holds without AI.
               return service.buildVerse(repository, {
                 date,
-                settings: startSettings,
+                settings: current(),
                 trigger: "auto",
               });
             }
@@ -196,9 +202,16 @@ export const usePastorVerse = (
               return null;
             }
 
+            // Switched off during that read: nothing leaves.
+            if (!settingsRef.current.aiPastorEnabled) {
+              // Nothing was tried: switching the verse back on may ask.
+              autoAttemptsByDate.delete(date);
+              return null;
+            }
+
             return service.buildVerse(repository, {
               date,
-              settings: startSettings,
+              settings: current(),
               trigger: "auto",
             });
           })();
