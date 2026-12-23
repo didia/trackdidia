@@ -157,7 +157,7 @@ export class MonthlySynthesisService {
       inputHash,
       createdAt,
       bypassCache,
-      reuseMessageId: true,
+      automatic: request.trigger === "auto",
       localFallback: buildLocalMonthlySynthesis(snapshot),
       toBodyText: synthesisToBodyText,
       parse: parseMonthlySynthesisJson,

@@ -39,6 +39,10 @@ export const applyLegacyAiMaxTokensUpgrade = (
   };
 };
 
+export const DEFAULT_CLAUDE_MODEL = "claude-opus-5-6";
+/** The short list offered for the Claude subscription. */
+export const CLAUDE_MODELS = [DEFAULT_CLAUDE_MODEL, "claude-sonnet-5-6", "claude-haiku-5-5"];
+
 export const DEFAULT_LLM_BRIDGE_PORT = 47_821;
 
 export const isValidLlmBridgePort = (value: unknown): value is number =>
@@ -65,6 +69,9 @@ export const defaultAppSettings = (): AppSettings => ({
   aiModel: "moonshotai/kimi-k2.6",
   aiPayloadScope: "full",
   aiSurfaceModels: {},
+  aiProvider: "openrouter",
+  aiClaudeModel: DEFAULT_CLAUDE_MODEL,
+  aiChatgptModel: "",
   aiMaxTokens: DEFAULT_AI_MAX_TOKENS,
   aiTimeoutMs: 20_000,
   aiMemoryEnabled: true,
@@ -167,6 +174,18 @@ export const normalizeAppSettings = (
     settings.aiSurfaceModels && typeof settings.aiSurfaceModels === "object"
       ? settings.aiSurfaceModels
       : defaults.aiSurfaceModels,
+  aiProvider:
+    settings.aiProvider === "claude" || settings.aiProvider === "chatgpt"
+      ? settings.aiProvider
+      : "openrouter",
+  aiClaudeModel:
+    typeof settings.aiClaudeModel === "string" && settings.aiClaudeModel.trim()
+      ? settings.aiClaudeModel.trim()
+      : defaults.aiClaudeModel,
+  aiChatgptModel:
+    typeof settings.aiChatgptModel === "string"
+      ? settings.aiChatgptModel.trim()
+      : defaults.aiChatgptModel,
   aiMaxTokens:
     typeof settings.aiMaxTokens === "number" && settings.aiMaxTokens > 0
       ? settings.aiMaxTokens

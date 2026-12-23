@@ -1,3 +1,4 @@
+import { aiModelLabel, aiPauseNotice, isAiConfigured } from "./gateway";
 import { runStructuredSurface, sourceFromStatus } from "./structured-generation";
 import type {
   AiMessage,
@@ -97,8 +98,18 @@ export class PastorVerseService {
     // sticky (one row per day), driven entirely by `pastor-verse-loader.ts` reading the latest
     // `ok`/`local` row for `scopeKey`.
     const inputHash = buildAiInputHash({ promptVersion, scope: settings.aiPayloadScope, snapshot });
-    if (localOnly) {
-      return { message: null, body: localBody, verse: verseForBody(localBody), source: "local" };
+    // An automatic call held back after a plan limit paints the local pick without storing it, so
+    // the day can still get its AI verse once the pause is over.
+    const pausedNotice =
+      trigger === "auto" && isAiConfigured(settings) ? aiPauseNotice(settings) : null;
+    if (localOnly || pausedNotice) {
+      return {
+        message: null,
+        body: localBody,
+        verse: verseForBody(localBody),
+        source: "local",
+        ...(pausedNotice ? { warning: pausedNotice, held: true } : {}),
+      };
     }
     const ctx: PastorVerseValidationContext = {
       catalog: inputs.catalog,
@@ -116,9 +127,10 @@ export class PastorVerseService {
       inputHash,
       createdAt,
       cachePolicy: "none",
+      automatic: trigger === "auto",
       localStatus: "local",
       persistFallback: trigger !== "explicit",
-      model: settings.aiSurfaceModels.pastor_verse?.trim() || settings.aiModel,
+      model: aiModelLabel(settings, "pastor_verse"),
       localFallback: localBody,
       toBodyText: buildBodyText,
       parse: (text) => parsePastorVerseJson(text, ctx),
@@ -126,11 +138,12 @@ export class PastorVerseService {
       request: (repairHint) => ({ surface: "pastor_verse", settings, snapshot, repairHint }),
     });
     return {
-      message: result.message,
+      message: result.held ? null : result.message,
       body: result.response,
       verse: verseForBody(result.response),
       source: result.source,
       warning: result.warning,
+      held: result.held,
     };
   }
 }

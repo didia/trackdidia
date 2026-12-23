@@ -64,6 +64,7 @@ describe("cost", () => {
       callCount: 3,
       tokensPrompt: 1000,
       tokensCompletion: 500,
+      tokensInSubscription: 0,
       tokensTotal: 1500,
       estimatedCostUsd: 0.003,
     });

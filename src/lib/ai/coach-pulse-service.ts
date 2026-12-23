@@ -289,6 +289,7 @@ export class CoachPulseService {
       bypassCache,
       cachePolicy: "ok-only",
       shouldCallProvider,
+      automatic: trigger === "auto",
       persistLocal: trigger === "explicit" || deltaClass !== null,
       localFallback: localPulse,
       toBodyText: pulseToBodyText,
@@ -320,6 +321,7 @@ export class CoachPulseService {
       proposals: result.proposals,
       source: result.source,
       warning: result.warning,
+      held: result.held,
     };
   }
 }

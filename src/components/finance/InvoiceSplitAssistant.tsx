@@ -13,6 +13,7 @@ import {
   type PreparedInvoice,
   readInvoiceFile,
 } from "../../lib/finance/invoice-file";
+import { AiProviderError } from "../../lib/ai/gateway";
 
 export interface InvoiceSplitAssistantProps {
   transaction: FinanceTransaction;
@@ -134,9 +135,13 @@ export const InvoiceSplitAssistant = ({
       onSuggestion(suggestion);
       setNotes([t("transactions.split.invoice.applied"), ...next]);
       setPrepared(null);
-    } catch {
+    } catch (failure) {
       if (generation === generationRef.current) {
-        setError(t("transactions.split.invoice.failed"));
+        setError(
+          failure instanceof AiProviderError
+            ? `${t("transactions.split.invoice.failed")} ${failure.message}`
+            : t("transactions.split.invoice.failed"),
+        );
       }
     } finally {
       if (generation === generationRef.current) {

@@ -2447,6 +2447,11 @@ button.tag-chip:active:not(:disabled) {
   text-transform: uppercase;
 }
 
+.form-section > .stacked-field {
+  display: grid;
+  gap: 6px;
+}
+
 .stacked-field > span {
   color: var(--muted);
   font-size: 0.85rem;

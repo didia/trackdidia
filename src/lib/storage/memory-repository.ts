@@ -228,6 +228,7 @@ import { CalendarSyncMemoryStore } from "./calendar-sync-memory-store";
 import { HealthMemoryStore } from "./health-memory-store";
 import { TimeAllocationMemoryStore } from "./time-allocation-memory-store";
 import { FinanceMemoryStore } from "./finance-memory-store";
+import { isSubscriptionModel } from "../ai/analytics/cost";
 
 export class MemoryRepository implements AppRepository {
   private assistantStore = new AssistantMemoryStore();
@@ -992,6 +993,12 @@ export class MemoryRepository implements AppRepository {
       tokensPrompt,
       tokensCompletion,
       tokensTotal: tokensPrompt + tokensCompletion,
+      tokensInSubscription: messages
+        .filter((message) => isSubscriptionModel(message.model))
+        .reduce(
+          (total, message) => total + (message.tokensPrompt ?? 0) + (message.tokensCompletion ?? 0),
+          0,
+        ),
     };
   }
 

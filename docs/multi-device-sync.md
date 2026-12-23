@@ -57,6 +57,9 @@ bundle, never applied from one, and a registry/privacy test fails if one is clas
 | `syncGtdFolderDir` | `""` | The shared GTD folder. |
 | `syncDeviceName` | `"Cet ordinateur"` | How this laptop is named to its peers (at most 100 characters). Give each laptop a different name. |
 
+The AI provider choice (`aiProvider`, `aiClaudeModel`, `aiChatgptModel`) is device-local too: it depends on
+what is installed and signed in on each computer.
+
 Health data (Oura / Google Health) is deliberately **not** synced: `health_daily_records`,
 `health_connections` and the `healthMergePreferences` setting are device-local, and each laptop
 fetches from the providers itself. See [health-sources.md](health-sources.md).

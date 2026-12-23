@@ -232,7 +232,7 @@ const buildUserPayload = (request: AiStructuredRequest): unknown => {
 export class GatewayAiProvider implements AiProvider {
   async generateStructured(request: AiStructuredRequest): Promise<AiStructuredResult> {
     const startedAt = Date.now();
-    const { text, model, usage, finishReasons } = await generateText({
+    const { text, model, usage, finishReasons, tokenCap } = await generateText({
       settings: request.settings,
       surface: request.surface,
       system: buildSystemPrompt(request, request.repairHint),
@@ -242,7 +242,8 @@ export class GatewayAiProvider implements AiProvider {
     });
 
     if (
-      hitMaxTokenCap(finishReasons, usage.tokensCompletion, request.settings.aiMaxTokens) &&
+      tokenCap !== null &&
+      hitMaxTokenCap(finishReasons, usage.tokensCompletion, tokenCap) &&
       !isReadableJsonText(text)
     ) {
       logDebug("warn", "ai.openrouter", "Reponse IA illisible: max_tokens atteint", {

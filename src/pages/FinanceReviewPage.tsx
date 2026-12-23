@@ -234,6 +234,9 @@ export const FinanceReviewPage = () => {
                 : t("review.classifyPendingResultNoRequest", counts),
           );
         }
+        if (result.reason) {
+          parts.push(result.reason);
+        }
         if (result.suppressedDismissed > 0) {
           parts.push(
             t("review.classifyPendingDismissedNote", { count: result.suppressedDismissed }),

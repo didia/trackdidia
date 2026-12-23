@@ -110,7 +110,7 @@ export class GoalPacingService {
       inputHash,
       createdAt,
       bypassCache,
-      reuseMessageId: true,
+      automatic: request.trigger === "auto",
       localFallback: buildLocalGoalPacing(snapshot),
       toBodyText: pacingToBodyText,
       parse: parseGoalPacingJson,

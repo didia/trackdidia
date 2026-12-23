@@ -1,3 +1,6 @@
+- 2026-12-22: A missed-slot record no longer counts as activity for the next coach slot; retries on the same input replace earlier failed drafts; the verse and the first categorization chunk refused for a plan limit keep nothing.
+- 2026-12-22: Automatic calls held for a plan limit, the refused one included, store nothing and are retried after the reset (PDF statement reading waits too); a failed provider change shows the saved choice; reset and save leave the other provider's fields alone; retrying a failed monthly or goal pacing reading now saves on desktop.
+- 2026-12-22: Settings chooses who answers, OpenRouter or a Claude subscription, with a test button; failed subscription calls explain themselves, automatic calls pause after a plan limit, and subscription tokens are left out of the cost estimate. See [who answers](../ai-settings-and-privacy.md#who-answers).
 - 2026-12-22: Added the subscription tool runner (`claude`, `codex`), not used by any screen yet.
 - 2026-12-22: Every model call and readiness check goes through `src/lib/ai/gateway/` (requests to OpenRouter unchanged); corrected the transport and retry description of the non-coach callers.
 - 2026-12-22: Coach suggestions expire (`expireStaleAiProposals`), at most three show per surface with "Voir plus", and an automatic expiry never raises a sync conflict against a user decision.

@@ -18,7 +18,7 @@
   },
   "ai": {
     "title": "Paramètres IA",
-    "subtitle": "Coach local par défaut, ou OpenRouter avec ta clé API pour router vers le modèle de ton choix.",
+    "subtitle": "Coach local par défaut. Quand l'IA est active, tu choisis qui répond.",
     "enable": "Activer les messages IA",
     "debug": "Mode debug local (console + panneau de logs)",
     "baseUrl": "URL de base OpenRouter",
@@ -51,6 +51,40 @@
     "saving": "Enregistrement...",
     "save": "Enregistrer les paramètres",
     "reset": "Réinitialiser"
+  },
+  "provider": {
+    "legend": "Qui répond",
+    "openrouter": {
+      "name": "OpenRouter (clé API)",
+      "destination": "Tes données partent chez OpenRouter, puis chez l'hébergeur du modèle."
+    },
+    "claude": {
+      "name": "Claude (ton abonnement)",
+      "destination": "Tes données partent chez Anthropic. Vérifie les réglages de confidentialité de ton compte.",
+      "model": "Modèle Claude",
+      "help": {
+        "notInstalled": "Installe Claude Code sur cet ordinateur, puis vérifie à nouveau.",
+        "signedOut": "Lance « claude auth login » dans le Terminal avec ton abonnement Claude Pro ou Max, puis vérifie à nouveau.",
+        "unsupportedSignIn": "Seul un abonnement personnel Claude Pro ou Max est utilisé, jamais une clé facturée ni un compte d'organisation."
+      }
+    },
+    "state": {
+      "ready": "Prêt",
+      "missingKey": "Clé manquante",
+      "desktopOnly": "Application de bureau seulement",
+      "checking": "Vérification…",
+      "checkFailed": "Vérification impossible",
+      "notInstalled": "Non installé",
+      "signedOut": "Non connecté",
+      "unsupportedSignIn": "Connexion non prise en charge"
+    },
+    "test": "Tester",
+    "testing": "Test en cours…",
+    "testOk": "Réponse reçue de {{model}} en {{seconds}} s.",
+    "testEmpty": "La réponse est vide.",
+    "testFailed": "Le test a échoué.",
+    "saveFailed": "Ce choix n'a pas pu être enregistré. Le précédent reste actif.",
+    "recheck": "Vérifier à nouveau"
   },
   "payloadPreview": {
     "title": "Aperçu des données envoyées à l'IA",
@@ -313,13 +347,14 @@
   },
   "cost": {
     "title": "Coût IA (mois en cours)",
-    "subtitle": "Estimation locale à partir des jetons enregistrés dans ai_messages. Les tarifs OpenRouter varient selon le modèle.",
+    "subtitle": "Estimation locale à partir des jetons enregistrés dans ai_messages. Seuls les appels OpenRouter sont facturés au jeton.",
     "month": "Mois",
     "calls": "Appels enregistrés",
     "tokensPrompt": "Jetons entrée",
     "tokensCompletion": "Jetons sortie",
     "estimated": "Coût estimé",
     "enterRateHint": "Entre un tarif approximatif dans Paramètres IA pour estimer le coût.",
+    "inSubscription": "{{tokens}} jetons inclus dans un abonnement, non comptés dans le coût.",
     "calculatedWithRate": "Coût calculé avec le tarif {{rate}} USD / million de jetons (prompt + completion). Les tarifs OpenRouter varient selon le modèle — ajuste le tarif dans Paramètres IA."
   },
   "calendar": {

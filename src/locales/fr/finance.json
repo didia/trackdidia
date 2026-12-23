@@ -213,8 +213,8 @@
     "aiHint": {
       "disabled_one": "{{count}} marchand n'a pas de catégorie. La catégorisation IA est désactivée : active-la dans Paramètres › Finances pour obtenir des suggestions (puis « Classer les en attente (IA) » dans la file de révision).",
       "disabled_other": "{{count}} marchands n'ont pas de catégorie. La catégorisation IA est désactivée : active-la dans Paramètres › Finances pour obtenir des suggestions (puis « Classer les en attente (IA) » dans la file de révision).",
-      "unconfigured_one": "{{count}} marchand n'a pas de catégorie. La catégorisation IA est activée, mais l'IA n'est pas configurée : active l'IA et saisis une clé OpenRouter dans Paramètres.",
-      "unconfigured_other": "{{count}} marchands n'ont pas de catégorie. La catégorisation IA est activée, mais l'IA n'est pas configurée : active l'IA et saisis une clé OpenRouter dans Paramètres.",
+      "unconfigured_one": "{{count}} marchand n'a pas de catégorie. La catégorisation IA est activée, mais l'IA n'est pas configurée : active l'IA et configure un fournisseur dans Paramètres.",
+      "unconfigured_other": "{{count}} marchands n'ont pas de catégorie. La catégorisation IA est activée, mais l'IA n'est pas configurée : active l'IA et configure un fournisseur dans Paramètres.",
       "metrics_one": "{{count}} marchand n'a pas de catégorie. La portée des données IA est limitée aux métriques, ce qui exclut la catégorisation : élargis-la dans Paramètres.",
       "metrics_other": "{{count}} marchands n'ont pas de catégorie. La portée des données IA est limitée aux métriques, ce qui exclut la catégorisation : élargis-la dans Paramètres.",
       "openSettings": "Ouvrir les paramètres"

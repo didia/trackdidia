@@ -1441,17 +1441,30 @@ export class TauriSqliteRepository implements AppRepository {
     const { startIso, endIso } = monthKeyToLocalRange(monthKey);
     const db = await this.getDb();
     const rows = await db.select<
-      Array<{ call_count: number; tokens_prompt: number | null; tokens_completion: number | null }>
+      Array<{
+        call_count: number;
+        tokens_prompt: number | null;
+        tokens_completion: number | null;
+        tokens_subscription: number | null;
+      }>
     >(
       `SELECT COUNT(*) AS call_count,
               COALESCE(SUM(tokens_prompt), 0) AS tokens_prompt,
-              COALESCE(SUM(tokens_completion), 0) AS tokens_completion
+              COALESCE(SUM(tokens_completion), 0) AS tokens_completion,
+              COALESCE(SUM(CASE WHEN model GLOB 'claude:*' OR model GLOB 'chatgpt:*'
+                THEN COALESCE(tokens_prompt, 0) + COALESCE(tokens_completion, 0)
+                ELSE 0 END), 0) AS tokens_subscription
        FROM ai_messages
        WHERE created_at >= $1 AND created_at < $2 AND status != 'local'`,
       [startIso, endIso],
     );
 
-    const aggregate = rows[0] ?? { call_count: 0, tokens_prompt: 0, tokens_completion: 0 };
+    const aggregate = rows[0] ?? {
+      call_count: 0,
+      tokens_prompt: 0,
+      tokens_completion: 0,
+      tokens_subscription: 0,
+    };
     const tokensPrompt = aggregate.tokens_prompt ?? 0;
     const tokensCompletion = aggregate.tokens_completion ?? 0;
 
@@ -1461,6 +1474,7 @@ export class TauriSqliteRepository implements AppRepository {
       tokensPrompt,
       tokensCompletion,
       tokensTotal: tokensPrompt + tokensCompletion,
+      tokensInSubscription: aggregate.tokens_subscription ?? 0,
     };
   }
 

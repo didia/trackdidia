@@ -77,6 +77,7 @@ describe("MemoryRepository AI usage aggregation", () => {
       tokensPrompt: 100,
       tokensCompletion: 40,
       tokensTotal: 140,
+      tokensInSubscription: 0,
     });
   });
 

@@ -26,6 +26,9 @@ export interface YearList {
   metrics: ListSettings<MetricKey>;
 }
 
+/** Who answers AI requests: OpenRouter with its key, or a subscription through its own tool. */
+export type AiProviderId = "openrouter" | "claude" | "chatgpt";
+
 export interface AppSettings {
   language: "fr";
   storageMode: "sqlite";
@@ -35,6 +38,11 @@ export interface AppSettings {
   aiModel: string;
   aiPayloadScope: AiPayloadScope;
   aiSurfaceModels: Partial<Record<AiSurface, string>>;
+  aiProvider: AiProviderId;
+  /** Model for the Claude subscription. The OpenRouter models above do not apply to it. */
+  aiClaudeModel: string;
+  /** Model for the ChatGPT subscription; empty for Codex's own default. */
+  aiChatgptModel: string;
   aiMaxTokens: number;
   aiTimeoutMs: number;
   aiMemoryEnabled: boolean;

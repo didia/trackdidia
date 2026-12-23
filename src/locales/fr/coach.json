@@ -7,7 +7,22 @@
   },
   "disabled": {
     "aiOff": "Active l'IA dans les paramètres",
-    "missingKey": "Ajoute une clé OpenRouter dans les paramètres"
+    "missingKey": "Ajoute une clé OpenRouter dans les paramètres",
+    "desktopOnly": "Claude et ChatGPT ne répondent que dans l'application de bureau"
+  },
+  "providerErrors": {
+    "not_installed": "{{name}} n'est pas installé sur cet ordinateur. Installe-le ou choisis un autre fournisseur dans les paramètres.",
+    "signed_out": "{{name}} n'est pas connecté avec un abonnement personnel. Lance « {{command}} » dans le Terminal, puis réessaie.",
+    "limit_reached": "La limite de l'abonnement {{name}} est atteinte.",
+    "model_unavailable": "Ce modèle n'est pas offert par ton abonnement {{name}}. Choisis-en un autre dans les paramètres.",
+    "unsafe": "Cette version de {{name}}, ou la configuration gérée de cet ordinateur, n'est pas prise en charge. Choisis un autre fournisseur.",
+    "timeout": "{{name}} n'a pas répondu à temps.",
+    "invalid_request": "La demande est trop volumineuse ou le modèle est invalide pour {{name}}.",
+    "output_too_large": "La réponse de {{name}} est trop longue.",
+    "invalid_output": "La réponse de {{name}} est illisible.",
+    "failed": "L'appel à {{name}} a échoué.",
+    "resetsAt": "Réinitialisation : {{time}}.",
+    "paused": "Limite {{name}} atteinte : les appels automatiques reprennent à partir de : {{time}}."
   },
   "stance": {
     "open": "Ouverture",

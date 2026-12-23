@@ -45,7 +45,10 @@ const processedScopeKeysFromMessages = (messages: AiMessage[]): Set<string> =>
   new Set(messages.map((message) => message.scopeKey));
 
 const lastPulseTimestamp = (messages: AiMessage[], date: string): string => {
+  // A missed-slot record is not a pulse: counting it would leave a slot held for a plan limit with
+  // no movement to speak of once the limit resets.
   const scheduled = messages
+    .filter((message) => !message.inputHash.startsWith("missed:"))
     .filter((message) => message.stance && message.stance !== "close")
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 
@@ -269,6 +272,11 @@ export const runPulseEngine = async (context: PulseEngineContext): Promise<Pulse
     slotHour: dueSlot.hour,
     ensureAuthorized,
   });
+
+  // Waiting for a plan limit: nothing was stored, so the slot stays due and nothing is announced.
+  if (result.held) {
+    return { ranSlot: null, result, recordedMissed: missedSlots.length };
+  }
 
   const notification = evaluatePulseNotification({
     settings,

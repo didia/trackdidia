@@ -13,6 +13,7 @@ import { SETTINGS_SECTIONS, SettingsGroup, SettingsSections } from "../component
 import { RichTextarea } from "../components/RichTextarea";
 import { SectionCard } from "../components/SectionCard";
 import { AiPayloadPreviewSection } from "../components/settings/AiPayloadPreviewSection";
+import { AiProviderSection } from "../components/settings/AiProviderSection";
 import { DesktopShellSection } from "../components/settings/DesktopShellSection";
 import { AssistantReviewSection } from "../components/settings/AssistantReviewSection";
 import { BusyTimesSection } from "../components/settings/BusyTimesSection";
@@ -28,7 +29,7 @@ import { StorageOverviewSection } from "../components/settings/StorageOverviewSe
 import { useSectionSave } from "../components/settings/useSectionSave";
 import { defaultCalendarSyncSettings, type CalendarSyncSettings } from "../domain/calendar-sync";
 import { defaultAppSettings, rebaseSettingsDraft, settingsDraftPatch } from "../domain/settings";
-import type { AiPayloadScope, AppSettings } from "../domain/types";
+import type { AiPayloadScope, AppSettings, AiProviderId } from "../domain/types";
 import { formatPulseSlotHours, parsePulseSlotHours } from "../lib/ai/pulse/slot-hours";
 import {
   BACKUP_RETENTION_COUNT,
@@ -59,15 +60,10 @@ import type { StorageInfo } from "../lib/storage/repository";
 
 const payloadScopeValues: AiPayloadScope[] = ["metrics", "metrics_and_structure", "full"];
 
+/** Shown whoever answers. */
 const aiPreferenceKeys: (keyof AppSettings)[] = [
   "aiEnabled",
-  "aiApiKey",
-  "aiBaseUrl",
-  "aiModel",
   "aiPayloadScope",
-  "aiSurfaceModels",
-  "aiMaxTokens",
-  "aiTimeoutMs",
   "aiMemoryEnabled",
   "aiPulseEnabled",
   "aiPulseSlots",
@@ -75,8 +71,29 @@ const aiPreferenceKeys: (keyof AppSettings)[] = [
   "aiPulseNotifyDays",
   "aiPulseMaxNotificationsPerDay",
   "aiPastorEnabled",
-  "aiCostPerMillionTokens",
 ];
+/** Fields shown, saved and reset only while their provider answers. */
+const providerPreferenceKeys: Record<AiProviderId, (keyof AppSettings)[]> = {
+  openrouter: [
+    "aiApiKey",
+    "aiBaseUrl",
+    "aiModel",
+    "aiSurfaceModels",
+    "aiMaxTokens",
+    "aiTimeoutMs",
+    "aiCostPerMillionTokens",
+  ],
+  claude: ["aiClaudeModel"],
+  chatgpt: ["aiChatgptModel"],
+};
+const aiPreferenceKeysFor = (provider: AiProviderId): (keyof AppSettings)[] => {
+  const hidden = Object.entries(providerPreferenceKeys)
+    .filter(([id]) => id !== provider)
+    .flatMap(([, keys]) => keys);
+  return [...aiPreferenceKeys, ...providerPreferenceKeys[provider]].filter(
+    (key) => !hidden.includes(key),
+  );
+};
 const financePreferenceKeys: (keyof AppSettings)[] = [
   "financeEnabled",
   "financeBaseCurrency",
@@ -157,9 +174,24 @@ export const SettingsPage = () => {
     return updateSettings((current) => ({ ...current, ...patch }));
   };
   // Switches apply as soon as they are flipped; typed fields wait for their section's button.
-  const saveSwitch = (key: keyof AppSettings, value: boolean) => {
+  const saveSwitch = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     setDraftSettings((current) => ({ ...current, [key]: value }));
     void updateSettings((current) => ({ ...current, [key]: value }));
+  };
+  const [aiChoiceError, setAiChoiceError] = useState("");
+  // Who answers must never look different from what is saved: a failed write is undone on screen.
+  const saveAiChoice = async <K extends "aiProvider" | "aiClaudeModel">(
+    key: K,
+    value: AppSettings[K],
+  ) => {
+    setAiChoiceError("");
+    setDraftSettings((current) => ({ ...current, [key]: value }));
+    try {
+      await updateSettings((current) => ({ ...current, [key]: value }));
+    } catch {
+      setDraftSettings((current) => ({ ...current, [key]: baselineRef.current[key] }));
+      setAiChoiceError(t("provider.saveFailed"));
+    }
   };
   const relationshipSave = useSectionSave(async () => {
     await savePreferences(draftSettings, relationshipPreferenceKeys);
@@ -273,9 +305,10 @@ export const SettingsPage = () => {
   const differs = (keys: (keyof AppSettings)[]) =>
     Object.keys(settingsDraftPatch(draftSettings, settings, keys)).length > 0;
   const aiUnsaved =
-    differs(aiPreferenceKeys) ||
+    differs(aiPreferenceKeysFor(draftSettings.aiProvider)) ||
     pulseSlotsDraft !== formatPulseSlotHours(settings.aiPulseSlots) ||
-    costRateDraft !== String(settings.aiCostPerMillionTokens);
+    (draftSettings.aiProvider === "openrouter" &&
+      costRateDraft !== String(settings.aiCostPerMillionTokens));
   const financeUnsaved =
     differs(financePreferenceKeys) ||
     financeAiAutoApplyMinConfidenceDraft !== String(settings.financeAiAutoApplyMinConfidence) ||
@@ -515,7 +548,7 @@ export const SettingsPage = () => {
                             ? settings.aiCostPerMillionTokens
                             : Math.max(0, Number(trimmedCostRate)),
                       },
-                      aiPreferenceKeys,
+                      aiPreferenceKeysFor(draftSettings.aiProvider),
                     );
                     setSavingSettings(false);
                   }}
@@ -538,50 +571,63 @@ export const SettingsPage = () => {
                     <span>{t("ai.debug")}</span>
                   </label>
 
-                  <label>
-                    <span>{t("ai.baseUrl")}</span>
-                    <input
-                      type="url"
-                      value={draftSettings.aiBaseUrl}
-                      onChange={(event) =>
-                        setDraftSettings((current) => ({
-                          ...current,
-                          aiBaseUrl: event.target.value,
-                        }))
-                      }
-                      placeholder={t("ai.baseUrlPlaceholder")}
-                    />
-                  </label>
+                  <AiProviderSection
+                    settings={settings}
+                    provider={draftSettings.aiProvider}
+                    claudeModel={draftSettings.aiClaudeModel}
+                    saveError={aiChoiceError}
+                    onProviderChange={(provider) => void saveAiChoice("aiProvider", provider)}
+                    onClaudeModelChange={(model) => void saveAiChoice("aiClaudeModel", model)}
+                  />
 
-                  <label>
-                    <span>{t("ai.model")}</span>
-                    <input
-                      type="text"
-                      value={draftSettings.aiModel}
-                      onChange={(event) =>
-                        setDraftSettings((current) => ({
-                          ...current,
-                          aiModel: event.target.value,
-                        }))
-                      }
-                      placeholder={t("ai.modelPlaceholder")}
-                    />
-                  </label>
+                  {draftSettings.aiProvider === "openrouter" ? (
+                    <>
+                      <label>
+                        <span>{t("ai.baseUrl")}</span>
+                        <input
+                          type="url"
+                          value={draftSettings.aiBaseUrl}
+                          onChange={(event) =>
+                            setDraftSettings((current) => ({
+                              ...current,
+                              aiBaseUrl: event.target.value,
+                            }))
+                          }
+                          placeholder={t("ai.baseUrlPlaceholder")}
+                        />
+                      </label>
 
-                  <label>
-                    <span>{t("ai.apiKey")}</span>
-                    <input
-                      type="password"
-                      value={draftSettings.aiApiKey}
-                      onChange={(event) =>
-                        setDraftSettings((current) => ({
-                          ...current,
-                          aiApiKey: event.target.value,
-                        }))
-                      }
-                      placeholder={t("ai.apiKeyPlaceholder")}
-                    />
-                  </label>
+                      <label>
+                        <span>{t("ai.model")}</span>
+                        <input
+                          type="text"
+                          value={draftSettings.aiModel}
+                          onChange={(event) =>
+                            setDraftSettings((current) => ({
+                              ...current,
+                              aiModel: event.target.value,
+                            }))
+                          }
+                          placeholder={t("ai.modelPlaceholder")}
+                        />
+                      </label>
+
+                      <label>
+                        <span>{t("ai.apiKey")}</span>
+                        <input
+                          type="password"
+                          value={draftSettings.aiApiKey}
+                          onChange={(event) =>
+                            setDraftSettings((current) => ({
+                              ...current,
+                              aiApiKey: event.target.value,
+                            }))
+                          }
+                          placeholder={t("ai.apiKeyPlaceholder")}
+                        />
+                      </label>
+                    </>
+                  ) : null}
 
                   <label>
                     <span>{t("ai.payloadScopeLabel")}</span>
@@ -681,32 +727,36 @@ export const SettingsPage = () => {
                     />
                   </label>
 
-                  <label>
-                    <span>{t("ai.maxTokens")}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={draftSettings.aiMaxTokens}
-                      onChange={(event) =>
-                        setDraftSettings((current) => ({
-                          ...current,
-                          aiMaxTokens: Math.max(1, Math.floor(Number(event.target.value || 1))),
-                        }))
-                      }
-                    />
-                  </label>
+                  {draftSettings.aiProvider === "openrouter" ? (
+                    <label>
+                      <span>{t("ai.maxTokens")}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={draftSettings.aiMaxTokens}
+                        onChange={(event) =>
+                          setDraftSettings((current) => ({
+                            ...current,
+                            aiMaxTokens: Math.max(1, Math.floor(Number(event.target.value || 1))),
+                          }))
+                        }
+                      />
+                    </label>
+                  ) : null}
 
-                  <label>
-                    <span>{t("ai.costRate")}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.1}
-                      value={costRateDraft}
-                      onChange={(event) => setCostRateDraft(event.target.value)}
-                    />
-                  </label>
+                  {draftSettings.aiProvider === "openrouter" ? (
+                    <label>
+                      <span>{t("ai.costRate")}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={0.1}
+                        value={costRateDraft}
+                        onChange={(event) => setCostRateDraft(event.target.value)}
+                      />
+                    </label>
+                  ) : null}
 
                   <div className="form-actions">
                     <button
@@ -722,14 +772,15 @@ export const SettingsPage = () => {
                       type="button"
                       onClick={() => {
                         const defaults = defaultAppSettings();
+                        const keys = aiPreferenceKeysFor(draftSettings.aiProvider);
                         setDraftSettings((current) => ({
                           ...current,
-                          ...Object.fromEntries(
-                            aiPreferenceKeys.map((key) => [key, defaults[key]]),
-                          ),
+                          ...Object.fromEntries(keys.map((key) => [key, defaults[key]])),
                         }));
                         setPulseSlotsDraft(formatPulseSlotHours(defaults.aiPulseSlots));
-                        setCostRateDraft(String(defaults.aiCostPerMillionTokens));
+                        if (keys.includes("aiCostPerMillionTokens")) {
+                          setCostRateDraft(String(defaults.aiCostPerMillionTokens));
+                        }
                         setPulseSlotsError("");
                       }}
                     >

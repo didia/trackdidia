@@ -855,3 +855,38 @@ fn real_tools_cannot_read_files_open_images_or_reach_the_web() {
         }
     }
 }
+
+/// The names the app's gateway sends and reads (`src/lib/ai/gateway/cli.ts`).
+#[test]
+fn request_reply_and_status_use_the_names_the_app_uses() {
+    let request: AiCliRunRequest = serde_json::from_value(serde_json::json!({
+        "provider": "claude",
+        "model": "claude-opus-5-6",
+        "system": "Instruction",
+        "user": [
+            { "type": "text", "text": "Contenu" },
+            { "type": "image", "mediaType": "image/png", "data": "QUJD" },
+        ],
+        "timeoutMs": 120_000,
+    }))
+    .expect("the app's request");
+    assert_eq!(request.timeout_ms, Some(120_000));
+    assert!(matches!(
+        &request.user[1],
+        AiCliPart::Image { media_type, .. } if media_type == "image/png"
+    ));
+
+    let reply = serde_json::to_value(AiCliReply {
+        text: "{}".into(),
+        model: "claude-opus-5-6".into(),
+        tokens_prompt: 1,
+        tokens_completion: 2,
+    })
+    .expect("reply");
+    assert_eq!(reply["tokensPrompt"], 1);
+    assert_eq!(reply["tokensCompletion"], 2);
+
+    let status = serde_json::to_value(AiCliStatus::missing()).expect("status");
+    assert_eq!(status["signedIn"], false);
+    assert_eq!(status["unsupportedSignIn"], false);
+}

@@ -170,8 +170,8 @@ on the day and does not block it. Browser preview reads no commits.
 
 ## AI residue (opt-in)
 
-The button appears only when `timeAllocationAiEnabled`, `aiEnabled`, an API key and a payload
-scope other than `metrics` are all set (note that `metrics_and_structure` allows it). It sends
+The button appears only when `timeAllocationAiEnabled` and `aiEnabled` are on, a
+[provider is ready](ai-settings-and-privacy.md#who-answers) and the payload scope is not `metrics` (note that `metrics_and_structure` allows it). It sends
 the **À vérifier** runs with no suggestion or only a weak neighbour (at most 40), with open
 project names and ids, and per run: apps, sites, repositories, files, channel names and window
 titles. Titles and names are passed through `redactText` (emails, URL queries, fragments and

@@ -1,4 +1,5 @@
 import { decodeProposal, isWeeklySectionKey } from "./proposals/payloads";
+import { aiModelLabel } from "./gateway";
 import { runStructuredSurface, sourceFromStatus } from "./structured-generation";
 import type {
   AiMessage,
@@ -220,7 +221,7 @@ export class WeeklySynthesisService {
     });
 
     const localFallback = buildLocalWeeklySynthesis(snapshot);
-    const model = settings.aiSurfaceModels.weekly_synthesis ?? settings.aiModel;
+    const model = aiModelLabel(settings, "weekly_synthesis");
 
     const result = await runStructuredSurface({
       repository,
@@ -233,7 +234,7 @@ export class WeeklySynthesisService {
       inputHash,
       createdAt,
       bypassCache,
-      reuseMessageId: false,
+      automatic: request.trigger === "auto",
       persistFallback: false,
       localFallback,
       toBodyText: synthesisToBodyText,
@@ -259,6 +260,12 @@ export class WeeklySynthesisService {
         return cached ? { response: cached.synthesis, proposals: cached.proposals } : null;
       },
     });
+
+    // Waiting for a plan limit: the last good reading is better than the local one.
+    if (result.held) {
+      const lastGood = await lastGoodResult(repository, scopeKey);
+      if (lastGood) return { ...lastGood, warning: result.warning };
+    }
 
     if (result.source === "fallback" && result.warning) {
       const lastGood = await lastGoodResult(repository, scopeKey);

@@ -17,7 +17,7 @@ like any other value.
 Defaults, normalization and the one-time legacy token-budget upgrade live in
 `src/domain/settings.ts`; the previous exports remain compatibility aliases.
 
-Multi-device sync settings, `aiBaseUrl`, and secret keys are device-local and never enter sync bundles; see
+Multi-device sync settings, `aiBaseUrl`, the provider choice and its subscription models, and secret keys are device-local and never enter sync bundles; see
 [Multi-device sync](multi-device-sync.md#settings) for the profile and folder controls. A work task that
 syncs to a personal laptop can be included in its OpenRouter coach payload when the configured scope is `full`.
 
@@ -40,6 +40,8 @@ Default highlights:
 | Language | French |
 | Storage mode | SQLite |
 | AI enabled | No |
+| AI provider (`aiProvider`) | `openrouter` ([who answers](#who-answers)) |
+| Claude model (`aiClaudeModel`) | `claude-opus-5-6` |
 | AI base URL | `https://openrouter.ai/api/v1` |
 | AI model | `moonshotai/kimi-k2.6` |
 | AI payload scope | `full` |
@@ -254,11 +256,15 @@ Pastor verse. Each service still builds its own snapshot, input hash, validator,
 local response and proposal payloads. Generic failure copy lives in the French
 `common` locale.
 
+An automatic call held back by a [pause after a plan limit](#who-answers) returns the local answer with the
+reason.
+
 The services pass their existing policies explicitly:
 
 - Weekly, monthly and goal pacing reuse successful AI cache entries, or skipped
-  local entries when AI is unconfigured. Monthly and goal pacing reuse the existing
-  message ID for the same input hash.
+  local entries when AI is unconfigured. A cache hit keeps its stored message; every new
+  attempt is a new one. A new attempt on the same input replaces the pending drafts of an earlier
+  failed or local one, and a failed attempt adds none beside a successful one.
 - Coach pulse reuses successful episodes, retains its delta gate and resolves
   due close commitments on cached and persisted outcomes. Automatic local paint
   without a delta remains ephemeral.
@@ -741,7 +747,7 @@ startup or after an import. It reads the same bounded excerpt either way:
 |---|---|---|
 | `financeAiStatementEnabled` | `false` | **Off:** the AI runs only when the user expands "Essayer l'IA…" (shown when the local confidence is not high), sees the exact excerpt, and clicks. **On:** choosing a statement PDF sends the excerpt automatically, right after the local parser has filled the form. Disabled in Settings while `aiEnabled` is off. |
 
-Either way it is available only when `aiEnabled` is on, an API key is set, and
+Either way it is available only when a [provider is ready](#who-answers) and
 `aiPayloadScope` is not `metrics` (this surface sends statement text, so
 `metrics` disables it, like merchant strings). The Settings note next to the
 toggle states what is sent.
@@ -772,7 +778,7 @@ The split editor on `/finances/transactions` can propose a category split of one
 transaction from an invoice or receipt the user uploads (see
 [finance.md](finance.md#financetransactionspage-financestransactions)). Like statement
 extraction it is not an `AiSurface`, is not persisted, never runs on its own, and has
-no setting beyond the global gate: `aiEnabled` on, an API key set, and `aiPayloadScope`
+no setting beyond the global gate: a [provider is ready](#who-answers) and `aiPayloadScope`
 not `metrics` (invoice text is free text). The file is read locally first; the user is
 shown what will be sent and must click "Envoyer à l'IA" — choosing a file sends nothing.
 
@@ -878,15 +884,18 @@ calendar month (`created_at` boundaries in local time):
 |---|---|
 | Appels enregistres | Row count in the month, excluding `status = 'local'` rows (no model call happened — see the Pasteur IA no-AI persistence above) |
 | Jetons entree / sortie | Sum of `tokens_prompt` / `tokens_completion` (null → 0) |
-| Cout estime | `(prompt + completion) / 1_000_000 × aiCostPerMillionTokens` (computed in UI via `applyCostEstimate`, not in the repository) |
+| Cout estime | `(prompt + completion) / 1_000_000 × aiCostPerMillionTokens`, without the tokens of answers from a subscription (computed in UI via `applyCostEstimate`, not in the repository) |
 
 `aiCostPerMillionTokens` defaults to **1.0** USD per million tokens (prompt +
 completion combined). This is a **rough static estimate** — OpenRouter pricing varies
 by model. Adjust the rate under **Paramètres IA**; nothing calls external pricing APIs.
 Clearing the rate field in the draft hides the estimate instead of showing **0,00 $ US**.
 
+Answers from a subscription are recognized by their stored model (`claude:…`, `chatgpt:…`).
+They count in the calls and tokens, are not priced, and the card says how many tokens that is.
+
 Repository method: `computeAiUsageForMonth(monthKey)` returns token totals only
-(`AiUsageTotals` — no `estimatedCostUsd`).
+(`AiUsageTotals`, with `tokensInSubscription` — no `estimatedCostUsd`).
 
 ### Coach analytics (Settings)
 
@@ -927,12 +936,41 @@ stored on each `ai_messages.prompt_version` row:
 The analytics section lists active versions and surfaces low-acceptance areas as
 prompt-revision candidates.
 
-## OpenRouter request
+## Who answers
 
 Every model call goes through the gateway in `src/lib/ai/gateway/`: the coach and review
 surfaces (`structured-provider.ts`), statement extraction, invoice split and the time-allocation
-pass. `isAiConfigured` there is the one readiness rule (AI enabled and a non-empty key); payload
-scope and feature opt-ins apply on top of it. OpenRouter is the only provider today.
+pass. **Settings → Paramètres IA → Qui répond** (`aiProvider`, this computer only) chooses between:
+
+| Choice | Ready when | Data goes to |
+|---|---|---|
+| OpenRouter (default) | A key is saved | OpenRouter, then the model's host |
+| Claude subscription | Desktop app; the [`claude` tool](#subscription-tools) is installed and signed in | Anthropic |
+
+- Choosing saves that one field at once and calls no model. Other fields, saved or not, are kept, and
+  only the chosen provider's fields are shown. ChatGPT is not offered yet.
+- **Tester** sends one short invented request to the chosen provider, only when clicked.
+- A request keeps the provider it started with, its repair attempt included. TrackDidia never moves a
+  request to another provider on its own.
+- `isAiConfigured` is the one readiness rule: AI enabled, plus a key for OpenRouter or the desktop app for
+  Claude. Whether the tool is installed and signed in is only known by calling it. Payload scope and
+  feature opt-ins apply on top.
+- A stored answer names its model: `claude:<id>` for the subscription, the plain id for OpenRouter. The
+  coach's cache hash includes the provider and model, so it may write a new pulse after a switch; other
+  stored answers stay until regenerated. OpenRouter's hash is what it was before the switch existed.
+- Code fences around a JSON answer are removed, whoever answered.
+
+A failed subscription call gives fixed French text for its cause (not installed, signed out, plan limit
+with its reset time when the tool gives one, model not offered, unsupported setup, timeout, unreadable
+answer). It never contains anything the tool or the model wrote.
+
+After a plan limit, **calls nobody clicked for** to that provider pause until the reset time, or for one
+hour: coach pulses, the verse of the day, review and goal pacing loads, and the categorization and PDF
+statement reading after an import. The local answer is shown with the reason and nothing is stored, the call that hit the limit included, so
+a coach slot, a day or a week is tried again once the pause is over. Buttons still
+call, and a call that works ends the pause. The pause is forgotten when the app restarts.
+
+## OpenRouter request
 
 The base URL is normalized by removing trailing slashes and accidental
 `/chat/completions` or `/responses` suffixes. The provider posts to:
@@ -978,8 +1016,9 @@ not block the daily workflow.
 ## Subscription tools
 
 The desktop host can send one request through the `claude` or `codex` command-line tool installed and signed in
-on the computer, so it counts against that plan (`src-tauri/src/ai_cli.rs`). No screen uses it yet: every
-in-app AI call still goes to OpenRouter. The design is in
+on the computer, so it counts against that plan (`src-tauri/src/ai_cli.rs`). The app uses it for
+[the Claude choice](#who-answers); no screen offers `codex` yet. A request gets 120 seconds and takes no
+temperature or token limit. The design is in
 [the provider switching spec](../specs/todo/ai-provider-switching.md).
 
 - The webview chooses the provider, model and prompt, never a program, argument or path. The tool is looked
@@ -1064,7 +1103,8 @@ Enabling AI can transmit highly personal information:
 - when Pasteur IA is on and scope is `full`, up to 8 days of journal notes and
   principle checks are sent for a verse pick — see [Pasteur IA](#pasteur-ia-pastor_verse) above.
 
-The user should treat the configured endpoint/model provider as a data processor.
+The user should treat the chosen provider (the configured OpenRouter endpoint and model, or Anthropic for the
+Claude subscription, whose account has its own data and training settings) as a data processor.
 Changing the base URL may send data and the bearer key to a different service.
 
 Current secret handling:

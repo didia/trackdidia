@@ -95,6 +95,11 @@ export const AiCostDashboardSection = ({
           ? t("cost.enterRateHint")
           : t("cost.calculatedWithRate", { rate: costPerMillionTokens })}
       </p>
+      {totals && totals.tokensInSubscription > 0 ? (
+        <p className="muted-copy">
+          {t("cost.inSubscription", { tokens: formatInteger(totals.tokensInSubscription) })}
+        </p>
+      ) : null}
     </SectionCard>
   );
 };
