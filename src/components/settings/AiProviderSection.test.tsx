@@ -62,19 +62,26 @@ const open = async (
   return repository;
 };
 
+const chatgptChoice = () => screen.getByRole("radio", { name: "ChatGPT (ton abonnement)" });
 const claudeChoice = () => screen.getByRole("radio", { name: "Claude (ton abonnement)" });
 const openrouterChoice = () => screen.getByRole("radio", { name: "OpenRouter (clé API)" });
 /** Other settings sections have their own native commands. */
 const calls = () =>
   invoke.mock.calls.map((call) => String(call[0])).filter((name) => name.startsWith("ai_cli_"));
 
+type Args = { provider?: string; request?: { provider: string; model: string } };
+
+/** Both tools are ready unless a test says otherwise. */
+const runner = async (command: string, args?: Args) => {
+  if (command === "ai_cli_status") return ready;
+  if (command === "ai_cli_models") return ["gpt-6-sol", "gpt-6-luna"];
+  const model = args?.request?.model || "default";
+  return { text: '{"ok":true}', model, tokensPrompt: 1, tokensCompletion: 1 };
+};
+
 beforeEach(() => {
   invoke.mockReset();
-  invoke.mockImplementation(async (command: string) =>
-    command === "ai_cli_status"
-      ? ready
-      : { text: '{"ok":true}', model: "claude-opus-5-6", tokensPrompt: 1, tokensCompletion: 1 },
-  );
+  invoke.mockImplementation(runner);
   isTauriRuntime.mockReturnValue(true);
   resumeAllAiProviders();
 });
@@ -97,6 +104,9 @@ describe("AI provider switch", () => {
     expect(screen.queryByLabelText("Modèle OpenRouter")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Clé API OpenRouter")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Jetons max de réponse IA")).not.toBeInTheDocument();
+
+    await user.click(chatgptChoice());
+    await waitFor(async () => expect((await repository.getSettings()).aiProvider).toBe("chatgpt"));
 
     await user.click(openrouterChoice());
     expect(screen.getByLabelText("Modèle OpenRouter")).toHaveValue("vendor/unsaved");
@@ -142,6 +152,36 @@ describe("AI provider switch", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Tester" })).toBeEnabled());
   });
 
+  it("can test Claude while a ChatGPT model reset is left unsaved", async () => {
+    const user = userEvent.setup();
+    await open({ aiProvider: "chatgpt", aiChatgptModel: "gpt-6-sol" });
+
+    await user.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    await user.click(claudeChoice());
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Tester" })).toBeEnabled());
+  });
+
+  it("drops the previous account's models while it checks again", async () => {
+    const user = userEvent.setup();
+    let lists = 0;
+    invoke.mockImplementation(async (command: string, args?: Args) => {
+      if (command === "ai_cli_models") {
+        lists += 1;
+        // The second list never arrives.
+        return lists === 1 ? ["gpt-6-sol"] : new Promise<string[]>(() => {});
+      }
+      return runner(command, args);
+    });
+    await open({ aiProvider: "chatgpt" });
+    await screen.findByRole("option", { name: "gpt-6-sol" });
+
+    await user.click(screen.getByRole("button", { name: "Vérifier à nouveau" }));
+
+    await waitFor(() => expect(lists).toBe(2));
+    expect(screen.queryByRole("option", { name: "gpt-6-sol" })).not.toBeInTheDocument();
+  });
+
   it("remembers Claude's model", async () => {
     const user = userEvent.setup();
     const repository = await open({ aiProvider: "claude" });
@@ -158,12 +198,51 @@ describe("AI provider switch", () => {
     await open({ aiProvider: "claude" });
     const button = screen.getByRole("button", { name: "Tester" });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(calls()).toEqual(["ai_cli_status"]);
+    expect(calls()).toEqual(["ai_cli_status", "ai_cli_status"]);
 
     await user.click(button);
 
     expect(await screen.findByText(/Réponse reçue de claude:claude-opus-5-6/)).toBeInTheDocument();
-    expect(calls()).toEqual(["ai_cli_status", "ai_cli_run"]);
+    expect(calls()).toEqual(["ai_cli_status", "ai_cli_status", "ai_cli_run"]);
+  });
+
+  it("offers Codex's default and its models, and remembers the choice", async () => {
+    const user = userEvent.setup();
+    const repository = await open({ aiProvider: "chatgpt" });
+    const model = screen.getByLabelText("Modèle ChatGPT");
+    expect(model).toHaveValue("");
+    await screen.findByRole("option", { name: "gpt-6-luna" });
+
+    await user.selectOptions(model, "gpt-6-luna");
+    await waitFor(async () =>
+      expect((await repository.getSettings()).aiChatgptModel).toBe("gpt-6-luna"),
+    );
+    expect((await repository.getSettings()).aiClaudeModel).toBe("claude-opus-5-6");
+
+    await user.click(screen.getByRole("button", { name: "Tester" }));
+    expect(await screen.findByText(/Réponse reçue de chatgpt:gpt-6-luna/)).toBeInTheDocument();
+  });
+
+  it("keeps the saved ChatGPT model when the list cannot be read", async () => {
+    invoke.mockImplementation(async (command: string, args?: Args) => {
+      if (command === "ai_cli_models") throw "ai_cli_failed";
+      return runner(command, args);
+    });
+    await open({ aiProvider: "chatgpt", aiChatgptModel: "gpt-6-sol" });
+
+    const failure = await screen.findByText(/liste des modèles n'a pas pu être lue/);
+    // Announced, and read with the field it explains.
+    expect(failure).toHaveRole("status");
+    expect(screen.getByLabelText("Modèle ChatGPT")).toHaveAccessibleDescription(
+      failure.textContent!,
+    );
+    expect(screen.getByLabelText("Modèle ChatGPT")).toHaveValue("gpt-6-sol");
+  });
+
+  it("reads no model list for a provider that is not chosen", async () => {
+    await open({ aiProvider: "claude" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Tester" })).toBeEnabled());
+    expect(calls()).not.toContain("ai_cli_models");
   });
 
   it("shows why a test failed", async () => {
@@ -182,14 +261,25 @@ describe("AI provider switch", () => {
   });
 
   it.each([
-    [{ installed: false, signedIn: false }, "Non installé"],
-    [{ signedIn: false }, "Non connecté"],
-    [{ signedIn: false, unsupportedSignIn: true }, "Connexion non prise en charge"],
-  ])("shows Claude's state %o", async (status, label) => {
-    invoke.mockResolvedValue({ ...ready, ...status });
-    await open({ aiProvider: "claude" });
+    ["claude", { installed: false, signedIn: false }, "Non installé", /Installe Claude Code/],
+    ["claude", { signedIn: false }, "Non connecté", /claude auth login/],
+    ["chatgpt", { signedIn: false }, "Non connecté", /codex login/],
+    [
+      "chatgpt",
+      { signedIn: false, unsupportedSignIn: true },
+      "Connexion non prise en charge",
+      /abonnement ChatGPT personnel est utilisé/,
+    ],
+  ] as const)("shows %s's state %o", async (provider, status, label, help) => {
+    invoke.mockImplementation(async (command: string, args?: Args) =>
+      command === "ai_cli_status" && args?.provider === provider
+        ? { ...ready, ...status }
+        : runner(command, args),
+    );
+    await open({ aiProvider: provider });
 
     expect(await screen.findByText(label)).toBeInTheDocument();
+    expect(screen.getByText(help)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tester" })).toBeDisabled();
   });
 
@@ -202,7 +292,7 @@ describe("AI provider switch", () => {
     isTauriRuntime.mockReturnValue(false);
     await open({ aiProvider: "claude" });
 
-    expect(screen.getByText("Application de bureau seulement")).toBeInTheDocument();
+    expect(screen.getAllByText("Application de bureau seulement")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Vérifier à nouveau" })).not.toBeInTheDocument();
     expect(invoke).not.toHaveBeenCalled();
   });

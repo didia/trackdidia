@@ -68,6 +68,18 @@
         "unsupportedSignIn": "Seul un abonnement personnel Claude Pro ou Max est utilisé, jamais une clé facturée ni un compte d'organisation."
       }
     },
+    "chatgpt": {
+      "name": "ChatGPT (ton abonnement)",
+      "destination": "Tes données partent chez OpenAI. Vérifie les réglages de confidentialité de ton compte.",
+      "model": "Modèle ChatGPT",
+      "defaultModel": "Choix par défaut de Codex",
+      "modelsUnavailable": "La liste des modèles n'a pas pu être lue. Le choix par défaut reste disponible.",
+      "help": {
+        "notInstalled": "Installe Codex sur cet ordinateur, puis vérifie à nouveau.",
+        "signedOut": "Lance « codex login » dans le Terminal avec ton abonnement ChatGPT personnel, puis vérifie à nouveau.",
+        "unsupportedSignIn": "Seul un abonnement ChatGPT personnel est utilisé, jamais une clé facturée ni un compte d'organisation."
+      }
+    },
     "state": {
       "ready": "Prêt",
       "missingKey": "Clé manquante",

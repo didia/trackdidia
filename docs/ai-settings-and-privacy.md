@@ -42,6 +42,7 @@ Default highlights:
 | AI enabled | No |
 | AI provider (`aiProvider`) | `openrouter` ([who answers](#who-answers)) |
 | Claude model (`aiClaudeModel`) | `claude-opus-5-6` |
+| ChatGPT model (`aiChatgptModel`) | empty, for Codex's own default |
 | AI base URL | `https://openrouter.ai/api/v1` |
 | AI model | `moonshotai/kimi-k2.6` |
 | AI payload scope | `full` |
@@ -946,16 +947,20 @@ pass. **Settings → Paramètres IA → Qui répond** (`aiProvider`, this comput
 |---|---|---|
 | OpenRouter (default) | A key is saved | OpenRouter, then the model's host |
 | Claude subscription | Desktop app; the [`claude` tool](#subscription-tools) is installed and signed in | Anthropic |
+| ChatGPT subscription | Desktop app; the [`codex` tool](#subscription-tools) is installed and signed in | OpenAI |
 
 - Choosing saves that one field at once and calls no model. Other fields, saved or not, are kept, and
-  only the chosen provider's fields are shown. ChatGPT is not offered yet.
+  only the chosen provider's fields are shown.
+- Each provider keeps its own model. Claude's list lives in the app. ChatGPT offers Codex's own default
+  and the models the installed tool lists, read only while ChatGPT is chosen.
 - **Tester** sends one short invented request to the chosen provider, only when clicked.
 - A request keeps the provider it started with, its repair attempt included. TrackDidia never moves a
   request to another provider on its own.
 - `isAiConfigured` is the one readiness rule: AI enabled, plus a key for OpenRouter or the desktop app for
-  Claude. Whether the tool is installed and signed in is only known by calling it. Payload scope and
+  the subscriptions. Whether the tool is installed and signed in is only known by calling it. Payload scope and
   feature opt-ins apply on top.
-- A stored answer names its model: `claude:<id>` for the subscription, the plain id for OpenRouter. The
+- A stored answer names its model: `claude:<id>` or `chatgpt:<id>` for a subscription (`chatgpt:default` for
+  Codex's default), the plain id for OpenRouter. The
   coach's cache hash includes the provider and model, so it may write a new pulse after a switch; other
   stored answers stay until regenerated. OpenRouter's hash is what it was before the switch existed.
 - Code fences around a JSON answer are removed, whoever answered.
@@ -1017,7 +1022,7 @@ not block the daily workflow.
 
 The desktop host can send one request through the `claude` or `codex` command-line tool installed and signed in
 on the computer, so it counts against that plan (`src-tauri/src/ai_cli.rs`). The app uses it for
-[the Claude choice](#who-answers); no screen offers `codex` yet. A request gets 120 seconds and takes no
+[the Claude and ChatGPT choices](#who-answers). A request gets 120 seconds and takes no
 temperature or token limit. The design is in
 [the provider switching spec](../specs/todo/ai-provider-switching.md).
 
@@ -1103,8 +1108,9 @@ Enabling AI can transmit highly personal information:
 - when Pasteur IA is on and scope is `full`, up to 8 days of journal notes and
   principle checks are sent for a verse pick — see [Pasteur IA](#pasteur-ia-pastor_verse) above.
 
-The user should treat the chosen provider (the configured OpenRouter endpoint and model, or Anthropic for the
-Claude subscription, whose account has its own data and training settings) as a data processor.
+The user should treat the chosen provider (the configured OpenRouter endpoint and model, Anthropic for the
+Claude subscription, or OpenAI for the ChatGPT subscription) as a data processor. A subscription account has
+its own data and training settings.
 Changing the base URL may send data and the bearer key to a different service.
 
 Current secret handling:

@@ -165,6 +165,42 @@ describe("Claude subscription", () => {
   });
 });
 
+describe("ChatGPT subscription", () => {
+  const chatgpt: AppSettings = { ...claude, aiProvider: "chatgpt" };
+
+  it("asks Codex for its own default with an image, and stores which provider answered", async () => {
+    invoke.mockResolvedValue({ ...reply(), model: "default" });
+
+    const result = await generateText({
+      ...request(chatgpt),
+      user: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64,QUJD" } }],
+    });
+
+    expect(invoke.mock.calls[0][1].request).toMatchObject({
+      provider: "chatgpt",
+      model: "",
+      user: [{ type: "image", mediaType: "image/jpeg", data: "QUJD" }],
+    });
+    expect(result.model).toBe("chatgpt:default");
+    expect(chatCompletion).not.toHaveBeenCalled();
+    expect(aiModelLabel(chatgpt, "coach_pulse")).toBe("chatgpt:default");
+    expect(aiConfigFingerprint(chatgpt, "coach_pulse")).toEqual({
+      provider: "chatgpt",
+      model: "",
+    });
+  });
+
+  it("explains a sign-out with Codex's command and pauses only ChatGPT", async () => {
+    invoke.mockRejectedValueOnce("ai_cli_signed_out");
+    await expect(generateText(request(chatgpt))).rejects.toThrow("codex login");
+
+    invoke.mockRejectedValueOnce("ai_cli_limit_reached");
+    await expect(generateText(request(chatgpt))).rejects.toThrow("abonnement ChatGPT");
+    expect(aiPauseNotice(chatgpt)).toContain("Limite ChatGPT atteinte");
+    expect(aiPauseNotice(claude)).toBeNull();
+  });
+});
+
 describe("readiness and saved answers", () => {
   it("needs the desktop app for Claude, and no API key", () => {
     expect(isAiConfigured(claude)).toBe(true);
