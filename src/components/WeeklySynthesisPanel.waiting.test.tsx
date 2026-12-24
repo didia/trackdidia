@@ -13,6 +13,7 @@ describe("WeeklySynthesisPanel, prepared by the routine", () => {
         settings={{ ...defaultAppSettings(), aiEnabled: true, aiApiKey: "secret" }}
         onRequestCoach={onRequestCoach}
         onRegenerate={vi.fn()}
+        onRetryWith={vi.fn()}
         decisions={{} as never}
       />,
     );

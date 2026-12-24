@@ -2,9 +2,10 @@ import type { ProposalDecisions } from "../app/use-proposal-decisions";
 import { ProposalList } from "./ProposalList";
 import { useTranslation } from "react-i18next";
 import { principleDefinitions } from "../domain/definitions";
-import type { AppSettings, CoachPulseResult, PrincipleKey } from "../domain/types";
+import type { AiProviderId, AppSettings, CoachPulseResult, PrincipleKey } from "../domain/types";
 import { t as translate } from "../i18n";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 
 const principleLabel = (key: PrincipleKey | null | undefined): string | null => {
   if (!key) {
@@ -25,6 +26,7 @@ interface CoachPulsePanelProps {
   waiting?: boolean;
   onRequestCoach?: () => void;
   onRegenerate: () => void;
+  onRetryWith: (provider: AiProviderId) => void;
   decisions: ProposalDecisions;
 }
 
@@ -37,6 +39,7 @@ export const CoachPulsePanel = ({
   waiting = false,
   onRequestCoach,
   onRegenerate,
+  onRetryWith,
   decisions,
 }: CoachPulsePanelProps) => {
   const { t } = useTranslation("coach");
@@ -55,16 +58,12 @@ export const CoachPulsePanel = ({
 
   return (
     <section className="coach-card coach-pulse">
-      <div className="coach-card__label">
-        <span>{title}</span>
-        {silent ? null : (
-          <small>
-            {result
-              ? translate(`source.${result.source}`, { ns: "coach" })
-              : tCommon("status.loading")}
-          </small>
-        )}
-      </div>
+      <AiCardHeader
+        title={title}
+        settings={settings}
+        result={result}
+        loadingLabel={loading ? tCommon("status.loading") : null}
+      />
 
       {silent ? <p>{t("waiting")}</p> : null}
 
@@ -129,11 +128,7 @@ export const CoachPulsePanel = ({
         </div>
       ) : null}
 
-      {result?.warning ? (
-        <small className="coach-card__warning">
-          {t("warningFallbackPrefix", { warning: result.warning })}
-        </small>
-      ) : null}
+      <AiFailure settings={settings} result={result} busy={loading} onRetry={onRetryWith} />
 
       <ProposalList
         surface="pulse"

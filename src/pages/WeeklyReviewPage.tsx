@@ -46,7 +46,10 @@ import type {
   WeeklyReviewSummary,
   WeeklyRitualSectionKey,
   WeeklySynthesisResult,
+  AiProviderId,
 } from "../domain/types";
+import { withAiProvider } from "../lib/ai/gateway";
+import { useRequestSettings } from "../app/use-request-settings";
 import {
   applyWeeklyReviewTransition,
   applyWeeklyScoreExternalAxes,
@@ -88,6 +91,7 @@ interface WeeklySynthesisRunOptions {
   trigger: "auto" | "explicit";
   bypassCache?: boolean;
   skipHashCheck?: boolean;
+  provider?: AiProviderId;
 }
 
 const formatMidWeekValue = (value: number | null, unit: string | null): string => {
@@ -106,6 +110,7 @@ export const WeeklyReviewPage = () => {
   const toast = useToast();
   const deletedObjectives = useHiddenIds();
   const { repository, settings, calendarDay } = useAppContext();
+  const { hold, forRequest, forLoad, reloadKey } = useRequestSettings(settings);
   const objectivesService = useMemo(() => new WeeklyObjectivesService(repository), [repository]);
   const synthesisService = useMemo(() => new WeeklySynthesisService(new GatewayAiProvider()), []);
   const [searchParams] = useSearchParams();
@@ -159,6 +164,8 @@ export const WeeklyReviewPage = () => {
         setResult,
       }: { signal: { isLatest: () => boolean }; setResult: (r: WeeklySynthesisResult) => void },
     ) => {
+      // The pass still waiting for RescueTime sends nothing, so it leaves the choice to the next.
+      const current = options.trigger === "auto" ? forLoad(options.skipHashCheck) : forRequest();
       if (options.trigger === "auto") {
         const stored = await loadLatestWeeklySynthesis(
           repository,
@@ -196,8 +203,8 @@ export const WeeklyReviewPage = () => {
         productivityPulse: pulse?.pulse ?? null,
         rescueTimeGoalsScore: goals?.score ?? null,
         rescueTimeGoalItems: goals?.items ?? [],
-        rescuetimeConfigured: Boolean(settings.rescuetimeApiKey.trim()),
-        rescueTimeVocabulary: settings.rescuetimeApiKey.trim()
+        rescuetimeConfigured: Boolean(current().rescuetimeApiKey.trim()),
+        rescueTimeVocabulary: current().rescuetimeApiKey.trim()
           ? await objectivesService.loadVocabulary(options.weekStartDate)
           : null,
       });
@@ -208,7 +215,7 @@ export const WeeklyReviewPage = () => {
 
       const result = await synthesisService.buildSynthesis(repository, {
         weekStartDate: options.weekStartDate,
-        settings,
+        settings: withAiProvider(current(), options.provider),
         snapshotInputs,
         trigger: options.trigger,
         bypassCache: options.bypassCache,
@@ -220,7 +227,15 @@ export const WeeklyReviewPage = () => {
 
       setResult(result);
     },
-    [getRescueTimeSnapshots, objectivesService, repository, settings, synthesisService],
+    [
+      getRescueTimeSnapshots,
+      objectivesService,
+      forLoad,
+      forRequest,
+      reloadKey,
+      repository,
+      synthesisService,
+    ],
   );
   const {
     visibleResult: synthesisResult,
@@ -237,6 +252,7 @@ export const WeeklyReviewPage = () => {
     async (requestedWeekStart: string) => {
       await weekRequest.run(async (signal) => {
         const normalized = buildWeekDates(requestedWeekStart);
+        hold();
         setLoading(true);
         clearSynthesis();
         try {
@@ -262,7 +278,7 @@ export const WeeklyReviewPage = () => {
         }
       });
     },
-    [clearSynthesis, loadNotes, loadRescueTimeData, repository, weekRequest],
+    [clearSynthesis, hold, loadNotes, loadRescueTimeData, repository, weekRequest],
   );
 
   useEffect(() => {
@@ -1130,6 +1146,17 @@ export const WeeklyReviewPage = () => {
               return;
             }
             void runSynthesis({ weekStartDate: summary.weekStartDate, trigger: "explicit" });
+          }}
+          onRetryWith={(provider) => {
+            if (!summary) {
+              return;
+            }
+            void runSynthesis({
+              weekStartDate: summary.weekStartDate,
+              trigger: "explicit",
+              bypassCache: true,
+              provider,
+            });
           }}
           onRegenerate={() => {
             if (!summary) {

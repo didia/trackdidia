@@ -2,9 +2,9 @@ import type { ProposalDecisions } from "../app/use-proposal-decisions";
 import { ProposalList } from "./ProposalList";
 import { outsideSections } from "./SectionDraft";
 import { useTranslation } from "react-i18next";
-import type { AppSettings, WeeklySynthesisResult } from "../domain/types";
-import { t as translate } from "../i18n";
+import type { AiProviderId, AppSettings, WeeklySynthesisResult } from "../domain/types";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 
 interface WeeklySynthesisPanelProps {
   result: WeeklySynthesisResult | null;
@@ -14,6 +14,7 @@ interface WeeklySynthesisPanelProps {
   waiting?: boolean;
   onRequestCoach: () => void;
   onRegenerate: () => void;
+  onRetryWith: (provider: AiProviderId) => void;
   decisions: ProposalDecisions;
 }
 
@@ -24,6 +25,7 @@ export const WeeklySynthesisPanel = ({
   waiting = false,
   onRequestCoach,
   onRegenerate,
+  onRetryWith,
   decisions,
 }: WeeklySynthesisPanelProps) => {
   const { t } = useTranslation("coach");
@@ -41,16 +43,12 @@ export const WeeklySynthesisPanel = ({
 
   return (
     <section className="coach-card coach-pulse">
-      <div className="coach-card__label">
-        <span>{t("weekly.title")}</span>
-        {silent ? null : (
-          <small>
-            {result
-              ? translate(`source.${result.source}`, { ns: "coach" })
-              : tCommon("status.loading")}
-          </small>
-        )}
-      </div>
+      <AiCardHeader
+        title={t("weekly.title")}
+        settings={settings}
+        result={result}
+        loadingLabel={loading ? tCommon("status.loading") : null}
+      />
 
       {silent ? <p>{t("waiting")}</p> : null}
 
@@ -69,11 +67,7 @@ export const WeeklySynthesisPanel = ({
         </div>
       ) : null}
 
-      {result?.warning ? (
-        <small className="coach-card__warning">
-          {t("warningFallbackPrefix", { warning: result.warning })}
-        </small>
-      ) : null}
+      <AiFailure settings={settings} result={result} busy={loading} onRetry={onRetryWith} />
 
       <ProposalList
         surface="weekly"

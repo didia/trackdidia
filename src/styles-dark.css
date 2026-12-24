@@ -287,6 +287,34 @@ a:focus-visible {
   color: var(--muted);
 }
 
+.coach-card__label .ai-source {
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.coach-card__label .ai-source:hover,
+.coach-card__label .ai-source[aria-expanded="true"] {
+  color: var(--ink);
+}
+
+.ai-choices__choice {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.ai-choices__choice span {
+  color: var(--muted);
+}
+
+.ai-choices__choice[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.ai-choices__status {
+  color: var(--muted);
+}
+
 .coach-pulse__stance {
   color: var(--muted);
 }

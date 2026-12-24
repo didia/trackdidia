@@ -1,3 +1,4 @@
+import { pauseAiProvider, resumeAllAiProviders } from "./gateway";
 import { createEmptyDailyEntry, defaultAppSettings } from "../../domain/daily-entry";
 import type { AiMessage, AppSettings, CoachPulseResult } from "../../domain/types";
 import { getTodayDate } from "../date";
@@ -272,6 +273,76 @@ describe("loadPassiveCoachPulse / refreshCoachPulse", () => {
       repository,
       expect.objectContaining({ stance: "steer", slotHour: 13, bypassCache: true }),
     );
+  });
+
+  it("refresh (open) answers the held slot, not the pulse already stored", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T15:00:00`) });
+    const { repository, coachService, settings } = await setup(
+      { ...aiOn, aiPulseEnabled: true, aiPulseSlots: [8, 13, 18] },
+      [message("m", "open", `${today}T08:00:00`, "stored")],
+    );
+    await refreshCoachPulse(
+      { repository, coachService: coachService as unknown as CoachPulseService, settings },
+      { entry, stance: "open", trigger: "explicit", bypassCache: true, heldSlot: true },
+    );
+    vi.useRealTimers();
+
+    expect(coachService.buildPulse).toHaveBeenCalledWith(
+      repository,
+      expect.objectContaining({ stance: "steer", slotHour: 13 }),
+    );
+  });
+
+  it("offers no held retry on a successful pulse when no slot is waiting", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T10:00:00`) });
+    pauseAiProvider("openrouter", null);
+    const { published, repository, coachService, settings } = await setup(
+      { ...aiOn, aiPulseEnabled: true, aiPulseSlots: [8, 13, 18] },
+      [message("m", "open", `${today}T08:00:00`, "stored")],
+    );
+    const results: CoachPulseResult[] = [];
+    await loadPassiveCoachPulse(
+      { repository, coachService: coachService as unknown as CoachPulseService, settings },
+      { entry, stance: "open", isCurrent: () => true, publish: (result) => results.push(result) },
+    );
+    // Asked for a slot that has been answered since: the answer is shown, nothing is sent.
+    const retried = await refreshCoachPulse(
+      { repository, coachService: coachService as unknown as CoachPulseService, settings },
+      { entry, stance: "open", trigger: "explicit", bypassCache: true, heldSlot: true },
+    );
+    vi.useRealTimers();
+    resumeAllAiProviders();
+
+    expect(results).toHaveLength(1);
+    expect(results[0].warning).toBeUndefined();
+    expect(results[0].slotWaiting).toBeUndefined();
+    expect(retried.message.id).toBe("m");
+    expect(coachService.buildPulse).not.toHaveBeenCalled();
+    expect(published).toEqual([]);
+  });
+
+  it.each([
+    ["before the first slot", "07:00:00", undefined],
+    ["once it is waiting", "09:00:00", true],
+  ])("open: with no pulse yet, offers the held retry only %s", async (_case, time, waiting) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T${time}`) });
+    pauseAiProvider("openrouter", null);
+    const { repository, coachService, settings } = await setup({
+      ...aiOn,
+      aiPulseEnabled: true,
+      aiPulseSlots: [8, 13, 18],
+      aiPulseFirstOpenAt: { [today]: new Date(`${today}T06:30:00`).toISOString() },
+    });
+    const results: CoachPulseResult[] = [];
+    await loadPassiveCoachPulse(
+      { repository, coachService: coachService as unknown as CoachPulseService, settings },
+      { entry, stance: "open", isCurrent: () => true, publish: (result) => results.push(result) },
+    );
+    vi.useRealTimers();
+    resumeAllAiProviders();
+
+    expect(results[0].slotWaiting).toBe(waiting);
+    expect(Boolean(results[0].warning)).toBe(Boolean(waiting));
   });
 
   it("refresh (close) always uses the close stance", async () => {

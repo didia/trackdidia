@@ -1,3 +1,4 @@
+import type { AiProviderId } from "./settings";
 import type { CredoKey } from "../credo";
 import type { MetricKey, PrincipleKey } from "./daily";
 import type { AnnualGoalTrend } from "./goals";
@@ -157,6 +158,14 @@ export interface AiProposal {
   createdAt: string;
 }
 
+/** What one provider answered in a month. */
+export interface AiProviderUsage {
+  provider: AiProviderId;
+  callCount: number;
+  tokensPrompt: number;
+  tokensCompletion: number;
+}
+
 export interface AiUsageTotals {
   monthKey: string;
   callCount: number;
@@ -165,6 +174,8 @@ export interface AiUsageTotals {
   tokensTotal: number;
   /** Part of the total answered by a subscription (Claude, ChatGPT), so not billed per token. */
   tokensInSubscription: number;
+  /** Only the providers that were called. The totals above are their sum. */
+  byProvider: AiProviderUsage[];
 }
 
 export interface AiUsageSummary extends AiUsageTotals {
@@ -180,6 +191,8 @@ export interface CoachPulseResult {
   warning?: string;
   /** Waiting for a plan limit to reset: `message` is not stored. */
   held?: boolean;
+  /** Shown while a scheduled pulse waits for a plan limit, which this result does not answer. */
+  slotWaiting?: boolean;
 }
 
 export interface WeeklySynthesisObjectiveDraft {

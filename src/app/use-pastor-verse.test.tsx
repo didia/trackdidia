@@ -64,3 +64,46 @@ describe("usePastorVerse and a plan limit", () => {
     await waitFor(() => expect(invoke).toHaveBeenCalled());
   });
 });
+
+describe("usePastorVerse while it waits", () => {
+  beforeEach(() => {
+    resetPastorVerseAutoAttemptsForTesting();
+    resumeAllAiProviders();
+    invoke.mockReset().mockRejectedValue("ai_cli_failed");
+  });
+
+  it("sends nothing once the verse is switched off during the last read", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    const on = {
+      ...defaultAppSettings(),
+      aiEnabled: true,
+      aiProvider: "claude" as const,
+      aiPastorEnabled: true,
+    };
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const latest = repository.getLatestAiMessage.bind(repository);
+    const reads = vi
+      .spyOn(repository, "getLatestAiMessage")
+      .mockImplementation(async (surface, scope, status) => {
+        if (status === "fallback") await gate;
+        return latest(surface, scope, status);
+      });
+    const { rerender } = renderHook(
+      (settings) => usePastorVerse("2026-12-22", settings, repository, vi.fn()),
+      { initialProps: on },
+    );
+    await waitFor(() =>
+      expect(reads).toHaveBeenCalledWith("pastor_verse", "pastor:2026-12-22", "fallback"),
+    );
+
+    rerender({ ...on, aiPastorEnabled: false });
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});

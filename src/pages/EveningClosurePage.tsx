@@ -218,6 +218,9 @@ export const EveningClosurePage = () => {
         waiting={coachWaiting}
         onRequestCoach={() => void loadCoach({ trigger: "explicit" })}
         onRegenerate={() => void loadCoach({ trigger: "explicit", bypassCache: true })}
+        onRetryWith={(provider) =>
+          void loadCoach({ trigger: "explicit", bypassCache: true, provider })
+        }
         decisions={decisions}
       />
 

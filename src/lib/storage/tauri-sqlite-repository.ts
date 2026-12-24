@@ -106,6 +106,7 @@ import type {
   AiMessage,
   AiProposal,
   AiSurface,
+  AiProviderId,
   AiUsageTotals,
   AnnualGoal,
   AnnualGoalSnapshot,
@@ -148,6 +149,7 @@ import {
 } from "../../domain/weekly-review";
 import { t } from "../../i18n";
 import { monthKeyToLocalRange } from "../ai/analytics/month-range";
+import { buildAiUsageTotals } from "../ai/analytics/cost";
 import {
   BackupDestinationError,
   backupDestinationOverlap,
@@ -1440,42 +1442,37 @@ export class TauriSqliteRepository implements AppRepository {
   async computeAiUsageForMonth(monthKey: string): Promise<AiUsageTotals> {
     const { startIso, endIso } = monthKeyToLocalRange(monthKey);
     const db = await this.getDb();
+    // `local` rows, and the `local` and `derived` models, are the app's own: no model was called.
     const rows = await db.select<
       Array<{
+        provider: AiProviderId;
         call_count: number;
         tokens_prompt: number | null;
         tokens_completion: number | null;
-        tokens_subscription: number | null;
       }>
     >(
-      `SELECT COUNT(*) AS call_count,
+      `SELECT CASE WHEN model GLOB 'claude:*' THEN 'claude'
+                   WHEN model GLOB 'chatgpt:*' THEN 'chatgpt'
+                   ELSE 'openrouter' END AS provider,
+              COUNT(*) AS call_count,
               COALESCE(SUM(tokens_prompt), 0) AS tokens_prompt,
-              COALESCE(SUM(tokens_completion), 0) AS tokens_completion,
-              COALESCE(SUM(CASE WHEN model GLOB 'claude:*' OR model GLOB 'chatgpt:*'
-                THEN COALESCE(tokens_prompt, 0) + COALESCE(tokens_completion, 0)
-                ELSE 0 END), 0) AS tokens_subscription
+              COALESCE(SUM(tokens_completion), 0) AS tokens_completion
        FROM ai_messages
-       WHERE created_at >= $1 AND created_at < $2 AND status != 'local'`,
+       WHERE created_at >= $1 AND created_at < $2 AND status != 'local'
+         AND model NOT IN ('local', 'derived', '')
+       GROUP BY 1`,
       [startIso, endIso],
     );
 
-    const aggregate = rows[0] ?? {
-      call_count: 0,
-      tokens_prompt: 0,
-      tokens_completion: 0,
-      tokens_subscription: 0,
-    };
-    const tokensPrompt = aggregate.tokens_prompt ?? 0;
-    const tokensCompletion = aggregate.tokens_completion ?? 0;
-
-    return {
+    return buildAiUsageTotals(
       monthKey,
-      callCount: aggregate.call_count,
-      tokensPrompt,
-      tokensCompletion,
-      tokensTotal: tokensPrompt + tokensCompletion,
-      tokensInSubscription: aggregate.tokens_subscription ?? 0,
-    };
+      rows.map((row) => ({
+        provider: row.provider,
+        callCount: row.call_count,
+        tokensPrompt: row.tokens_prompt ?? 0,
+        tokensCompletion: row.tokens_completion ?? 0,
+      })),
+    );
   }
 
   async saveAiProposal(proposal: AiProposal): Promise<AiProposal> {

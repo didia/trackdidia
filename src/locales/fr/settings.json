@@ -366,7 +366,15 @@
     "tokensCompletion": "Jetons sortie",
     "estimated": "Coût estimé",
     "enterRateHint": "Entre un tarif approximatif dans Paramètres IA pour estimer le coût.",
-    "inSubscription": "{{tokens}} jetons inclus dans un abonnement, non comptés dans le coût.",
+    "inSubscription": "Inclus dans l'abonnement",
+    "byProvider": "Par fournisseur",
+    "provider": "Fournisseur",
+    "columns": {
+      "calls": "Appels",
+      "prompt": "Entrée",
+      "completion": "Sortie",
+      "cost": "Coût"
+    },
     "calculatedWithRate": "Coût calculé avec le tarif {{rate}} USD / million de jetons (prompt + completion). Les tarifs OpenRouter varient selon le modèle — ajuste le tarif dans Paramètres IA."
   },
   "calendar": {

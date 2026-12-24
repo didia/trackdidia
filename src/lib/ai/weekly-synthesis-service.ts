@@ -1,6 +1,10 @@
 import { decodeProposal, isWeeklySectionKey } from "./proposals/payloads";
 import { aiModelLabel } from "./gateway";
-import { runStructuredSurface, sourceFromStatus } from "./structured-generation";
+import {
+  retireReplacedDrafts,
+  runStructuredSurface,
+  sourceFromStatus,
+} from "./structured-generation";
 import type {
   AiMessage,
   AiProposal,
@@ -321,6 +325,7 @@ export class WeeklySynthesisService {
         snapshotInputs.rescueTimeGoalItems.map((goal) => goal.title),
       );
       const saved = await repository.saveCoachPulseEpisode(fallbackMessage, proposals);
+      await retireReplacedDrafts(repository, saved.message);
       return {
         message: saved.message,
         synthesis: result.response,

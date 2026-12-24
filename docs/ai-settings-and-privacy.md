@@ -883,7 +883,7 @@ calendar month (`created_at` boundaries in local time):
 
 | Metric | Source |
 |---|---|
-| Appels enregistres | Row count in the month, excluding `status = 'local'` rows (no model call happened — see the Pasteur IA no-AI persistence above) |
+| Appels enregistres | Row count in the month, excluding rows with `status = 'local'` or model `local` (the app wrote them itself; no model call happened) |
 | Jetons entree / sortie | Sum of `tokens_prompt` / `tokens_completion` (null → 0) |
 | Cout estime | `(prompt + completion) / 1_000_000 × aiCostPerMillionTokens`, without the tokens of answers from a subscription (computed in UI via `applyCostEstimate`, not in the repository) |
 
@@ -892,11 +892,12 @@ completion combined). This is a **rough static estimate** — OpenRouter pricing
 by model. Adjust the rate under **Paramètres IA**; nothing calls external pricing APIs.
 Clearing the rate field in the draft hides the estimate instead of showing **0,00 $ US**.
 
-Answers from a subscription are recognized by their stored model (`claude:…`, `chatgpt:…`).
-They count in the calls and tokens, are not priced, and the card says how many tokens that is.
+Under the totals, **Par fournisseur** lists calls, tokens and cost for each provider used that month.
+The provider is read from the stored model: `claude:…`, `chatgpt:…`, or OpenRouter's plain id. A
+subscription is shown as "Inclus dans l'abonnement" and is never priced.
 
 Repository method: `computeAiUsageForMonth(monthKey)` returns token totals only
-(`AiUsageTotals`, with `tokensInSubscription` — no `estimatedCostUsd`).
+(`AiUsageTotals`, with `byProvider` and `tokensInSubscription` — no `estimatedCostUsd`).
 
 ### Coach analytics (Settings)
 
@@ -950,7 +951,8 @@ pass. **Settings → Paramètres IA → Qui répond** (`aiProvider`, this comput
 | ChatGPT subscription | Desktop app; the [`codex` tool](#subscription-tools) is installed and signed in | OpenAI |
 
 - Choosing saves that one field at once and calls no model. Other fields, saved or not, are kept, and
-  only the chosen provider's fields are shown.
+  only the chosen provider's fields are shown. The same choice can be made
+  [from a card](#switching-from-a-card).
 - Each provider keeps its own model. Claude's list lives in the app. ChatGPT offers Codex's own default
   and the models the installed tool lists, read only while ChatGPT is chosen.
 - **Tester** sends one short invented request to the chosen provider, only when clicked.
@@ -974,6 +976,30 @@ hour: coach pulses, the verse of the day, review and goal pacing loads, and the 
 statement reading after an import. The local answer is shown with the reason and nothing is stored, the call that hit the limit included, so
 a coach slot, a day or a week is tried again once the pause is over. Buttons still
 call, and a call that works ends the pause. The pause is forgotten when the app restarts.
+
+### Switching from a card
+
+On the coach, weekly, monthly, mid-week, goal pacing and verse cards, the source label names who wrote
+the answer on screen ("IA · Claude") and opens the three choices. Before there is an answer it reads
+"IA : …", the one the next request goes to. A choice that is not ready is disabled, gives its reason
+and links to Settings. The tools are asked for their state only while the list is open.
+
+- Switching saves the same setting as Settings, for the whole app; the last click wins, even across
+  cards. It keeps the answer on screen and sends nothing.
+- **Who answers is fixed when a load or a click begins; whether and what may be sent is read when the
+  request leaves.** A switch made while something is loading is for later requests, while AI, memory
+  or the verse switched off meanwhile still applies (`app/use-request-settings.ts`).
+- A card's automatic load follows only AI on or off, whether OpenRouter and RescueTime have a key,
+  the data shared and scheduled pulses.
+- When a card shows why a request failed or is waiting, **Réessayer avec …** runs that one request
+  with another ready provider and leaves the setting alone. On a card saying a scheduled pulse is
+  waiting for a plan limit, the retry answers that slot. A failure read back from storage has no
+  saved reason, so the card only says that the last request failed.
+- A new attempt for the same moment (week, month, year or pulse slot) removes the pending suggestions
+  of its failed attempts, including those made with another provider. Decided ones stay.
+- There is no list with AI off or on the work computer.
+- Finance import, invoice split and time allocation show their own errors and have no retry button;
+  they use whatever is chosen.
 
 ## OpenRouter request
 

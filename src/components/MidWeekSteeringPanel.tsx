@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
-import type { AppSettings, MidWeekSteeringResult } from "../domain/types";
+import type { AiProviderId, AppSettings, MidWeekSteeringResult } from "../domain/types";
 import { formatDateLong } from "../lib/date";
 import { t as translate } from "../i18n";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 
 interface MidWeekSteeringPanelProps {
   result: MidWeekSteeringResult | null;
@@ -17,6 +18,7 @@ interface MidWeekSteeringPanelProps {
   sunday: boolean;
   onRequestCoach: () => void;
   onRegenerate: () => void;
+  onRetryWith: (provider: AiProviderId) => void;
 }
 
 export const MidWeekSteeringPanel = ({
@@ -29,6 +31,7 @@ export const MidWeekSteeringPanel = ({
   sunday,
   onRequestCoach,
   onRegenerate,
+  onRetryWith,
 }: MidWeekSteeringPanelProps) => {
   const { t } = useTranslation("coach");
   const { t: tCommon } = useTranslation("common");
@@ -44,16 +47,12 @@ export const MidWeekSteeringPanel = ({
 
   return (
     <section className="coach-card coach-pulse">
-      <div className="coach-card__label">
-        <span>{t("midWeekSteering.title")}</span>
-        <small>
-          {result
-            ? translate(`source.${result.source}`, { ns: "coach" })
-            : loading
-              ? tCommon("status.loading")
-              : null}
-        </small>
-      </div>
+      <AiCardHeader
+        title={t("midWeekSteering.title")}
+        settings={settings}
+        result={result}
+        loadingLabel={loading ? tCommon("status.loading") : null}
+      />
 
       {error && !loading && !result ? (
         <p role="alert" className="coach-card__warning">
@@ -96,11 +95,7 @@ export const MidWeekSteeringPanel = ({
         </>
       ) : null}
 
-      {result?.warning ? (
-        <small className="coach-card__warning">
-          {t("warningFallbackPrefix", { warning: result.warning })}
-        </small>
-      ) : null}
+      <AiFailure settings={settings} result={result} busy={loading} onRetry={onRetryWith} />
 
       <div className="section-actions coach-pulse__actions">
         <button

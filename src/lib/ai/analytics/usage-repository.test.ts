@@ -78,6 +78,9 @@ describe("MemoryRepository AI usage aggregation", () => {
       tokensCompletion: 40,
       tokensTotal: 140,
       tokensInSubscription: 0,
+      byProvider: [
+        { provider: "openrouter", callCount: 1, tokensPrompt: 100, tokensCompletion: 40 },
+      ],
     });
   });
 

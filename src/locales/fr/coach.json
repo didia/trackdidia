@@ -1,9 +1,21 @@
 {
   "source": {
-    "ai": "IA active",
-    "cache": "IA en cache",
+    "ai": "IA · {{name}}",
+    "cache": "IA en cache · {{name}}",
     "local": "Guide local",
     "fallback": "Fallback local"
+  },
+  "providerMenu": {
+    "change": "{{label}}. Changer d'IA",
+    "next": "IA : {{name}}",
+    "switched": "Les prochaines demandes iront à {{name}}.",
+    "retry": "Réessayer avec …",
+    "settings": "Configurer {{name}} dans les Paramètres",
+    "to": {
+      "openrouter": "envoie à OpenRouter",
+      "claude": "envoie à Anthropic",
+      "chatgpt": "envoie à OpenAI"
+    }
   },
   "disabled": {
     "aiOff": "Active l'IA dans les paramètres",
@@ -175,6 +187,7 @@
     "high": "Élevé"
   },
   "warningFallbackPrefix": "Fallback local : {{warning}}",
+  "reloadedFailure": "la dernière demande à l'IA a échoué.",
   "proposals": "Suggestions",
   "proposalsShowMore_one": "Voir plus ({{count}})",
   "proposalsShowMore_other": "Voir plus ({{count}})",

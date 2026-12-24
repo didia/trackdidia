@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { principleDefinitions } from "../domain/definitions";
-import type { AppSettings, PastorVerseResult, PrincipleKey } from "../domain/types";
-import { t as translate } from "../i18n";
+import type { AiProviderId, AppSettings, PastorVerseResult, PrincipleKey } from "../domain/types";
 import { formatReferenceFr } from "../lib/pastor/bible-books";
 import {
   resolveVerseText,
@@ -9,6 +8,7 @@ import {
   TRANSLATION_NOTICES,
 } from "../lib/pastor/translations";
 import { AI_DISABLED_COPY, aiUnavailableReason } from "../lib/ai/gateway";
+import { AiCardHeader, AiFailure } from "./AiProviderMenu";
 
 interface PastorVerseCardProps {
   title: string;
@@ -18,6 +18,7 @@ interface PastorVerseCardProps {
   settings: AppSettings;
   aiConfigured: boolean;
   onRegenerate: () => void;
+  onRetryWith: (provider: AiProviderId) => void;
   onAddToCatalog: () => void;
   addingToCatalog: boolean;
   addedToCatalog: boolean;
@@ -40,6 +41,7 @@ export const PastorVerseCard = ({
   settings,
   aiConfigured,
   onRegenerate,
+  onRetryWith,
   onAddToCatalog,
   addingToCatalog,
   addedToCatalog,
@@ -67,12 +69,12 @@ export const PastorVerseCard = ({
 
   return (
     <section className="coach-card pastor-verse">
-      <div className="coach-card__label">
-        <span>{title}</span>
-        <small>
-          {result ? translate(`source.${result.source}`, { ns: "coach" }) : t("pastor.preparing")}
-        </small>
-      </div>
+      <AiCardHeader
+        title={title}
+        settings={settings}
+        result={result}
+        loadingLabel={loading ? t("pastor.preparing") : null}
+      />
 
       {loading && !body ? <p>{t("pastor.preparing")}</p> : null}
 
@@ -139,11 +141,12 @@ export const PastorVerseCard = ({
         </div>
       ) : null}
 
-      {result?.warning ? (
-        <small className="coach-card__warning">
-          {tCoach("warningFallbackPrefix", { warning: result.warning })}
-        </small>
-      ) : null}
+      <AiFailure
+        settings={settings}
+        result={result}
+        busy={loading || regenerating}
+        onRetry={onRetryWith}
+      />
 
       <div className="section-actions coach-pulse__actions">
         <button

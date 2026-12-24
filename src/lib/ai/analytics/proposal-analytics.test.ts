@@ -65,6 +65,7 @@ describe("cost", () => {
       tokensPrompt: 1000,
       tokensCompletion: 500,
       tokensInSubscription: 0,
+      byProvider: [],
       tokensTotal: 1500,
       estimatedCostUsd: 0.003,
     });

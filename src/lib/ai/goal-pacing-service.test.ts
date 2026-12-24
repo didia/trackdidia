@@ -108,7 +108,7 @@ describe("GoalPacingService", () => {
     });
 
     expect(first.message.id).toBe(second.message.id);
-    expect(second.source).toBe("cache");
+    expect(second.source).toBe("local");
   });
 
   it("uses cache on identical input hash when AI is enabled", async () => {

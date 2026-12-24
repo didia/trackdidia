@@ -1,4 +1,4 @@
-import type { AiSurface, AppSettings } from "../../../domain/types";
+import type { AiProviderId, AiSurface, AppSettings } from "../../../domain/types";
 import { type ChatContentPart, chatCompletion, normalizeAiBaseUrl } from "../openrouter-client";
 import { callAiCli } from "./cli";
 import type { AiCliProviderId } from "./errors";
@@ -29,6 +29,10 @@ export interface AiTextResult {
 
 export const resolveAiModel = (settings: AppSettings, surface: AiRequestSurface): string =>
   (surface !== "time_allocation" && settings.aiSurfaceModels[surface]?.trim()) || settings.aiModel;
+
+/** The same settings asking another provider, for one request. Nothing is saved. */
+export const withAiProvider = (settings: AppSettings, provider?: AiProviderId): AppSettings =>
+  provider ? { ...settings, aiProvider: provider } : settings;
 
 const cliModel = (settings: AppSettings, provider: AiCliProviderId): string =>
   provider === "claude" ? settings.aiClaudeModel : settings.aiChatgptModel;
