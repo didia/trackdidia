@@ -321,6 +321,30 @@ describe("loadPassiveCoachPulse / refreshCoachPulse", () => {
     expect(published).toEqual([]);
   });
 
+  it.each([
+    ["before the first slot", "07:00:00", undefined],
+    ["once it is waiting", "09:00:00", true],
+  ])("open: with no pulse yet, offers the held retry only %s", async (_case, time, waiting) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T${time}`) });
+    pauseAiProvider("openrouter", null);
+    const { repository, coachService, settings } = await setup({
+      ...aiOn,
+      aiPulseEnabled: true,
+      aiPulseSlots: [8, 13, 18],
+      aiPulseFirstOpenAt: { [today]: new Date(`${today}T06:30:00`).toISOString() },
+    });
+    const results: CoachPulseResult[] = [];
+    await loadPassiveCoachPulse(
+      { repository, coachService: coachService as unknown as CoachPulseService, settings },
+      { entry, stance: "open", isCurrent: () => true, publish: (result) => results.push(result) },
+    );
+    vi.useRealTimers();
+    resumeAllAiProviders();
+
+    expect(results[0].slotWaiting).toBe(waiting);
+    expect(Boolean(results[0].warning)).toBe(Boolean(waiting));
+  });
+
   it("refresh (close) always uses the close stance", async () => {
     const { repository, coachService, settings } = await setup(aiOn);
     await refreshCoachPulse(
