@@ -326,10 +326,10 @@ export const applyYearPlanSettings = (
   const base = yearListFor(settings.yearLists, year, settings.principles);
   const planned = plannedPrincipleKeys(plan);
   const addedKeys = principles.added.map(({ key }) => key);
-  // A definition the file does not change keeps its date.
+  // A definition the file does not change keeps its date; one without a date gets one.
   const added = principles.added.map((item) => {
     const held = base.principles.added.find(({ key }) => key === item.key);
-    return held?.label === item.label
+    return held?.updatedAt && held.label === item.label
       ? held
       : { ...item, updatedAt: stampAfter(held?.updatedAt, now) };
   });

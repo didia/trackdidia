@@ -15,7 +15,7 @@ import {
   setOwn,
   splitFieldClockKey,
 } from "./field-clocks";
-import { compareHlc, encodeHlc, isSeedHlc, maxHlc, maxHlcOf, parseHlc } from "./hlc";
+import { compareHlc, encodeHlc, hlcAuthors, isSeedHlc, maxHlc, maxHlcOf } from "./hlc";
 import {
   type MapEntry,
   mergeJsonMapPerKey,
@@ -216,13 +216,13 @@ export const senderHasSeen = (
   if (clock === null) {
     return false;
   }
-  const author = parseHlc(clock)?.deviceId;
+  const [author] = hlcAuthors(clock);
   if (author === undefined) {
     return false;
   }
   return Object.keys(senderClocks).some((key) => {
     const other = getOwn(senderClocks, key);
-    return other !== undefined && parseHlc(other)?.deviceId === author && other >= clock;
+    return other !== undefined && other >= clock && hlcAuthors(other).includes(author);
   });
 };
 
@@ -1147,9 +1147,12 @@ const mergeYear = (mine: Json, theirs: Json, parts: readonly string[] | undefine
     );
     const winner = later ? theirs : mine;
     const list = asObject(winner[part]);
-    merged[part] = list
-      ? { ...list, added: mergeDefinitions(mine[part], theirs[part]) }
-      : winner[part];
+    // Lists that already agree keep their order, so a replayed bundle changes nothing.
+    merged[part] = jsonDeepEqual(mine[part], theirs[part])
+      ? mine[part]
+      : list
+        ? { ...list, added: mergeDefinitions(mine[part], theirs[part]) }
+        : winner[part];
     if (winner[at] === undefined) delete merged[at];
     else merged[at] = winner[at];
   }

@@ -59,7 +59,8 @@ Tenu, Manqué, Sans objet, Non renseigné, and À venir for what is not due yet.
   per commitment grouped by dimension, the causes you noted and, for a week, the aims and the
   Sunday questions. A plan without daily commitments still shows its aims and questions.
 
-Weekly aims follow the month the week starts in, and are capped at the days that applied. Weeks stay
+Weekly aims follow the month the week starts in, and are capped at the days that applied; an aim on a
+principle hidden that year, and read by no commitment, is not shown. Weeks stay
 [Sunday to Saturday](reviews-and-goals.md#calendar-model): the week of a new year's first days counts
 only the days from January 1 when the old year has no plan.
 
