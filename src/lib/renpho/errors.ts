@@ -11,6 +11,8 @@ export type RenphoErrorCode =
   /** Secondary-account mode: nobody in the friend list matches the account to read. */
   | "friend_not_found"
   | "friend_ambiguous"
+  /** Secondary-account mode: paging stopped going back before the wanted days were all read. */
+  | "history_stalled"
   /** The server no longer accepts this payload format. */
   | "protocol_changed"
   | "vault_unavailable"
@@ -43,6 +45,8 @@ const MESSAGES: Record<RenphoErrorCode, string> = {
   friend_not_found:
     "Le compte à lire n'est pas dans les amis de ce compte RENPHO. Vérifie que l'invitation a été acceptée, et l'e-mail ou le nom saisi.",
   friend_ambiguous: "Plusieurs amis RENPHO portent ce nom. Entre plutôt l'e-mail du compte à lire.",
+  history_stalled:
+    "RENPHO n'a pas renvoyé les pesées plus anciennes. L'import est incomplet : rien n'a été enregistré.",
   protocol_changed:
     "RENPHO n'accepte plus ce format de requête. Cette connexion n'est pas officielle : TrackDidia doit être mis à jour.",
   vault_unavailable: "Le coffre d'identifiants du système est indisponible.",

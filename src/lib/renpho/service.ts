@@ -303,29 +303,39 @@ const readFriendWeighIns = async (
   now: Date,
 ): Promise<RenphoWeighIn[]> => {
   const readTrend = async (param: "weight" | "bmi", endTime: number) =>
-    mapRenphoTrendPoints(
-      readRenphoList(
-        await requestRenpho(http, {
-          path: RENPHO_PATHS.friendTrend,
-          payload: {
-            rhFriendId: friendId,
-            timeZone: utcOffsetHours(now),
-            param,
-            sourceDataType: "",
-            timeType: "MONTH",
-            endTime,
-          },
-          session,
-          headers: friendHeaders(now),
-        }),
-      ),
+    readRenphoList(
+      await requestRenpho(http, {
+        path: RENPHO_PATHS.friendTrend,
+        payload: {
+          rhFriendId: friendId,
+          timeZone: utcOffsetHours(now),
+          param,
+          sourceDataType: "",
+          timeType: "MONTH",
+          endTime,
+        },
+        session,
+        headers: friendHeaders(now),
+      }),
     );
 
-  const points = await readTrend("weight", 0);
+  // Only an empty answer ends the history: rows with nothing readable before `before` mean the server
+  // is not going further back (an end date ignored, say), and older days may be left unread.
+  const readWeightsBefore = async (before: number) => {
+    const endTime = Number.isFinite(before) ? Math.floor(before / 1000) - 1 : 0;
+    const rows = await readTrend("weight", endTime);
+    const points = mapRenphoTrendPoints(rows).filter(({ at }) => at < before);
+    if (rows.length > 0 && points.length === 0) throw new RenphoError("history_stalled");
+    return points;
+  };
+
+  const points = await readWeightsBefore(Number.POSITIVE_INFINITY);
   if (points.length === 0) return [];
   check();
   // Only to check the unit: one call covers the same recent days.
-  const bmiByDay = new Map((await readTrend("bmi", 0)).map(({ date, weight }) => [date, weight]));
+  const bmiByDay = new Map(
+    mapRenphoTrendPoints(await readTrend("bmi", 0)).map(({ date, weight }) => [date, weight]),
+  );
 
   let oldest = Math.min(...points.map(({ at }) => at));
   let complete = false;
@@ -335,13 +345,10 @@ const readFriendWeighIns = async (
       break;
     }
     check();
-    const limit = oldest;
-    const older = (await readTrend("weight", Math.floor(limit / 1000) - 1)).filter(
-      ({ at }) => at < limit,
-    );
+    const older = await readWeightsBefore(oldest);
     complete = older.length === 0;
     points.push(...older);
-    oldest = Math.min(limit, ...older.map(({ at }) => at));
+    oldest = Math.min(oldest, ...older.map(({ at }) => at));
   }
   if (!complete) throw new RenphoError("invalid_response");
   return points.map((point) => ({ ...point, bmi: bmiByDay.get(point.date) ?? null }));

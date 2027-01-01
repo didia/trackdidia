@@ -2,6 +2,7 @@
 /** Connecting RENPHO again, end to end: real client and orchestrator, invented server and people. */
 import { describe, expect, it } from "vitest";
 import { createEmptyAnnualGoal } from "../../domain/annual-goals";
+import { addDays } from "../date";
 import { RENPHO_PATHS } from "../renpho/constants";
 import { createMemoryRenphoCredentialStore } from "../renpho/credential-store";
 import {
@@ -32,6 +33,7 @@ const setup = async () => {
     [ALEX.id, []],
   ]);
   const gate: { held: Promise<void> | null } = { held: null };
+  const trend = { ignoresEndDate: false };
   const reply = async ({ path, payload, headers }: RenphoCall): Promise<RenphoReply> => {
     if (path === RENPHO_PATHS.login) {
       const { email } = payload.login as { email: string };
@@ -43,12 +45,17 @@ const setup = async () => {
     }
     if (path === RENPHO_PATHS.friendTrend) {
       const weights = data.get(String(payload.rhFriendId)) as [string, number][];
+      const end = (!trend.ignoresEndDate && Number(payload.endTime)) || Number.POSITIVE_INFINITY;
       return {
-        data: (payload.endTime ? [] : weights).map(([date, value]) => ({
-          groupDay: date,
-          timeStamp: new Date(`${date}T07:00:00`).getTime() / 1000,
-          value,
-        })),
+        data: weights
+          .map(([date, value]) => ({
+            groupDay: date,
+            timeStamp: new Date(`${date}T07:00:00`).getTime() / 1000,
+            value,
+          }))
+          .filter(({ timeStamp }) => timeStamp <= end)
+          .sort((a, b) => b.timeStamp - a.timeStamp)
+          .slice(0, 28),
       };
     }
     if (path === RENPHO_PATHS.tables) return { data: { scale: [], compositionScale: [] } };
@@ -90,7 +97,7 @@ const setup = async () => {
     );
   const goalValue = async () =>
     (await repository.computeAnnualGoalSnapshots(2026, "2026-12-31"))[0].currentValue;
-  return { repository, store, data, gate, connect, sync, stored, goalValue };
+  return { repository, store, data, gate, trend, connect, sync, stored, goalValue };
 };
 
 describe("connecting RENPHO again", () => {
@@ -147,6 +154,25 @@ describe("connecting RENPHO again", () => {
     data.set(ANNA.id, []);
     await connect(HELPER.email, ANNA.email);
     expect(await stored()).toEqual([["2026-12-01", 81]]);
+  });
+
+  it("keeps a friend's older days when the history can no longer be paged", async () => {
+    const { connect, data, trend, stored } = await setup();
+    data.set(HELPER.id, []);
+    data.set(
+      ANNA.id,
+      Array.from({ length: 70 }, (_, index) => [addDays("2026-12-30", -index), 80]),
+    );
+    await connect(HELPER.email, ANNA.email);
+    const imported = await stored();
+    expect(imported.filter(([, weight]) => weight !== null)).toHaveLength(70);
+
+    trend.ignoresEndDate = true;
+    expect(await connect(HELPER.email, ANNA.email)).toMatchObject({
+      ok: true,
+      sync: { results: [{ status: "failed", from: "2000-01-01" }] },
+    });
+    expect(await stored()).toEqual(imported);
   });
 
   it("does not let a sync in flight write the previous account back", async () => {

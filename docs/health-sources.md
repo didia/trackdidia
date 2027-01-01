@@ -493,8 +493,10 @@ rows in is not asked for it.
 Own rows come 50 a page, with no date filter and no documented order, and one page in order says
 nothing about the next: **every page is read on every sync**, up to the short or repeated page that ends
 the table. Only the days of the [window](#what-a-run-does) are written. A friend's points come about
-four weeks at a time and are paged by end date, back to the first wanted day. Any failure, or 400 pages
-of one store without an end, fails the fetch: a partial history is never stored as complete.
+four weeks at a time and are paged by end date, back to the first wanted day or to an empty answer. An
+answer with rows but no readable weight older than those already read (an end date ignored, say) does
+not end the history: it fails the fetch (`history_stalled`). Any failure, or 400 pages of one store or
+of a friend's points without an end, fails the fetch: a partial history is never stored as complete.
 
 An ended session (401 or 403) gives `{ records: [], needsReconnect: true }`; everything else throws a
 `RenphoError`, whose message is its machine code only. Connect and disconnect bump a connection epoch, so

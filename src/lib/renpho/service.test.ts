@@ -443,13 +443,33 @@ describe("fetchRenphoDailyRecords through a secondary account", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("ends when the server ignores the end date", async () => {
-    const first = serveTrend(28);
-    const { weights } = await fetchWith(
-      (call) => first({ ...call, payload: { ...call.payload, endTime: 0 } }),
-      { session: { friendId } },
-    );
-    expect(weights).toHaveLength(28);
+  /** As `serveTrend`, but always the newest page, whatever end date is asked. */
+  const ignoringEndDate = (days: number) => {
+    const serve = serveTrend(days);
+    return (call: RenphoCall) => serve({ ...call, payload: { ...call.payload, endTime: 0 } });
+  };
+
+  it("fails when a repeated page leaves older days unread", async () => {
+    await expect(fetchWith(ignoringEndDate(70), { session: { friendId } })).rejects.toMatchObject({
+      code: "history_stalled",
+    });
+  });
+
+  it("needs no older page when the first one reaches past the wanted days", async () => {
+    const { weights, calls } = await fetchWith(ignoringEndDate(70), {
+      session: { friendId },
+      from: "2026-12-25",
+    });
+    expect(weights).toHaveLength(6);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("does not take a page without a readable weight for an empty history", async () => {
+    await expect(
+      fetchWith(() => ({ data: [{ groupDay: "2026-12-30", value: 80 }] }), {
+        session: { friendId },
+      }),
+    ).rejects.toMatchObject({ code: "history_stalled" });
   });
 
   it("returns nothing for a friend without weigh-ins", async () => {
