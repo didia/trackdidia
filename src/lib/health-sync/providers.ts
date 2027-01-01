@@ -54,6 +54,12 @@ export interface HealthProviderConnectResult {
   accountLabel: string;
   connectedAt: string;
   warnings: HealthSourceWarning[];
+  /**
+   * For a grant that `connect` did not store yet (RENPHO): the orchestrator calls this in turn with
+   * the syncs, before it writes the connection row. `forgetStoredData` deletes this source's days,
+   * for a grant that reads someone else.
+   */
+  commit?: (forgetStoredData: () => Promise<void>) => Promise<void>;
 }
 
 export interface HealthProviderFetchResult {
@@ -73,7 +79,7 @@ export interface HealthProvider {
   readonly importsFullHistory?: boolean;
   /** Persists the user's own OAuth client id/secret in the credential vault. */
   saveClientCredentials(client: HealthClientCredentials): Promise<void>;
-  /** Runs the whole consent flow and stores the tokens. Throws a typed provider error. */
+  /** Runs the whole consent flow and stores the grant, unless it returns `commit`. Typed errors. */
   connect(): Promise<HealthProviderConnectResult>;
   /** Revokes (best effort) and wipes stored tokens. Does not touch SQLite. */
   disconnect(options?: { forgetClient?: boolean }): Promise<unknown>;
@@ -158,7 +164,10 @@ export const createRenphoHealthProvider = (deps: RenphoDeps = {}): HealthProvide
         password: clientSecret,
         readAccount: readAccount || null,
       }),
-    connect: async () => ({ ...(await connectRenpho(shared)), warnings: [] }),
+    connect: async () => {
+      const { accountLabel, connectedAt, commit } = await connectRenpho(shared);
+      return { accountLabel, connectedAt, warnings: [], commit };
+    },
     disconnect: (options) => disconnectRenpho({ ...shared, ...options }),
     fetchDailyRecords: async (range, now) => ({
       ...(await fetchRenphoDailyRecords({ ...shared, ...range, now: () => now })),

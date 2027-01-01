@@ -127,9 +127,10 @@ export const HealthSourceCard = ({
       const result = await connectHealthSource(source, input, { repository, providers });
       // Reload either way: the client id may have been saved before the consent failed.
       await onChanged();
+      // A failed RENPHO connect may already have dropped another account's days.
+      if (result.ok || isRenpho) notifyHealthDataChanged();
       if (!result.ok) return { tone: "error", message: result.message, notes: [] };
       resetDrafts();
-      notifyHealthDataChanged();
       const account = result.connection.accountLabel;
       return {
         tone: "success",

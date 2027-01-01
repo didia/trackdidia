@@ -445,6 +445,25 @@ RENPHO keeps **one session per account**: logging in anywhere ends the previous 
 
 An account created with Google or Apple has no password and cannot be used directly.
 
+### Connecting again
+
+The stored days are about one person: the **subject** a session reads, which is the friend in
+secondary-account mode and the signed-in account otherwise. They are told apart by RENPHO's user id,
+kept in the vault session, never by the masked label, which two accounts can share.
+
+| Reconnect | Stored days |
+|---|---|
+| Same subject (also the same person read directly, then as a friend) | Kept, then replaced by the first import |
+| Another account, or another friend to read | Deleted before the new session is stored |
+| No stored session to compare with | Deleted |
+
+So the weight page and goals never show the previous subject under the new one, also when the new
+first import is empty or fails; the next sync then takes the whole history. `connectRenpho` only logs
+in: it returns a `commit` that the [sync orchestrator](#connection-management-for-settings) runs in turn
+with the syncs, so a sync in flight finishes before the session changes and its days go with the rest.
+If the days cannot be deleted the previous session stays; if the session cannot be stored after they
+were, it still stays and its whole history is imported again.
+
 ### Only the user's own weight
 
 Everyone who uses the scale is in the same tables. Requests name the signed-in user's id, and each
@@ -465,10 +484,17 @@ BMI is always metric, `sqrt(weight / BMI)` is the person's height; when its medi
 
 ### Paging and errors
 
-Own rows come 50 a page. Their order is not documented, so reading stops early only on a page that is
-newest first and already past the wanted days. A friend's points come about four weeks at a time and are
-paged by end date. Any failure, or 400 pages without an end, fails the fetch: a partial history is never
-stored as complete.
+Own rows are in the tables the account's table list names for it, in two stores (body composition and
+plain scale). That list is known to count 0 rows for a table that has some, so a 0 rules nothing out:
+every store that lists a table is read, and both stores when none of them counts a row (or when no
+table is listed, for the table of the user id). A store that does not list a table another one counts
+rows in is not asked for it.
+
+Own rows come 50 a page, with no date filter and no documented order, and one page in order says
+nothing about the next: **every page is read on every sync**, up to the short or repeated page that ends
+the table. Only the days of the [window](#what-a-run-does) are written. A friend's points come about
+four weeks at a time and are paged by end date, back to the first wanted day. Any failure, or 400 pages
+of one store without an end, fails the fetch: a partial history is never stored as complete.
 
 An ended session (401 or 403) gives `{ records: [], needsReconnect: true }`; everything else throws a
 `RenphoError`, whose message is its machine code only. Connect and disconnect bump a connection epoch, so
@@ -504,7 +530,7 @@ order `oura`, `google_health`, `renpho`, every source that is `enabled && connec
 | Rule | Behavior |
 |---|---|
 | Window | Local calendar dates only (`src/lib/date.ts`, no UTC arithmetic), ending today. First sync, or after a failed attempt (`lastSyncStatus !== "ok"`): the last `HEALTH_BACKFILL_DAYS` = 30 days. Otherwise the last `HEALTH_REFETCH_DAYS` = 7 days (providers revise recent sleep and activity); if the previous successful sync was on an earlier day, the window starts 6 days before that day instead, so a laptop that slept for two weeks leaves no gap, capped at the 30-day backfill. |
-| Window, RENPHO | The whole history (`HEALTH_FULL_HISTORY_FROM`) until a first import is stored, then from 6 days before the newest stored day. A failed later sync does not download everything again; a new connection does. |
+| Window, RENPHO | The whole history (`HEALTH_FULL_HISTORY_FROM`) until a first import is stored, then from 6 days before the newest stored day. After a failed later sync the window stays; a new connection takes the whole history again (see [connecting again](#connecting-again)). Own rows are paged in full whatever the window ([paging](#paging-and-errors)). |
 | Deleted at the source | RENPHO fetches are complete, so a stored day of the window that is no longer returned is emptied. A fetch that returns nothing at all empties nothing. |
 | `fetchedAt` | One stamp per source run (the run's `now`), written on every record; the record `source` is forced to the source being synced. |
 | Automatic throttle | An automatic run (no `force`) skips a source whose `lastSyncAt` (the last attempt, successful or not) is younger than `HEALTH_MIN_AUTO_SYNC_INTERVAL_MS` = 30 minutes. The first automatic run of a new local day always goes through, as does a `lastSyncAt` in the future (clock set back). |
@@ -514,7 +540,7 @@ order `oura`, `google_health`, `renpho`, every source that is `enabled && connec
 
 ### Single-flight and ordering
 
-All writers for one repository (a sync, `connectHealthSource`'s row write,
+All writers for one repository (a sync, `connectHealthSource`'s `commit` and row write,
 `disconnectHealthSource`, `setHealthSourceEnabled`) go through one serial queue. A second
 `syncHealthSources` call while an equivalent run is queued or running **joins it** (it receives
 the same promise); a forced call behind an automatic run waits for it and then runs forced, so a
@@ -539,7 +565,9 @@ per-source `warnings`; they are not persisted. No token, secret or response body
 ### Connection management (for Settings)
 
 - For RENPHO the client id and secret are the e-mail and password (sent untrimmed), `readAccount` is the
-  friend to read or `null`, and there is no consent flow: connecting logs in.
+  friend to read or `null`, and there is no consent flow: connecting logs in. Its grant is not stored
+  by the login: `connect` returns a `commit`, which the orchestrator runs inside the queue, before the
+  row is written, with the call that deletes this source's days ([connecting again](#connecting-again)).
 - `connectHealthSource(source, { clientId?, clientSecret?, readAccount? }, options)`: saves the client
   id/secret in the provider's vault store when given (both or neither; omit to reuse the saved
   ones), runs the consent flow **outside** the queue (it can take minutes), then writes the row

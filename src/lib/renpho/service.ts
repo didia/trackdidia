@@ -6,6 +6,10 @@
  * ours. So only `connectRenpho` (the user's click) ever logs in; a fetch reuses the stored session,
  * and when that has ended it asks the user to reconnect. Reading through a secondary account that is
  * a friend of the main one leaves the phone alone.
+ *
+ * The stored days are about one person, the one the stored session reads. A login therefore keeps
+ * nothing by itself: `commit` replaces the session, dropping those days first when the new one reads
+ * someone else. The orchestrator calls it in turn with the syncs.
  */
 import type { HealthDailyRecord } from "../../domain/health";
 import { maskEmailAddress } from "../oauth/shared";
@@ -142,11 +146,23 @@ export interface RenphoConnectionInfo {
   connectedAt: string;
 }
 
+export interface PendingRenphoConnection extends RenphoConnectionInfo {
+  /**
+   * Keeps the new session. `forgetStoredWeights` runs first unless the previous session is known to
+   * read the same person; when it fails, the previous session stays.
+   */
+  commit: (forgetStoredWeights: () => Promise<void>) => Promise<void>;
+}
+
 const maskAccount = (account: string): string =>
   account.includes("@") ? maskEmailAddress(account) : account;
 
-/** Logs in with the saved account and keeps the session. Ends that account's other session. */
-export const connectRenpho = async (deps: RenphoDeps = {}): Promise<RenphoConnectionInfo> => {
+/** Whose weight a session reads. An id, never the label: two accounts can be masked alike. */
+const subjectOf = ({ userId, friendId }: Pick<RenphoSession, "userId" | "friendId">): string =>
+  friendId ?? userId;
+
+/** Logs in with the saved account, which ends that account's other session. See `commit`. */
+export const connectRenpho = async (deps: RenphoDeps = {}): Promise<PendingRenphoConnection> => {
   const { store, http, now } = resolve(deps);
   const epoch = connectionEpoch;
   const client = await store.loadClient();
@@ -157,13 +173,22 @@ export const connectRenpho = async (deps: RenphoDeps = {}): Promise<RenphoConnec
     ? await findFriend(http, login, client.readAccount, now())
     : null;
   assertEpoch(epoch);
-  connectionEpoch += 1;
-  await store.saveSession({ ...login, friendId, expiresAt: tokenExpiry(login.token) });
+  const session: RenphoSession = { ...login, friendId, expiresAt: tokenExpiry(login.token) };
   return {
     accountLabel: client.readAccount
       ? `${maskAccount(client.readAccount)} (via ${maskEmailAddress(client.email)})`
       : maskEmailAddress(client.email),
     connectedAt: now().toISOString(),
+    commit: async (forgetStoredWeights) => {
+      assertEpoch(epoch);
+      const previous = await store.loadSession();
+      // Before the session is stored: a failure in between must not leave one person's days
+      // under the other's session.
+      if (!previous || subjectOf(previous) !== subjectOf(session)) await forgetStoredWeights();
+      assertEpoch(epoch);
+      connectionEpoch += 1;
+      await store.saveSession(session);
+    },
   };
 };
 
@@ -187,7 +212,7 @@ export const disconnectRenpho = async (
 interface ReadContext {
   http: ProviderHttpClient;
   session: RenphoSession;
-  /** First local day wanted; older pages are not requested. */
+  /** First local day wanted. Only a friend's points can stop there. */
   from: string;
   /** Throws once the connection changed, so a stale fetch stops asking. */
   check: () => void;
@@ -198,7 +223,7 @@ interface StoreToRead {
   table: string;
 }
 
-/** Where the account's own rows are: each listed table that has rows, else the table of its id. */
+/** Where the account's own rows are: each table listed for it, else the table of its id. */
 const findStores = async ({ http, session }: ReadContext): Promise<StoreToRead[]> => {
   const data = asRow(
     await requestRenpho(http, {
@@ -222,19 +247,21 @@ const findStores = async ({ http, session }: ReadContext): Promise<StoreToRead[]
   if (tables.size === 0) {
     tables.add(`measurements_info_${BigInt(session.userId) % BigInt(RENPHO_TABLE_COUNT)}`);
   }
-  // Counts are known to read 0 for tables that do have rows: then both stores are tried.
+  // Counts are known to read 0 for tables that do have rows, so a 0 rules nothing out: every store
+  // that lists the table is read, and both when none of them counts a row.
   return [...tables].flatMap((table) => {
-    const filled = listed.filter((entry) => entry.table === table && entry.filled);
-    return filled.length > 0
-      ? filled.map(({ path }) => ({ path, table }))
-      : [RENPHO_PATHS.compositionRows, RENPHO_PATHS.scaleRows].map((path) => ({ path, table }));
+    const entries = listed.filter((entry) => entry.table === table);
+    const paths = entries.some(({ filled }) => filled)
+      ? entries.map(({ path }) => path)
+      : [RENPHO_PATHS.compositionRows, RENPHO_PATHS.scaleRows];
+    return [...new Set(paths)].map((path) => ({ path, table }));
   });
 };
 
 const rowKey = (row: Row): string => JSON.stringify(row.id ?? row);
 
 const readStore = async (context: ReadContext, store: StoreToRead): Promise<RenphoWeighIn[]> => {
-  const { http, session, from, check } = context;
+  const { http, session, check } = context;
   const weighIns: RenphoWeighIn[] = [];
   const seen = new Set<string>();
   for (let pageNum = 1; pageNum <= RENPHO_MAX_PAGES; pageNum += 1) {
@@ -253,14 +280,11 @@ const readStore = async (context: ReadContext, store: StoreToRead): Promise<Renp
     );
     const fresh = rows.filter((row) => !seen.has(rowKey(row)));
     for (const row of fresh) seen.add(rowKey(row));
-    const page = mapRenphoRows(fresh, session.userId);
-    weighIns.push(...page);
-    // A short page is the last one; past the end, the server may repeat a page instead.
+    weighIns.push(...mapRenphoRows(fresh, session.userId));
+    // A short page is the last one; past the end, the server may repeat a page instead. The endpoint
+    // takes no dates and promises no order, and one page in order says nothing about the next, so
+    // every page is read whatever days are wanted.
     if (rows.length < RENPHO_PAGE_SIZE || fresh.length === 0) return weighIns;
-    // The endpoint takes no dates. Newest first is not promised either, so stop early only when this
-    // page shows that order and already goes past the first wanted day.
-    const newestFirst = page.every((entry, index) => index === 0 || entry.at <= page[index - 1].at);
-    if (newestFirst && page.length > 1 && page[page.length - 1].date < from) return weighIns;
   }
   throw new RenphoError("invalid_response");
 };

@@ -746,6 +746,10 @@ Weekly sources include a week in a month when its start or end is in that month,
 when it spans the first day. Annual snapshots include weeks whose start or end is in
 the selected year.
 
+The annual goals page reads its snapshots when it opens, when the year changes, after its own saves
+and when health data changes (`healthRevision`), so a weight that a sync brings after the page opened
+shows without leaving it. Only the most recent load is applied.
+
 ### Monthly evaluations
 
 Evaluations are qualitative/manual and separate from the automatic progress series:

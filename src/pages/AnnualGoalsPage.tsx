@@ -920,7 +920,7 @@ export const AnnualGoalsPage = () => {
   const { t } = useTranslation("goals");
   const { t: tCommon } = useTranslation("common");
   const toast = useToast();
-  const { repository, settings, updateSettings } = useAppContext();
+  const { repository, settings, updateSettings, healthRevision } = useAppContext();
   const { hold, forRequest, forLoad, reloadKey } = useRequestSettings(settings);
   const [projects, setProjects] = useState<Project[]>([]);
   useEffect(() => {
@@ -968,23 +968,37 @@ export const AnnualGoalsPage = () => {
 
   const hasLoadedOnceRef = useRef(false);
 
-  const load = useCallback(async () => {
-    if (!hasLoadedOnceRef.current) {
-      setLoading(true);
-    }
-    const [nextGoals, nextSnapshots] = await Promise.all([
-      repository.listAnnualGoals(),
-      repository.computeAnnualGoalSnapshots(selectedYear),
-    ]);
-    setGoals(nextGoals);
-    setSnapshots(nextSnapshots);
-    hasLoadedOnceRef.current = true;
-    setLoading(false);
-  }, [repository, selectedYear]);
+  const loadRequest = useLatestRequest();
+  const newestLoadRef = useRef<Promise<void> | null>(null);
 
+  const load = useCallback((): Promise<void> => {
+    const own: Promise<void> = loadRequest.run(async (signal) => {
+      if (!hasLoadedOnceRef.current) {
+        setLoading(true);
+      }
+      const [nextGoals, nextSnapshots] = await Promise.all([
+        repository.listAnnualGoals(),
+        repository.computeAnnualGoalSnapshots(selectedYear),
+      ]);
+      if (!signal.isLatest()) {
+        // A caller that saved something waits for the load that replaced this one to show it.
+        if (newestLoadRef.current !== own) await newestLoadRef.current;
+        return;
+      }
+      setGoals(nextGoals);
+      setSnapshots(nextSnapshots);
+      hasLoadedOnceRef.current = true;
+      setLoading(false);
+    });
+    newestLoadRef.current = own;
+    return own;
+  }, [loadRequest, repository, selectedYear]);
+
+  // A snapshot can follow health data (the weight), which a sync may bring after the page opened.
   useEffect(() => {
     void load();
-  }, [load]);
+    return loadRequest.invalidate;
+  }, [healthRevision, load, loadRequest]);
 
   const runPacing = useCallback(
     async (options: {

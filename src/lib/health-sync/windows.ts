@@ -49,8 +49,8 @@ export const computeHealthSyncWindow = (
  * The days to fetch for a source that imports its whole history: all of it until a first import was
  * stored, then only from `HEALTH_REFETCH_DAYS - 1` days before the newest stored day. A batch is
  * stored whole or not at all, so a stored day proves that the first import completed, and a failed
- * later sync never downloads everything again. A new connection (`never`) starts over, since it may
- * be to another account.
+ * later sync never downloads everything again. A new connection (`never`) starts over. Connecting to
+ * someone else deletes the stored days, so their first import, if it fails, is retried in full.
  */
 export const computeFullHistoryWindow = (
   connection: Pick<HealthConnection, "lastSyncAt" | "lastSyncStatus">,

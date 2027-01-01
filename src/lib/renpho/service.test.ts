@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { addDays } from "../date";
 import { RENPHO_API_BASE, RENPHO_PAGE_SIZE, RENPHO_PATHS } from "./constants";
 import { createMemoryRenphoCredentialStore, type RenphoSession } from "./credential-store";
@@ -15,7 +15,12 @@ import {
   scaleRow,
   TEST_CLIENT,
 } from "./renpho-test-helpers";
-import { connectRenpho, disconnectRenpho, fetchRenphoDailyRecords } from "./service";
+import {
+  connectRenpho,
+  disconnectRenpho,
+  fetchRenphoDailyRecords,
+  type RenphoDeps,
+} from "./service";
 
 const NOW = new Date(2026, 11, 31, 9);
 const now = () => NOW;
@@ -30,6 +35,13 @@ const RANGE = { from: "2000-01-01", to: "2026-12-31" };
 const jwt = (claims: object) => `h.${btoa(JSON.stringify(claims))}.s`;
 /** As the server sends it: the id is a bare 19-digit number. */
 const loginData = (token: string) => `{"login":{"id":${OWN_ID},"token":"${token}"}}`;
+
+/** A login, then keeping its session, as the orchestrator does. */
+const connectAndKeep = async (deps: RenphoDeps) => {
+  const pending = await connectRenpho(deps);
+  await pending.commit(async () => {});
+  return pending;
+};
 
 const fetchWith = async (
   reply: (call: RenphoCall, index: number) => RenphoReply,
@@ -73,7 +85,7 @@ describe("connectRenpho", () => {
     const token = jwt({ exp: Date.UTC(2027, 2, 31) / 1000 });
     const { http, calls } = makeRenphoServer(() => ({ data: loginData(token) }));
     const store = createMemoryRenphoCredentialStore({ client: TEST_CLIENT });
-    const info = await connectRenpho({ store, http, now });
+    const info = await connectAndKeep({ store, http, now });
 
     expect(calls).toHaveLength(1);
     expect(calls[0].path).toBe(RENPHO_PATHS.login);
@@ -96,7 +108,7 @@ describe("connectRenpho", () => {
   it("accepts a token whose expiry cannot be read", async () => {
     const { http } = makeRenphoServer(() => ({ data: loginData("opaque") }));
     const store = createMemoryRenphoCredentialStore({ client: TEST_CLIENT });
-    await connectRenpho({ store, http, now });
+    await connectAndKeep({ store, http, now });
     expect(await store.loadSession()).toMatchObject({ token: "opaque", expiresAt: null });
   });
 
@@ -132,6 +144,35 @@ describe("connectRenpho", () => {
     });
     expect(await store.loadSession()).toBeNull();
   });
+
+  it("stores no session until commit, and none once disconnected in between", async () => {
+    const { http } = makeRenphoServer(() => ({ data: loginData("t") }));
+    const store = createMemoryRenphoCredentialStore({ client: TEST_CLIENT });
+    const pending = await connectRenpho({ store, http, now });
+    expect(await store.loadSession()).toBeNull();
+    await disconnectRenpho({ store });
+    const forget = vi.fn(async () => {});
+    await expect(pending.commit(forget)).rejects.toMatchObject({ code: "connection_changed" });
+    expect(forget).not.toHaveBeenCalled();
+    expect(await store.loadSession()).toBeNull();
+  });
+
+  it.each([
+    ["the same account", { userId: OWN_ID, friendId: null }, 0],
+    ["a friend who is that account", { userId: OTHER_ID, friendId: OWN_ID }, 0],
+    ["another account", { userId: OTHER_ID, friendId: null }, 1],
+    ["a friend of the same login", { userId: OWN_ID, friendId: OTHER_ID }, 1],
+    ["no session", null, 1],
+  ])("forgets the stored weights or not, after %s", async (_, previous, times) => {
+    const { http } = makeRenphoServer(() => ({ data: loginData("t") }));
+    const store = createMemoryRenphoCredentialStore({
+      client: TEST_CLIENT,
+      session: previous && { ...SESSION, ...previous },
+    });
+    const forget = vi.fn(async () => {});
+    await (await connectRenpho({ store, http, now })).commit(forget);
+    expect(forget).toHaveBeenCalledTimes(times);
+  });
 });
 
 describe("connectRenpho with a secondary account", () => {
@@ -145,7 +186,7 @@ describe("connectRenpho with a secondary account", () => {
       data: path === RENPHO_PATHS.login ? loginData("t") : { list: friends },
     }));
     const store = createMemoryRenphoCredentialStore({ client: { ...TEST_CLIENT, readAccount } });
-    const info = await connectRenpho({ store, http, now });
+    const info = await connectAndKeep({ store, http, now });
     return { calls, info, session: await store.loadSession() };
   };
 
@@ -197,13 +238,15 @@ describe("fetchRenphoDailyRecords", () => {
     expect(JSON.stringify(result)).not.toMatch(/55\.55|54\.44/);
   });
 
-  it("stops once a newest-first table goes past the first wanted day", async () => {
-    const rows = Array.from({ length: 200 }, (_, index) =>
-      scaleRow(addDays("2026-12-30", -index), 80),
+  it("reads past a page in order that is older than the first wanted day", async () => {
+    // Order holds inside the first page only: the newest weigh-in comes after it.
+    const rows = Array.from({ length: RENPHO_PAGE_SIZE }, (_, index) =>
+      scaleRow(addDays("2026-11-30", -index), 80),
     );
+    rows.push(scaleRow("2026-12-30", 79));
     const { weights, calls } = await fetchWith(serveRows(rows), { from: "2026-12-25" });
-    expect(weights).toHaveLength(6);
-    expect(calls).toHaveLength(2);
+    expect(weights).toEqual([["2026-12-30", 79]]);
+    expect(calls.map(({ payload }) => payload.pageNum)).toEqual([undefined, 1, 2]);
   });
 
   it("reads an oldest-first table to its end, so the newest weigh-ins are not missed", async () => {
@@ -234,6 +277,37 @@ describe("fetchRenphoDailyRecords", () => {
     expect(calls.slice(1).map(({ path, payload }) => [path, payload.tableName])).toEqual([
       [RENPHO_PATHS.compositionRows, table],
       [RENPHO_PATHS.scaleRows, table],
+    ]);
+  });
+
+  it.each([
+    ["composition", 1, 0],
+    ["scale", 0, 1],
+  ])("reads both listed stores when only %s counts its rows", async (_, composition, scale) => {
+    const listed = (count: number) => [{ userIds: [OWN_ID], tableName: TABLE, count }];
+    const { weights } = await fetchWith(({ path }) => {
+      if (path === RENPHO_PATHS.tables) {
+        return { data: { compositionScale: listed(composition), scale: listed(scale) } };
+      }
+      return {
+        data: [
+          path === RENPHO_PATHS.compositionRows
+            ? scaleRow("2026-12-29", 81)
+            : scaleRow("2026-12-30", 80),
+        ],
+      };
+    });
+    expect(weights).toEqual([
+      ["2026-12-29", 81],
+      ["2026-12-30", 80],
+    ]);
+  });
+
+  it("leaves out a store that does not list a table another one counts rows in", async () => {
+    const { calls } = await fetchWith(serveRows([scaleRow("2026-12-30", 80)]));
+    expect(calls.map(({ path }) => path)).toEqual([
+      RENPHO_PATHS.tables,
+      RENPHO_PATHS.compositionRows,
     ]);
   });
 

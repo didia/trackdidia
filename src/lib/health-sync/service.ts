@@ -485,13 +485,15 @@ export const connectHealthSource = async (
     const connected = await provider.connect();
 
     let superseded = false;
-    try {
-      await state.queue.run(async () => {
-        // A disconnect queued ahead of this write has already wiped the new tokens.
-        if (state.disconnects[source] !== disconnectsAtStart) {
-          superseded = true;
-          return;
-        }
+    await state.queue.run(async () => {
+      // A disconnect queued ahead of this write has already wiped the new tokens.
+      if (state.disconnects[source] !== disconnectsAtStart) {
+        superseded = true;
+        return;
+      }
+      // A failure here stores no new grant, so there is none to undo.
+      await connected.commit?.(() => repository.deleteHealthDailyRecords(source));
+      try {
         const stamp = now().toISOString();
         const fresh = await repository.getHealthConnection(source);
         await repository.saveHealthConnection({
@@ -507,12 +509,12 @@ export const connectHealthSource = async (
           lastSyncStatus: "never",
           updatedAt: stamp,
         });
-      });
-    } catch (error) {
-      // Tokens are stored but the row is not: undo so no hidden grant lingers.
-      await provider.disconnect().catch(() => undefined);
-      throw error;
-    }
+      } catch (error) {
+        // Tokens are stored but the row is not: undo so no hidden grant lingers.
+        await provider.disconnect().catch(() => undefined);
+        throw error;
+      }
+    });
     if (superseded) {
       return { ok: false, code: "connection_changed", message: DISCONNECTED_MEANWHILE_MESSAGE };
     }

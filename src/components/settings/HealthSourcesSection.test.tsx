@@ -487,6 +487,21 @@ describe("HealthSourcesSection RENPHO card", () => {
     ]);
   });
 
+  it("reloads health views after a failed connect, which may have dropped days", async () => {
+    const { renpho: provider, notifyHealthDataChanged } = await renderSection();
+    provider.connectImpl = async () => {
+      throw new Error("vault_unavailable");
+    };
+    fireEvent.click(renpho().getByRole("button", { name: "Mon compte principal" }));
+    fireEvent.change(input(renpho(), "E-mail du compte RENPHO"), {
+      target: { value: "main@example.com" },
+    });
+    fireEvent.change(input(renpho(), "Mot de passe"), { target: { value: PASSWORD } });
+    fireEvent.click(button(renpho(), /^Connecter/));
+    await renpho().findByText(/vault_unavailable/);
+    expect(notifyHealthDataChanged).toHaveBeenCalled();
+  });
+
   it("explains an ended session and reconnects with the saved password in one click", async () => {
     const repository = new MemoryRepository();
     await repository.initialize();
