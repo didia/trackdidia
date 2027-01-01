@@ -252,3 +252,16 @@ describe("updateNote and the daily retrospective", () => {
     expect(computeDisciplineScore(entry)).toBeCloseTo(1 / principleDefinitions.length);
   });
 });
+
+describe("a principle marked as not applicable", () => {
+  it("is not answered for you by writing a reflection", () => {
+    const skipped = updatePrinciple(
+      createEmptyDailyEntry("2027-01-04"),
+      "retroJournalier",
+      "not_applicable",
+    );
+    const written = updateNote(skipped, "nightReflection", "Bilan");
+    expect(written.principleChecks.retroJournalier).toBeNull();
+    expect(written.principleDetails?.retroJournalier).toEqual({ notApplicable: true });
+  });
+});

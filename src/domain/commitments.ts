@@ -43,6 +43,11 @@ const byMonth = (value: unknown, max: number): number[] => {
 
 const DIMENSIONS = ["physique", "spirituelle", "sociale", "intellectuelle", "global"] as const;
 
+/** Identities stay unique: the screens and the stored rows are keyed by them. */
+const uniqueBy = <T>(items: T[], identity: (item: T) => string): T[] => [
+  ...new Map(items.map((item) => [identity(item), item])).values(),
+];
+
 export const normalizeYearPlan = (value: unknown): YearPlan => {
   const plan = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   return {
@@ -50,7 +55,7 @@ export const normalizeYearPlan = (value: unknown): YearPlan => {
     rules: texts(plan.rules),
     reviewQuestions: texts(plan.reviewQuestions),
     frictionTags: texts(plan.frictionTags),
-    commitments: list(plan.commitments)
+    commitments: uniqueBy(list(plan.commitments), (item) => text(item.id))
       .map(
         (item): Commitment => ({
           id: text(item.id),
@@ -66,7 +71,7 @@ export const normalizeYearPlan = (value: unknown): YearPlan => {
       )
       .filter((item) => item.id && item.label && item.keys.length > 0),
     adherenceTargets: byMonth(plan.adherenceTargets, 100),
-    aims: list(plan.aims)
+    aims: uniqueBy(list(plan.aims), (item) => text(item.key))
       .map(
         (item): WeeklyAim => ({
           key: text(item.key) as PrincipleKey,
@@ -74,7 +79,7 @@ export const normalizeYearPlan = (value: unknown): YearPlan => {
         }),
       )
       .filter((item) => item.key),
-    budget: list(plan.budget)
+    budget: uniqueBy(list(plan.budget), (item) => text(item.id))
       .map(
         (item): BudgetLine => ({
           id: text(item.id),

@@ -323,6 +323,13 @@ changes keep being published and the updated laptop keeps reading them); update 
 merge after the update takes the usual safety backup because the schema differs. Details and the format decision:
 [Tombstones carry the last field values](storage-and-backups.md#tombstones-carry-the-last-field-values).
 
+## Principle answers
+
+A day merges principle by principle. The answer to one (`principles_json`) and its "Sans objet" flag
+(`principle_details_json`) are a single decision: when one laptop marks it not applicable and another
+answers yes or no, the later write wins and clears the other. A reason added to "Sans objet"
+afterwards counts as that later write. See [Commitments](commitments.md#daily-commitments).
+
 ## Work-profile guards and shell
 
 The work profile gets the whole GTD list and terminal Pomodoro history. Its protections include

@@ -11,7 +11,7 @@ const MAX_PRIORITIES = 3;
 /** Picked tonight, waiting on Today tomorrow: the first one picked is the main one. */
 export const TomorrowPriorities = ({ date }: { date: string }) => {
   const { t } = useTranslation("commitments");
-  const { repository, settings, updateSettings } = useAppContext();
+  const { repository, settings, updateSettings, calendarDay } = useAppContext();
   const tomorrow = addDays(date, 1);
   const enabled = yearPlanFor(settings.yearPlans, tomorrow) !== null;
   const { data: tasks } = useAsyncResource(tomorrow, () =>
@@ -29,11 +29,19 @@ export const TomorrowPriorities = ({ date }: { date: string }) => {
           task.scheduledFor !== null &&
           toLocalDateString(task.scheduledFor) === tomorrow)),
   );
+  // A pick finished or removed since no longer takes one of the places.
+  const open = new Set(candidates.map((task) => task.id));
+  const active = picked.filter((id) => open.has(id));
   const toggle = (id: string) =>
     void updateSettings((current) => {
-      const ids = prioritiesFor(current, tomorrow);
+      const ids = prioritiesFor(current, tomorrow).filter((other) => open.has(other));
+      const { todayPriorities, upcomingPriorities } = current;
+      // Last night's picks are today's until midnight: kept before their place is reused.
+      const promote =
+        upcomingPriorities.date === calendarDay && todayPriorities.date !== calendarDay;
       return {
         ...current,
+        ...(promote ? { todayPriorities: upcomingPriorities } : {}),
         upcomingPriorities: {
           date: tomorrow,
           taskIds: ids.includes(id)
@@ -56,12 +64,12 @@ export const TomorrowPriorities = ({ date }: { date: string }) => {
                   <input
                     type="checkbox"
                     checked={picked.includes(task.id)}
-                    disabled={!picked.includes(task.id) && picked.length >= MAX_PRIORITIES}
+                    disabled={!picked.includes(task.id) && active.length >= MAX_PRIORITIES}
                     onChange={() => toggle(task.id)}
                   />
                   <span>
                     {task.title}
-                    {picked[0] === task.id ? <strong> ({t("tomorrow.main")})</strong> : null}
+                    {active[0] === task.id ? <strong> ({t("tomorrow.main")})</strong> : null}
                   </span>
                 </label>
               </li>

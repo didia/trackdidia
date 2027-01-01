@@ -33,9 +33,11 @@ import {
  *
  * - `gtd-task`: the lifecycle tuple as one unit, save-time normalization, recurring instances
  *   recomputed from their occurrences, the Planned queue repaired after the merge;
- * - `recurring-template`: generic, except `last_generated_for_date` derived from the occurrences.
+ * - `recurring-template`: generic, except `last_generated_for_date` derived from the occurrences;
+ * - `daily-entry`: generic, then a principle's answer and its "not applicable" flag resolved as one
+ *   decision (`merge-daily-entry.ts`).
  */
-export type FieldClockRule = "gtd-task" | "recurring-template";
+export type FieldClockRule = "gtd-task" | "recurring-template" | "daily-entry";
 
 /**
  * Rules of the tables stamped as a WHOLE ROW (`row_hlc` only, no per-field clocks), merged by
@@ -87,6 +89,7 @@ export type TableStrategyKind = TableStrategy["kind"];
  * `row-clock` table takes the `generic-row` rule from its merge class.
  */
 export const TABLE_STRATEGY_OVERRIDES: Readonly<Record<string, TableStrategy>> = {
+  daily_entries: { kind: "field-clock", rule: "daily-entry" },
   gtd_tasks: { kind: "field-clock", rule: "gtd-task" },
   recurring_task_templates: { kind: "field-clock", rule: "recurring-template" },
   pomodoro_sessions: { kind: "row-clock", rule: "pomodoro-session" },

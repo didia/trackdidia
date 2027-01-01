@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { normalizeYearPlan } from "../../domain/commitments";
 import { createEmptyDailyEntry, updatePrinciple } from "../../domain/daily-entry";
+import { prioritiesFor } from "../../domain/priorities";
 import { defaultAppSettings } from "../../domain/settings";
 import type { AppSettings, DailyEntry } from "../../domain/types";
 import { MemoryRepository } from "../../lib/storage/memory-repository";
@@ -11,6 +12,7 @@ import { AiTrialsCard } from "./AiTrialsCard";
 import { CommitmentPeriodCard } from "./CommitmentPeriodCard";
 import { CommitmentsCard } from "./CommitmentsCard";
 import { ResponsibilitiesCard } from "./ResponsibilitiesCard";
+import { TomorrowPriorities } from "./TomorrowPriorities";
 
 const settings: AppSettings = {
   ...defaultAppSettings(),
@@ -110,6 +112,55 @@ describe("today's commitments", () => {
     });
   });
 
+  it("never turns a principle marked as not applicable into a yes", async () => {
+    const entry = await renderCard();
+    tap("Prière du soir", "Oui");
+    tap("Apprentissage", "Non");
+    tap("D'abord", "Oui");
+    expect(entry().principleChecks.priereDuMatin).toBe(true);
+
+    const skipped = updatePrinciple(
+      createEmptyDailyEntry("2027-01-04"),
+      "priereDuMatin",
+      "not_applicable",
+    );
+    let saved = skipped;
+    await renderWithApp(
+      <Card
+        initial={skipped}
+        seen={(next) => {
+          saved = next;
+        }}
+      />,
+      { contextOverrides },
+    );
+    const groups = screen.getAllByRole("group", { name: "D'abord" });
+    fireEvent.click(within(groups[groups.length - 1]).getByRole("button", { name: "Oui" }));
+    expect(saved.principleChecks.priereDuMatin).toBeNull();
+    expect(saved.principleDetails?.priereDuMatin).toEqual({ notApplicable: true });
+  });
+
+  it("does not call a scheduled priority done", async () => {
+    const repository = new MemoryRepository();
+    const task = await repository.createTask({
+      title: "Appeler",
+      bucket: "scheduled",
+      scheduledFor: "2027-01-04T12:00:00.000Z",
+    });
+    await renderWithApp(
+      <CommitmentsCard entry={createEmptyDailyEntry("2027-01-04")} save={async () => undefined} />,
+      {
+        repository,
+        contextOverrides: {
+          ...contextOverrides,
+          settings: { ...settings, todayPriorities: { date: "2027-01-04", taskIds: [task.id] } },
+        },
+      },
+    );
+    expect(await screen.findByText("Appeler")).toBeInTheDocument();
+    expect(screen.queryByText(/priorités du jour sont faites/)).not.toBeInTheDocument();
+  });
+
   it("after a miss asks when to start again, and never picks a cause", async () => {
     const entry = await renderCard();
     tap("D'abord", "Non");
@@ -141,6 +192,49 @@ describe("today's commitments", () => {
   });
 });
 
+describe("tomorrow's priorities", () => {
+  const open = async (picked: Partial<AppSettings>, repository: MemoryRepository) => {
+    await repository.updateSettings(() => ({ ...settings, ...picked }));
+    const saved = await repository.getSettings();
+    await renderWithApp(<TomorrowPriorities date="2027-01-04" />, {
+      repository,
+      contextOverrides: { ...contextOverrides, settings: saved },
+    });
+  };
+
+  it("keeps today's picks before planning the next day in their place", async () => {
+    const repository = new MemoryRepository();
+    const task = await repository.createTask({ title: "Demain", bucket: "next_action" });
+    await open({ upcomingPriorities: { date: "2027-01-04", taskIds: ["a"] } }, repository);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Demain/ }));
+    await waitFor(async () => {
+      const next = await repository.getSettings();
+      expect(prioritiesFor(next, "2027-01-05")).toEqual([task.id]);
+      expect(prioritiesFor(next, "2027-01-04")).toEqual(["a"]);
+    });
+  });
+
+  it("frees the place of a pick that is no longer open", async () => {
+    const repository = new MemoryRepository();
+    const ids: string[] = [];
+    for (const title of ["Un", "Deux", "Trois", "Quatre"]) {
+      ids.push((await repository.createTask({ title, bucket: "next_action" })).id);
+    }
+    await repository.completeTask(ids[0]);
+    await open(
+      { upcomingPriorities: { date: "2027-01-05", taskIds: ids.slice(0, 3) } },
+      repository,
+    );
+    const fourth = await screen.findByRole("checkbox", { name: "Quatre" });
+    expect(fourth).toBeEnabled();
+    expect(screen.getByRole("checkbox", { name: /Deux \(principale\)/ })).toBeChecked();
+    fireEvent.click(fourth);
+    await waitFor(async () =>
+      expect(prioritiesFor(await repository.getSettings(), "2027-01-05")).toEqual(ids.slice(1)),
+    );
+  });
+});
+
 describe("the week", () => {
   it("shows adherence with coverage, the aim and the questions", async () => {
     const repository = new MemoryRepository();
@@ -162,6 +256,56 @@ describe("the week", () => {
     expect(screen.getByText("provisoire · Cible : 70%", { normalizer })).toBeInTheDocument();
     expect(screen.getByText("2 sur 3")).toBeInTheDocument();
     expect(screen.getByText("Une question ?")).toBeInTheDocument();
+  });
+
+  it("shows the aims and questions of a plan without daily commitments", async () => {
+    const plan = { ...settings.yearPlans["2027"], commitments: [] };
+    await renderWithApp(<CommitmentPeriodCard kind="week" start="2027-01-03" />, {
+      contextOverrides: {
+        ...contextOverrides,
+        settings: { ...settings, yearPlans: { "2027": plan } },
+      },
+    });
+    expect(await screen.findByText("Une question ?")).toBeInTheDocument();
+    expect(screen.queryByText("Engagements tenus")).not.toBeInTheDocument();
+  });
+
+  it("writes only the field you changed over what was saved elsewhere", async () => {
+    const repository = new MemoryRepository();
+    await renderWithApp(<ResponsibilitiesCard weekStart="2027-01-03" />, {
+      repository,
+      contextOverrides,
+    });
+    const planned = await screen.findByLabelText("Heures prévues : Emploi");
+    await repository.patchWeeklyCommitment("2027-01-03", "job", { actualHours: 30, done: true });
+    fireEvent.change(planned, { target: { value: "60" } });
+    fireEvent.blur(planned);
+    await waitFor(() => expect(screen.getByLabelText("Heures réelles : Emploi")).toHaveValue(30));
+    expect(await repository.listWeeklyCommitments("2027-01-03")).toMatchObject([
+      { plannedHours: 60, actualHours: 30, done: true },
+    ]);
+  });
+
+  it("records one AI task however fast you tap, and keeps the draft when saving fails", async () => {
+    const repository = new MemoryRepository();
+    const saveAiTrial = vi.spyOn(repository, "saveAiTrial");
+    saveAiTrial.mockRejectedValueOnce(new Error("disk"));
+    await renderWithApp(<AiTrialsCard weekStart="2027-01-03" />, {
+      repository,
+      contextOverrides,
+    });
+    const category = screen.getByLabelText("Catégorie de tâche");
+    fireEvent.change(category, { target: { value: "tests" } });
+    const add = screen.getByRole("button", { name: "Ajouter la tâche" });
+    fireEvent.click(add);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Rien n'a été enregistré");
+    expect(category).toHaveValue("tests");
+
+    fireEvent.click(add);
+    fireEvent.click(add);
+    await waitFor(() => expect(category).toHaveValue(""));
+    expect(saveAiTrial).toHaveBeenCalledTimes(2);
+    expect(await repository.listAiTrials("2027-01-03", "2027-01-03")).toHaveLength(1);
   });
 
   it("warns about an overloaded week, and lighter hours are kept for that week only", async () => {

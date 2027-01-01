@@ -7,6 +7,7 @@ import type {
   DailyEntry,
   MonthlyReview,
   MonthlyReviewSectionKey,
+  PrincipleKey,
   WeeklyReview,
   WeeklyRitualSectionKey,
 } from "./types";
@@ -46,11 +47,12 @@ const changedKeys = <T extends object>(base: T, next: T): Partial<T> | undefined
   return Object.keys(patch).length > 0 ? (patch as Partial<T>) : undefined;
 };
 
-const compact = <T extends object>(patch: T): T =>
+/** The patch without its absent fields, which leave what is stored alone. */
+export const definedFields = <T extends object>(patch: T): T =>
   Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as T;
 
 export const diffDailyEntry = (base: DailyEntry, next: DailyEntry): DailyEntryPatch =>
-  compact<DailyEntryPatch>({
+  definedFields<DailyEntryPatch>({
     status: base.status === next.status ? undefined : next.status,
     morningIntention:
       base.morningIntention === next.morningIntention ? undefined : next.morningIntention,
@@ -63,20 +65,46 @@ export const diffDailyEntry = (base: DailyEntry, next: DailyEntry): DailyEntryPa
   });
 
 export const diffWeeklyReview = (base: WeeklyReview, next: WeeklyReview): WeeklyReviewPatch =>
-  compact<WeeklyReviewPatch>({
+  definedFields<WeeklyReviewPatch>({
     status: base.status === next.status ? undefined : next.status,
     notes: changedKeys(base.notes, next.notes),
     ritualChecklist: changedKeys(base.ritualChecklist, next.ritualChecklist),
   });
 
 export const diffMonthlyReview = (base: MonthlyReview, next: MonthlyReview): MonthlyReviewPatch =>
-  compact<MonthlyReviewPatch>({
+  definedFields<MonthlyReviewPatch>({
     status: base.status === next.status ? undefined : next.status,
     notes: changedKeys(base.notes, next.notes),
     ritualChecklist: changedKeys(base.ritualChecklist, next.ritualChecklist),
   });
 
 export const isEmptyPatch = (patch: object): boolean => Object.keys(patch).length === 0;
+
+/**
+ * A principle's answer and its "not applicable" flag are one decision: whichever the patch writes
+ * clears the other, even when the writer had not seen it.
+ */
+const oneDecision = (
+  patch: DailyEntryPatch,
+  checks: DailyEntry["principleChecks"],
+  details: DailyEntry["principleDetails"],
+): Pick<DailyEntry, "principleChecks" | "principleDetails"> => {
+  const principleChecks = { ...checks };
+  const principleDetails = { ...details };
+  for (const [key, detail] of Object.entries(patch.principleDetails ?? {})) {
+    if (detail?.notApplicable) principleChecks[key as PrincipleKey] = null;
+  }
+  for (const [key, answer] of Object.entries(patch.principleChecks ?? {})) {
+    const principle = key as PrincipleKey;
+    if (answer != null && principleDetails[principle]?.notApplicable) {
+      principleDetails[principle] = null;
+    }
+  }
+  return {
+    principleChecks,
+    ...(details || patch.principleDetails ? { principleDetails } : {}),
+  };
+};
 
 export const applyDailyEntryPatch = (entry: DailyEntry, patch: DailyEntryPatch): DailyEntry => {
   const { morningIntentionIfEmpty, ...fields } = patch;
@@ -87,13 +115,13 @@ export const applyDailyEntryPatch = (entry: DailyEntry, patch: DailyEntryPatch):
       : {}),
     ...fields,
     metrics: { ...entry.metrics, ...patch.metrics } as DailyEntry["metrics"],
-    principleChecks: {
-      ...entry.principleChecks,
-      ...patch.principleChecks,
-    } as DailyEntry["principleChecks"],
-    ...(patch.principleDetails
-      ? { principleDetails: { ...entry.principleDetails, ...patch.principleDetails } }
-      : {}),
+    ...oneDecision(
+      patch,
+      { ...entry.principleChecks, ...patch.principleChecks } as DailyEntry["principleChecks"],
+      patch.principleDetails
+        ? { ...entry.principleDetails, ...patch.principleDetails }
+        : entry.principleDetails,
+    ),
     updatedAt: new Date().toISOString(),
   };
 };

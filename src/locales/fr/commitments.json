@@ -85,6 +85,7 @@
     "saveError": "La dernière modification n'a pas été enregistrée. Modifie le champ pour réessayer."
   },
   "ai": {
+    "saveError": "Rien n'a été enregistré. Réessaie.",
     "title": "Travail assisté par l'IA",
     "subtitle": "Des catégories générales et des minutes seulement : ni code, ni client, ni lien interne.",
     "summary_one": "{{count}} tâche sur quatre semaines, {{minutes}} min d'attention gagnées. Revue passée : {{passed}} sur {{reviewed}}.",
@@ -143,10 +144,13 @@
       "onlyPlanned": "En {{year}}, ne plus demander : {{names}}. Les réponses passées restent.",
       "apply": "Importer le plan",
       "done": "Plan importé.",
+      "skipped_one": "{{count}} élément existait déjà et n'a pas été modifié.",
+      "skipped_other": "{{count}} éléments existaient déjà et n'ont pas été modifiés.",
       "failed": "L'import s'est arrêté avant la fin. Relance-le : rien ne sera créé en double.",
       "error": {
         "json": "Ce fichier n'est pas un JSON valide.",
         "format": "Ce fichier n'est pas un plan d'année TrackDidia (version 1).",
+        "plan": "Le plan du fichier est illisible : {{detail}}.",
         "goals": "Un objectif annuel du fichier est incomplet.",
         "weeks": "Une ligne de semaine du fichier est incomplète.",
         "keys": "Ce plan cite des principes inconnus : {{detail}}."

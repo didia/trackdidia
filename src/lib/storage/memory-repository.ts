@@ -36,6 +36,7 @@ import {
   type DailyEntryPatch,
   type MonthlyReviewPatch,
   type WeeklyReviewPatch,
+  definedFields,
 } from "../../domain/field-patch";
 import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
@@ -72,6 +73,7 @@ import type {
   TimeEntryDraft,
 } from "../../domain/time-allocation/types";
 import { normalizeHealthMergePreferences } from "../../domain/health";
+import { createWeeklyCommitment } from "../../domain/commitments";
 import { cloneEntry, createEmptyDailyEntry } from "../../domain/daily-entry";
 import { mergeObjectiveSecondsPayload } from "../../domain/rescuetime-goals";
 import { journalPeriodOverlaps } from "../../domain/journal-feed";
@@ -100,6 +102,7 @@ import type {
   GtdImportSummary,
   AiTrial,
   WeeklyCommitment,
+  WeeklyCommitmentPatch,
   MidWeekDecisions,
   MidWeekDecisionsSaveInput,
   MonthlyReview,
@@ -629,13 +632,28 @@ export class MemoryRepository implements AppRepository {
       .map((row) => ({ ...row }));
   }
 
-  async saveWeeklyCommitment(row: WeeklyCommitment): Promise<void> {
-    const weekStartDate = buildWeekDates(row.weekStartDate);
-    this.weeklyCommitments.set(`${weekStartDate}:${row.lineId}`, {
-      ...row,
-      weekStartDate,
+  async patchWeeklyCommitment(
+    weekStartDate: string,
+    lineId: string,
+    patch: WeeklyCommitmentPatch,
+  ): Promise<WeeklyCommitment> {
+    const week = buildWeekDates(weekStartDate);
+    const key = `${week}:${lineId}`;
+    const row = {
+      ...(this.weeklyCommitments.get(key) ?? createWeeklyCommitment(week, lineId)),
+      ...definedFields(patch),
       updatedAt: nowIso(),
-    });
+    };
+    this.weeklyCommitments.set(key, row);
+    return { ...row };
+  }
+
+  async createWeeklyCommitmentIfAbsent(row: WeeklyCommitment): Promise<boolean> {
+    const weekStartDate = buildWeekDates(row.weekStartDate);
+    const key = `${weekStartDate}:${row.lineId}`;
+    if (this.weeklyCommitments.has(key)) return false;
+    this.weeklyCommitments.set(key, { ...row, weekStartDate, updatedAt: nowIso() });
+    return true;
   }
 
   async listAiTrials(fromWeek: string, toWeek: string): Promise<AiTrial[]> {
@@ -826,6 +844,12 @@ export class MemoryRepository implements AppRepository {
 
   async saveAnnualGoal(goal: AnnualGoal): Promise<AnnualGoal> {
     return this.saveAnnualGoalInternal(goal);
+  }
+
+  async createAnnualGoalIfAbsent(goal: AnnualGoal): Promise<boolean> {
+    if (this.annualGoals.has(goal.id)) return false;
+    this.saveAnnualGoalInternal(goal);
+    return true;
   }
 
   private saveAnnualGoalInternal(goal: AnnualGoal): AnnualGoal {

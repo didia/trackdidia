@@ -62,11 +62,21 @@ export const PlanImport = ({ onImported }: { onImported: (year: string) => void 
     setBusy(true);
     try {
       // The plan last: until it is there, nothing of it shows, and a second run finishes the rest.
-      for (const goal of goals) await repository.saveAnnualGoal(goal);
-      for (const row of weeks) await repository.saveWeeklyCommitment(row);
+      // What was written since the preview is skipped by the write itself.
+      let skipped = 0;
+      for (const goal of goals) {
+        if (!(await repository.createAnnualGoalIfAbsent(goal))) skipped += 1;
+      }
+      for (const row of weeks) {
+        if (!(await repository.createWeeklyCommitmentIfAbsent(row))) skipped += 1;
+      }
       await updateSettings((current) => applyYearPlanSettings(current, file, { onlyPlanned }));
       setPreview(null);
-      setMessage({ text: t("plan.import.done"), failed: false });
+      const done = t("plan.import.done");
+      setMessage({
+        text: skipped > 0 ? `${done} ${t("plan.import.skipped", { count: skipped })}` : done,
+        failed: false,
+      });
       onImported(file.year);
     } catch {
       setMessage({ text: t("plan.import.failed"), failed: true });

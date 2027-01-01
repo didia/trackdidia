@@ -83,6 +83,11 @@ export interface WeeklyCommitment {
   updatedAt: string;
 }
 
+/** The fields of a week row you write; only those given change. */
+export type WeeklyCommitmentPatch = Partial<
+  Omit<WeeklyCommitment, "weekStartDate" | "lineId" | "updatedAt">
+>;
+
 /** One AI-assisted task, in aggregate figures only. */
 export interface AiTrial {
   id: string;

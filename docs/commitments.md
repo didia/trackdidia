@@ -23,7 +23,10 @@ the history is the same answer.
 Beside an answer, `daily_entries.principle_details_json` keeps what does not fit in yes or no: "Sans
 objet" with its reason and, after a miss, when you start again and what got in the way. No cause is
 ever chosen for you. "Sans objet" is offered only for principles the plan reads, and leaves the
-discipline score's denominator.
+discipline score's denominator. It counts as an answer: neither an implied "Oui", the evening
+reflection shortcut, a suggestion nor an assistant question replaces it. The answer and the flag are one
+decision: writing one clears the other, and between laptops
+[the later of the two wins](multi-device-sync.md#principle-answers).
 
 ### States and figures
 
@@ -43,10 +46,11 @@ Tenu, Manqué, Sans objet, Non renseigné, and À venir for what is not due yet.
   figures. After a miss, a field asks when you start again and the next day recalls it. After two
   recorded misses in a row, the card suggests a smaller action or another trigger.
 - **Evening closure** (`TomorrowPriorities`): up to three priorities for tomorrow, the first one being
-  the main one. They use the priorities Today already shows.
+  the main one. They use the priorities Today already shows. Only tasks still open count towards the
+  three, and today's picks are kept as today's before tomorrow's take their place.
 - **Week and month** (`CommitmentPeriodCard`): the figures against the month's target, a row of days
   per commitment grouped by dimension, the causes you noted and, for a week, the aims and the
-  Sunday questions.
+  Sunday questions. A plan without daily commitments still shows its aims and questions.
 
 Weekly aims follow the month the week starts in, and are capped at the days that applied. Weeks stay
 [Sunday to Saturday](reviews-and-goals.md#calendar-model): the week of a new year's first days counts
@@ -63,7 +67,8 @@ shown as overloaded, and nothing is changed or scheduled for you. When a line na
 the time confirmed in [Mon temps](time-allocation.md) for it is offered as real hours, on tap. Confirmed
 time is local to each laptop, so that suggestion only knows this one.
 
-From a finished week, "Semaine suivante" opens the next one to plan it.
+From a finished week, "Semaine suivante" opens the next one to plan it. A card writes only the field
+you changed, then shows the stored row, so what was saved elsewhere meanwhile stays.
 
 ## AI-assisted work
 
@@ -77,6 +82,7 @@ write code, client or employer details in the category.
 
 Every word and number of the plan can be changed there. Changing a year that follows an earlier one
 gives it its own copy. Commitments and budget lines themselves are added or removed through the file.
+The year picker lists this year, the next one and every year with a plan.
 
 ### Plan file
 
@@ -95,10 +101,19 @@ gives it its own copy. Commitments and budget lines themselves are added or remo
 ```
 
 The file is refused as a whole when something in it cannot be read, and a preview says what will
-change before anything is written. Importing replaces that year's plan. It never changes an existing
-annual goal (same `id`), an existing week row, an answer or another year, so it can be run again.
-The preview lets you choose whether the principles listed in `hidden` stop being asked that year; one that a
-commitment reads is never hidden, and past answers stay.
+change before anything is written:
+
+- `plan` must hold `commitments` and `budget` arrays and not be empty. Every commitment needs an `id`,
+  a `label` and at least one key; every budget line an `id`, a `label` and `hours`. Ids (and aim keys)
+  are unique, and a field with the wrong type is an error, never a default.
+- A week starts on a real Sunday, its Saturday falls in the plan's year (so the first one may start in
+  December), it names a budget line, and each week and line appear once. Goal ids are unique.
+
+Importing replaces that year's plan. It never changes an existing annual goal (same `id`), an existing
+week row, an answer or another year, so it can be run again. Goals and week rows are written only if
+absent at the time of the write; those saved since the preview are reported as left unchanged. The
+preview lets you choose whether the principles listed in `hidden` stop being asked that year; one
+that a commitment reads is never hidden, and past answers stay.
 
 There is no export of the plan alone; it is part of the [backups](storage-and-backups.md#backup-behavior).
 

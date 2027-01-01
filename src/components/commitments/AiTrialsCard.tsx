@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
 import { useAsyncResource } from "../../app/use-latest-request";
@@ -32,12 +32,16 @@ export const AiTrialsCard = ({ weekStart }: { weekStart: string }) => {
     { refreshing: true },
   );
   const [draft, setDraft] = useState(emptyDraft);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [failed, setFailed] = useState(false);
   if (!enabled) return null;
 
   const trials = data ?? [];
   const week = trials.filter((trial) => trial.weekStartDate === weekStart);
   const summary = summarizeAiTrials(trials);
   const add = async () => {
+    if (savingRef.current) return;
     const now = new Date().toISOString();
     const trial: AiTrial = {
       id: `ai-trial:${crypto.randomUUID()}`,
@@ -51,9 +55,20 @@ export const AiTrialsCard = ({ weekStart }: { weekStart: string }) => {
       createdAt: now,
       updatedAt: now,
     };
-    await repository.saveAiTrial(trial);
-    setDraft(emptyDraft);
-    await reload();
+    // One write at a time: a second tap would record the same task twice.
+    savingRef.current = true;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await repository.saveAiTrial(trial);
+      setDraft(emptyDraft);
+      await reload();
+    } catch {
+      setFailed(true);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   return (
@@ -109,6 +124,7 @@ export const AiTrialsCard = ({ weekStart }: { weekStart: string }) => {
             <span>{t("ai.category")}</span>
             <input
               type="text"
+              disabled={saving}
               value={draft.category}
               onChange={(event) => setDraft({ ...draft, category: event.target.value })}
             />
@@ -119,6 +135,7 @@ export const AiTrialsCard = ({ weekStart }: { weekStart: string }) => {
               <input
                 type="number"
                 min={0}
+                disabled={saving}
                 value={draft[field]}
                 onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
               />
@@ -127,6 +144,7 @@ export const AiTrialsCard = ({ weekStart }: { weekStart: string }) => {
           <label className="stacked-field">
             <span>{t("ai.passed")}</span>
             <select
+              disabled={saving}
               value={draft.passed}
               onChange={(event) => setDraft({ ...draft, passed: event.target.value })}
             >
@@ -135,10 +153,11 @@ export const AiTrialsCard = ({ weekStart }: { weekStart: string }) => {
               <option value="no">{t("answer.no")}</option>
             </select>
           </label>
-          <button type="submit" className="button" disabled={!draft.category.trim()}>
+          <button type="submit" className="button" disabled={saving || !draft.category.trim()}>
             {t("ai.add")}
           </button>
         </form>
+        {failed ? <p role="alert">{t("ai.saveError")}</p> : null}
         <p className="muted-copy">{t("ai.note")}</p>
       </details>
     </SectionCard>

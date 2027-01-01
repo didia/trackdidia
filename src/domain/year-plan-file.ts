@@ -1,3 +1,4 @@
+import { addDays } from "../lib/date";
 import { createEmptyAnnualGoal } from "./annual-goals";
 import { createWeeklyCommitment, normalizeYearPlan, plannedPrincipleKeys } from "./commitments";
 import { principlesInList, yearListFor } from "./definitions";
@@ -9,6 +10,7 @@ import type {
   WeeklyCommitment,
   YearPlan,
 } from "./types";
+import { buildWeekDates } from "./weekly-review";
 
 /** A year's plan written outside the app, brought in from `/plan`. */
 export interface YearPlanFile {
@@ -19,7 +21,7 @@ export interface YearPlanFile {
   weeks: WeeklyCommitment[];
 }
 
-export type YearPlanFileError = "json" | "format" | "goals" | "weeks" | "keys";
+export type YearPlanFileError = "json" | "format" | "plan" | "goals" | "weeks" | "keys";
 
 const YEAR_PLAN_FORMAT = "trackdidia-year-plan";
 const YEAR_PLAN_VERSION = 1;
@@ -49,9 +51,91 @@ const isGoal = (goal: Record<string, unknown>): boolean =>
   );
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** An impossible date rolls over, so its week no longer starts on it. */
+const isSunday = (date: string): boolean => DATE.test(date) && buildWeekDates(date) === date;
+const isRealDate = (date: string): boolean =>
+  DATE.test(date) && addDays(addDays(date, 1), -1) === date;
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const numberOrNull = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
+
+type Check = (value: unknown) => boolean;
+
+const isText: Check = (value) => typeof value === "string";
+const isName: Check = (value) => typeof value === "string" && value.trim() !== "";
+const isNumber: Check = (value) => typeof value === "number" && Number.isFinite(value);
+const optional =
+  (check: Check): Check =>
+  (value) =>
+    value === undefined || check(value);
+const listOf =
+  (check: Check): Check =>
+  (value) =>
+    Array.isArray(value) && value.every(check);
+const shaped =
+  (fields: Record<string, Check>): Check =>
+  (value) =>
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.entries(fields).every(([field, check]) =>
+      check((value as Record<string, unknown>)[field]),
+    );
+
+/** What a plan must hold for nothing of it to be dropped or guessed on reading. */
+const PLAN_FIELDS: Record<string, Check> = {
+  mission: optional(isText),
+  rules: optional(listOf(isText)),
+  reviewQuestions: optional(listOf(isText)),
+  frictionTags: optional(listOf(isText)),
+  commitments: listOf(
+    shaped({
+      id: isName,
+      label: isName,
+      keys: (value) => listOf(isName)(value) && (value as unknown[]).length > 0,
+      implies: optional(listOf(isName)),
+      dimension: optional((value) => DIMENSIONS.includes(String(value))),
+      rule: optional((value) => value === "all" || value === "any"),
+      dueTime: optional((value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))),
+      what: optional(isText),
+      when: optional(isText),
+    }),
+  ),
+  adherenceTargets: optional(listOf(isNumber)),
+  aims: optional(listOf(shaped({ key: isName, months: listOf(isNumber) }))),
+  budget: listOf(
+    shaped({
+      id: isName,
+      label: isName,
+      hours: isNumber,
+      kind: optional((value) => value === "work" || value === "life"),
+      evidence: optional(isText),
+      confirmed: optional((value) => typeof value === "boolean"),
+      contextId: optional((value) => value === null || isText(value)),
+    }),
+  ),
+  minFreeHours: optional(isNumber),
+};
+/** The lists whose entries are identities, on screen and in the stored rows. */
+const IDENTITIES = { commitments: "id", budget: "id", aims: "key" } as const;
+
+/** The first thing that makes the plan unreadable, or null. */
+const planProblem = (plan: unknown): string | null => {
+  if (!shaped({})(plan)) return "plan";
+  const given = plan as Record<string, unknown>;
+  const wrong = Object.entries(PLAN_FIELDS).find(([field, check]) => !check(given[field]));
+  if (wrong) return wrong[0];
+  for (const [field, identity] of Object.entries(IDENTITIES)) {
+    const ids = records(given[field]).map((item) => item[identity]);
+    if (new Set(ids).size !== ids.length) return `${field}.${identity}`;
+  }
+  const empty =
+    !text(given.mission) &&
+    ["rules", "reviewQuestions", "commitments", "aims", "budget"].every(
+      (field) => !(given[field] as unknown[] | undefined)?.length,
+    );
+  return empty ? "plan" : null;
+};
 
 /** Only the fields a plan may set: results, evaluations and progress are yours to write later. */
 const readGoal = (goal: Record<string, unknown>): AnnualGoal =>
@@ -67,7 +151,7 @@ const readGoal = (goal: Record<string, unknown>): AnnualGoal =>
     manualCurrentValue: numberOrNull(goal.manualCurrentValue),
     direction:
       goal.direction === "increase" || goal.direction === "decrease" ? goal.direction : null,
-    deadline: DATE.test(text(goal.deadline)) ? text(goal.deadline) : null,
+    deadline: isRealDate(text(goal.deadline)) ? text(goal.deadline) : null,
     cadenceTarget: numberOrNull(goal.cadenceTarget),
     cadencePeriod: goal.cadencePeriod === "month" ? "month" : "week",
     milestones: strings(goal.milestones).map((title, index) => ({
@@ -112,6 +196,8 @@ export const parseYearPlanFile = (
     ),
   };
 
+  const problem = planProblem(raw.plan);
+  if (problem) return { error: "plan", detail: problem };
   const plan = normalizeYearPlan(raw.plan);
   const known = new Set<string>([
     ...principlesInList(yearListFor(settings.yearLists, year, settings.principles)).map(
@@ -122,16 +208,23 @@ export const parseYearPlanFile = (
   const unknown = [...plannedPrincipleKeys(plan)].filter((key) => !known.has(key));
   if (unknown.length > 0) return { error: "keys", detail: unknown.join(", ") };
 
+  if (raw.goals !== undefined && !listOf(shaped({}))(raw.goals)) return { error: "goals" };
   const goals = records(raw.goals);
-  if (!goals.every(isGoal)) return { error: "goals" };
+  if (!goals.every(isGoal) || new Set(goals.map(({ id }) => id)).size !== goals.length) {
+    return { error: "goals" };
+  }
 
   const lineIds = plan.budget.map(({ id }) => id);
+  if (raw.weeks !== undefined && !listOf(shaped({}))(raw.weeks)) return { error: "weeks" };
   const weeks = records(raw.weeks);
+  // A week belongs to the year of its last day, whose plan it follows: it may start in December.
   const validWeek = (week: Record<string, unknown>) =>
-    DATE.test(text(week.weekStartDate)) &&
+    isSunday(text(week.weekStartDate)) &&
+    addDays(text(week.weekStartDate), 6).slice(0, 4) === year &&
     lineIds.includes(String(week.lineId)) &&
     optionalNumber(week.plannedHours);
-  if (!weeks.every(validWeek)) return { error: "weeks" };
+  const pairs = new Set(weeks.map((week) => `${week.weekStartDate}:${week.lineId}`));
+  if (!weeks.every(validWeek) || pairs.size !== weeks.length) return { error: "weeks" };
 
   return {
     file: {

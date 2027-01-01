@@ -55,6 +55,7 @@ import {
   type DailyEntryPatch,
   type MonthlyReviewPatch,
   type WeeklyReviewPatch,
+  definedFields,
 } from "../../domain/field-patch";
 import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
@@ -94,6 +95,7 @@ import {
   updateAnnualGoalEvaluation,
   createEmptyAnnualGoal,
 } from "../../domain/annual-goals";
+import { createWeeklyCommitment } from "../../domain/commitments";
 import { createEmptyDailyEntry } from "../../domain/daily-entry";
 import {
   buildMonthlyReviewSummary,
@@ -118,6 +120,7 @@ import type {
   GtdImportSummary,
   AiTrial,
   WeeklyCommitment,
+  WeeklyCommitmentPatch,
   MidWeekDecisions,
   MidWeekDecisionsSaveInput,
   MonthlyReview,
@@ -869,6 +872,18 @@ export class TauriSqliteRepository implements AppRepository {
   async saveAnnualGoal(goal: AnnualGoal): Promise<AnnualGoal> {
     return this.writeTransaction((tx) => this.saveAnnualGoalInternal(tx, goal));
   }
+
+  async createAnnualGoalIfAbsent(goal: AnnualGoal): Promise<boolean> {
+    return this.writeTransaction(async (tx) => {
+      const rows = await transactionDb(tx).select<{ id: string }[]>(
+        "SELECT id FROM annual_goals WHERE id = $1",
+        [goal.id],
+      );
+      if (rows.length > 0) return false;
+      await this.saveAnnualGoalInternal(tx, goal);
+      return true;
+    });
+  }
   private async saveAnnualGoalInternal(tx: TxContext, goal: AnnualGoal): Promise<AnnualGoal> {
     const db = transactionDb(tx);
     const timestamp = nowIso();
@@ -1068,22 +1083,52 @@ export class TauriSqliteRepository implements AppRepository {
     return rows.map(weeklyCommitmentsRows.fromRow);
   }
 
-  async saveWeeklyCommitment(row: WeeklyCommitment): Promise<void> {
+  async patchWeeklyCommitment(
+    weekStartDate: string,
+    lineId: string,
+    patch: WeeklyCommitmentPatch,
+  ): Promise<WeeklyCommitment> {
     return this.writeExclusive(async () => {
       const db = await this.getDb();
+      const week = buildWeekDates(weekStartDate);
+      const given = definedFields(patch);
+      // Only the given columns are written over, so what another writer stored stays.
+      const columns = [
+        ...Object.keys(given).map(
+          (field) => weeklyCommitmentsRows.PATCH_COLUMNS[field as keyof WeeklyCommitmentPatch],
+        ),
+        "updated_at",
+      ];
       await db.execute(
         `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT(week_start_date, line_id) DO UPDATE SET
-           planned_hours = excluded.planned_hours,
-           actual_hours = excluded.actual_hours,
-           promised_result = excluded.promised_result,
-           done = excluded.done,
-           blocker = excluded.blocker,
-           next_action = excluded.next_action,
-           updated_at = excluded.updated_at`,
+           ${columns.map((column) => `${column} = excluded.${column}`).join(", ")}`,
+        weeklyCommitmentsRows.toParams({
+          ...createWeeklyCommitment(week, lineId),
+          ...given,
+          updatedAt: nowIso(),
+        }),
+      );
+      const rows = await db.select<weeklyCommitmentsRows.WeeklyCommitmentRow[]>(
+        `SELECT ${weeklyCommitmentsRows.COLUMNS} FROM weekly_commitments
+        WHERE week_start_date = $1 AND line_id = $2`,
+        [week, lineId],
+      );
+      return weeklyCommitmentsRows.fromRow(rows[0]);
+    });
+  }
+
+  async createWeeklyCommitmentIfAbsent(row: WeeklyCommitment): Promise<boolean> {
+    return this.writeExclusive(async () => {
+      const db = await this.getDb();
+      const result = await db.execute(
+        `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT(week_start_date, line_id) DO NOTHING`,
         weeklyCommitmentsRows.toParams({ ...row, updatedAt: nowIso() }),
       );
+      return result.rowsAffected > 0;
     });
   }
 

@@ -18,6 +18,7 @@ import type {
   AssistantRequest,
 } from "../../domain/assistant/types";
 import { updateAnnualGoalEvaluation } from "../../domain/annual-goals";
+import { isPrincipleAnswered } from "../../domain/daily-entry";
 import type { DailyEntryPatch } from "../../domain/field-patch";
 import { prioritiesFor } from "../../domain/priorities";
 import type {
@@ -112,9 +113,11 @@ const filledSubject = async (
   if (about.kind === "task") return null;
   if (date > getTodayDate()) return "this day has not happened yet";
   const entry = await host.getDailyEntry(date);
-  const value =
-    about.kind === "metric" ? entry.metrics[about.key] : entry.principleChecks[about.key];
-  if (value !== null && value !== undefined) return "already answered";
+  const answered =
+    about.kind === "metric"
+      ? (entry.metrics[about.key] ?? null) !== null
+      : isPrincipleAnswered(entry, about.key);
+  if (answered) return "already answered";
   const calculated = about.kind === "metric" ? entry.suggestedMetrics?.[about.key] : null;
   return calculated !== null && calculated !== undefined ? "the app already has this value" : null;
 };

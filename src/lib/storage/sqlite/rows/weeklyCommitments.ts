@@ -1,4 +1,4 @@
-import type { WeeklyCommitment } from "../../../../domain/types";
+import type { WeeklyCommitment, WeeklyCommitmentPatch } from "../../../../domain/types";
 import { buildWeekDates } from "../../../../domain/weekly-review";
 
 export interface WeeklyCommitmentRow {
@@ -14,6 +14,14 @@ export interface WeeklyCommitmentRow {
 }
 export const COLUMNS =
   "week_start_date, line_id, planned_hours, actual_hours, promised_result, done, blocker, next_action, updated_at";
+export const PATCH_COLUMNS: Record<keyof WeeklyCommitmentPatch, string> = {
+  plannedHours: "planned_hours",
+  actualHours: "actual_hours",
+  promisedResult: "promised_result",
+  done: "done",
+  blocker: "blocker",
+  nextAction: "next_action",
+};
 export const fromRow = (row: WeeklyCommitmentRow): WeeklyCommitment => ({
   weekStartDate: row.week_start_date,
   lineId: row.line_id,

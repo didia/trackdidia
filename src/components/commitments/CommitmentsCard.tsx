@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
+import { useGtdExternalChangeRevision } from "../../app/gtd-external-change";
+import { useAsyncResource } from "../../app/use-latest-request";
 import {
   buildCommitmentPeriod,
   consecutiveMisses,
@@ -8,13 +10,18 @@ import {
   tally,
   yearPlanFor,
 } from "../../domain/commitments";
-import { updatePrinciple, updatePrincipleDetail } from "../../domain/daily-entry";
+import {
+  isPrincipleAnswered,
+  updatePrinciple,
+  updatePrincipleDetail,
+} from "../../domain/daily-entry";
 import { prioritiesFor } from "../../domain/priorities";
 import type { Commitment, DailyEntry, PrincipleAnswer, PrincipleKey } from "../../domain/types";
 import { t as translate } from "../../i18n";
 import { addDays, toLocalTimeInputValue } from "../../lib/date";
 import { TREND_DAYS, useRecentDays } from "../RecentTrend";
 import { SectionCard } from "../SectionCard";
+import { CommitInput } from "./CommitInput";
 import { Figures } from "./Figures";
 import { MissionAndRules } from "./MissionAndRules";
 
@@ -82,16 +89,13 @@ const AfterMiss = ({
       {misses >= 2 ? <p>{t("day.twice", { n: misses })}</p> : null}
       <label className="stacked-field">
         <span>{t("day.resume")}</span>
-        <input
+        <CommitInput
           type="text"
           aria-label={t("day.resumeFor", { name: commitment.label })}
-          defaultValue={detail?.resume ?? ""}
-          onBlur={(event) => {
-            const resume = event.target.value.trim();
-            if (resume !== (detail?.resume ?? "")) {
-              void save((current) => updatePrincipleDetail(current, key, { resume }));
-            }
-          }}
+          value={detail?.resume ?? ""}
+          onCommit={(resume) =>
+            void save((current) => updatePrincipleDetail(current, key, { resume }))
+          }
         />
       </label>
       <details>
@@ -133,9 +137,20 @@ const AfterMiss = ({
 /** What I promised today, what matters most, and where to start again. */
 export const CommitmentsCard = ({ entry, save }: { entry: DailyEntry; save: Save }) => {
   const { t } = useTranslation("commitments");
-  const { settings, pomodoro } = useAppContext();
+  const { repository, settings } = useAppContext();
   const recent = useRecentDays(entry);
   const plan = yearPlanFor(settings.yearPlans, entry.date);
+  const priorityIds = prioritiesFor(settings, entry.date);
+  const revision = useGtdExternalChangeRevision();
+  const { data: priorities } = useAsyncResource(
+    `${priorityIds.join("|")}#${revision}`,
+    async () => {
+      if (priorityIds.length === 0) return [];
+      const tasks = await repository.listTasks({ includeCompleted: true });
+      return priorityIds.flatMap((id) => tasks.filter((task) => task.id === id));
+    },
+    { refreshing: true },
+  );
   if (!plan || plan.commitments.length === 0) return null;
 
   const dates = Array.from({ length: TREND_DAYS }, (_, index) =>
@@ -154,8 +169,10 @@ export const CommitmentsCard = ({ entry, save }: { entry: DailyEntry; save: Save
   const next = nextOpportunity(today);
   const yesterday = recent[recent.length - 2];
 
-  const priorityIds = prioritiesFor(settings, entry.date);
-  const open = priorityIds.flatMap((id) => pomodoro.taskOptions.filter((task) => task.id === id));
+  // Any open task can be picked, scheduled ones included: asked of the tasks, not of the timer.
+  const open = (priorities ?? []).filter((task) => task.status === "active");
+  const allDone =
+    open.length === 0 && (priorities ?? []).some((task) => task.status === "completed");
   const intention = entry.morningIntention.trim().split("\n")[0];
   const main = open[0]?.title ?? (priorityIds.length === 0 ? intention : "");
 
@@ -163,7 +180,7 @@ export const CommitmentsCard = ({ entry, save }: { entry: DailyEntry; save: Save
     void save((current) => {
       let changed = keys.reduce((day, key) => updatePrinciple(day, key, value), current);
       for (const key of value === true ? commitment.implies : []) {
-        if (changed.principleChecks[key] == null) changed = updatePrinciple(changed, key, true);
+        if (!isPrincipleAnswered(changed, key)) changed = updatePrinciple(changed, key, true);
       }
       return changed;
     });
@@ -177,9 +194,9 @@ export const CommitmentsCard = ({ entry, save }: { entry: DailyEntry; save: Save
           <>
             {t("day.priority")} <strong>{main}</strong>
           </>
-        ) : (
-          t(priorityIds.length > 0 ? "day.allPrioritiesDone" : "day.noPriority")
-        )}
+        ) : priorities ? (
+          t(allDone ? "day.allPrioritiesDone" : "day.noPriority")
+        ) : null}
         {open.length > 1 ? (
           <small>
             {t("day.prioritySecondary", {
@@ -251,18 +268,15 @@ export const CommitmentsCard = ({ entry, save }: { entry: DailyEntry; save: Save
               {skipped.map((key) => (
                 <label key={`why-${key}`} className="stacked-field">
                   <span>{t("answer.reason")}</span>
-                  <input
+                  <CommitInput
                     type="text"
                     aria-label={t("answer.reasonFor", {
                       name: single ? commitment.label : principleLabel(key),
                     })}
-                    defaultValue={entry.principleDetails?.[key]?.reason ?? ""}
-                    onBlur={(event) => {
-                      const reason = event.target.value.trim();
-                      if (reason !== (entry.principleDetails?.[key]?.reason ?? "")) {
-                        void save((current) => updatePrincipleDetail(current, key, { reason }));
-                      }
-                    }}
+                    value={entry.principleDetails?.[key]?.reason ?? ""}
+                    onCommit={(reason) =>
+                      void save((current) => updatePrincipleDetail(current, key, { reason }))
+                    }
                   />
                 </label>
               ))}

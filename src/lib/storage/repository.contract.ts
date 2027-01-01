@@ -1,3 +1,4 @@
+import { createEmptyAnnualGoal } from "../../domain/annual-goals";
 import type { AcceptEffect } from "../ai/proposals/accept-effect";
 import { applyCoachProposal, type ProposalApplyContext } from "../ai/proposals/apply-proposal";
 import { gtdAcceptEffectFromProposal } from "../ai/proposals/accept-effect";
@@ -3983,27 +3984,84 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
 
       it("stores one weekly commitment per responsibility, on the week's Sunday", async () => {
         const repository = await factory();
-        const row = {
-          weekStartDate: "2027-01-05",
-          lineId: "client",
+        await repository.patchWeeklyCommitment("2027-01-05", "client", {
           plannedHours: 2.5,
-          actualHours: null,
           promisedResult: "Livrer",
-          done: null,
-          blocker: "",
-          nextAction: "",
-          updatedAt: "",
-        };
-        await repository.saveWeeklyCommitment(row);
-        await repository.saveWeeklyCommitment({ ...row, actualHours: 0, done: false });
-        await repository.saveWeeklyCommitment({ ...row, lineId: "autre" });
+        });
+        await repository.patchWeeklyCommitment("2027-01-05", "autre", {});
         const rows = await repository.listWeeklyCommitments("2027-01-09");
         expect(rows).toMatchObject([
-          { lineId: "autre", weekStartDate: "2027-01-03", done: null },
-          { lineId: "client", plannedHours: 2.5, actualHours: 0, done: false },
+          { lineId: "autre", weekStartDate: "2027-01-03", done: null, promisedResult: "" },
+          { lineId: "client", plannedHours: 2.5, actualHours: null, done: null },
         ]);
         expect(rows[0].updatedAt).not.toBe("");
         await expect(repository.listWeeklyCommitments("2027-01-10")).resolves.toEqual([]);
+      });
+
+      it("writes over only the fields a week patch gives", async () => {
+        const repository = await factory();
+        await repository.patchWeeklyCommitment("2027-01-03", "client", {
+          actualHours: 30,
+          done: true,
+        });
+        const stored = await repository.patchWeeklyCommitment("2027-01-05", "client", {
+          plannedHours: 2,
+          blocker: "attente",
+        });
+        expect(stored).toMatchObject({
+          weekStartDate: "2027-01-03",
+          plannedHours: 2,
+          actualHours: 30,
+          done: true,
+          blocker: "attente",
+        });
+        await expect(
+          repository.patchWeeklyCommitment("2027-01-03", "client", { actualHours: 0, done: false }),
+        ).resolves.toMatchObject({ plannedHours: 2, actualHours: 0, done: false });
+      });
+
+      it("never writes over a week row or a goal that is already there", async () => {
+        const repository = await factory();
+        await repository.patchWeeklyCommitment("2027-01-03", "client", { actualHours: 30 });
+        const row = {
+          ...(await repository.listWeeklyCommitments("2027-01-03"))[0],
+          actualHours: null,
+        };
+        await expect(repository.createWeeklyCommitmentIfAbsent(row)).resolves.toBe(false);
+        await expect(
+          repository.createWeeklyCommitmentIfAbsent({ ...row, weekStartDate: "2027-01-12" }),
+        ).resolves.toBe(true);
+        await expect(repository.listWeeklyCommitments("2027-01-03")).resolves.toMatchObject([
+          { actualHours: 30 },
+        ]);
+        await expect(repository.listWeeklyCommitments("2027-01-10")).resolves.toHaveLength(1);
+
+        const goal = createEmptyAnnualGoal({
+          id: "annual-goal:kept",
+          title: "Le mien",
+          dimension: "physique",
+        });
+        await expect(repository.createAnnualGoalIfAbsent(goal)).resolves.toBe(true);
+        await expect(
+          repository.createAnnualGoalIfAbsent({ ...goal, title: "Du fichier" }),
+        ).resolves.toBe(false);
+        await expect(repository.listAnnualGoals()).resolves.toMatchObject([{ title: "Le mien" }]);
+      });
+
+      it("keeps an answer and its not-applicable flag as one decision", async () => {
+        const repository = await factory();
+        const key = "priereDuSoir" as const;
+        await repository.patchDailyEntry("2027-01-04", { principleChecks: { [key]: true } });
+        await expect(
+          repository.patchDailyEntry("2027-01-04", {
+            principleDetails: { [key]: { notApplicable: true } },
+          }),
+        ).resolves.toMatchObject({ principleChecks: { [key]: null } });
+        const answered = await repository.patchDailyEntry("2027-01-04", {
+          principleChecks: { [key]: false },
+        });
+        expect(answered.principleChecks[key]).toBe(false);
+        expect(answered.principleDetails?.[key]).toBeNull();
       });
 
       it("stores, lists by week and deletes AI trials", async () => {

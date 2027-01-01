@@ -9,10 +9,11 @@ import {
   summarizeBudget,
   yearPlanFor,
 } from "../../domain/commitments";
-import type { WeeklyCommitment } from "../../domain/types";
+import type { WeeklyCommitment, WeeklyCommitmentPatch } from "../../domain/types";
 import { addDays, formatDateLong } from "../../lib/date";
 import { SectionCard } from "../SectionCard";
 import { SegmentedToggle } from "../SegmentedToggle";
+import { CommitInput } from "./CommitInput";
 import { NumberField } from "./NumberField";
 
 interface Loaded {
@@ -37,6 +38,8 @@ export const ResponsibilitiesCard = ({ weekStart }: { weekStart: string }) => {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
+  /** The latest write of each row: an earlier one answering late must not be shown over it. */
+  const turns = useRef(new Map<string, number>());
   const [failed, setFailed] = useState(false);
   const { run, invalidate } = useLatestRequest();
 
@@ -64,22 +67,33 @@ export const ResponsibilitiesCard = ({ weekStart }: { weekStart: string }) => {
   if (!plan || !hasLines) return null;
   const current = loaded?.week === week ? loaded : null;
   const rowOf = (lineId: string) => current?.rows.find((row) => row.lineId === lineId);
-  const save = (lineId: string, change: Partial<WeeklyCommitment>) => {
+  const save = (lineId: string, change: WeeklyCommitmentPatch) => {
     const latest = loadedRef.current;
     if (!latest || latest.week !== week) return;
-    const row = {
+    const show = (row: WeeklyCommitment) => {
+      const shown = loadedRef.current;
+      if (!shown || shown.week !== week) return;
+      const next = {
+        ...shown,
+        rows: [...shown.rows.filter((other) => other.lineId !== lineId), row],
+      };
+      loadedRef.current = next;
+      setLoaded(next);
+    };
+    show({
       ...(latest.rows.find((other) => other.lineId === lineId) ??
         createWeeklyCommitment(week, lineId)),
       ...change,
-    };
-    const next = {
-      ...latest,
-      rows: [...latest.rows.filter((other) => other.lineId !== lineId), row],
-    };
-    loadedRef.current = next;
-    setLoaded(next);
-    repository.saveWeeklyCommitment(row).then(
-      () => setFailed(false),
+    });
+    const key = `${week}:${lineId}`;
+    const turn = (turns.current.get(key) ?? 0) + 1;
+    turns.current.set(key, turn);
+    // Only what you changed is written; the card then shows what is stored, other writers included.
+    repository.patchWeeklyCommitment(week, lineId, change).then(
+      (stored) => {
+        setFailed(false);
+        if (turns.current.get(key) === turn) show(stored);
+      },
       () => setFailed(true),
     );
   };
@@ -178,16 +192,11 @@ export const ResponsibilitiesCard = ({ weekStart }: { weekStart: string }) => {
                   return (
                     <label key={field} className="stacked-field">
                       <span>{label}</span>
-                      <input
+                      <CommitInput
                         type="text"
                         aria-label={named(label)}
-                        defaultValue={row?.[field] ?? ""}
-                        onBlur={(event) => {
-                          const value = event.target.value.trim();
-                          if (value !== (rowOf(line.id)?.[field] ?? "")) {
-                            save(line.id, { [field]: value });
-                          }
-                        }}
+                        value={row?.[field] ?? ""}
+                        onCommit={(value) => save(line.id, { [field]: value })}
                       />
                     </label>
                   );

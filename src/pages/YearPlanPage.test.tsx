@@ -51,16 +51,11 @@ describe("YearPlanPage", () => {
     await repository.saveAnnualGoal(
       createEmptyAnnualGoal({ id: existing.id, title: "Mon texte", dimension: "physique" }),
     );
-    await repository.saveWeeklyCommitment({
-      weekStartDate: "2027-01-03",
-      lineId: "job",
+    await repository.patchWeeklyCommitment("2027-01-03", "job", {
       plannedHours: 35,
       actualHours: 30,
       promisedResult: "Le mien",
       done: true,
-      blocker: "",
-      nextAction: "",
-      updatedAt: "",
     });
     await open();
     choose(file(content));
@@ -83,6 +78,36 @@ describe("YearPlanPage", () => {
     expect(await repository.listWeeklyCommitments("2027-01-10")).toMatchObject([
       { plannedHours: 20 },
     ]);
+  });
+
+  it("writes over nothing saved between the preview and the import", async () => {
+    await open();
+    choose(file(content));
+    await screen.findByRole("button", { name: "Importer le plan" });
+    await repository.patchWeeklyCommitment("2027-01-03", "job", { actualHours: 30, done: true });
+    const { createEmptyAnnualGoal } = await import("../domain/annual-goals");
+    await repository.saveAnnualGoal(
+      createEmptyAnnualGoal({ id: "annual-goal:x", title: "Écrit depuis", dimension: "physique" }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Importer le plan" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "2 éléments existaient déjà et n'ont pas été modifiés.",
+    );
+    expect(await repository.listWeeklyCommitments("2027-01-03")).toMatchObject([
+      { actualHours: 30, done: true },
+    ]);
+    expect((await repository.listAnnualGoals()).map(({ title }) => title)).toContain(
+      "Écrit depuis",
+    );
+  });
+
+  it("keeps every year with a plan in the picker", async () => {
+    await open();
+    choose(file({ ...content, year: 2029, goals: [], weeks: [] }));
+    fireEvent.click(await screen.findByRole("button", { name: "Importer le plan" }));
+    await screen.findByText("Plan importé.");
+    expect(screen.getByRole("option", { name: "2029" })).toBeInTheDocument();
   });
 
   it("says why a file is refused", async () => {

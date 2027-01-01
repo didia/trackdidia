@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
+import { CommitInput } from "../components/commitments/CommitInput";
 import { NumberField } from "../components/commitments/NumberField";
 import { PlanImport } from "../components/commitments/PlanImport";
 import { PageHeader } from "../components/PageHeader";
@@ -73,11 +74,14 @@ export const YearPlanPage = () => {
       <label className="stacked-field">
         <span>{t("plan.year")}</span>
         <select value={year} onChange={(event) => setYear(event.target.value)}>
-          {[thisYear, nextYear].map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
+          {/* Every year with a plan stays reachable, and the one being edited is always listed. */}
+          {[...new Set([thisYear, nextYear, year, ...Object.keys(settings.yearPlans)])]
+            .sort()
+            .map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
         </select>
       </label>
 
@@ -114,28 +118,22 @@ export const YearPlanPage = () => {
           </SectionCard>
 
           <SectionCard title={t("plan.commitments")}>
-            {plan.commitments.map((commitment, index) => (
+            {plan.commitments.map((commitment) => (
               <details key={commitment.id} className="goal-details">
                 <summary>{commitment.label}</summary>
                 {(["label", "what", "when", "dueTime"] as const).map((field) => (
                   <label key={field} className="stacked-field">
                     <span>{t(`plan.${field}`)}</span>
-                    <input
+                    <CommitInput
                       type={field === "dueTime" ? "time" : "text"}
-                      defaultValue={commitment[field]}
-                      onBlur={(event) => {
-                        const value = event.target.value.trim();
-                        if (value === commitment[field]) return;
+                      value={commitment[field]}
+                      onCommit={(value) => {
                         // A commitment without a name could not be read back.
-                        if (field === "label" && !value) {
-                          event.target.value = commitment.label;
-                          return;
-                        }
+                        if (field === "label" && !value) return;
                         save((current) => ({
-                          commitments: replaceAt(current.commitments, index, {
-                            ...current.commitments[index],
-                            [field]: value,
-                          }),
+                          commitments: current.commitments.map((other) =>
+                            other.id === commitment.id ? { ...other, [field]: value } : other,
+                          ),
                         }));
                       }}
                     />

@@ -37,6 +37,37 @@ describe("year plan file", () => {
     expect(error(parse({ weeks: [{ weekStartDate: "2027-01-03", lineId: "?" }] }))).toBe("weeks");
   });
 
+  it("refuses a plan it would have to drop or guess something of", () => {
+    const { plan } = content;
+    const [commitment] = plan.commitments;
+    for (const broken of [
+      null,
+      {},
+      [],
+      { ...plan, commitments: undefined },
+      { ...plan, budget: "x" },
+      { ...plan, commitments: [commitment, commitment] },
+      { ...plan, commitments: [{ ...commitment, keys: [] }] },
+      { ...plan, budget: [...plan.budget, ...plan.budget] },
+      { ...plan, budget: [{ id: "job", label: "Emploi" }] },
+      { ...plan, aims: [...plan.aims, ...plan.aims] },
+    ]) {
+      expect(error(parse({ plan: broken, weeks: [] }))).toBe("plan");
+    }
+    expect(error(parse({ goals: [content.goals[0], content.goals[0]] }))).toBe("goals");
+    expect(error(parse({ weeks: "x" }))).toBe("weeks");
+  });
+
+  it("takes only Sundays of the plan's own weeks, once each", () => {
+    const week = (weekStartDate: string) => ({ weekStartDate, lineId: "job" });
+    for (const date of ["2025-01-05", "2027-01-04", "2027-02-31", "2027-12-26"]) {
+      expect(error(parse({ weeks: [week(date)] }))).toBe("weeks");
+    }
+    expect(error(parse({ weeks: [week("2027-01-03"), week("2027-01-03")] }))).toBe("weeks");
+    // The year's first week starts in December and follows this plan.
+    expect(error(parse({ weeks: [week("2026-12-27")] }))).toBeNull();
+  });
+
   it("takes from a goal only what a plan may set", () => {
     const [goal] = content.goals;
     const result = parse({

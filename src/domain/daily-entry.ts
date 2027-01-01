@@ -146,7 +146,7 @@ export const updateNote = (
 ): DailyEntry => {
   const next = { ...cloneEntry(entry), [key]: value, updatedAt: new Date().toISOString() };
   // Writing the reflection is the daily retrospective. An answer already given stays.
-  if (key === "nightReflection" && value.trim() && next.principleChecks.retroJournalier == null) {
+  if (key === "nightReflection" && value.trim() && !isPrincipleAnswered(next, "retroJournalier")) {
     next.principleChecks.retroJournalier = true;
   }
   return next;
@@ -183,7 +183,7 @@ export const prefillMorningIntentionFromYesterday = (
  */
 export const computeAnsweredDisciplineScore = (entry: DailyEntry): number | null => {
   const answered = principlesFor(entry.date).filter(
-    ({ key }) => entry.principleChecks[key] != null,
+    ({ key }) => entry.principleChecks[key] != null && !notApplicable(entry, key),
   );
   if (answered.length === 0) {
     return null;

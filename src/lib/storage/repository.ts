@@ -74,6 +74,7 @@ import type {
   GtdImportSummary,
   AiTrial,
   WeeklyCommitment,
+  WeeklyCommitmentPatch,
   MidWeekDecisions,
   MidWeekDecisionsSaveInput,
   MonthlyReview,
@@ -270,8 +271,17 @@ export interface AppRepository {
   saveMidWeekDecisions(input: MidWeekDecisionsSaveInput): Promise<void>;
   /** One row per responsibility touched in the week; the others follow the year's plan. */
   listWeeklyCommitments(weekStartDate: string): Promise<WeeklyCommitment[]>;
-  /** Upsert of one responsibility of one week (any date of the week is accepted). */
-  saveWeeklyCommitment(row: WeeklyCommitment): Promise<void>;
+  /**
+   * Writes only the given fields of one responsibility of one week (any date of the week is
+   * accepted), creating the row if needed, and returns what is then stored.
+   */
+  patchWeeklyCommitment(
+    weekStartDate: string,
+    lineId: string,
+    patch: WeeklyCommitmentPatch,
+  ): Promise<WeeklyCommitment>;
+  /** Writes the row only if that week and line have none; says whether it did. */
+  createWeeklyCommitmentIfAbsent(row: WeeklyCommitment): Promise<boolean>;
   /** AI-assisted tasks of the weeks from `fromWeek` to `toWeek`, both included. */
   listAiTrials(fromWeek: string, toWeek: string): Promise<AiTrial[]>;
   saveAiTrial(trial: AiTrial): Promise<void>;
@@ -306,6 +316,8 @@ export interface AppRepository {
   computeMonthlyReviewSummary(monthKey: string): Promise<MonthlyReviewSummary>;
   listAnnualGoals(): Promise<AnnualGoal[]>;
   saveAnnualGoal(goal: AnnualGoal): Promise<AnnualGoal>;
+  /** Saves the goal only if none has its id; says whether it did. */
+  createAnnualGoalIfAbsent(goal: AnnualGoal): Promise<boolean>;
   deleteAnnualGoal(goalId: string): Promise<void>;
   computeAnnualGoalSnapshots(year: number, asOfDate?: string): Promise<AnnualGoalSnapshot[]>;
   getSettings(): Promise<AppSettings>;

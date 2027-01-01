@@ -44,9 +44,16 @@ export const CommitmentPeriodCard = ({
 
   const dates: string[] = [];
   for (let date = start; date <= end; date = addDays(date, 1)) {
-    if (yearPlanFor(settings.yearPlans, date)?.commitments.length) dates.push(date);
+    if (yearPlanFor(settings.yearPlans, date)) dates.push(date);
   }
-  if (dates.length === 0) return null;
+  // The daily figures need commitments; a week's aims and questions stand on their own.
+  const committed = dates.filter(
+    (date) => yearPlanFor(settings.yearPlans, date)?.commitments.length,
+  );
+  const first = dates.length > 0 ? yearPlanFor(settings.yearPlans, dates[0]) : null;
+  const questions = kind === "week" ? (first?.reviewQuestions ?? []) : [];
+  const aimed = kind === "week" && (first?.aims.length ?? 0) > 0;
+  if (committed.length === 0 && !aimed && questions.length === 0) return null;
   const title = t(kind === "week" ? "period.weekTitle" : "period.monthTitle");
   if (error) {
     return (
@@ -65,15 +72,16 @@ export const CommitmentPeriodCard = ({
   );
   const aims = kind === "week" ? buildAims(settings.yearPlans, data.entries, start) : [];
   const friction = frictionCounts(data.entries);
-  const questions = yearPlanFor(settings.yearPlans, dates[0])?.reviewQuestions ?? [];
 
   return (
     <SectionCard title={title} subtitle={t("period.subtitle")}>
-      <Figures
-        tally={total}
-        target={adherenceTargetFor(settings.yearPlans, dates[0])}
-        recovery={recovery}
-      />
+      {committed.length > 0 ? (
+        <Figures
+          tally={total}
+          target={adherenceTargetFor(settings.yearPlans, committed[0])}
+          recovery={recovery}
+        />
+      ) : null}
       {DIMENSIONS.map((dimension) => {
         const group = rows.filter(({ commitment }) => commitment.dimension === dimension);
         return group.length === 0 ? null : (
@@ -129,7 +137,7 @@ export const CommitmentPeriodCard = ({
           </div>
         </section>
       ) : null}
-      {kind === "week" && questions.length > 0 ? (
+      {questions.length > 0 ? (
         <details className="goal-details">
           <summary>{t("period.questions")}</summary>
           <ol>
