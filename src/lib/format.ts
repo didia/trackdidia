@@ -22,8 +22,8 @@ const kilograms = new Intl.NumberFormat("fr-CA", {
   maximumFractionDigits: 1,
 });
 
-/** "80,4 kg". */
-export const formatWeight = (weightKg: number): string => `${kilograms.format(weightKg)} kg`;
+/** "80,4 kg", with a no-break space so the unit never wraps alone. */
+export const formatWeight = (weightKg: number): string => `${kilograms.format(weightKg)}\u00a0kg`;
 
 /** "+0,3 kg", "−0,3 kg"; a change that rounds to nothing has no sign. */
 export const formatWeightChange = (changeKg: number): string => {

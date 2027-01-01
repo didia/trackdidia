@@ -50,7 +50,14 @@ export const WeightChart = ({ points }: { points: readonly WeightTrendPoint[] })
   const y = (value: number) =>
     PAD.top + ((top - value) / (top - axis[0])) * (HEIGHT - PAD.top - PAD.bottom);
 
+  // "30 nov." alone is ambiguous once the range covers two years.
+  const sameYear = first.date.slice(0, 4) === last.date.slice(0, 4);
+  const formatAxisDate = sameYear ? formatDateShort : formatDateMedium;
   const middle = points[Math.floor((points.length - 1) / 2)];
+  // The middle label is dropped rather than drawn over its neighbours.
+  const room = (sameYear ? 55 : 85) * 1.5;
+  const middleFits = x(middle.date) - x(first.date) > room && x(last.date) - x(middle.date) > room;
+  const axisDates = [...new Set([first.date, ...(middleFits ? [middle.date] : []), last.date])];
   const shown = points[Math.min(active ?? points.length - 1, points.length - 1)];
 
   const point = (event: PointerEvent<SVGSVGElement>) => {
@@ -118,7 +125,7 @@ export const WeightChart = ({ points }: { points: readonly WeightTrendPoint[] })
               </text>
             </g>
           ))}
-          {[...new Set([first.date, middle.date, last.date])].map((date, index, dates) => (
+          {axisDates.map((date, index, dates) => (
             <text
               key={date}
               x={x(date)}
@@ -133,7 +140,7 @@ export const WeightChart = ({ points }: { points: readonly WeightTrendPoint[] })
                       : "middle"
               }
             >
-              {formatDateShort(date)}
+              {formatAxisDate(date)}
             </text>
           ))}
           {active === null ? null : (

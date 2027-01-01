@@ -45,7 +45,7 @@ describe("WeightPage", () => {
     expect(await screen.findByText("Aucune pesée")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ouvrir les paramètres" })).toHaveAttribute(
       "href",
-      "/parametres",
+      "/parametres?section=connexions",
     );
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
@@ -57,7 +57,9 @@ describe("WeightPage", () => {
     expect(figure("Tendance")).toHaveTextContent("81,8 kg");
     expect(figure("Dernière pesée")).toHaveTextContent("80,0 kg");
     expect(figure("Rythme")).toHaveTextContent(/−0,\d kg par semaine/);
-    expect(screen.getByRole("img", { name: /tendance de 82,0 kg à 81,8 kg/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: /tendance de 82,0\skg à 81,8\skg/ }),
+    ).toBeInTheDocument();
   });
 
   it("says when there are too few weigh-ins for a rate", async () => {
@@ -81,12 +83,25 @@ describe("WeightPage", () => {
   it("reads each day with the arrow keys", async () => {
     await render([80, 81]);
     const chart = await screen.findByRole("img");
-    const readout = () => screen.getByRole("status").textContent;
+    const readout = () => screen.getByRole("status").textContent?.replace(/\u00a0/g, " ");
     expect(readout()).toContain("pesée 80,0 kg");
     fireEvent.keyDown(chart, { key: "ArrowLeft" });
     expect(readout()).toContain("pesée 81,0 kg, tendance 81,0 kg");
     fireEvent.keyDown(chart, { key: "ArrowRight" });
     expect(readout()).toContain("pesée 80,0 kg");
+  });
+
+  it("dates the axis with the year once the range covers two", async () => {
+    const { container } = await render(Array<number>(400).fill(80));
+    await screen.findByRole("img");
+    const labels = () =>
+      [...container.querySelectorAll(".weight-chart svg > text")].map((node) => node.textContent);
+    expect(labels()).toHaveLength(3);
+    expect(labels()[2]).toBe("31 déc.");
+    fireEvent.click(screen.getByRole("button", { name: "Tout" }));
+    expect(labels()).toHaveLength(3);
+    expect(labels()[0]).toBe("27 nov. 2025");
+    expect(labels()[2]).toBe("31 déc. 2026");
   });
 
   it("draws a single weigh-in", async () => {
@@ -104,6 +119,10 @@ describe("WeightPage", () => {
 
     await render([80], { connection: { needsReconnect: true }, context: { triggerHealthSync } });
     expect(await screen.findByText(/La connexion RENPHO a expiré/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ouvrir les paramètres" })).toHaveAttribute(
+      "href",
+      "/parametres?section=connexions",
+    );
     expect(screen.getByRole("button", { name: "Synchroniser" })).toBeDisabled();
   });
 

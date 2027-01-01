@@ -251,7 +251,7 @@ export const HealthSourceCard = ({
 
       <form className="settings-form" onSubmit={(event) => void connect(event)}>
         {isRenpho ? (
-          <fieldset className="stacked-field renpho-mode" disabled={disabled}>
+          <fieldset className="renpho-mode" disabled={disabled}>
             <legend>{t("health.renpho.mode")}</legend>
             <SegmentedToggle<RenphoMode>
               options={[

@@ -82,7 +82,7 @@ export const WeightPage = () => {
       />
 
       {error ? (
-        <div className="banner" role="alert">
+        <div className="banner weight-banner" role="alert">
           <p>{t("loadError")}</p>
           <button className="button" type="button" onClick={() => void reload()}>
             {t("retry")}
@@ -90,8 +90,11 @@ export const WeightPage = () => {
         </div>
       ) : null}
       {connection?.needsReconnect ? (
-        <div className="banner" role="status">
-          {t("needsReconnect")} <Link to="/parametres">{t("empty.link")}</Link>
+        <div className="banner weight-banner" role="status">
+          <p>{t("needsReconnect")}</p>
+          <Link className="button" to="/parametres?section=connexions">
+            {t("empty.link")}
+          </Link>
         </div>
       ) : connection?.lastError ? (
         <div className="banner" role="status">
@@ -102,7 +105,7 @@ export const WeightPage = () => {
       {data && !latest ? (
         <SectionCard title={t("empty.title")}>
           <p>{t("empty.copy")}</p>
-          <Link className="button" to="/parametres">
+          <Link className="button" to="/parametres?section=connexions">
             {t("empty.link")}
           </Link>
         </SectionCard>
@@ -141,11 +144,13 @@ export const WeightPage = () => {
           </SectionCard>
 
           <SectionCard title={t("chart.title")}>
-            <SegmentedToggle
-              options={RANGES.map((value) => ({ value, label: t(`chart.ranges.${value}`) }))}
-              value={range}
-              onChange={setRange}
-            />
+            <div className="weight-range">
+              <SegmentedToggle
+                options={RANGES.map((value) => ({ value, label: t(`chart.ranges.${value}`) }))}
+                value={range}
+                onChange={setRange}
+              />
+            </div>
             {shown.length > 0 ? (
               <>
                 <WeightChart key={range} points={shown} />

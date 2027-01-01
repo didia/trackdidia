@@ -3928,6 +3928,18 @@ button.tag-chip:active:not(:disabled) {
   border: 0;
 }
 
+.weight-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.weight-banner p {
+  margin: 0;
+}
+
 .weight-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -3954,6 +3966,11 @@ button.tag-chip:active:not(:disabled) {
 .weight-summary__main dd strong {
   font-size: 1.6rem;
   line-height: 1.1;
+}
+
+/* Tight enough for the four ranges to share one row on a phone. */
+.weight-range .tag-row {
+  gap: 8px;
 }
 
 .weight-chart {
@@ -4056,6 +4073,8 @@ button.tag-chip:active:not(:disabled) {
 }
 
 .renpho-mode {
+  display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
   border: 0;

@@ -25,7 +25,6 @@
     "rateNone": "Pas encore assez de pesées",
     "rateHint": "Sur les 14 derniers jours de tendance"
   },
-  "unit": "{{value}} kg",
   "chart": {
     "title": "Évolution",
     "label": "Poids de {{from}} à {{to}} : tendance de {{start}} à {{end}}.",
@@ -40,7 +39,7 @@
     },
     "none": "Aucune pesée dans cette période.",
     "readout": "{{date}} : pesée {{weight}}, tendance {{trend}}",
-    "method": "Tendance : moyenne exponentielle à 10 % par jour. Un jour sans pesée ne compte pas comme une valeur ; s'il y a plusieurs pesées dans la journée, la plus basse est retenue."
+    "method": "Tendance : moyenne exponentielle à 10 % par jour. Un jour sans pesée ne compte pas comme une valeur ; s'il y a plusieurs pesées dans la journée, la plus basse est retenue."
   },
   "table": {
     "show": "Voir les pesées",
