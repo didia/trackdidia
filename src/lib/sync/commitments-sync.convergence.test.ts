@@ -252,18 +252,24 @@ describe("a plan imported on two laptops", () => {
     }
   });
 
+  // [who recorded the progress, who imports again, whether the delete was synced first]. Progress
+  // from one laptop imported again on the other is left to the conservative heuristic, which
+  // cannot tell whether that progress had been seen.
   it.each([
-    ["before", true],
-    ["after", false],
-  ])(
-    "reports nothing lost when a deleted goal is imported again, the delete synced %s",
-    async (_name, syncedFirst) => {
+    ["A", "A", true],
+    ["A", "A", false],
+    ["A", "B", true],
+    ["B", "B", true],
+  ] as const)(
+    "reports nothing lost: progress on %s, imported again on %s, delete synced first %s",
+    async (recorder, importer, syncedFirst) => {
       const sim = await laptops();
       const [a, b] = sim.devices;
+      const byName = { A: a, B: b };
       await importOn(a);
       await sim.syncAll("personal");
       tick(sim);
-      await a.repo.saveAnnualGoal({
+      await byName[recorder].repo.saveAnnualGoal({
         ...goal,
         manualCurrentValue: 25,
         milestones: [{ ...goal.milestones[0], completedAt: "2027-02-01" }],
@@ -273,7 +279,7 @@ describe("a plan imported on two laptops", () => {
       await a.repo.deleteAnnualGoal(goal.id);
       if (syncedFirst) await sim.syncAll("personal");
       tick(sim);
-      await a.repo.createAnnualGoalIfAbsent(goal);
+      expect(await byName[importer].repo.createAnnualGoalIfAbsent(goal)).toBe(true);
       await sim.syncAll("personal");
       await sim.syncAll("personal");
       await sim.expectConverged("personal");
@@ -285,6 +291,23 @@ describe("a plan imported on two laptops", () => {
       }
     },
   );
+
+  it("still reports progress that the laptop deleting and importing again had not seen", async () => {
+    const sim = await laptops();
+    const [a, b] = sim.devices;
+    await importOn(a);
+    await sim.syncAll("personal");
+    tick(sim);
+    await b.repo.saveAnnualGoal({ ...goal, manualCurrentValue: 25 });
+    tick(sim);
+    await a.repo.deleteAnnualGoal(goal.id);
+    tick(sim);
+    await importOn(a);
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    await sim.expectConverged("personal");
+    expect(await readConflicts(b)).not.toEqual([]);
+  });
 
   it("keeps progress recorded by a laptop whose clock is behind after a second import", async () => {
     const sim = await laptops();

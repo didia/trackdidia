@@ -337,7 +337,9 @@ merge after the update takes the usual safety backup because the schema differs.
   clocks dated some thirty years back (`toSeedHlc`), so importing the same file on a second laptop never
   undoes what was changed, answered or deleted on the first, and replacing a seeded value is not logged
   as a conflict. A goal or week that was deleted and comes back by importing again is dated just after
-  the delete, so it stays, and is still older than any edit made since. This holds once sync is on: rows imported before it was enabled are dated when they are
+  the delete, so it stays, and is still older than any edit made since. That date names the laptop
+  that deleted and the one that imported again, so neither one's own earlier edits are logged as
+  lost. This holds once sync is on: rows imported before it was enabled are dated when they are
   first captured, like any other row.
 - **A week row merges field by field.** `weekly_commitments.fields_json` holds only written fields, so a
   row created on two laptops keeps what each wrote.

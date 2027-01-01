@@ -15,7 +15,7 @@ import {
   setOwn,
   splitFieldClockKey,
 } from "./field-clocks";
-import { compareHlc, encodeHlc, hlcAuthor, isSeedHlc, maxHlc, maxHlcOf } from "./hlc";
+import { compareHlc, encodeHlc, hlcAuthors, isSeedHlc, maxHlc, maxHlcOf } from "./hlc";
 import {
   type MapEntry,
   mergeJsonMapPerKey,
@@ -216,13 +216,13 @@ export const senderHasSeen = (
   if (clock === null) {
     return false;
   }
-  const author = hlcAuthor(clock);
+  const [author] = hlcAuthors(clock);
   if (author === undefined) {
     return false;
   }
   return Object.keys(senderClocks).some((key) => {
     const other = getOwn(senderClocks, key);
-    return other !== undefined && hlcAuthor(other) === author && other >= clock;
+    return other !== undefined && other >= clock && hlcAuthors(other).includes(author);
   });
 };
 
