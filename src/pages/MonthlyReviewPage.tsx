@@ -33,6 +33,7 @@ import { MonthInput } from "../components/MonthInput";
 import { MonthlySynthesisPanel } from "../components/MonthlySynthesisPanel";
 import type { PersistedTextareaHandle } from "../components/PersistedTextarea";
 import { RitualSectionList } from "../components/RitualSectionList";
+import { CommitmentPeriodCard } from "../components/commitments/CommitmentPeriodCard";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/SectionCard";
 import { FinanceMonthSummary } from "../components/finance/FinanceMonthSummary";
@@ -380,6 +381,12 @@ export const MonthlyReviewPage = () => {
           {t("monthly.picker.current")}
         </button>
       </div>
+
+      <CommitmentPeriodCard
+        kind="month"
+        start={summary.monthStartDate}
+        end={summary.monthEndDate}
+      />
 
       <TrendsCard endDate={summary.monthEndDate} />
 

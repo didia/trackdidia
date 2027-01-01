@@ -1,4 +1,6 @@
 import { isPickedFrom } from "../../domain/priorities";
+import * as aiTrialsRows from "./sqlite/rows/aiTrials";
+import * as weeklyCommitmentsRows from "./sqlite/rows/weeklyCommitments";
 import * as midWeekDecisionsRows from "./sqlite/rows/midWeekDecisions";
 import * as rescueTimeCacheRows from "./sqlite/rows/rescueTimeCache";
 import * as dailyEntriesRows from "./sqlite/rows/dailyEntries";
@@ -114,6 +116,8 @@ import type {
   CatalogVerse,
   DailyEntry,
   GtdImportSummary,
+  AiTrial,
+  WeeklyCommitment,
   MidWeekDecisions,
   MidWeekDecisionsSaveInput,
   MonthlyReview,
@@ -588,7 +592,7 @@ export class TauriSqliteRepository implements AppRepository {
     const db = transactionDb(tx);
 
     await db.execute(
-      `INSERT INTO daily_entries (${dailyEntriesRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO daily_entries (${dailyEntriesRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       ON CONFLICT(date) DO UPDATE SET
         status = excluded.status,
         metrics_json = excluded.metrics_json,
@@ -596,7 +600,8 @@ export class TauriSqliteRepository implements AppRepository {
         morning_intention = excluded.morning_intention,
         night_reflection = excluded.night_reflection,
         tomorrow_focus = excluded.tomorrow_focus,
-        updated_at = excluded.updated_at`,
+        updated_at = excluded.updated_at,
+        principle_details_json = excluded.principle_details_json`,
       dailyEntriesRows.toParams(entry),
     );
   }
@@ -1050,6 +1055,71 @@ export class TauriSqliteRepository implements AppRepository {
            )`,
         midWeekDecisionsRows.toParams(input),
       );
+    });
+  }
+
+  async listWeeklyCommitments(weekStartDate: string): Promise<WeeklyCommitment[]> {
+    const db = await this.getDb();
+    const rows = await db.select<weeklyCommitmentsRows.WeeklyCommitmentRow[]>(
+      `SELECT ${weeklyCommitmentsRows.COLUMNS} FROM weekly_commitments
+      WHERE week_start_date = $1 ORDER BY line_id`,
+      [buildWeekDates(weekStartDate)],
+    );
+    return rows.map(weeklyCommitmentsRows.fromRow);
+  }
+
+  async saveWeeklyCommitment(row: WeeklyCommitment): Promise<void> {
+    return this.writeExclusive(async () => {
+      const db = await this.getDb();
+      await db.execute(
+        `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT(week_start_date, line_id) DO UPDATE SET
+           planned_hours = excluded.planned_hours,
+           actual_hours = excluded.actual_hours,
+           promised_result = excluded.promised_result,
+           done = excluded.done,
+           blocker = excluded.blocker,
+           next_action = excluded.next_action,
+           updated_at = excluded.updated_at`,
+        weeklyCommitmentsRows.toParams({ ...row, updatedAt: nowIso() }),
+      );
+    });
+  }
+
+  async listAiTrials(fromWeek: string, toWeek: string): Promise<AiTrial[]> {
+    const db = await this.getDb();
+    const rows = await db.select<aiTrialsRows.AiTrialRow[]>(
+      `SELECT ${aiTrialsRows.COLUMNS} FROM ai_trials
+      WHERE week_start_date >= $1 AND week_start_date <= $2 ORDER BY created_at, id`,
+      [buildWeekDates(fromWeek), buildWeekDates(toWeek)],
+    );
+    return rows.map(aiTrialsRows.fromRow);
+  }
+
+  async saveAiTrial(trial: AiTrial): Promise<void> {
+    return this.writeExclusive(async () => {
+      const db = await this.getDb();
+      await db.execute(
+        `INSERT INTO ai_trials (${aiTrialsRows.COLUMNS})
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT(id) DO UPDATE SET
+           category = excluded.category,
+           estimated_minutes = excluded.estimated_minutes,
+           hands_on_minutes = excluded.hands_on_minutes,
+           interruptions = excluded.interruptions,
+           elapsed_minutes = excluded.elapsed_minutes,
+           passed_review = excluded.passed_review,
+           updated_at = excluded.updated_at`,
+        aiTrialsRows.toParams({ ...trial, updatedAt: nowIso() }),
+      );
+    });
+  }
+
+  async deleteAiTrial(id: string): Promise<void> {
+    return this.writeExclusive(async () => {
+      const db = await this.getDb();
+      await db.execute("DELETE FROM ai_trials WHERE id = $1", [id]);
     });
   }
 

@@ -6,6 +6,7 @@ import {
   autoSuggestedMetricKeys,
   findMissingMetricKeys,
   findUnansweredPrincipleKeys,
+  isPrincipleAnswered,
   updateMetric,
   updateNote,
   updatePrinciple,
@@ -82,7 +83,7 @@ export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
   const handleSave = async () => {
     const hasChanges =
       missing.metricKeys.some((key) => draft.metrics[key] != null) ||
-      missing.principleKeys.some((key) => draft.principleChecks[key] != null) ||
+      missing.principleKeys.some((key) => isPrincipleAnswered(draft, key)) ||
       draft.nightReflection.trim() !== entry.nightReflection.trim();
 
     if (hasChanges) {

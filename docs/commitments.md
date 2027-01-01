@@ -1,0 +1,119 @@
+# Commitments and the year plan
+
+Daily commitments, weekly responsibilities and the plan of a year (`/plan`). Nothing here shows
+until a year has a plan, and a year without one follows the closest earlier year.
+
+The plan is personal content: it lives in your settings (`yearPlans`, keyed by year, synced between
+personal laptops), never in the code. It holds the mission, the rules, the Sunday questions, the
+friction causes, the commitments, the monthly targets, the weekly aims and the hours of a week.
+
+## Daily commitments
+
+A commitment is a **group of principles read together**, not a second place to answer. Its state
+comes from the answers of the day (`principleChecks`), so a tap on Today, in the evening closure or in
+the history is the same answer.
+
+| Field | Meaning |
+|---|---|
+| `keys` | The principles it reads |
+| `rule` | `all`: every applicable principle must be kept. `any`: one is enough, and only all of them missed is a miss |
+| `implies` | Principles a "Oui" answers too when they have no answer yet; the opposite never happens |
+| `dueTime` | Local time from which no answer is a gap; empty means the end of the day |
+
+Beside an answer, `daily_entries.principle_details_json` keeps what does not fit in yes or no: "Sans
+objet" with its reason and, after a miss, when you start again and what got in the way. No cause is
+ever chosen for you. "Sans objet" is offered only for principles the plan reads, and leaves the
+discipline score's denominator.
+
+### States and figures
+
+Tenu, Manqué, Sans objet, Non renseigné, and À venir for what is not due yet.
+
+- **Engagements tenus** = kept ÷ (kept + missed). Without a recorded decision there is no score.
+- **Renseigné** = (kept + missed) ÷ what was due and applied. Always shown beside the first figure;
+  while something is missing or still to come, the first one is marked "provisoire".
+- A week or a month adds up decisions; it never averages the days' percentages.
+- **Reprises** = misses followed by "Tenu" at the next recorded occasion.
+- The least regular commitment is named from three recorded days on.
+- No overall score is made from these figures, and they do not enter the weekly score.
+
+### On screen
+
+- **Today** (`CommitmentsCard`): the main priority, the next occasion, the commitments and the two
+  figures. After a miss, a field asks when you start again and the next day recalls it. After two
+  recorded misses in a row, the card suggests a smaller action or another trigger.
+- **Evening closure** (`TomorrowPriorities`): up to three priorities for tomorrow, the first one being
+  the main one. They use the priorities Today already shows.
+- **Week and month** (`CommitmentPeriodCard`): the figures against the month's target, a row of days
+  per commitment grouped by dimension, the causes you noted and, for a week, the aims and the
+  Sunday questions.
+
+Weekly aims follow the month the week starts in, and are capped at the days that applied. Weeks stay
+[Sunday to Saturday](reviews-and-goals.md#calendar-model): the week of a new year's first days counts
+only the days from January 1 when the old year has no plan.
+
+## Responsibilities of the week
+
+Each `work` line of the budget has a card per week: planned and real hours, one promised result,
+delivered or not, a blocker and a next action (`weekly_commitments`, one row per week and line).
+Empty planned hours follow the year's plan; changing them changes that week only.
+
+All lines are taken from 168 hours. Under the plan's free margin (5 hours by default) the week is
+shown as overloaded, and nothing is changed or scheduled for you. When a line names a GTD context,
+the time confirmed in [Mon temps](time-allocation.md) for it is offered as real hours, on tap. Confirmed
+time is local to each laptop, so that suggestion only knows this one.
+
+From a finished week, "Semaine suivante" opens the next one to plan it.
+
+## AI-assisted work
+
+`ai_trials` keeps one row per task: a general category, minutes estimated by hand, minutes really
+spent (setup, review and rework included), interruptions, total delay and whether it passed review.
+Attention saved = estimated − really spent, negative results included, added up over four weeks.
+Time an agent runs alone is not counted, and the week's budget never changes because of it. Do not
+write code, client or employer details in the category.
+
+## Year plan (`/plan`)
+
+Every word and number of the plan can be changed there. Changing a year that follows an earlier one
+gives it its own copy. Commitments and budget lines themselves are added or removed through the file.
+
+### Plan file
+
+`/plan` imports a JSON file (`parseYearPlanFile`, `src/domain/year-plan-file.ts`):
+
+```json
+{
+  "format": "trackdidia-year-plan",
+  "version": 1,
+  "year": 2027,
+  "plan": { "mission": "", "commitments": [], "budget": [] },
+  "principles": { "added": [{ "key": "custom_x", "label": "X" }], "order": [], "hidden": [], "names": {} },
+  "goals": [],
+  "weeks": [{ "weekStartDate": "2027-01-03", "lineId": "x", "plannedHours": 2 }]
+}
+```
+
+The file is refused as a whole when something in it cannot be read, and a preview says what will
+change before anything is written. Importing replaces that year's plan. It never changes an existing
+annual goal (same `id`), an existing week row, an answer or another year, so it can be run again.
+The preview lets you choose whether the principles listed in `hidden` stop being asked that year; one that a
+commitment reads is never hidden, and past answers stay.
+
+There is no export of the plan alone; it is part of the [backups](storage-and-backups.md#backup-behavior).
+
+## Source map
+
+| Concern | Source |
+|---|---|
+| States, figures, aims, budget, AI minutes | `src/domain/commitments.ts` |
+| Plan file and import rules | `src/domain/year-plan-file.ts` |
+| Screens | `src/components/commitments/`, `src/pages/YearPlanPage.tsx` |
+| Storage | `weekly_commitments`, `ai_trials`, `daily_entries.principle_details_json` (migration 56) |
+
+## Related documentation
+
+- [Daily routines](daily-routines.md)
+- [Reviews and goals](reviews-and-goals.md)
+- [Storage and backups](storage-and-backups.md)
+- [Multi-device sync](multi-device-sync.md)

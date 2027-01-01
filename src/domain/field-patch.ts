@@ -18,6 +18,7 @@ export type DailyEntryPatch = Partial<
   morningIntentionIfEmpty?: string;
   metrics?: Partial<DailyEntry["metrics"]>;
   principleChecks?: Partial<DailyEntry["principleChecks"]>;
+  principleDetails?: DailyEntry["principleDetails"];
 };
 
 export type WeeklyReviewPatch = Partial<Pick<WeeklyReview, "status">> & {
@@ -58,6 +59,7 @@ export const diffDailyEntry = (base: DailyEntry, next: DailyEntry): DailyEntryPa
     tomorrowFocus: base.tomorrowFocus === next.tomorrowFocus ? undefined : next.tomorrowFocus,
     metrics: changedKeys(base.metrics, next.metrics),
     principleChecks: changedKeys(base.principleChecks, next.principleChecks),
+    principleDetails: changedKeys(base.principleDetails ?? {}, next.principleDetails ?? {}),
   });
 
 export const diffWeeklyReview = (base: WeeklyReview, next: WeeklyReview): WeeklyReviewPatch =>
@@ -89,6 +91,9 @@ export const applyDailyEntryPatch = (entry: DailyEntry, patch: DailyEntryPatch):
       ...entry.principleChecks,
       ...patch.principleChecks,
     } as DailyEntry["principleChecks"],
+    ...(patch.principleDetails
+      ? { principleDetails: { ...entry.principleDetails, ...patch.principleDetails } }
+      : {}),
     updatedAt: new Date().toISOString(),
   };
 };

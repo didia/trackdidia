@@ -20,16 +20,18 @@ import { SectionCard } from "../components/SectionCard";
 import {
   applyRoutineTransition,
   autoSuggestedMetricKeys,
+  isPrincipleAnswered,
   resolveMetricValue,
   updateMetric,
   updateNote,
   updatePrinciple,
 } from "../domain/daily-entry";
 import { metricDefinitions, principleDefinitions } from "../domain/definitions";
-import type { MetricKey, PrincipleKey } from "../domain/types";
+import type { MetricKey, PrincipleAnswer, PrincipleKey } from "../domain/types";
 import { formatDateLong, getTodayDate } from "../lib/date";
 import { noteEveningActivity, noteEveningClosed } from "../lib/assistant/evening-timing";
 import { EveningFinanceCard } from "../components/finance/EveningFinanceCard";
+import { TomorrowPriorities } from "../components/commitments/TomorrowPriorities";
 import { DayTime } from "../components/evening/DayTime";
 import { PageLoading } from "../components/PageLoading";
 
@@ -90,7 +92,7 @@ export const EveningClosurePage = () => {
     answeredAtOpenRef.current = {
       date: entry.date,
       keys: principleDefinitions
-        .filter(({ key }) => entry.principleChecks[key] != null)
+        .filter(({ key }) => isPrincipleAnswered(entry, key))
         .map(({ key }) => key),
       metrics: metricDefinitions
         .filter(({ key }) => resolveMetricValue(entry, key) != null)
@@ -126,7 +128,7 @@ export const EveningClosurePage = () => {
 
   const setMetric = (key: MetricKey, value: number | null) =>
     void save((current) => updateMetric(current, key, value));
-  const setPrinciple = (key: PrincipleKey, value: boolean | null) =>
+  const setPrinciple = (key: PrincipleKey, value: PrincipleAnswer) =>
     void save((current) => updatePrinciple(current, key, value));
   const knownMetrics = answeredAtOpenRef.current?.metrics ?? [];
   const suggestedFocus = prep?.defaultFocus;
@@ -271,7 +273,7 @@ export const EveningClosurePage = () => {
           <SectionCard
             title={t("principles.title")}
             subtitle={t("principles.progress", {
-              count: principleDefinitions.filter(({ key }) => entry.principleChecks[key] != null)
+              count: principleDefinitions.filter(({ key }) => isPrincipleAnswered(entry, key))
                 .length,
               total: principleDefinitions.length,
             })}
@@ -332,6 +334,8 @@ export const EveningClosurePage = () => {
           ) : null}
         </div>
       </SectionCard>
+
+      <TomorrowPriorities date={entry.date} />
 
       <div className="form-actions">
         <button className="button button--primary" type="button" onClick={closeDay}>

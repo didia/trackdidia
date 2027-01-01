@@ -348,8 +348,8 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     primaryKey: ["date"],
     naturalKeys: noKeys,
     references: noRefs,
-    jsonMapColumns: ["metrics_json", "principles_json"],
-    notes: "metrics.<key> and principles.<key> merge per key.",
+    jsonMapColumns: ["metrics_json", "principles_json", "principle_details_json"],
+    notes: "metrics.<key>, principles.<key> and principle_details.<key> merge per key.",
   },
   {
     table: "weekly_reviews",
@@ -379,6 +379,23 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     naturalKeys: noKeys,
     references: noRefs,
     notes: "lagging_snapshot_json is one atomic field.",
+  },
+  {
+    table: "weekly_commitments",
+    domain: "personal",
+    mergeClass: "field-clock",
+    primaryKey: ["week_start_date", "line_id"],
+    naturalKeys: noKeys,
+    references: noRefs,
+    notes: "line_id names a budget line of the yearPlans setting, not a row.",
+  },
+  {
+    table: "ai_trials",
+    domain: "personal",
+    mergeClass: "field-clock",
+    primaryKey: ["id"],
+    naturalKeys: noKeys,
+    references: noRefs,
   },
   {
     table: "annual_goals",
@@ -1200,6 +1217,7 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   goalProjectLinks: lww("personal"),
   principles: lww("personal"),
   yearLists: lww("personal"),
+  yearPlans: lww("personal"),
   // Health data is device-local (each laptop fetches from the providers itself), so is its precedence.
   healthMergePreferences: device,
   // Time allocation: entries and rules are device-local, so are the settings that drive them.

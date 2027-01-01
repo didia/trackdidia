@@ -6,7 +6,13 @@ import { useAppContext } from "../../app/app-context";
 import { useGtdWorkspace } from "../../app/use-gtd";
 import type { EveningPrep } from "../../domain/assistant/evening-prep";
 import { autoSuggestedMetricKeys } from "../../domain/daily-entry";
-import type { DailyEntry, MetricKey, PrincipleKey, Task } from "../../domain/types";
+import type {
+  DailyEntry,
+  MetricKey,
+  PrincipleAnswer,
+  PrincipleKey,
+  Task,
+} from "../../domain/types";
 import { GtdTaskList } from "../gtd/GtdTaskList";
 import { MetricGrid } from "../MetricGrid";
 import { PrincipleChecklist } from "../PrincipleChecklist";
@@ -17,7 +23,7 @@ interface FactsProps {
   metricKeys: MetricKey[];
   principleKeys: PrincipleKey[];
   onMetric: (key: MetricKey, value: number | null) => void;
-  onPrinciple: (key: PrincipleKey, value: boolean | null) => void;
+  onPrinciple: (key: PrincipleKey, value: PrincipleAnswer) => void;
   evidence?: EveningPreparation["evidence"];
 }
 

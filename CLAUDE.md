@@ -23,6 +23,7 @@ Quick reference:
 | SQLite schema, migrations, local files, backups | [docs/storage-and-backups.md](docs/storage-and-backups.md) |
 | Daily routine, metrics, principles, history | [docs/daily-routines.md](docs/daily-routines.md) |
 | Weekly/monthly reviews and annual goals | [docs/reviews-and-goals.md](docs/reviews-and-goals.md) |
+| Commitments and the year plan: daily commitments, coverage and recovery, weekly responsibilities, AI-assisted work, plan import (shown only for a year with a plan) | [docs/commitments.md](docs/commitments.md) |
 | GTD buckets, task events, import, projects, contexts | [docs/gtd.md](docs/gtd.md) |
 | Recurring tasks and Pomodoro behavior | [docs/recurrences-and-pomodoro.md](docs/recurrences-and-pomodoro.md) |
 | "Remplir ma journée": RescueTime activity into proposed time entries, rules, confirmation, privacy | [docs/time-allocation.md](docs/time-allocation.md) |

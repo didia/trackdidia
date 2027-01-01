@@ -9,10 +9,12 @@ export interface DailyEntryRow {
   night_reflection: string | null;
   tomorrow_focus: string | null;
   updated_at: string;
+  principle_details_json: string;
 }
 export const COLUMNS =
-  "date, status, metrics_json, principles_json, morning_intention, night_reflection, tomorrow_focus, updated_at";
+  "date, status, metrics_json, principles_json, morning_intention, night_reflection, tomorrow_focus, updated_at, principle_details_json";
 export const fromRow = (row: DailyEntryRow): DailyEntry => {
+  const details = row.principle_details_json ? JSON.parse(row.principle_details_json) : {};
   return {
     date: row.date,
     status: row.status,
@@ -22,6 +24,7 @@ export const fromRow = (row: DailyEntryRow): DailyEntry => {
     nightReflection: row.night_reflection ?? "",
     tomorrowFocus: row.tomorrow_focus ?? "",
     updatedAt: row.updated_at,
+    ...(Object.keys(details).length > 0 ? { principleDetails: details } : {}),
   };
 };
 export const toParams = (entity: DailyEntry): unknown[] => [
@@ -33,4 +36,5 @@ export const toParams = (entity: DailyEntry): unknown[] => [
   entity.nightReflection,
   entity.tomorrowFocus,
   entity.updatedAt,
+  JSON.stringify(entity.principleDetails ?? {}),
 ];

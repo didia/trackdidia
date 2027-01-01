@@ -3962,6 +3962,75 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
       });
     });
 
+    describe("year commitments", () => {
+      it("keeps what sits beside a principle answer, field by field", async () => {
+        const repository = await factory();
+        await repository.patchDailyEntry("2027-01-04", {
+          principleChecks: { priereDuSoir: false },
+          principleDetails: { priereDuSoir: { friction: ["fatigue"], resume: "demain" } },
+        });
+        await repository.patchDailyEntry("2027-01-04", {
+          principleDetails: { priereDuMatin: { notApplicable: true, reason: "voyage" } },
+        });
+        await expect(repository.getDailyEntry("2027-01-04")).resolves.toMatchObject({
+          principleChecks: { priereDuSoir: false, priereDuMatin: null },
+          principleDetails: {
+            priereDuSoir: { friction: ["fatigue"], resume: "demain" },
+            priereDuMatin: { notApplicable: true, reason: "voyage" },
+          },
+        });
+      });
+
+      it("stores one weekly commitment per responsibility, on the week's Sunday", async () => {
+        const repository = await factory();
+        const row = {
+          weekStartDate: "2027-01-05",
+          lineId: "client",
+          plannedHours: 2.5,
+          actualHours: null,
+          promisedResult: "Livrer",
+          done: null,
+          blocker: "",
+          nextAction: "",
+          updatedAt: "",
+        };
+        await repository.saveWeeklyCommitment(row);
+        await repository.saveWeeklyCommitment({ ...row, actualHours: 0, done: false });
+        await repository.saveWeeklyCommitment({ ...row, lineId: "autre" });
+        const rows = await repository.listWeeklyCommitments("2027-01-09");
+        expect(rows).toMatchObject([
+          { lineId: "autre", weekStartDate: "2027-01-03", done: null },
+          { lineId: "client", plannedHours: 2.5, actualHours: 0, done: false },
+        ]);
+        expect(rows[0].updatedAt).not.toBe("");
+        await expect(repository.listWeeklyCommitments("2027-01-10")).resolves.toEqual([]);
+      });
+
+      it("stores, lists by week and deletes AI trials", async () => {
+        const repository = await factory();
+        const trial = {
+          id: "ai-trial:1",
+          weekStartDate: "2027-01-03",
+          category: "tests",
+          estimatedMinutes: 60,
+          handsOnMinutes: 75,
+          interruptions: null,
+          elapsedMinutes: null,
+          passedReview: false,
+          createdAt: "2027-01-04T12:00:00.000Z",
+          updatedAt: "",
+        };
+        await repository.saveAiTrial(trial);
+        await repository.saveAiTrial({ ...trial, passedReview: true });
+        await expect(repository.listAiTrials("2026-12-13", "2027-01-03")).resolves.toMatchObject([
+          { id: "ai-trial:1", handsOnMinutes: 75, interruptions: null, passedReview: true },
+        ]);
+        await expect(repository.listAiTrials("2027-01-10", "2027-01-31")).resolves.toEqual([]);
+        await repository.deleteAiTrial("ai-trial:1");
+        await expect(repository.listAiTrials("2027-01-03", "2027-01-03")).resolves.toEqual([]);
+      });
+    });
+
     describe("mid-week decisions", () => {
       const snapshot = (asOfDate = "2026-08-05"): MidWeekLaggingSnapshot => ({
         version: 1,

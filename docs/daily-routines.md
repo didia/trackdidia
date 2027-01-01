@@ -23,6 +23,8 @@ every metric, principle, or note before a transition.
 
 ## Today dashboard (`/`)
 
+When the year has a plan, its [commitments of the day](commitments.md#daily-commitments) come first.
+
 The card also takes up to three **priorities** for the day ("Choisir mes priorités"), chosen
 from Next Actions; they are listed first and not repeated in the other groups. The choice is
 kept on this device (`todayPriorities`) and ignored on any other day. Priorities prepared ahead by
@@ -174,6 +176,7 @@ The evening screen exposes:
 - all fourteen principles;
 - `nightReflection`;
 - `tomorrowFocus`;
+- up to three priorities for tomorrow, when the year has a [plan](commitments.md#on-screen);
 - the transition to `closed`.
 
 The journal fields are debounced and flushed before closure.
@@ -315,7 +318,8 @@ There are fourteen equally weighted principles:
 true principles / 14
 ```
 
-`false` and unanswered principles both contribute zero to the numerator.
+`false` and unanswered principles both contribute zero to the numerator. A principle marked "Sans objet"
+(offered only for those a [year plan](commitments.md#daily-commitments) reads) leaves the denominator and counts as answered.
 
 ### Entry completion
 

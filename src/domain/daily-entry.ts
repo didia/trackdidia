@@ -9,7 +9,9 @@ import type {
   DailyStatus,
   DailyTaskStats,
   MetricKey,
+  PrincipleAnswer,
   PrincipleChecks,
+  PrincipleDetail,
   PrincipleKey,
 } from "./types";
 
@@ -76,6 +78,7 @@ export const cloneEntry = (entry: DailyEntry): DailyEntry => ({
   suggestedMetrics: entry.suggestedMetrics ? { ...entry.suggestedMetrics } : undefined,
   ...(entry.healthSuggestions ? { healthSuggestions: { ...entry.healthSuggestions } } : {}),
   principleChecks: { ...entry.principleChecks },
+  ...(entry.principleDetails ? { principleDetails: { ...entry.principleDetails } } : {}),
 });
 
 export const updateMetric = (
@@ -94,15 +97,47 @@ export const updateMetric = (
 export const updatePrinciple = (
   entry: DailyEntry,
   key: PrincipleKey,
-  value: boolean | null,
+  value: PrincipleAnswer,
+): DailyEntry => {
+  const notApplicable = value === "not_applicable";
+  const next: DailyEntry = {
+    ...cloneEntry(entry),
+    principleChecks: { ...entry.principleChecks, [key]: notApplicable ? null : value },
+    updatedAt: new Date().toISOString(),
+  };
+  const detail = entry.principleDetails?.[key];
+  if (notApplicable) {
+    next.principleDetails = {
+      ...entry.principleDetails,
+      [key]: detail?.notApplicable ? detail : { notApplicable: true },
+    };
+  } else if (detail && (value !== false || detail.notApplicable)) {
+    // What was noted beside the previous answer does not describe the new one.
+    next.principleDetails = { ...entry.principleDetails, [key]: null };
+  }
+  return next;
+};
+
+/** Changes what is noted beside an answer, without changing the answer. */
+export const updatePrincipleDetail = (
+  entry: DailyEntry,
+  key: PrincipleKey,
+  patch: PrincipleDetail,
 ): DailyEntry => ({
   ...cloneEntry(entry),
-  principleChecks: {
-    ...entry.principleChecks,
-    [key]: value,
+  principleDetails: {
+    ...entry.principleDetails,
+    [key]: { ...entry.principleDetails?.[key], ...patch },
   },
   updatedAt: new Date().toISOString(),
 });
+
+const notApplicable = (entry: DailyEntry, key: PrincipleKey): boolean =>
+  entry.principleDetails?.[key]?.notApplicable === true;
+
+/** Yes, no or not applicable: nothing is left to ask. */
+export const isPrincipleAnswered = (entry: DailyEntry, key: PrincipleKey): boolean =>
+  entry.principleChecks[key] != null || notApplicable(entry, key);
 
 export const updateNote = (
   entry: DailyEntry,
@@ -159,14 +194,13 @@ export const computeAnsweredDisciplineScore = (entry: DailyEntry): number | null
 };
 
 export const computeDisciplineScore = (entry: DailyEntry): number => {
-  if (principlesFor(entry.date).length === 0) {
+  const applicable = principlesFor(entry.date).filter(({ key }) => !notApplicable(entry, key));
+  if (applicable.length === 0) {
     return 0;
   }
 
-  const completed = principlesFor(entry.date).filter(
-    ({ key }) => entry.principleChecks[key] === true,
-  ).length;
-  return completed / principlesFor(entry.date).length;
+  const completed = applicable.filter(({ key }) => entry.principleChecks[key] === true).length;
+  return completed / applicable.length;
 };
 
 export const computeCompletionPercent = (entry: DailyEntry): number => {
@@ -177,8 +211,8 @@ export const computeCompletionPercent = (entry: DailyEntry): number => {
   const completedMetrics = metricsFor(entry.date).filter(
     ({ key }) => entry.metrics[key] != null,
   ).length;
-  const completedPrinciples = principlesFor(entry.date).filter(
-    ({ key }) => entry.principleChecks[key] != null,
+  const completedPrinciples = principlesFor(entry.date).filter(({ key }) =>
+    isPrincipleAnswered(entry, key),
   ).length;
   const completedNotes = [
     entry.morningIntention,
@@ -291,5 +325,5 @@ export const findMissingMetricKeys = (entry: DailyEntry): MetricKey[] =>
 
 export const findUnansweredPrincipleKeys = (entry: DailyEntry): PrincipleKey[] =>
   principlesFor(entry.date)
-    .filter(({ key }) => entry.principleChecks[key] == null)
+    .filter(({ key }) => !isPrincipleAnswered(entry, key))
     .map(({ key }) => key);

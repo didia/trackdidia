@@ -1102,6 +1102,45 @@ select {
   border-bottom: 1px solid var(--line);
 }
 
+.commitment-priority small {
+  color: var(--muted);
+}
+
+.commitment-list > li {
+  border: 1px solid var(--line);
+}
+
+.commitment-list > li[data-status="done"] {
+  border-color: var(--success);
+}
+
+.commitment-row p,
+.commitment-row small {
+  color: var(--muted);
+}
+
+.commitment-figures small {
+  color: var(--muted);
+}
+
+.commitment-trends__days i {
+  border: 1px solid var(--line);
+}
+
+.commitment-trends__days i[data-status="done"] {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.commitment-trends__days i[data-status="missed"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.commitment-trends__days i[data-status="unlogged"] {
+  border-color: var(--muted);
+}
+
 .finance-page {
   --fin-positive: hsla(153, 40.4%, 72.2%, 1);
   --fin-positive-soft: rgba(45, 106, 79, 0.12);

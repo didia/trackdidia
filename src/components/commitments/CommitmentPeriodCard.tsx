@@ -1,0 +1,144 @@
+import { useTranslation } from "react-i18next";
+import { useAppContext } from "../../app/app-context";
+import { useAsyncResource } from "../../app/use-latest-request";
+import {
+  adherenceTargetFor,
+  buildAims,
+  buildCommitmentPeriod,
+  yearPlanFor,
+} from "../../domain/commitments";
+import type { DailyEntry } from "../../domain/types";
+import { t as translate } from "../../i18n";
+import { addDays, formatDateShort, toLocalTimeInputValue } from "../../lib/date";
+import { SectionCard } from "../SectionCard";
+import { Figures } from "./Figures";
+
+const DIMENSIONS = ["spirituelle", "physique", "sociale", "intellectuelle", "global"] as const;
+
+const frictionCounts = (entries: readonly DailyEntry[]): Array<[string, number]> => {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    for (const detail of Object.values(entry.principleDetails ?? {})) {
+      for (const tag of detail?.friction ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts].sort((left, right) => right[1] - left[1]);
+};
+
+/** The commitments of a week or a month: every decision counted once, gaps shown as gaps. */
+export const CommitmentPeriodCard = ({
+  kind,
+  start,
+  end = addDays(start, 6),
+}: {
+  kind: "week" | "month";
+  start: string;
+  end?: string;
+}) => {
+  const { t } = useTranslation("commitments");
+  const { repository, settings, calendarDay } = useAppContext();
+  const { data, error } = useAsyncResource(`${start}|${end}`, async () => ({
+    start,
+    entries: await repository.listDailyEntriesInRange(start, end),
+  }));
+
+  const dates: string[] = [];
+  for (let date = start; date <= end; date = addDays(date, 1)) {
+    if (yearPlanFor(settings.yearPlans, date)?.commitments.length) dates.push(date);
+  }
+  if (dates.length === 0) return null;
+  const title = t(kind === "week" ? "period.weekTitle" : "period.monthTitle");
+  if (error) {
+    return (
+      <SectionCard title={title}>
+        <p role="alert">{t("period.loadError")}</p>
+      </SectionCard>
+    );
+  }
+  if (!data || data.start !== start) return null;
+
+  const { rows, total, recovery, leastConsistent } = buildCommitmentPeriod(
+    settings.yearPlans,
+    data.entries,
+    dates,
+    { date: calendarDay, time: toLocalTimeInputValue(new Date().toISOString()) },
+  );
+  const aims = kind === "week" ? buildAims(settings.yearPlans, data.entries, start) : [];
+  const friction = frictionCounts(data.entries);
+  const questions = yearPlanFor(settings.yearPlans, dates[0])?.reviewQuestions ?? [];
+
+  return (
+    <SectionCard title={title} subtitle={t("period.subtitle")}>
+      <Figures
+        tally={total}
+        target={adherenceTargetFor(settings.yearPlans, dates[0])}
+        recovery={recovery}
+      />
+      {DIMENSIONS.map((dimension) => {
+        const group = rows.filter(({ commitment }) => commitment.dimension === dimension);
+        return group.length === 0 ? null : (
+          <section key={dimension}>
+            <h3 className="schedule-section__title">{t(`period.dimension.${dimension}`)}</h3>
+            <ul className="commitment-trends">
+              {group.map(({ commitment, days, tally }) => (
+                <li key={commitment.id}>
+                  <span>{commitment.label}</span>
+                  <span className="commitment-trends__days">
+                    {days.map(({ date, status }) => (
+                      <i
+                        key={date}
+                        data-status={status}
+                        title={`${formatDateShort(date)} : ${t(`status.${status}`)}`}
+                      />
+                    ))}
+                  </span>
+                  <strong>
+                    {tally.done + tally.missed === 0
+                      ? "—"
+                      : t("period.kept", {
+                          done: tally.done,
+                          recorded: tally.done + tally.missed,
+                        })}
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {leastConsistent ? <p>{t("period.least", { label: leastConsistent.label })}</p> : null}
+      {friction.length > 0 ? (
+        <p>
+          {t("period.friction", {
+            tags: friction
+              .map(([tag, count]) => t("period.frictionItem", { tag, count }))
+              .join(", "),
+          })}
+        </p>
+      ) : null}
+      {aims.length > 0 ? (
+        <section>
+          <h3 className="schedule-section__title">{t("period.aims")}</h3>
+          <div className="commitment-figures">
+            {aims.map(({ key, count, target }) => (
+              <article key={key} className="status-card">
+                <span>{translate(`${key}.label`, { ns: "principles" })}</span>
+                <strong>{t("period.aim", { count, target })}</strong>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {kind === "week" && questions.length > 0 ? (
+        <details className="goal-details">
+          <summary>{t("period.questions")}</summary>
+          <ol>
+            {questions.map((question) => (
+              <li key={question}>{question}</li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
+    </SectionCard>
+  );
+};

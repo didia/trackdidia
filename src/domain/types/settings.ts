@@ -4,6 +4,7 @@ import type { AutonomyGrants } from "../assistant/earned";
 import type { MetricKey, PrincipleKey } from "./daily";
 import type { AssistantAutonomyOverrides } from "../assistant/types";
 import type { HealthMergePreferences } from "../health";
+import type { YearPlan } from "./commitments";
 import type { AiPayloadScope, AiSurface, CatalogVerse } from "./ai";
 
 /** How the principles are shown: chosen names, order and the ones no longer tracked. */
@@ -105,6 +106,8 @@ export interface AppSettings {
    * the years before the first one use `principles` and the built-in metrics.
    */
   yearLists: Record<string, YearList>;
+  /** Commitments, aims and weekly hours per year, keyed "2027"; see `domain/commitments.ts`. */
+  yearPlans: Record<string, YearPlan>;
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */
   financeEnabled: boolean;
   financeBaseCurrency: string;

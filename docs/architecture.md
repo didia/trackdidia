@@ -139,6 +139,7 @@ for the session). A query-string change on the same path keeps the position.
 | `/mi-semaine` | Mid-week check | Pro-rated pace of the current week, what to catch up, saved decisions |
 | `/mois` | Monthly review | Monthly aggregates, linked weeks/goals, ten-part ritual |
 | `/annee` | Yearly review | Year totals, one decision per goal, next year's intention |
+| `/plan` | Year plan | Mission, commitments, targets and hours of a year; plan import (see [commitments.md](commitments.md)) |
 | `/objectifs-annuels` | Annual goals | Targets, data sources, monthly trend/evaluation |
 | `/historique` | Daily history | Create/edit/reopen/close any calendar day |
 | `/journal` | Journal | Read-only timeline of daily, weekly, and monthly notes |

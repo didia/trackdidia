@@ -140,6 +140,8 @@ describe("migration 48 add_sync_tombstone_row_values", () => {
     const db = await createNodeSqliteDatabase();
     await migrateUpTo(db, 47);
     await db.execute(IDENTITY);
+    // The registry of this build also captures the tables added since: they must exist.
+    await applyOnly(db, migrations.find(({ id }) => id === 56) as (typeof migrations)[number]);
     await installSyncCapture(db); // the previous release's triggers (no old_row)
     await db.execute("UPDATE sync_capture_state SET installed_hash = 'release-47'");
 

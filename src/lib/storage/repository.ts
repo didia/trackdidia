@@ -72,6 +72,8 @@ import type {
   DailyPomodoroStats,
   DailyTaskStats,
   GtdImportSummary,
+  AiTrial,
+  WeeklyCommitment,
   MidWeekDecisions,
   MidWeekDecisionsSaveInput,
   MonthlyReview,
@@ -266,6 +268,14 @@ export interface AppRepository {
    * (`COALESCE`); a first insert without one stores `null`. A snapshot can never be erased.
    */
   saveMidWeekDecisions(input: MidWeekDecisionsSaveInput): Promise<void>;
+  /** One row per responsibility touched in the week; the others follow the year's plan. */
+  listWeeklyCommitments(weekStartDate: string): Promise<WeeklyCommitment[]>;
+  /** Upsert of one responsibility of one week (any date of the week is accepted). */
+  saveWeeklyCommitment(row: WeeklyCommitment): Promise<void>;
+  /** AI-assisted tasks of the weeks from `fromWeek` to `toWeek`, both included. */
+  listAiTrials(fromWeek: string, toWeek: string): Promise<AiTrial[]>;
+  saveAiTrial(trial: AiTrial): Promise<void>;
+  deleteAiTrial(id: string): Promise<void>;
   /** Cache entry for the given week, kind and credential fingerprint, or `null` on a miss. */
   getRescueTimeSnapshotCache(
     weekStartDate: string,

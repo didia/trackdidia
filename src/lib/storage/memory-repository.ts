@@ -98,6 +98,8 @@ import type {
   DailyEntry,
   DailyTaskStats,
   GtdImportSummary,
+  AiTrial,
+  WeeklyCommitment,
   MidWeekDecisions,
   MidWeekDecisionsSaveInput,
   MonthlyReview,
@@ -241,6 +243,8 @@ export class MemoryRepository implements AppRepository {
   private weeklyObjectives = new Map<string, WeeklyObjective>();
   private weeklyObjectiveResults = new Map<string, WeeklyObjectiveResult>();
   private midWeekDecisions = new Map<string, MidWeekDecisions>();
+  private weeklyCommitments = new Map<string, WeeklyCommitment>();
+  private aiTrials = new Map<string, AiTrial>();
   private rescueTimeSnapshotCache = new Map<string, RescueTimeSnapshotCacheEntry>();
   private monthlyReviews = new Map<string, MonthlyReview>();
   private annualGoals = new Map<string, AnnualGoal>();
@@ -615,6 +619,47 @@ export class MemoryRepository implements AppRepository {
         : (stored?.laggingSnapshot ?? null),
       updatedAt: input.updatedAt,
     });
+  }
+
+  async listWeeklyCommitments(weekStartDate: string): Promise<WeeklyCommitment[]> {
+    const week = buildWeekDates(weekStartDate);
+    return [...this.weeklyCommitments.values()]
+      .filter((row) => row.weekStartDate === week)
+      .sort((left, right) => (left.lineId < right.lineId ? -1 : 1))
+      .map((row) => ({ ...row }));
+  }
+
+  async saveWeeklyCommitment(row: WeeklyCommitment): Promise<void> {
+    const weekStartDate = buildWeekDates(row.weekStartDate);
+    this.weeklyCommitments.set(`${weekStartDate}:${row.lineId}`, {
+      ...row,
+      weekStartDate,
+      updatedAt: nowIso(),
+    });
+  }
+
+  async listAiTrials(fromWeek: string, toWeek: string): Promise<AiTrial[]> {
+    const [from, to] = [buildWeekDates(fromWeek), buildWeekDates(toWeek)];
+    return [...this.aiTrials.values()]
+      .filter((trial) => trial.weekStartDate >= from && trial.weekStartDate <= to)
+      .sort((left, right) =>
+        `${left.createdAt}${left.id}` < `${right.createdAt}${right.id}` ? -1 : 1,
+      )
+      .map((trial) => ({ ...trial }));
+  }
+
+  async saveAiTrial(trial: AiTrial): Promise<void> {
+    const stored = this.aiTrials.get(trial.id);
+    this.aiTrials.set(trial.id, {
+      ...trial,
+      weekStartDate: stored?.weekStartDate ?? buildWeekDates(trial.weekStartDate),
+      createdAt: stored?.createdAt ?? trial.createdAt,
+      updatedAt: nowIso(),
+    });
+  }
+
+  async deleteAiTrial(id: string): Promise<void> {
+    this.aiTrials.delete(id);
   }
 
   private rescueTimeCacheKey(

@@ -3,6 +3,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import assistant from "../locales/fr/assistant.json";
 import coach from "../locales/fr/coach.json";
+import commitments from "../locales/fr/commitments.json";
 import common from "../locales/fr/common.json";
 import evening from "../locales/fr/evening.json";
 import finance from "../locales/fr/finance.json";
@@ -31,6 +32,7 @@ export const defaultNS = "common";
 
 export const resources = {
   fr: {
+    commitments,
     common,
     nav,
     today,

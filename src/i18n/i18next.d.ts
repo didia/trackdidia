@@ -1,4 +1,5 @@
 import "i18next";
+import type commitments from "../locales/fr/commitments.json";
 import type common from "../locales/fr/common.json";
 import type nav from "../locales/fr/nav.json";
 import type today from "../locales/fr/today.json";
@@ -30,6 +31,7 @@ declare module "i18next" {
     defaultNS: "common";
     returnNull: false;
     resources: {
+      commitments: typeof commitments;
       common: typeof common;
       nav: typeof nav;
       today: typeof today;

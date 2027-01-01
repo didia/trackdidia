@@ -9,6 +9,8 @@ import { createTaskFromInput } from "../../../gtd/engine";
 import { createRecurringTemplate } from "../../../recurring/engine";
 import { createNodeSqliteDatabase } from "../../../../test/mocks/node-sqlite-database";
 import { TauriSqliteRepository } from "../../tauri-sqlite-repository";
+import * as aiTrials from "./aiTrials";
+import * as weeklyCommitments from "./weeklyCommitments";
 import * as aiMemories from "./aiMemories";
 import * as aiMessages from "./aiMessages";
 import * as aiProposals from "./aiProposals";
@@ -72,6 +74,11 @@ const repositoryReads = new Map<
   [aiMessages, { table: "ai_messages", read: (repo) => repo.listAiMessages() }],
   [aiProposals, { table: "ai_proposals", read: (repo) => repo.listAiProposals("message") }],
   [aiMemories, { table: "ai_memories", read: (repo) => repo.listAiMemories() }],
+  [aiTrials, { table: "ai_trials", read: (repo) => repo.listAiTrials(date, date) }],
+  [
+    weeklyCommitments,
+    { table: "weekly_commitments", read: (repo) => repo.listWeeklyCommitments(date) },
+  ],
   [
     midWeekDecisions,
     { table: "mid_week_decisions", read: (repo) => repo.getMidWeekDecisions("2026-09-27") },
@@ -348,6 +355,31 @@ it("uses all task columns for imports and preserves conflict modes", async () =>
   });
 });
 
+describe("weekly commitments", () =>
+  roundTrip(weeklyCommitments, {
+    weekStartDate: "2026-09-27",
+    lineId: "client",
+    plannedHours: 2.5,
+    actualHours: null,
+    promisedResult: "Remettre la proposition",
+    done: false,
+    blocker: "Devis",
+    nextAction: "Relancer",
+    updatedAt: now,
+  }));
+describe("AI trials", () =>
+  roundTrip(aiTrials, {
+    id: "ai-trial:1",
+    weekStartDate: "2026-09-27",
+    category: "tests",
+    estimatedMinutes: 60,
+    handsOnMinutes: 75,
+    interruptions: null,
+    elapsedMinutes: 120,
+    passedReview: true,
+    createdAt: now,
+    updatedAt: now,
+  }));
 describe("mid-week decisions", () =>
   roundTrip(midWeekDecisions, {
     weekStartDate: "2026-09-27",

@@ -11,6 +11,7 @@ is only the catalog and write rules — day-to-day work should not edit it.
 | [logs/storage-and-backups.md](logs/storage-and-backups.md) | [storage-and-backups.md](storage-and-backups.md) |
 | [logs/daily-routines.md](logs/daily-routines.md) | [daily-routines.md](daily-routines.md) |
 | [logs/reviews-and-goals.md](logs/reviews-and-goals.md) | [reviews-and-goals.md](reviews-and-goals.md) |
+| [logs/commitments.md](logs/commitments.md) | [commitments.md](commitments.md) |
 | [logs/gtd.md](logs/gtd.md) | [gtd.md](gtd.md) |
 | [logs/recurrences-and-pomodoro.md](logs/recurrences-and-pomodoro.md) | [recurrences-and-pomodoro.md](recurrences-and-pomodoro.md) |
 | [logs/ai-settings-and-privacy.md](logs/ai-settings-and-privacy.md) | [ai-settings-and-privacy.md](ai-settings-and-privacy.md) |
