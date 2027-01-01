@@ -242,6 +242,13 @@ export const isSeedHlc = (clock: string): boolean =>
   parseHlc(clock)?.deviceId.endsWith(SEED_SUFFIX) ?? false;
 
 /**
+ * The laptop whose state a clock proves. A seeded clock speaks for the laptop it is named after: one
+ * dated at a delete shows that delete, and what came before it, was seen.
+ */
+export const hlcAuthor = (clock: string): string | undefined =>
+  parseHlc(clock)?.deviceId.replace(SEED_SUFFIX, "");
+
+/**
  * The clock of a value a file seeded rather than a person wrote. Any edit is later than it, and
  * seeds keep their order among themselves. A row brought back after a delete is dated at that
  * delete instead, which the suffix sorts after: later than the delete, so the row stays, and

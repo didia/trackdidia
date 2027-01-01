@@ -252,6 +252,40 @@ describe("a plan imported on two laptops", () => {
     }
   });
 
+  it.each([
+    ["before", true],
+    ["after", false],
+  ])(
+    "reports nothing lost when a deleted goal is imported again, the delete synced %s",
+    async (_name, syncedFirst) => {
+      const sim = await laptops();
+      const [a, b] = sim.devices;
+      await importOn(a);
+      await sim.syncAll("personal");
+      tick(sim);
+      await a.repo.saveAnnualGoal({
+        ...goal,
+        manualCurrentValue: 25,
+        milestones: [{ ...goal.milestones[0], completedAt: "2027-02-01" }],
+      });
+      await sim.syncAll("personal");
+      tick(sim);
+      await a.repo.deleteAnnualGoal(goal.id);
+      if (syncedFirst) await sim.syncAll("personal");
+      tick(sim);
+      await a.repo.createAnnualGoalIfAbsent(goal);
+      await sim.syncAll("personal");
+      await sim.syncAll("personal");
+      await sim.expectConverged("personal");
+      for (const device of sim.devices) {
+        expect(await device.repo.listAnnualGoals()).toMatchObject([
+          { manualCurrentValue: 0, milestones: [{ completedAt: null }] },
+        ]);
+        expect(await readConflicts(device)).toEqual([]);
+      }
+    },
+  );
+
   it("keeps progress recorded by a laptop whose clock is behind after a second import", async () => {
     const sim = await laptops();
     const [a, b] = sim.devices;
