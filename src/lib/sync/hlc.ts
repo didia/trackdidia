@@ -235,22 +235,46 @@ export const isHlcAheadOfLocalTime = (
 
 /** Some 31 years: far enough back that a seeded clock is older than anything a person wrote. */
 const SEED_OFFSET_MS = 1_000_000_000_000;
-/** Marks the counter of a seeded clock; a real one never counts this far in one millisecond. */
-const SEED_COUNTER = 0x800000;
+/** Marks the device part of a seeded clock; a clock a laptop issues never carries it. */
+const SEED_SUFFIX = "~seed";
+/** Joins, in a clock dated at a delete, the laptop that deleted and the one that seeded again. */
+const SEED_JOINT = "+";
+
+export const isSeedHlc = (clock: string): boolean =>
+  parseHlc(clock)?.deviceId.endsWith(SEED_SUFFIX) ?? false;
+
+/**
+ * The laptops whose state a clock proves. A clock dated at a delete speaks for two: the one that
+ * deleted, and the one that seeded the row again, which had seen that delete and its own edits.
+ */
+export const hlcAuthors = (clock: string): string[] => {
+  const deviceId = parseHlc(clock)?.deviceId;
+  if (deviceId === undefined) return [];
+  return deviceId.endsWith(SEED_SUFFIX)
+    ? deviceId.slice(0, -SEED_SUFFIX.length).split(SEED_JOINT)
+    : [deviceId];
+};
 
 /**
  * The clock of a value a file seeded rather than a person wrote. Any edit is later than it, and
- * seeds keep their order among themselves.
+ * seeds keep their order among themselves. A row brought back after a delete is dated at that
+ * delete instead, naming both laptops, which sorts after it: later than the delete, so the row stays, and
+ * earlier than the next clock any laptop can issue once it has seen it, even one running behind.
  */
-export const toSeedHlc = (clock: string): string => {
+export const toSeedHlc = (clock: string, deletedAt: string | null = null): string => {
   const parsed = parseHlc(clock);
-  if (!parsed || parsed.physicalMs < SEED_OFFSET_MS || parsed.counter >= SEED_COUNTER) return clock;
-  return encodeHlc(
-    parsed.physicalMs - SEED_OFFSET_MS,
-    parsed.counter + SEED_COUNTER,
-    parsed.deviceId,
-  );
+  if (!parsed || parsed.physicalMs < SEED_OFFSET_MS || isSeedHlc(clock)) return clock;
+  const after = deletedAt === null ? null : parseHlc(deletedAt);
+  if (!after) {
+    return encodeHlc(
+      parsed.physicalMs - SEED_OFFSET_MS,
+      parsed.counter,
+      `${parsed.deviceId}${SEED_SUFFIX}`,
+    );
+  }
+  const authors =
+    after.deviceId === parsed.deviceId
+      ? parsed.deviceId
+      : `${after.deviceId}${SEED_JOINT}${parsed.deviceId}`;
+  return encodeHlc(after.physicalMs, after.counter, `${authors}${SEED_SUFFIX}`);
 };
-
-export const isSeedHlc = (clock: string): boolean =>
-  (parseHlc(clock)?.counter ?? 0) >= SEED_COUNTER;

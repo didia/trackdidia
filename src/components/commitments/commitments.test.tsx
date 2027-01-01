@@ -3,6 +3,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { notifyGtdExternalChange } from "../../app/gtd-external-change";
 import { normalizeYearPlan } from "../../domain/commitments";
+import { applyDefinitionSettings } from "../../domain/definitions";
 import { createEmptyDailyEntry, updatePrinciple } from "../../domain/daily-entry";
 import { prioritiesFor } from "../../domain/priorities";
 import { defaultAppSettings } from "../../domain/settings";
@@ -321,6 +322,26 @@ describe("the week", () => {
     });
     expect(await screen.findByText("Une question ?")).toBeInTheDocument();
     expect(screen.queryByText("Engagements tenus")).not.toBeInTheDocument();
+  });
+
+  it("shows no aim on a principle hidden that year that no commitment reads", async () => {
+    const aimsOnly = { ...settings.yearPlans["2027"], commitments: [] };
+    const principles = { names: {}, order: [], added: [], hidden: ["priereDuSoir" as const] };
+    const metrics = { names: {}, order: [], added: [], hidden: [] };
+    const yearLists = { "2027": { principles, metrics } };
+    applyDefinitionSettings(undefined, yearLists, "2027-01-04");
+    try {
+      await renderWithApp(<CommitmentPeriodCard kind="week" start="2027-01-03" />, {
+        contextOverrides: {
+          ...contextOverrides,
+          settings: { ...settings, yearLists, yearPlans: { "2027": aimsOnly } },
+        },
+      });
+      expect(await screen.findByText("Une question ?")).toBeInTheDocument();
+      expect(screen.queryByText("Visées de la semaine")).not.toBeInTheDocument();
+    } finally {
+      applyDefinitionSettings(undefined);
+    }
   });
 
   it("writes only the field you changed over what was saved elsewhere", async () => {

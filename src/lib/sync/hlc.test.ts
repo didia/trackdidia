@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   compareHlc,
   encodeHlc,
+  hlcAuthors,
+  toSeedHlc,
   HLC_MAX_COUNTER,
   HLC_MAX_PHYSICAL_MS,
   type HlcState,
@@ -380,5 +382,18 @@ describe("clock skew helpers", () => {
     expect(isHlcAheadOfLocalTime(encodeHlc(NOW - fiveMinutes * 4, 0, B), NOW)).toBe(false);
     expect(isHlcAheadOfLocalTime(encodeHlc(NOW + 10_000, 0, B), NOW, 5_000)).toBe(true);
     expect(isHlcAheadOfLocalTime("bad", NOW)).toBe(false);
+  });
+});
+
+describe("seeded clocks", () => {
+  it("speaks for one laptop when aged, and for both when dated at the other's delete", () => {
+    const written = encodeHlc(NOW, 3, B);
+    const deleted = encodeHlc(NOW - 1_000, 5, A);
+    expect(hlcAuthors(written)).toEqual([B]);
+    expect(hlcAuthors(toSeedHlc(written))).toEqual([B]);
+    expect(hlcAuthors(toSeedHlc(written, deleted))).toEqual([A, B]);
+    expect(hlcAuthors(toSeedHlc(written, encodeHlc(NOW - 1_000, 5, B)))).toEqual([B]);
+    expect(toSeedHlc(written, deleted) > deleted).toBe(true);
+    expect(toSeedHlc(written, deleted) < encodeHlc(NOW - 1_000, 6, A)).toBe(true);
   });
 });

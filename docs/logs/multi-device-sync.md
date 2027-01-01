@@ -1,5 +1,6 @@
 # 2026-11-02 — Work-profile shell and startup gates
 
+- 2027-01-01: Copied year lists are undated on their untouched part, and rows re-imported after a delete are dated just after it, naming the laptop that deleted and the one that imported. See [Multi-device sync](../multi-device-sync.md#principle-answers-week-rows-and-year-settings).
 - 2026-12-31: Rows a plan file seeds get aged clocks (`toSeedHlc`), a new day stores no built-in blank, principle notes merge one by one, and year settings and custom definitions merge by their own dates. See [Multi-device sync](../multi-device-sync.md#principle-answers-week-rows-and-year-settings).
 - 2026-12-31: "Sans objet" is stored as the principle's answer itself, week rows merge per written field, and `yearPlans` / `yearLists` merge year by year. See [Multi-device sync](../multi-device-sync.md#principle-answers-week-rows-and-year-settings).
 - 2026-12-31: Schema 56: `weekly_commitments`, `ai_trials`, principle details and `yearPlans` are synced between personal laptops. See [commitments.md](../commitments.md).

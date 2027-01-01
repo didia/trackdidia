@@ -890,8 +890,8 @@ export class TauriSqliteRepository implements AppRepository {
     });
   }
   /**
-   * Writes a row a file seeds. With capture on, its clocks are aged (`seedClocks`) unless this
-   * laptop knew the row before, so importing a file again never undoes an edit or a delete.
+   * Writes a row a file seeds. With capture on, its clocks are aged (`seedClocks`), so importing a
+   * file again, here or on another laptop, never undoes an edit.
    */
   private async seed(
     tx: TxContext,
@@ -905,14 +905,13 @@ export class TauriSqliteRepository implements AppRepository {
       return;
     }
     const entityId = entityIdOf(table, key);
-    const known = await db.select<{ present: number }[]>(
-      "SELECT 1 AS present FROM sync_entity_meta WHERE entity_type = $1 AND entity_id = $2",
+    const known = await db.select<{ deleted_at: string | null }[]>(
+      "SELECT deleted_at FROM sync_entity_meta WHERE entity_type = $1 AND entity_id = $2",
       [table, entityId],
     );
     await insert();
-    if (known.length > 0) return;
     await stampDirtyEntities(db, this.now());
-    await seedClocks(db, table, entityId);
+    await seedClocks(db, table, entityId, known[0]?.deleted_at ?? null);
   }
 
   private async saveAnnualGoalInternal(tx: TxContext, goal: AnnualGoal): Promise<AnnualGoal> {

@@ -136,10 +136,15 @@ export const yearListFor = (
   if (!own) {
     return fallback;
   }
-  const { principles, metrics, principlesUpdatedAt, metricsUpdatedAt } = years[own];
+  const { principles, metrics } = years[own];
+  // Dates belong to the year that was written: a copy for a later year must not beat an edit of it.
+  const { principlesUpdatedAt, metricsUpdatedAt } = own === year ? years[own] : fallback;
+  // The definitions of a copy are undated for the same reason.
+  const carried = <Key extends string>(list: ListSettings<Key>): ListSettings<Key> =>
+    own === year ? list : { ...list, added: list.added.map(({ updatedAt, ...item }) => item) };
   return {
-    principles: { ...emptyList<PrincipleKey>(), ...principles },
-    metrics: { ...emptyList<MetricKey>(), ...metrics },
+    principles: carried({ ...emptyList<PrincipleKey>(), ...principles }),
+    metrics: carried({ ...emptyList<MetricKey>(), ...metrics }),
     // Kept, so that the next write of a list is dated after this one.
     ...(principlesUpdatedAt ? { principlesUpdatedAt } : {}),
     ...(metricsUpdatedAt ? { metricsUpdatedAt } : {}),
