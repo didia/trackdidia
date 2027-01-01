@@ -95,7 +95,7 @@ import {
   updateAnnualGoalEvaluation,
   createEmptyAnnualGoal,
 } from "../../domain/annual-goals";
-import { createWeeklyCommitment } from "../../domain/commitments";
+import { writtenWeekFields } from "../../domain/commitments";
 import { createEmptyDailyEntry } from "../../domain/daily-entry";
 import {
   buildMonthlyReviewSummary,
@@ -1088,34 +1088,29 @@ export class TauriSqliteRepository implements AppRepository {
     lineId: string,
     patch: WeeklyCommitmentPatch,
   ): Promise<WeeklyCommitment> {
-    return this.writeExclusive(async () => {
-      const db = await this.getDb();
-      const week = buildWeekDates(weekStartDate);
-      const given = definedFields(patch);
-      // Only the given columns are written over, so what another writer stored stays.
-      const columns = [
-        ...Object.keys(given).map(
-          (field) => weeklyCommitmentsRows.PATCH_COLUMNS[field as keyof WeeklyCommitmentPatch],
-        ),
-        "updated_at",
-      ];
+    const week = buildWeekDates(weekStartDate);
+    return this.writeTransaction(async (tx) => {
+      const db = transactionDb(tx);
+      const find = () =>
+        db.select<weeklyCommitmentsRows.WeeklyCommitmentRow[]>(
+          `SELECT ${weeklyCommitmentsRows.COLUMNS} FROM weekly_commitments
+          WHERE week_start_date = $1 AND line_id = $2`,
+          [week, lineId],
+        );
+      // Laid over what is stored, so what another writer wrote stays.
+      const fields = {
+        ...weeklyCommitmentsRows.fieldsOf((await find())[0]),
+        ...definedFields(patch),
+      };
       await db.execute(
         `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT(week_start_date, line_id) DO UPDATE SET
-           ${columns.map((column) => `${column} = excluded.${column}`).join(", ")}`,
-        weeklyCommitmentsRows.toParams({
-          ...createWeeklyCommitment(week, lineId),
-          ...given,
-          updatedAt: nowIso(),
-        }),
+           fields_json = excluded.fields_json,
+           updated_at = excluded.updated_at`,
+        weeklyCommitmentsRows.toParams(week, lineId, fields, nowIso()),
       );
-      const rows = await db.select<weeklyCommitmentsRows.WeeklyCommitmentRow[]>(
-        `SELECT ${weeklyCommitmentsRows.COLUMNS} FROM weekly_commitments
-        WHERE week_start_date = $1 AND line_id = $2`,
-        [week, lineId],
-      );
-      return weeklyCommitmentsRows.fromRow(rows[0]);
+      return weeklyCommitmentsRows.fromRow((await find())[0]);
     });
   }
 
@@ -1124,9 +1119,14 @@ export class TauriSqliteRepository implements AppRepository {
       const db = await this.getDb();
       const result = await db.execute(
         `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT(week_start_date, line_id) DO NOTHING`,
-        weeklyCommitmentsRows.toParams({ ...row, updatedAt: nowIso() }),
+        weeklyCommitmentsRows.toParams(
+          row.weekStartDate,
+          row.lineId,
+          writtenWeekFields(row),
+          nowIso(),
+        ),
       );
       return result.rowsAffected > 0;
     });

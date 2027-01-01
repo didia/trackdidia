@@ -1545,12 +1545,7 @@ export const migrations: Migration[] = [
       CREATE TABLE IF NOT EXISTS weekly_commitments (
         week_start_date TEXT NOT NULL,
         line_id TEXT NOT NULL,
-        planned_hours REAL,
-        actual_hours REAL,
-        promised_result TEXT NOT NULL DEFAULT '',
-        done INTEGER,
-        blocker TEXT NOT NULL DEFAULT '',
-        next_action TEXT NOT NULL DEFAULT '',
+        fields_json TEXT NOT NULL DEFAULT '{}',
         updated_at TEXT NOT NULL,
         PRIMARY KEY (week_start_date, line_id)
       );

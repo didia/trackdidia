@@ -3,6 +3,7 @@ import type { EveningPreparation } from "../../app/use-evening-prep";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../../app/app-context";
+import { useAnnounceTaskChanges } from "../../app/use-announce-task-changes";
 import { useGtdWorkspace } from "../../app/use-gtd";
 import type { EveningPrep } from "../../domain/assistant/evening-prep";
 import { autoSuggestedMetricKeys } from "../../domain/daily-entry";
@@ -102,6 +103,7 @@ export const OpenWork = ({ prep, onChanged }: { prep: EveningPrep; onChanged: ()
   const { t } = useTranslation("evening");
   const { pomodoro } = useAppContext();
   const workspace = useGtdWorkspace();
+  useAnnounceTaskChanges(workspace);
   // What is done to a task here announces nothing: the preparation is told to read again.
   const seenRef = useRef<Task[] | null>(null);
   useEffect(() => {

@@ -151,6 +151,7 @@
         "json": "Ce fichier n'est pas un JSON valide.",
         "format": "Ce fichier n'est pas un plan d'année TrackDidia (version 1).",
         "plan": "Le plan du fichier est illisible : {{detail}}.",
+        "principles": "La liste des principes du fichier est illisible.",
         "goals": "Un objectif annuel du fichier est incomplet.",
         "weeks": "Une ligne de semaine du fichier est incomplète.",
         "keys": "Ce plan cite des principes inconnus : {{detail}}."

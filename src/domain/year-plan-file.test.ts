@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { defaultAppSettings } from "./settings";
 import { applyYearPlanSettings, parseYearPlanFile } from "./year-plan-file";
@@ -58,6 +59,36 @@ describe("year plan file", () => {
     expect(error(parse({ weeks: "x" }))).toBe("weeks");
   });
 
+  it("never guesses a value of the wrong type or out of range", () => {
+    const { plan, principles } = content;
+    const [commitment] = plan.commitments;
+    for (const broken of [
+      { ...plan, mission: "  ", commitments: [], aims: [], budget: [] },
+      { ...plan, commitments: [{ ...commitment, dueTime: ["08:00"] }] },
+      { ...plan, commitments: [{ ...commitment, dimension: ["physique"] }] },
+      { ...plan, budget: [{ id: "job", label: "Emploi", hours: -1 }] },
+      { ...plan, adherenceTargets: [101] },
+      { ...plan, minFreeHours: 200 },
+    ]) {
+      expect(error(parse({ plan: broken, weeks: [] }))).toBe("plan");
+    }
+    const week = { weekStartDate: "2027-01-03", lineId: "job", plannedHours: -100 };
+    expect(error(parse({ weeks: [week] }))).toBe("weeks");
+    const [goal] = content.goals;
+    expect(error(parse({ goals: [{ ...goal, dimension: ["physique"] }] }))).toBe("goals");
+    expect(error(parse({ goals: [{ ...goal, milestones: [3] }] }))).toBe("goals");
+    const [added] = principles.added;
+    expect(error(parse({ principles: { ...principles, added: [added, added] } }))).toBe(
+      "principles",
+    );
+  });
+
+  it("accepts the example of the documentation", () => {
+    const doc = readFileSync("docs/commitments.md", "utf8");
+    const example = /```json\n([\s\S]*?)```/.exec(doc)?.[1] ?? "";
+    expect(error(parseYearPlanFile(example, settings))).toBeNull();
+  });
+
   it("takes only Sundays of the plan's own weeks, once each", () => {
     const week = (weekStartDate: string) => ({ weekStartDate, lineId: "job" });
     for (const date of ["2025-01-05", "2027-01-04", "2027-02-31", "2027-12-26"]) {
@@ -71,7 +102,7 @@ describe("year plan file", () => {
   it("takes from a goal only what a plan may set", () => {
     const [goal] = content.goals;
     const result = parse({
-      goals: [{ ...goal, milestones: ["Revue", 3], evaluations: "x", status: "achieved" }],
+      goals: [{ ...goal, milestones: ["Revue"], evaluations: "x", status: "achieved" }],
     });
     if ("error" in result) throw new Error(result.error);
     expect(result.file.goals[0]).toMatchObject({
@@ -95,7 +126,8 @@ describe("year plan file", () => {
         },
       },
     };
-    const next = applyYearPlanSettings(before, result.file, { onlyPlanned: true });
+    const now = "2026-12-31T20:00:00.000Z";
+    const next = applyYearPlanSettings(before, result.file, { onlyPlanned: true, now });
     expect(next.yearPlans["2027"].mission).toBe("Tenir parole");
     expect(next.yearLists["2026"]).toBe(before.yearLists["2026"]);
     expect(next.yearLists["2027"].principles.hidden).toEqual(["ecriture"]);
@@ -104,6 +136,6 @@ describe("year plan file", () => {
         .principles.hidden,
     ).toEqual([]);
     // Twice is once.
-    expect(applyYearPlanSettings(next, result.file, { onlyPlanned: true })).toEqual(next);
+    expect(applyYearPlanSettings(next, result.file, { onlyPlanned: true, now })).toEqual(next);
   });
 });

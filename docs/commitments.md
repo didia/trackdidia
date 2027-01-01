@@ -6,6 +6,7 @@ until a year has a plan, and a year without one follows the closest earlier year
 The plan is personal content: it lives in your settings (`yearPlans`, keyed by year, synced between
 personal laptops), never in the code. It holds the mission, the rules, the Sunday questions, the
 friction causes, the commitments, the monthly targets, the weekly aims and the hours of a week.
+Laptops [merge it year by year](multi-device-sync.md#principle-answers-week-rows-and-year-settings).
 
 ## Daily commitments
 
@@ -24,9 +25,13 @@ Beside an answer, `daily_entries.principle_details_json` keeps what does not fit
 objet" with its reason and, after a miss, when you start again and what got in the way. No cause is
 ever chosen for you. "Sans objet" is offered only for principles the plan reads, and leaves the
 discipline score's denominator. It counts as an answer: neither an implied "Oui", the evening
-reflection shortcut, a suggestion nor an assistant question replaces it. The answer and the flag are one
-decision: writing one clears the other, and between laptops
-[the later of the two wins](multi-device-sync.md#principle-answers).
+reflection shortcut, a suggestion nor an assistant question replaces it. The answer and "Sans objet" are one
+decision, stored as one value in `principles_json` (`"not_applicable"` beside yes and no), so
+[between laptops the later one wins](multi-device-sync.md#principle-answers-week-rows-and-year-settings). The reason, the causes and
+the restart note are kept apart, field by field, and shown only while the answer they describe
+stands; writing one never changes the answer. An implied or inferred "Oui" is written only where
+nothing is decided yet, and only keeping a commitment itself implies others: answering one of the
+principles it implies does not.
 
 ### States and figures
 
@@ -59,7 +64,8 @@ only the days from January 1 when the old year has no plan.
 ## Responsibilities of the week
 
 Each `work` line of the budget has a card per week: planned and real hours, one promised result,
-delivered or not, a blocker and a next action (`weekly_commitments`, one row per week and line).
+delivered or not, a blocker and a next action (`weekly_commitments`, one row per week and line, whose
+`fields_json` holds only what was written; laptops merge it field by field).
 Empty planned hours follow the year's plan; changing them changes that week only.
 
 All lines are taken from 168 hours. Under the plan's free margin (5 hours by default) the week is
@@ -68,7 +74,8 @@ the time confirmed in [Mon temps](time-allocation.md) for it is offered as real 
 time is local to each laptop, so that suggestion only knows this one.
 
 From a finished week, "Semaine suivante" opens the next one to plan it. A card writes only the field
-you changed, then shows the stored row, so what was saved elsewhere meanwhile stays.
+you changed, then shows the stored row, so what was saved elsewhere meanwhile stays. A write that
+fails is taken back off the screen, with a warning until that field is saved.
 
 ## AI-assisted work
 
@@ -93,8 +100,12 @@ The year picker lists this year, the next one and every year with a plan.
   "format": "trackdidia-year-plan",
   "version": 1,
   "year": 2027,
-  "plan": { "mission": "", "commitments": [], "budget": [] },
-  "principles": { "added": [{ "key": "custom_x", "label": "X" }], "order": [], "hidden": [], "names": {} },
+  "plan": {
+    "mission": "",
+    "commitments": [{ "id": "move", "label": "Bouger", "keys": ["custom_move"] }],
+    "budget": [{ "id": "x", "label": "Emploi", "hours": 40 }]
+  },
+  "principles": { "added": [{ "key": "custom_move", "label": "X" }], "order": [], "hidden": [], "names": {} },
   "goals": [],
   "weeks": [{ "weekStartDate": "2027-01-03", "lineId": "x", "plannedHours": 2 }]
 }
@@ -104,8 +115,9 @@ The file is refused as a whole when something in it cannot be read, and a previe
 change before anything is written:
 
 - `plan` must hold `commitments` and `budget` arrays and not be empty. Every commitment needs an `id`,
-  a `label` and at least one key; every budget line an `id`, a `label` and `hours`. Ids (and aim keys)
-  are unique, and a field with the wrong type is an error, never a default.
+  a `label` and at least one key; every budget line an `id`, a `label` and `hours`. Ids, aim keys and
+  added principle keys are unique. A field with the wrong type or out of range (hours 0 to 168,
+  percentages 0 to 100, days 0 to 7) is an error, never a default.
 - A week starts on a real Sunday, its Saturday falls in the plan's year (so the first one may start in
   December), it names a budget line, and each week and line appear once. Goal ids are unique.
 

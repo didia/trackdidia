@@ -7,7 +7,7 @@ import {
   buildCommitmentPeriod,
   yearPlanFor,
 } from "../../domain/commitments";
-import type { DailyEntry } from "../../domain/types";
+import type { DailyEntry, PrincipleKey } from "../../domain/types";
 import { t as translate } from "../../i18n";
 import { addDays, formatDateShort, toLocalTimeInputValue } from "../../lib/date";
 import { SectionCard } from "../SectionCard";
@@ -18,7 +18,9 @@ const DIMENSIONS = ["spirituelle", "physique", "sociale", "intellectuelle", "glo
 const frictionCounts = (entries: readonly DailyEntry[]): Array<[string, number]> => {
   const counts = new Map<string, number>();
   for (const entry of entries) {
-    for (const detail of Object.values(entry.principleDetails ?? {})) {
+    for (const [key, detail] of Object.entries(entry.principleDetails ?? {})) {
+      // A cause belongs to a miss: it counts only while the answer is still "no".
+      if (entry.principleChecks[key as PrincipleKey] !== false) continue;
       for (const tag of detail?.friction ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
   }

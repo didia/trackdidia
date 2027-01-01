@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { notifyGtdExternalChange } from "../../app/gtd-external-change";
 import { normalizeYearPlan } from "../../domain/commitments";
 import { createEmptyDailyEntry, updatePrinciple } from "../../domain/daily-entry";
 import { prioritiesFor } from "../../domain/priorities";
@@ -140,6 +141,33 @@ describe("today's commitments", () => {
     expect(saved.principleDetails?.priereDuMatin).toEqual({ notApplicable: true });
   });
 
+  it("implies the others only when the commitment itself is kept", async () => {
+    const implied = {
+      ...settings.yearPlans["2027"].commitments[0],
+      implies: ["priereDuMatin" as const, "respectTrc" as const],
+    };
+    const plan = { ...settings.yearPlans["2027"], commitments: [implied] };
+    let saved = createEmptyDailyEntry("2027-01-04");
+    await renderWithApp(
+      <Card
+        initial={saved}
+        seen={(next) => {
+          saved = next;
+        }}
+      />,
+      {
+        contextOverrides: {
+          ...contextOverrides,
+          settings: { ...settings, yearPlans: { "2027": { ...plan, commitments: [implied] } } },
+        },
+      },
+    );
+    tap("D'abord", "Non");
+    tap("Prière du matin", "Oui");
+    expect(saved.principleChecks.priereDuMatin).toBe(true);
+    expect(saved.principleChecks.respectTrc).toBeNull();
+  });
+
   it("does not call a scheduled priority done", async () => {
     const repository = new MemoryRepository();
     const task = await repository.createTask({
@@ -214,6 +242,22 @@ describe("tomorrow's priorities", () => {
     });
   });
 
+  it("follows a task finished elsewhere while it is open", async () => {
+    const repository = new MemoryRepository();
+    const ids: string[] = [];
+    for (const title of ["Un", "Deux", "Trois", "Quatre"]) {
+      ids.push((await repository.createTask({ title, bucket: "next_action" })).id);
+    }
+    await open(
+      { upcomingPriorities: { date: "2027-01-05", taskIds: ids.slice(0, 3) } },
+      repository,
+    );
+    expect(await screen.findByRole("checkbox", { name: "Quatre" })).toBeDisabled();
+    await repository.completeTask(ids[0]);
+    act(() => notifyGtdExternalChange());
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Quatre" })).toBeEnabled());
+  });
+
   it("frees the place of a pick that is no longer open", async () => {
     const repository = new MemoryRepository();
     const ids: string[] = [];
@@ -284,6 +328,34 @@ describe("the week", () => {
     expect(await repository.listWeeklyCommitments("2027-01-03")).toMatchObject([
       { plannedHours: 60, actualHours: 30, done: true },
     ]);
+  });
+
+  it("takes a week field that could not be saved back off the screen", async () => {
+    const repository = new MemoryRepository();
+    const patch = vi.spyOn(repository, "patchWeeklyCommitment");
+    patch.mockRejectedValueOnce(new Error("disk"));
+    await renderWithApp(<ResponsibilitiesCard weekStart="2027-01-03" />, {
+      repository,
+      contextOverrides,
+    });
+    const blocker = await screen.findByLabelText("Blocage : Emploi");
+    fireEvent.change(blocker, { target: { value: "devis" } });
+    fireEvent.blur(blocker);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => expect(blocker).toHaveValue(""));
+
+    // Another field that saves does not say the first one did.
+    const planned = screen.getByLabelText("Heures prévues : Emploi");
+    fireEvent.change(planned, { target: { value: "60" } });
+    fireEvent.blur(planned);
+    await waitFor(async () =>
+      expect(await repository.listWeeklyCommitments("2027-01-03")).toHaveLength(1),
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    fireEvent.change(blocker, { target: { value: "devis" } });
+    fireEvent.blur(blocker);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
   it("records one AI task however fast you tap, and keeps the draft when saving fails", async () => {

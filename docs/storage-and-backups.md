@@ -271,7 +271,7 @@ types and serializers are therefore part of the persisted contract.
 | `date` | Local `YYYY-MM-DD` primary key |
 | `status` | `not_started`, `morning_done`, or `closed` |
 | `metrics_json` | Explicit `DailyMetrics`; suggested values are derived |
-| `principles_json` | `PrincipleChecks` |
+| `principles_json` | One answer per principle: true, false, null, or `"not_applicable"` (read back as a null check marked not applicable) |
 | `morning_intention` | Morning journal text |
 | `night_reflection` | Evening journal text |
 | `tomorrow_focus` | Next-day focus text |
@@ -382,7 +382,7 @@ Each row is one contiguous activity slice within a session: `session_id`, option
 - `weekly_reviews`: Sunday start, Saturday end, status, notes JSON, checklist JSON.
 - `weekly_objectives`: standing objective definitions (`kind`, optional RescueTime mapping, target hours, sort order, optional `starts_on_week_start_date`, optional `ends_on_week_start_date`).
 - `weekly_objective_results`: per-week manual achievement (`achieved` 0/1) keyed by `(week_start_date, objective_id)` with `ON DELETE CASCADE` from objectives. Saving a result and updating a manual objective's `ends_on_week_start_date` run in one SQLite transaction.
-- `weekly_commitments`: one row per `(week_start_date, line_id)`: planned hours (null follows the year's plan), real hours, promised result, delivered, blocker, next action. `ai_trials`: one row per AI-assisted task, aggregate minutes only. See [commitments.md](commitments.md).
+- `weekly_commitments`: one row per `(week_start_date, line_id)`; `fields_json` holds only the written fields among planned hours (absent or null follows the year's plan), real hours, promised result, delivered, blocker and next action. `ai_trials`: one row per AI-assisted task, aggregate minutes only. See [commitments.md](commitments.md).
 - `mid_week_decisions`: one row per `week_start_date` with the owner's mid-week decisions, `decided_on_date` (local date of the last save), nullable `lagging_snapshot_json` (the `MidWeekLaggingSnapshot` of the last save whose loads completed) and `updated_at`. The upsert is snapshot-preserving: `lagging_snapshot_json = COALESCE(excluded.lagging_snapshot_json, mid_week_decisions.lagging_snapshot_json)`, so a save without a snapshot keeps the stored one and a snapshot can never be erased. A corrupt snapshot reads as `null`. Included in backups. See [reviews-and-goals.md](reviews-and-goals.md#mid-week-check-mi-semaine).
 - `rescuetime_snapshot_cache`: last successful RescueTime pulls per `(week_start_date, kind, credential_fingerprint)`; `kind` is `goals`, `pulse` or `objective_seconds`. Contains goal titles at rest, scoped by a SHA-256 key fingerprint (the API key is never stored here). Included in backups. Contract in [reviews-and-goals.md](reviews-and-goals.md#rescuetime-snapshot-cache).
 - `monthly_reviews`: month key/start/end, status, notes JSON, checklist JSON.

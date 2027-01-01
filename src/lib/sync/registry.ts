@@ -387,7 +387,9 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     primaryKey: ["week_start_date", "line_id"],
     naturalKeys: noKeys,
     references: noRefs,
-    notes: "line_id names a budget line of the yearPlans setting, not a row.",
+    jsonMapColumns: ["fields_json"],
+    notes:
+      "line_id names a budget line of the yearPlans setting, not a row. fields.<name> merge per key, only written fields are stored.",
   },
   {
     table: "ai_trials",
@@ -1139,7 +1141,7 @@ export const assertSidecarPublishable = (
 // Settings registry
 // ---------------------------------------------------------------------------------------------
 
-export type SettingMerge = "device" | "lww" | "monotonic-max" | "non-empty-wins";
+export type SettingMerge = "device" | "lww" | "monotonic-max" | "non-empty-wins" | "per-year";
 
 /** `device` keys never merge; every other scope merges per key. Secrets are always `device`. */
 export type SettingRule =
@@ -1153,6 +1155,7 @@ const secret: SettingRule = { scope: "device", merge: "device", secret: true };
 const lww = (scope: SyncDomain): SettingRule => ({ scope, merge: "lww" });
 const monotonicMax = (scope: SyncDomain): SettingRule => ({ scope, merge: "monotonic-max" });
 const nonEmptyWins = (scope: SyncDomain): SettingRule => ({ scope, merge: "non-empty-wins" });
+const perYear = (scope: SyncDomain): SettingRule => ({ scope, merge: "per-year" });
 
 /**
  * One rule per `AppSettings` key. The `Record<keyof AppSettings, …>` type makes a missing key a
@@ -1216,8 +1219,8 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   upcomingPriorities: device,
   goalProjectLinks: lww("personal"),
   principles: lww("personal"),
-  yearLists: lww("personal"),
-  yearPlans: lww("personal"),
+  yearLists: perYear("personal"),
+  yearPlans: perYear("personal"),
   // Health data is device-local (each laptop fetches from the providers itself), so is its precedence.
   healthMergePreferences: device,
   // Time allocation: entries and rules are device-local, so are the settings that drive them.

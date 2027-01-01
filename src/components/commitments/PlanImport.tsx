@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
+import { useLatestRequest } from "../../app/use-latest-request";
 import { principlesInList, yearListFor } from "../../domain/definitions";
 import type { AnnualGoal, WeeklyCommitment } from "../../domain/types";
 import {
@@ -25,36 +26,43 @@ export const PlanImport = ({ onImported }: { onImported: (year: string) => void 
   const [onlyPlanned, setOnlyPlanned] = useState(true);
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { run } = useLatestRequest();
 
-  const read = async (selected: File | undefined) => {
+  // A file chosen while another is still being read takes its place.
+  const read = (selected: File | undefined) => {
     if (!selected) return;
     setMessage(null);
     setPreview(null);
-    const parsed = parseYearPlanFile(await selected.text(), settings);
-    if ("error" in parsed) {
-      const text = t(`plan.import.error.${parsed.error}`, {
-        detail: parsed.detail ?? "",
+    void run(async (signal) => {
+      const content = await selected.text();
+      if (!signal.isLatest()) return;
+      const parsed = parseYearPlanFile(content, settings);
+      if ("error" in parsed) {
+        const text = t(`plan.import.error.${parsed.error}`, {
+          detail: parsed.detail ?? "",
+        });
+        setMessage({ text, failed: true });
+        return;
+      }
+      const { file } = parsed;
+      const [goals, ...stored] = await Promise.all([
+        repository.listAnnualGoals(),
+        ...[...new Set(file.weeks.map((row) => buildWeekDates(row.weekStartDate)))].map((week) =>
+          repository.listWeeklyCommitments(week),
+        ),
+      ]);
+      const goalIds = new Set(goals.map(({ id }) => id));
+      const rowIds = new Set(
+        stored.flat().map(({ weekStartDate, lineId }) => `${weekStartDate}:${lineId}`),
+      );
+      if (!signal.isLatest()) return;
+      setPreview({
+        file,
+        goals: file.goals.filter(({ id }) => !goalIds.has(id)),
+        weeks: file.weeks.filter(
+          ({ weekStartDate, lineId }) => !rowIds.has(`${buildWeekDates(weekStartDate)}:${lineId}`),
+        ),
       });
-      setMessage({ text, failed: true });
-      return;
-    }
-    const { file } = parsed;
-    const [goals, ...stored] = await Promise.all([
-      repository.listAnnualGoals(),
-      ...[...new Set(file.weeks.map((row) => buildWeekDates(row.weekStartDate)))].map((week) =>
-        repository.listWeeklyCommitments(week),
-      ),
-    ]);
-    const goalIds = new Set(goals.map(({ id }) => id));
-    const rowIds = new Set(
-      stored.flat().map(({ weekStartDate, lineId }) => `${weekStartDate}:${lineId}`),
-    );
-    setPreview({
-      file,
-      goals: file.goals.filter(({ id }) => !goalIds.has(id)),
-      weeks: file.weeks.filter(
-        ({ weekStartDate, lineId }) => !rowIds.has(`${buildWeekDates(weekStartDate)}:${lineId}`),
-      ),
     });
   };
 
@@ -103,7 +111,7 @@ export const PlanImport = ({ onImported }: { onImported: (year: string) => void 
             const file = event.target.files?.[0];
             // Cleared so that choosing the same file again is seen.
             event.target.value = "";
-            void read(file);
+            read(file);
           }}
         />
       </label>

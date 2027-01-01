@@ -1,6 +1,6 @@
 # 2026-11-02 — Work-profile shell and startup gates
 
-- 2026-12-31: A principle answer and its "Sans objet" flag now merge as one decision (the later write wins), so two laptops can no longer leave both on a day. See [Multi-device sync](../multi-device-sync.md#principle-answers).
+- 2026-12-31: "Sans objet" is stored as the principle's answer itself, week rows merge per written field, and `yearPlans` / `yearLists` merge year by year. See [Multi-device sync](../multi-device-sync.md#principle-answers-week-rows-and-year-settings).
 - 2026-12-31: Schema 56: `weekly_commitments`, `ai_trials`, principle details and `yearPlans` are synced between personal laptops. See [commitments.md](../commitments.md).
 - 2026-12-22: The AI provider choice and its subscription models are device-local settings. See [Multi-device sync](../multi-device-sync.md#settings).
 - 2026-12-09: Registered `health_daily_records`, `health_connections` and the `healthMergePreferences` setting as device-local, so health data (Oura / Google Health) never enters a change set or bundle; each laptop fetches from the providers itself. See [Multi-device sync](../multi-device-sync.md) and the [health sources log](health-sources.md).

@@ -67,6 +67,8 @@ export interface YearPlan {
   budget: BudgetLine[];
   /** Under this many free hours, the week is shown as overloaded. */
   minFreeHours: number;
+  /** When this year was last written: laptops merge the years one by one. */
+  updatedAt?: string;
 }
 
 /** One responsibility in one Sunday-to-Saturday week. */

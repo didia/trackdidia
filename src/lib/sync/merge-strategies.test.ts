@@ -114,7 +114,6 @@ describe("merge strategies", () => {
 
   it("layers rules on exactly the tables that need more than their merge class", () => {
     expect(TABLE_STRATEGY_OVERRIDES).toEqual({
-      daily_entries: { kind: "field-clock", rule: "daily-entry" },
       gtd_tasks: { kind: "field-clock", rule: "gtd-task" },
       recurring_task_templates: { kind: "field-clock", rule: "recurring-template" },
       pomodoro_sessions: { kind: "row-clock", rule: "pomodoro-session" },
@@ -139,7 +138,7 @@ describe("merge strategies", () => {
     expect(fieldClockRuleOf("gtd_tasks")).toBe("gtd-task");
     expect(fieldClockRuleOf("recurring_task_templates")).toBe("recurring-template");
     expect(fieldClockRuleOf("gtd_projects")).toBeUndefined();
-    expect(fieldClockRuleOf("daily_entries")).toBe("daily-entry");
+    expect(fieldClockRuleOf("daily_entries")).toBeUndefined();
     // They stay entity tables: published and applied through the field-clock path.
     expect(supportedEntityTables("gtd")).toContain("gtd_tasks");
     expect(supportedEntityTables("gtd")).toContain("recurring_task_templates");

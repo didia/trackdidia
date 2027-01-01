@@ -1,6 +1,11 @@
 import { addDays } from "../lib/date";
 import { createEmptyAnnualGoal } from "./annual-goals";
-import { createWeeklyCommitment, normalizeYearPlan, plannedPrincipleKeys } from "./commitments";
+import {
+  createWeeklyCommitment,
+  normalizeYearPlan,
+  plannedPrincipleKeys,
+  WEEK_HOURS,
+} from "./commitments";
 import { principlesInList, yearListFor } from "./definitions";
 import type {
   AnnualGoal,
@@ -21,7 +26,14 @@ export interface YearPlanFile {
   weeks: WeeklyCommitment[];
 }
 
-export type YearPlanFileError = "json" | "format" | "plan" | "goals" | "weeks" | "keys";
+export type YearPlanFileError =
+  | "json"
+  | "format"
+  | "plan"
+  | "principles"
+  | "goals"
+  | "weeks"
+  | "keys";
 
 const YEAR_PLAN_FORMAT = "trackdidia-year-plan";
 const YEAR_PLAN_VERSION = 1;
@@ -37,19 +49,6 @@ const strings = (value: unknown): string[] =>
 
 const MEASUREMENTS = ["binary", "numeric", "cumulative", "recurring"];
 const DIMENSIONS = ["physique", "spirituelle", "sociale", "intellectuelle", "global"];
-const optionalNumber = (value: unknown): boolean => value == null || Number.isFinite(value);
-
-const isGoal = (goal: Record<string, unknown>): boolean =>
-  typeof goal.id === "string" &&
-  goal.id !== "" &&
-  typeof goal.title === "string" &&
-  goal.title !== "" &&
-  MEASUREMENTS.includes(String(goal.measurementType)) &&
-  DIMENSIONS.includes(String(goal.dimension)) &&
-  [goal.targetValue, goal.startingValue, goal.manualCurrentValue, goal.cadenceTarget].every(
-    optionalNumber,
-  );
-
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** An impossible date rolls over, so its week no longer starts on it. */
 const isSunday = (date: string): boolean => DATE.test(date) && buildWeekDates(date) === date;
@@ -63,11 +62,22 @@ type Check = (value: unknown) => boolean;
 
 const isText: Check = (value) => typeof value === "string";
 const isName: Check = (value) => typeof value === "string" && value.trim() !== "";
-const isNumber: Check = (value) => typeof value === "number" && Number.isFinite(value);
+const oneOf =
+  (...allowed: readonly unknown[]): Check =>
+  (value) =>
+    allowed.includes(value);
+const between =
+  (min: number, max: number): Check =>
+  (value) =>
+    typeof value === "number" && value >= min && value <= max;
 const optional =
   (check: Check): Check =>
   (value) =>
     value === undefined || check(value);
+const nullable =
+  (check: Check): Check =>
+  (value) =>
+    value === undefined || value === null || check(value);
 const listOf =
   (check: Check): Check =>
   (value) =>
@@ -81,6 +91,12 @@ const shaped =
     Object.entries(fields).every(([field, check]) =>
       check((value as Record<string, unknown>)[field]),
     );
+const months =
+  (max: number): Check =>
+  (value) =>
+    listOf(between(0, max))(value) && (value as unknown[]).length <= 12;
+
+const hoursOfAWeek = between(0, WEEK_HOURS);
 
 /** What a plan must hold for nothing of it to be dropped or guessed on reading. */
 const PLAN_FIELDS: Record<string, Check> = {
@@ -94,30 +110,35 @@ const PLAN_FIELDS: Record<string, Check> = {
       label: isName,
       keys: (value) => listOf(isName)(value) && (value as unknown[]).length > 0,
       implies: optional(listOf(isName)),
-      dimension: optional((value) => DIMENSIONS.includes(String(value))),
-      rule: optional((value) => value === "all" || value === "any"),
-      dueTime: optional((value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))),
+      dimension: optional(oneOf(...DIMENSIONS)),
+      rule: optional(oneOf("all", "any")),
+      dueTime: optional(
+        (value) =>
+          typeof value === "string" && (value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value)),
+      ),
       what: optional(isText),
       when: optional(isText),
     }),
   ),
-  adherenceTargets: optional(listOf(isNumber)),
-  aims: optional(listOf(shaped({ key: isName, months: listOf(isNumber) }))),
+  adherenceTargets: optional(months(100)),
+  aims: optional(listOf(shaped({ key: isName, months: months(7) }))),
   budget: listOf(
     shaped({
       id: isName,
       label: isName,
-      hours: isNumber,
-      kind: optional((value) => value === "work" || value === "life"),
+      hours: hoursOfAWeek,
+      kind: optional(oneOf("work", "life")),
       evidence: optional(isText),
-      confirmed: optional((value) => typeof value === "boolean"),
-      contextId: optional((value) => value === null || isText(value)),
+      confirmed: optional(oneOf(true, false)),
+      contextId: nullable(isText),
     }),
   ),
-  minFreeHours: optional(isNumber),
+  minFreeHours: optional(hoursOfAWeek),
 };
 /** The lists whose entries are identities, on screen and in the stored rows. */
 const IDENTITIES = { commitments: "id", budget: "id", aims: "key" } as const;
+
+const unique = (values: readonly unknown[]): boolean => new Set(values).size === values.length;
 
 /** The first thing that makes the plan unreadable, or null. */
 const planProblem = (plan: unknown): string | null => {
@@ -126,16 +147,54 @@ const planProblem = (plan: unknown): string | null => {
   const wrong = Object.entries(PLAN_FIELDS).find(([field, check]) => !check(given[field]));
   if (wrong) return wrong[0];
   for (const [field, identity] of Object.entries(IDENTITIES)) {
-    const ids = records(given[field]).map((item) => item[identity]);
-    if (new Set(ids).size !== ids.length) return `${field}.${identity}`;
+    if (!unique(records(given[field]).map((item) => item[identity]))) return `${field}.${identity}`;
   }
   const empty =
-    !text(given.mission) &&
-    ["rules", "reviewQuestions", "commitments", "aims", "budget"].every(
-      (field) => !(given[field] as unknown[] | undefined)?.length,
-    );
+    !text(given.mission).trim() &&
+    ["rules", "reviewQuestions"].every((field) =>
+      strings(given[field]).every((line) => !line.trim()),
+    ) &&
+    ["commitments", "aims", "budget"].every((field) => records(given[field]).length === 0);
   return empty ? "plan" : null;
 };
+
+const isOwnKey: Check = (value) => typeof value === "string" && value.startsWith("custom_");
+
+const principlesReadable = (value: unknown): boolean =>
+  value === undefined ||
+  (shaped({
+    names: optional(
+      (names) => shaped({})(names) && Object.values(names as object).every((name) => isName(name)),
+    ),
+    order: optional(listOf(isName)),
+    hidden: optional(listOf(isName)),
+    added: optional(listOf(shaped({ key: isOwnKey, label: isName }))),
+  })(value) &&
+    unique(records(record(value).added).map(({ key }) => key)));
+
+const GOAL_FIELDS = shaped({
+  id: isName,
+  title: isName,
+  measurementType: oneOf(...MEASUREMENTS),
+  dimension: oneOf(...DIMENSIONS),
+  description: optional(isText),
+  unit: optional(isText),
+  targetValue: nullable(Number.isFinite),
+  startingValue: nullable(Number.isFinite),
+  manualCurrentValue: nullable(Number.isFinite),
+  cadenceTarget: nullable(Number.isFinite),
+  direction: nullable(oneOf("increase", "decrease")),
+  deadline: nullable((value) => typeof value === "string" && isRealDate(value)),
+  cadencePeriod: nullable(oneOf("week", "month")),
+  milestones: optional(listOf(isName)),
+});
+
+const WEEK_FIELDS = shaped({
+  weekStartDate: isText,
+  lineId: isText,
+  plannedHours: nullable(hoursOfAWeek),
+  promisedResult: optional(isText),
+});
 
 /** Only the fields a plan may set: results, evaluations and progress are yours to write later. */
 const readGoal = (goal: Record<string, unknown>): AnnualGoal =>
@@ -182,6 +241,7 @@ export const parseYearPlanFile = (
     return { error: "format" };
   }
 
+  if (!principlesReadable(raw.principles)) return { error: "principles" };
   const given = record(raw.principles);
   const principles: ListSettings<PrincipleKey> = {
     names: Object.fromEntries(
@@ -208,23 +268,20 @@ export const parseYearPlanFile = (
   const unknown = [...plannedPrincipleKeys(plan)].filter((key) => !known.has(key));
   if (unknown.length > 0) return { error: "keys", detail: unknown.join(", ") };
 
-  if (raw.goals !== undefined && !listOf(shaped({}))(raw.goals)) return { error: "goals" };
+  if (raw.goals !== undefined && !listOf(GOAL_FIELDS)(raw.goals)) return { error: "goals" };
   const goals = records(raw.goals);
-  if (!goals.every(isGoal) || new Set(goals.map(({ id }) => id)).size !== goals.length) {
-    return { error: "goals" };
-  }
+  if (!unique(goals.map(({ id }) => id))) return { error: "goals" };
 
   const lineIds = plan.budget.map(({ id }) => id);
-  if (raw.weeks !== undefined && !listOf(shaped({}))(raw.weeks)) return { error: "weeks" };
+  if (raw.weeks !== undefined && !listOf(WEEK_FIELDS)(raw.weeks)) return { error: "weeks" };
   const weeks = records(raw.weeks);
   // A week belongs to the year of its last day, whose plan it follows: it may start in December.
   const validWeek = (week: Record<string, unknown>) =>
     isSunday(text(week.weekStartDate)) &&
     addDays(text(week.weekStartDate), 6).slice(0, 4) === year &&
-    lineIds.includes(String(week.lineId)) &&
-    optionalNumber(week.plannedHours);
-  const pairs = new Set(weeks.map((week) => `${week.weekStartDate}:${week.lineId}`));
-  if (!weeks.every(validWeek) || pairs.size !== weeks.length) return { error: "weeks" };
+    lineIds.includes(text(week.lineId));
+  const pairs = weeks.map((week) => `${week.weekStartDate}:${week.lineId}`);
+  if (!weeks.every(validWeek) || !unique(pairs)) return { error: "weeks" };
 
   return {
     file: {
@@ -249,7 +306,7 @@ export const parseYearPlanFile = (
 export const applyYearPlanSettings = (
   settings: AppSettings,
   { year, plan, principles }: YearPlanFile,
-  { onlyPlanned }: { onlyPlanned: boolean },
+  { onlyPlanned, now = new Date().toISOString() }: { onlyPlanned: boolean; now?: string },
 ): AppSettings => {
   const base = yearListFor(settings.yearLists, year, settings.principles);
   const planned = plannedPrincipleKeys(plan);
@@ -259,11 +316,12 @@ export const applyYearPlanSettings = (
     : base.principles.hidden;
   return {
     ...settings,
-    yearPlans: { ...settings.yearPlans, [year]: plan },
+    yearPlans: { ...settings.yearPlans, [year]: { ...plan, updatedAt: now } },
     yearLists: {
       ...settings.yearLists,
       [year]: {
         ...base,
+        updatedAt: now,
         principles: {
           names: { ...base.principles.names, ...principles.names },
           added: [

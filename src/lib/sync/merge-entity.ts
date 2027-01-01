@@ -1079,6 +1079,35 @@ export interface SettingMergeResult {
 const isTextOrNull = (value: unknown): value is string | null | undefined =>
   value === null || value === undefined || typeof value === "string";
 
+const yearsOf = (value: unknown): Json => {
+  if (value === null || value === undefined) return {};
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError('A "per-year" setting must hold an object or null');
+  }
+  return value as Json;
+};
+
+const writtenAt = (entry: unknown): string => {
+  const at = (entry as { updatedAt?: unknown } | null)?.updatedAt;
+  return typeof at === "string" ? at : "";
+};
+
+/**
+ * The years of both sides; a year both hold comes from the side that wrote it later (its own
+ * `updatedAt`), and when that says nothing, from the side with the later setting clock.
+ */
+const mergePerYear = (local: Json, remote: Json, remoteIsLater: boolean): Json => {
+  const merged: Json = { ...local };
+  for (const [year, theirs] of Object.entries(remote)) {
+    const mine = getOwn(local, year);
+    const order = compareText(writtenAt(theirs), writtenAt(mine));
+    if (mine === undefined || order > 0 || (order === 0 && remoteIsLater)) {
+      setOwn(merged, year, theirs);
+    }
+  }
+  return merged;
+};
+
 /**
  * Per-key merge by the settings registry rule: `lww` by clock; `monotonic-max` (dates that only
  * move forward) and `non-empty-wins` (one-time markers) by value, with the key clock moving to the
@@ -1096,6 +1125,11 @@ export const mergeSettingEntry = (
     const result = mergeLww(local.value, local.clock, remote.value, remote.rowHlc);
     value = result.value;
     clock = result.clock;
+  } else if (rule.merge === "per-year") {
+    // The whole-value winner only settles years that carry no date of their own.
+    const whole = mergeLww(local.value, local.clock, remote.value, remote.rowHlc);
+    value = mergePerYear(yearsOf(local.value), yearsOf(remote.value), whole.winner === "remote");
+    clock = maxHlc(local.clock, remote.rowHlc);
   } else {
     if (!isTextOrNull(local.value) || !isTextOrNull(remote.value)) {
       throw new TypeError(`A "${rule.merge}" setting must hold text or null`);

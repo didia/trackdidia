@@ -9,6 +9,7 @@ import type {
   Task,
   WeeklyAim,
   WeeklyCommitment,
+  WeeklyCommitmentPatch,
   YearPlan,
 } from "./types";
 import type { TimeEntry } from "./time-allocation/types";
@@ -93,6 +94,7 @@ export const normalizeYearPlan = (value: unknown): YearPlan => {
       )
       .filter((item) => item.id && item.label),
     minFreeHours: number(plan.minFreeHours, 0, WEEK_HOURS, DEFAULT_MIN_FREE_HOURS),
+    ...(text(plan.updatedAt) ? { updatedAt: text(plan.updatedAt) } : {}),
   };
 };
 
@@ -369,6 +371,14 @@ export const summarizeBudget = (
     overloaded: free < plan.minFreeHours,
     proposed: sum(plan.budget.filter(({ kind, confirmed }) => kind === "work" && !confirmed)),
   };
+};
+
+/** The fields of a new week row that say something; the rest is left unwritten. */
+export const writtenWeekFields = (row: WeeklyCommitment): WeeklyCommitmentPatch => {
+  const { weekStartDate, lineId, updatedAt, ...fields } = row;
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== null && value !== ""),
+  );
 };
 
 export const createWeeklyCommitment = (

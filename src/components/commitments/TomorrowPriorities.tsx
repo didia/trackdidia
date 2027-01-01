@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
+import { useGtdExternalChangeRevision } from "../../app/gtd-external-change";
 import { useAsyncResource } from "../../app/use-latest-request";
 import { yearPlanFor } from "../../domain/commitments";
 import { prioritiesFor } from "../../domain/priorities";
@@ -14,8 +15,11 @@ export const TomorrowPriorities = ({ date }: { date: string }) => {
   const { repository, settings, updateSettings, calendarDay } = useAppContext();
   const tomorrow = addDays(date, 1);
   const enabled = yearPlanFor(settings.yearPlans, tomorrow) !== null;
-  const { data: tasks } = useAsyncResource(tomorrow, () =>
-    enabled ? repository.listTasks() : Promise.resolve([]),
+  const revision = useGtdExternalChangeRevision();
+  const { data: tasks } = useAsyncResource(
+    `${tomorrow}#${revision}`,
+    () => (enabled ? repository.listTasks() : Promise.resolve([])),
+    { refreshing: true },
   );
   if (!enabled || !tasks) return null;
 

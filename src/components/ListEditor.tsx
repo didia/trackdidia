@@ -4,7 +4,7 @@ import { useAppContext } from "../app/app-context";
 import { metricsInList, principlesInList, yearListFor } from "../domain/definitions";
 import type { AppSettings, ListSettings, YearList } from "../domain/types";
 
-type Kind = keyof YearList;
+type Kind = "principles" | "metrics";
 
 /**
  * Choose, add, rename and order the principles or metrics of a year. Keys and past answers never
@@ -27,7 +27,11 @@ export const ListEditor = ({ kind }: { kind: Kind }) => {
   const save = (patch: (value: ListSettings<string>) => ListSettings<string>) =>
     void updateSettings((all: AppSettings) => {
       const base = yearListFor(all.yearLists, year, all.principles);
-      const next = { ...base, [kind]: patch(base[kind] as ListSettings<string>) } as YearList;
+      const next = {
+        ...base,
+        [kind]: patch(base[kind] as ListSettings<string>),
+        updatedAt: new Date().toISOString(),
+      } as YearList;
       return { ...all, yearLists: { ...all.yearLists, [year]: next } };
     });
 

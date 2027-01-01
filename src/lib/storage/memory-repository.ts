@@ -464,7 +464,8 @@ export class MemoryRepository implements AppRepository {
   }
 
   private saveDailyEntryInternal(entry: DailyEntry): void {
-    this.entries.set(entry.date, cloneEntry(entry));
+    const { impliedAnswers, ...stored } = cloneEntry(entry);
+    this.entries.set(entry.date, stored);
   }
 
   async listDailyEntries(limit = 30): Promise<DailyEntry[]> {

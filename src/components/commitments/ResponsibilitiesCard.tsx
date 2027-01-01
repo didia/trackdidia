@@ -41,6 +41,8 @@ export const ResponsibilitiesCard = ({ weekStart }: { weekStart: string }) => {
   /** The latest write of each row: an earlier one answering late must not be shown over it. */
   const turns = useRef(new Map<string, number>());
   const [failed, setFailed] = useState(false);
+  /** `week:line:field` of the writes that did not go through, until one does. */
+  const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(new Set());
   const { run, invalidate } = useLatestRequest();
 
   useEffect(() => {
@@ -89,12 +91,28 @@ export const ResponsibilitiesCard = ({ weekStart }: { weekStart: string }) => {
     const turn = (turns.current.get(key) ?? 0) + 1;
     turns.current.set(key, turn);
     // Only what you changed is written; the card then shows what is stored, other writers included.
+    const fields = Object.keys(change).map((field) => `${key}:${field}`);
+    const mark = (missed: boolean) =>
+      setUnsaved((current) => {
+        const next = new Set(current);
+        for (const field of fields) {
+          if (missed) next.add(field);
+          else next.delete(field);
+        }
+        return next;
+      });
     repository.patchWeeklyCommitment(week, lineId, change).then(
       (stored) => {
-        setFailed(false);
+        mark(false);
         if (turns.current.get(key) === turn) show(stored);
       },
-      () => setFailed(true),
+      async () => {
+        mark(true);
+        // The card goes back to what is stored: nothing unsaved is shown as saved.
+        const rows = await repository.listWeeklyCommitments(week).catch(() => latest.rows);
+        if (turns.current.get(key) !== turn) return;
+        show(rows.find((row) => row.lineId === lineId) ?? createWeeklyCommitment(week, lineId));
+      },
     );
   };
   const budget = summarizeBudget(plan, current?.rows);
@@ -133,7 +151,9 @@ export const ResponsibilitiesCard = ({ weekStart }: { weekStart: string }) => {
           })}
         </span>
       </p>
-      {failed ? <p role="alert">{t("week.saveError")}</p> : null}
+      {failed || [...unsaved].some((field) => field.startsWith(`${week}:`)) ? (
+        <p role="alert">{t("week.saveError")}</p>
+      ) : null}
       {current
         ? lines.map((line) => {
             const row = rowOf(line.id);

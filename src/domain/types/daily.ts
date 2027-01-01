@@ -60,6 +60,8 @@ export interface DailyEntry {
   principleChecks: PrincipleChecks;
   /** Beside an answer: not applicable and why, or what followed a miss. Null once cleared. */
   principleDetails?: PrincipleDetails;
+  /** Answers filled in without a tap, until they are saved. Never persisted. */
+  impliedAnswers?: PrincipleKey[];
   morningIntention: string;
   nightReflection: string;
   tomorrowFocus: string;

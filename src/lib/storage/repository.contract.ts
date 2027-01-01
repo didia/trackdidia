@@ -3971,7 +3971,8 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
           principleDetails: { priereDuSoir: { friction: ["fatigue"], resume: "demain" } },
         });
         await repository.patchDailyEntry("2027-01-04", {
-          principleDetails: { priereDuMatin: { notApplicable: true, reason: "voyage" } },
+          principleChecks: { priereDuMatin: "not_applicable" },
+          principleDetails: { priereDuMatin: { reason: "voyage" } },
         });
         await expect(repository.getDailyEntry("2027-01-04")).resolves.toMatchObject({
           principleChecks: { priereDuSoir: false, priereDuMatin: null },
@@ -4054,14 +4055,44 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         await repository.patchDailyEntry("2027-01-04", { principleChecks: { [key]: true } });
         await expect(
           repository.patchDailyEntry("2027-01-04", {
-            principleDetails: { [key]: { notApplicable: true } },
+            principleChecks: { [key]: "not_applicable" },
           }),
-        ).resolves.toMatchObject({ principleChecks: { [key]: null } });
-        const answered = await repository.patchDailyEntry("2027-01-04", {
-          principleChecks: { [key]: false },
+        ).resolves.toMatchObject({
+          principleChecks: { [key]: null },
+          principleDetails: { [key]: { notApplicable: true } },
         });
-        expect(answered.principleChecks[key]).toBe(false);
-        expect(answered.principleDetails?.[key]).toBeNull();
+        await repository.patchDailyEntry("2027-01-04", { principleChecks: { [key]: false } });
+        const answered = await repository.getDailyEntry("2027-01-04");
+        expect(answered?.principleChecks[key]).toBe(false);
+        expect(answered?.principleDetails?.[key]?.notApplicable).toBeUndefined();
+      });
+
+      it("never lets an implied answer or a note replace a decision", async () => {
+        const repository = await factory();
+        const key = "retroJournalier" as const;
+        await repository.patchDailyEntry("2027-01-04", {
+          principleChecks: { [key]: "not_applicable" },
+          principleDetails: { [key]: { reason: "voyage" } },
+        });
+        await repository.patchDailyEntry("2027-01-04", {
+          principleChecksIfUnanswered: { [key]: true, priereDuSoir: true },
+          principleDetails: { [key]: { resume: "demain" } },
+        });
+        await expect(repository.getDailyEntry("2027-01-04")).resolves.toMatchObject({
+          principleChecks: { [key]: null, priereDuSoir: true },
+          principleDetails: { [key]: { notApplicable: true, reason: "voyage", resume: "demain" } },
+        });
+      });
+
+      it("hands out copies of what it stores", async () => {
+        const repository = await factory();
+        const saved = await repository.patchDailyEntry("2027-01-04", {
+          principleChecks: { ecriture: false },
+          principleDetails: { ecriture: { friction: ["fatigue"] } },
+        });
+        saved.principleDetails?.ecriture?.friction?.push("ajout");
+        const read = await repository.getDailyEntry("2027-01-04");
+        expect(read?.principleDetails?.ecriture?.friction).toEqual(["fatigue"]);
       });
 
       it("stores, lists by week and deletes AI trials", async () => {

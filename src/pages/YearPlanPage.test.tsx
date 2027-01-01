@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultAppSettings } from "../domain/settings";
 import type { AppSettings } from "../domain/types";
@@ -108,6 +108,24 @@ describe("YearPlanPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Importer le plan" }));
     await screen.findByText("Plan importé.");
     expect(screen.getByRole("option", { name: "2029" })).toBeInTheDocument();
+  });
+
+  it("imports the file chosen last, however slow the one before", async () => {
+    await open();
+    let finish: (text: string) => void = () => undefined;
+    const slow = Object.assign(new File([], "a.json"), {
+      text: () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    choose(slow);
+    choose(file({ ...content, plan: { ...content.plan, mission: "Le second" } }));
+    await screen.findByRole("button", { name: "Importer le plan" });
+    await act(async () => finish(JSON.stringify(content)));
+    fireEvent.click(screen.getByRole("button", { name: "Importer le plan" }));
+    await screen.findByText("Plan importé.");
+    expect((await repository.getSettings()).yearPlans["2027"].mission).toBe("Le second");
   });
 
   it("says why a file is refused", async () => {

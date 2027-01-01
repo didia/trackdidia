@@ -12,6 +12,7 @@ import type {
   PrincipleAnswer,
   PrincipleChecks,
   PrincipleDetail,
+  PrincipleDetails,
   PrincipleKey,
 } from "./types";
 
@@ -72,13 +73,24 @@ export const createEmptyDailyEntry = (date: string): DailyEntry => ({
   updatedAt: new Date().toISOString(),
 });
 
+const cloneDetails = (details: PrincipleDetails): PrincipleDetails =>
+  Object.fromEntries(
+    Object.entries(details).map(([key, detail]) => [
+      key,
+      detail && {
+        ...detail,
+        ...(detail.friction ? { friction: [...detail.friction] } : {}),
+      },
+    ]),
+  );
+
 export const cloneEntry = (entry: DailyEntry): DailyEntry => ({
   ...entry,
   metrics: { ...entry.metrics },
   suggestedMetrics: entry.suggestedMetrics ? { ...entry.suggestedMetrics } : undefined,
   ...(entry.healthSuggestions ? { healthSuggestions: { ...entry.healthSuggestions } } : {}),
   principleChecks: { ...entry.principleChecks },
-  ...(entry.principleDetails ? { principleDetails: { ...entry.principleDetails } } : {}),
+  ...(entry.principleDetails ? { principleDetails: cloneDetails(entry.principleDetails) } : {}),
 });
 
 export const updateMetric = (
@@ -105,6 +117,10 @@ export const updatePrinciple = (
     principleChecks: { ...entry.principleChecks, [key]: notApplicable ? null : value },
     updatedAt: new Date().toISOString(),
   };
+  if (entry.impliedAnswers) {
+    // A tap makes the answer yours, whatever had filled it in.
+    next.impliedAnswers = entry.impliedAnswers.filter((other) => other !== key);
+  }
   const detail = entry.principleDetails?.[key];
   if (notApplicable) {
     next.principleDetails = {
@@ -117,6 +133,15 @@ export const updatePrinciple = (
   }
   return next;
 };
+
+/** An answer that follows from something else, never over one already given. */
+export const implyPrinciple = (entry: DailyEntry, key: PrincipleKey): DailyEntry =>
+  isPrincipleAnswered(entry, key)
+    ? entry
+    : {
+        ...updatePrinciple(entry, key, true),
+        impliedAnswers: [...(entry.impliedAnswers ?? []), key],
+      };
 
 /** Changes what is noted beside an answer, without changing the answer. */
 export const updatePrincipleDetail = (
@@ -146,9 +171,10 @@ export const updateNote = (
 ): DailyEntry => {
   const next = { ...cloneEntry(entry), [key]: value, updatedAt: new Date().toISOString() };
   // Writing the reflection is the daily retrospective. An answer already given stays.
-  if (key === "nightReflection" && value.trim() && !isPrincipleAnswered(next, "retroJournalier")) {
-    next.principleChecks.retroJournalier = true;
+  if (key === "nightReflection" && value.trim()) {
+    return implyPrinciple(next, "retroJournalier");
   }
+
   return next;
 };
 

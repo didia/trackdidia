@@ -4,17 +4,14 @@ import { useGtdExternalChangeRevision } from "../../app/gtd-external-change";
 import { useAsyncResource } from "../../app/use-latest-request";
 import {
   buildCommitmentPeriod,
+  commitmentStatus,
   consecutiveMisses,
   isNotApplicable,
   nextOpportunity,
   tally,
   yearPlanFor,
 } from "../../domain/commitments";
-import {
-  isPrincipleAnswered,
-  updatePrinciple,
-  updatePrincipleDetail,
-} from "../../domain/daily-entry";
+import { implyPrinciple, updatePrinciple, updatePrincipleDetail } from "../../domain/daily-entry";
 import { prioritiesFor } from "../../domain/priorities";
 import type { Commitment, DailyEntry, PrincipleAnswer, PrincipleKey } from "../../domain/types";
 import { t as translate } from "../../i18n";
@@ -178,11 +175,14 @@ export const CommitmentsCard = ({ entry, save }: { entry: DailyEntry; save: Save
 
   const answer = (commitment: Commitment, keys: PrincipleKey[], value: PrincipleAnswer) =>
     void save((current) => {
-      let changed = keys.reduce((day, key) => updatePrinciple(day, key, value), current);
-      for (const key of value === true ? commitment.implies : []) {
-        if (!isPrincipleAnswered(changed, key)) changed = updatePrinciple(changed, key, true);
-      }
-      return changed;
+      const changed = keys.reduce((day, key) => updatePrinciple(day, key, value), current);
+      // Only keeping the commitment itself implies the others, not answering one of them.
+      const kept =
+        value === true &&
+        keys.every((key) => commitment.keys.includes(key)) &&
+        commitmentStatus(commitment, changed, entry.date, { date: entry.date, time: "00:00" }) ===
+          "done";
+      return kept ? commitment.implies.reduce(implyPrinciple, changed) : changed;
     });
   const answerOf = (key: PrincipleKey): PrincipleAnswer =>
     isNotApplicable(entry, key) ? "not_applicable" : (entry.principleChecks[key] ?? null);

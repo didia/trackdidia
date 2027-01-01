@@ -63,7 +63,6 @@ import {
   type OverwrittenField,
   overwrittenConflictId,
 } from "./merge-entity";
-import { reconcilePrincipleDecisions } from "./merge-daily-entry";
 import { fieldClockRuleOf, rowClockRuleOf, strategyForTable, tableOrder } from "./merge-strategies";
 import { type ExtraConflict, orphanedChildId } from "./conflicts";
 import { assertEntitiesPublishable } from "./row-filter";
@@ -245,9 +244,6 @@ const mergeBatchGenerically = async (
       if (outcome.needsFreshClock === true) {
         outcome = merge(await guard.freshClock());
       }
-      if (fieldClockRuleOf(table) === "daily-entry") {
-        outcome = reconcilePrincipleDecisions(localRow, outcome);
-      }
     } catch (error) {
       throw new SyncApplyError(
         "merge_failed",
@@ -329,7 +325,7 @@ const applyEntityTable = async (
 
     let staged: StagedEntity[];
     try {
-      if ((rule === "gtd-task" || rule === "recurring-template") && gtd === null) {
+      if (rule !== undefined && gtd === null) {
         throw new Error(`"${table}" is merged by the ${rule} rule, which needs the gtd domain`);
       }
       const env = { db, table, info, codec: codec as FieldCodec };

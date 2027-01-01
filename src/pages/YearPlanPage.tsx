@@ -41,7 +41,10 @@ export const YearPlanPage = () => {
       return current
         ? {
             ...all,
-            yearPlans: { ...all.yearPlans, [year]: { ...current, ...change(current) } },
+            yearPlans: {
+              ...all.yearPlans,
+              [year]: { ...current, ...change(current), updatedAt: new Date().toISOString() },
+            },
           }
         : all;
     });
@@ -149,7 +152,7 @@ export const YearPlanPage = () => {
                 adherenceTargets: replaceAt(current.adherenceTargets, index, value),
               })),
             )}
-            {plan.aims.map((aim, aimIndex) => (
+            {plan.aims.map((aim) => (
               <div key={aim.key}>
                 {months(
                   t("plan.aims", { name: translate(`${aim.key}.label`, { ns: "principles" }) }),
@@ -157,10 +160,11 @@ export const YearPlanPage = () => {
                   7,
                   (index, value) =>
                     save((current) => ({
-                      aims: replaceAt(current.aims, aimIndex, {
-                        ...current.aims[aimIndex],
-                        months: replaceAt(current.aims[aimIndex].months, index, value),
-                      }),
+                      aims: current.aims.map((other) =>
+                        other.key === aim.key
+                          ? { ...other, months: replaceAt(other.months, index, value) }
+                          : other,
+                      ),
                     })),
                 )}
               </div>
@@ -172,13 +176,12 @@ export const YearPlanPage = () => {
               {t("week.budget", { committed: hours(budget.committed), free: hours(budget.free) })}
             </p>
             <ul className="commitment-list">
-              {plan.budget.map((line, index) => {
+              {plan.budget.map((line) => {
                 const change = (patch: Partial<typeof line>) =>
                   save((current) => ({
-                    budget: replaceAt(current.budget, index, {
-                      ...current.budget[index],
-                      ...patch,
-                    }),
+                    budget: current.budget.map((other) =>
+                      other.id === line.id ? { ...other, ...patch } : other,
+                    ),
                   }));
                 return (
                   <li key={line.id} className="commitment-row">

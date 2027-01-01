@@ -323,12 +323,17 @@ changes keep being published and the updated laptop keeps reading them); update 
 merge after the update takes the usual safety backup because the schema differs. Details and the format decision:
 [Tombstones carry the last field values](storage-and-backups.md#tombstones-carry-the-last-field-values).
 
-## Principle answers
+## Principle answers, week rows and year settings
 
-A day merges principle by principle. The answer to one (`principles_json`) and its "Sans objet" flag
-(`principle_details_json`) are a single decision: when one laptop marks it not applicable and another
-answers yes or no, the later write wins and clears the other. A reason added to "Sans objet"
-afterwards counts as that later write. See [Commitments](commitments.md#daily-commitments).
+- **A principle is one value per day.** "Sans objet" is stored in `principles_json` beside yes and no, so
+  two laptops can never leave a principle both answered and not applicable; the later write wins and the
+  replaced one is logged. The reason, the causes and the restart note sit in `principle_details_json`,
+  apart from the answer. See [Commitments](commitments.md#daily-commitments).
+- **A week row merges field by field.** `weekly_commitments.fields_json` holds only written fields, so a
+  row created on two laptops keeps what each wrote.
+- **Year settings merge year by year.** `yearPlans` and `yearLists` keep every year of both sides; a year
+  both hold comes from the one written later (its `updatedAt`, from that laptop's clock), not from
+  whichever setting changed last.
 
 ## Work-profile guards and shell
 

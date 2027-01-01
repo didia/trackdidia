@@ -3,10 +3,13 @@
  * only the fields it changed since, so a write made by someone else (the assistant, another window,
  * sync) in another field survives. In the same field, the last writer wins: what you typed.
  */
+import { isPrincipleAnswered, updatePrinciple, updatePrincipleDetail } from "./daily-entry";
 import type {
   DailyEntry,
   MonthlyReview,
   MonthlyReviewSectionKey,
+  PrincipleAnswer,
+  PrincipleDetail,
   PrincipleKey,
   WeeklyReview,
   WeeklyRitualSectionKey,
@@ -18,9 +21,15 @@ export type DailyEntryPatch = Partial<
   /** A carried-forward intention nobody typed: written only while the stored one is empty. */
   morningIntentionIfEmpty?: string;
   metrics?: Partial<DailyEntry["metrics"]>;
-  principleChecks?: Partial<DailyEntry["principleChecks"]>;
-  principleDetails?: DailyEntry["principleDetails"];
+  /** The decision on each principle changed here: yes, no, cleared or not applicable. */
+  principleChecks?: Partial<Record<PrincipleKey, PrincipleAnswer>>;
+  /** Answers nobody tapped (implied or inferred): written only where nothing is decided yet. */
+  principleChecksIfUnanswered?: Partial<Record<PrincipleKey, boolean>>;
+  /** The notes beside a decision, field by field; they never change the decision. */
+  principleDetails?: Partial<Record<PrincipleKey, PrincipleNotes>>;
 };
+
+export type PrincipleNotes = Omit<PrincipleDetail, "notApplicable">;
 
 export type WeeklyReviewPatch = Partial<Pick<WeeklyReview, "status">> & {
   notes?: Partial<WeeklyReview["notes"]>;
@@ -51,6 +60,70 @@ const changedKeys = <T extends object>(base: T, next: T): Partial<T> | undefined
 export const definedFields = <T extends object>(patch: T): T =>
   Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as T;
 
+const decisionOf = (entry: DailyEntry, key: PrincipleKey): PrincipleAnswer =>
+  entry.principleDetails?.[key]?.notApplicable
+    ? "not_applicable"
+    : (entry.principleChecks[key] ?? null);
+
+const NOTE_FIELDS = ["reason", "friction", "resume"] as const;
+
+/** The notes of one principle changed here. Those a new decision drops need no clearing. */
+const changedNotes = (
+  before: PrincipleDetail,
+  after: PrincipleDetail,
+  decided: boolean,
+): PrincipleNotes | null => {
+  const notes: Record<string, unknown> = {};
+  for (const field of NOTE_FIELDS) {
+    if (same(before[field], after[field])) continue;
+    if (after[field] !== undefined) notes[field] = after[field];
+    else if (!decided) notes[field] = field === "friction" ? [] : "";
+  }
+  return Object.keys(notes).length > 0 ? (notes as PrincipleNotes) : null;
+};
+
+const diffPrinciples = (
+  base: DailyEntry,
+  next: DailyEntry,
+): Pick<
+  DailyEntryPatch,
+  "principleChecks" | "principleChecksIfUnanswered" | "principleDetails"
+> => {
+  const checks: Record<string, PrincipleAnswer> = {};
+  const unasked: Record<string, boolean> = {};
+  const details: Record<string, PrincipleNotes> = {};
+  const keys = new Set([
+    ...Object.keys(base.principleChecks),
+    ...Object.keys(next.principleChecks),
+    ...Object.keys(base.principleDetails ?? {}),
+    ...Object.keys(next.principleDetails ?? {}),
+  ]) as Set<PrincipleKey>;
+  for (const key of keys) {
+    const decision = decisionOf(next, key);
+    const decided = decision !== decisionOf(base, key);
+    if (decided) {
+      if (next.impliedAnswers?.includes(key) && typeof decision === "boolean") {
+        unasked[key] = decision;
+      } else {
+        checks[key] = decision;
+      }
+    }
+    const notes = changedNotes(
+      base.principleDetails?.[key] ?? {},
+      next.principleDetails?.[key] ?? {},
+      decided,
+    );
+    if (notes) details[key] = notes;
+  }
+  const filled = <T extends object>(patch: T): T | undefined =>
+    Object.keys(patch).length > 0 ? patch : undefined;
+  return {
+    principleChecks: filled(checks),
+    principleChecksIfUnanswered: filled(unasked),
+    principleDetails: filled(details),
+  };
+};
+
 export const diffDailyEntry = (base: DailyEntry, next: DailyEntry): DailyEntryPatch =>
   definedFields<DailyEntryPatch>({
     status: base.status === next.status ? undefined : next.status,
@@ -60,8 +133,7 @@ export const diffDailyEntry = (base: DailyEntry, next: DailyEntry): DailyEntryPa
       base.nightReflection === next.nightReflection ? undefined : next.nightReflection,
     tomorrowFocus: base.tomorrowFocus === next.tomorrowFocus ? undefined : next.tomorrowFocus,
     metrics: changedKeys(base.metrics, next.metrics),
-    principleChecks: changedKeys(base.principleChecks, next.principleChecks),
-    principleDetails: changedKeys(base.principleDetails ?? {}, next.principleDetails ?? {}),
+    ...diffPrinciples(base, next),
   });
 
 export const diffWeeklyReview = (base: WeeklyReview, next: WeeklyReview): WeeklyReviewPatch =>
@@ -80,48 +152,39 @@ export const diffMonthlyReview = (base: MonthlyReview, next: MonthlyReview): Mon
 
 export const isEmptyPatch = (patch: object): boolean => Object.keys(patch).length === 0;
 
-/**
- * A principle's answer and its "not applicable" flag are one decision: whichever the patch writes
- * clears the other, even when the writer had not seen it.
- */
-const oneDecision = (
-  patch: DailyEntryPatch,
-  checks: DailyEntry["principleChecks"],
-  details: DailyEntry["principleDetails"],
-): Pick<DailyEntry, "principleChecks" | "principleDetails"> => {
-  const principleChecks = { ...checks };
-  const principleDetails = { ...details };
-  for (const [key, detail] of Object.entries(patch.principleDetails ?? {})) {
-    if (detail?.notApplicable) principleChecks[key as PrincipleKey] = null;
-  }
+/** Decisions first, then the notes beside them. */
+const patchPrinciples = (entry: DailyEntry, patch: DailyEntryPatch): DailyEntry => {
+  let next = entry;
   for (const [key, answer] of Object.entries(patch.principleChecks ?? {})) {
-    const principle = key as PrincipleKey;
-    if (answer != null && principleDetails[principle]?.notApplicable) {
-      principleDetails[principle] = null;
+    next = updatePrinciple(next, key as PrincipleKey, answer as PrincipleAnswer);
+  }
+  for (const [key, answer] of Object.entries(patch.principleChecksIfUnanswered ?? {})) {
+    if (!isPrincipleAnswered(next, key as PrincipleKey)) {
+      next = updatePrinciple(next, key as PrincipleKey, answer as boolean);
     }
   }
-  return {
-    principleChecks,
-    ...(details || patch.principleDetails ? { principleDetails } : {}),
-  };
+  for (const [key, notes] of Object.entries(patch.principleDetails ?? {})) {
+    next = updatePrincipleDetail(next, key as PrincipleKey, notes as PrincipleNotes);
+  }
+  return next;
 };
 
 export const applyDailyEntryPatch = (entry: DailyEntry, patch: DailyEntryPatch): DailyEntry => {
-  const { morningIntentionIfEmpty, ...fields } = patch;
+  const {
+    morningIntentionIfEmpty,
+    principleChecks,
+    principleChecksIfUnanswered,
+    principleDetails,
+    metrics,
+    ...fields
+  } = patch;
   return {
-    ...entry,
+    ...patchPrinciples(entry, patch),
     ...(morningIntentionIfEmpty !== undefined && !entry.morningIntention.trim()
       ? { morningIntention: morningIntentionIfEmpty }
       : {}),
     ...fields,
-    metrics: { ...entry.metrics, ...patch.metrics } as DailyEntry["metrics"],
-    ...oneDecision(
-      patch,
-      { ...entry.principleChecks, ...patch.principleChecks } as DailyEntry["principleChecks"],
-      patch.principleDetails
-        ? { ...entry.principleDetails, ...patch.principleDetails }
-        : entry.principleDetails,
-    ),
+    metrics: { ...entry.metrics, ...metrics } as DailyEntry["metrics"],
     updatedAt: new Date().toISOString(),
   };
 };

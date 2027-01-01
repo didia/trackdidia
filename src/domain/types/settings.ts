@@ -25,6 +25,8 @@ export interface ListSettings<Key extends string> {
 export interface YearList {
   principles: ListSettings<PrincipleKey>;
   metrics: ListSettings<MetricKey>;
+  /** When this year was last written: laptops merge the years one by one. */
+  updatedAt?: string;
 }
 
 /** Who answers AI requests: OpenRouter with its key, or a subscription through its own tool. */
