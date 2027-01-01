@@ -257,7 +257,8 @@ import {
   startOrResumeBackfill,
 } from "../sync/backfill-run";
 import { disableSyncCapture, ensureSyncCapture, installSyncCapture } from "../sync/capture-install";
-import { stampDirtyEntities } from "../sync/capture-stamp";
+import { seedClocks, stampDirtyEntities } from "../sync/capture-stamp";
+import { entityIdOf } from "../sync/entity-id";
 import type { SyncApplyOptions, SyncApplyResult, SyncChangeSet } from "../sync/change-set";
 import type { SyncConflict, SyncConflictResolution } from "../sync/conflicts";
 import { resolveConflict } from "../sync/conflict-resolution";
@@ -884,10 +885,36 @@ export class TauriSqliteRepository implements AppRepository {
         [goal.id],
       );
       if (rows.length > 0) return false;
-      await this.saveAnnualGoalInternal(tx, goal);
+      await this.seed(tx, "annual_goals", [goal.id], () => this.saveAnnualGoalInternal(tx, goal));
       return true;
     });
   }
+  /**
+   * Writes a row a file seeds. With capture on, its clocks are aged (`seedClocks`) unless this
+   * laptop knew the row before, so importing a file again never undoes an edit or a delete.
+   */
+  private async seed(
+    tx: TxContext,
+    table: string,
+    key: string[],
+    insert: () => Promise<unknown>,
+  ): Promise<void> {
+    const db = transactionDb(tx);
+    if (!this.captureEnabled) {
+      await insert();
+      return;
+    }
+    const entityId = entityIdOf(table, key);
+    const known = await db.select<{ present: number }[]>(
+      "SELECT 1 AS present FROM sync_entity_meta WHERE entity_type = $1 AND entity_id = $2",
+      [table, entityId],
+    );
+    await insert();
+    if (known.length > 0) return;
+    await stampDirtyEntities(db, this.now());
+    await seedClocks(db, table, entityId);
+  }
+
   private async saveAnnualGoalInternal(tx: TxContext, goal: AnnualGoal): Promise<AnnualGoal> {
     const db = transactionDb(tx);
     const timestamp = nowIso();
@@ -1119,20 +1146,26 @@ export class TauriSqliteRepository implements AppRepository {
   }
 
   async createWeeklyCommitmentIfAbsent(row: WeeklyCommitment): Promise<boolean> {
-    return this.writeExclusive(async () => {
-      const db = await this.getDb();
-      const result = await db.execute(
-        `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT(week_start_date, line_id) DO NOTHING`,
-        weeklyCommitmentsRows.toParams(
-          row.weekStartDate,
-          row.lineId,
-          writtenWeekFields(row),
-          nowIso(),
+    return this.writeTransaction(async (tx) => {
+      const db = transactionDb(tx);
+      const existing = await db.select<{ present: number }[]>(
+        "SELECT 1 AS present FROM weekly_commitments WHERE week_start_date = $1 AND line_id = $2",
+        [row.weekStartDate, row.lineId],
+      );
+      if (existing.length > 0) return false;
+      await this.seed(tx, "weekly_commitments", [row.weekStartDate, row.lineId], () =>
+        db.execute(
+          `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
+           VALUES ($1, $2, $3, $4)`,
+          weeklyCommitmentsRows.toParams(
+            row.weekStartDate,
+            row.lineId,
+            writtenWeekFields(row),
+            nowIso(),
+          ),
         ),
       );
-      return result.rowsAffected > 0;
+      return true;
     });
   }
 

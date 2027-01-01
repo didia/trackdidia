@@ -545,10 +545,7 @@ describe("end to end through the repository methods", () => {
     const { database, repository } = await open();
     await repository.saveAnnualGoal(goal());
     const created = await metaFor(database, "annual_goals", "goal-1");
-    // Blanks are not dated at creation, so a second laptop's copy cannot blank a filled one.
-    expect(clocksOf(created)["milestones_json.milestone-1"]).toBeUndefined();
-    expect(clocksOf(created).status).toBeUndefined();
-    expect(clocksOf(created).title).toBeDefined();
+    expect(clocksOf(created)["milestones_json.milestone-1"]).toBeDefined();
 
     tick();
     await repository.saveAnnualGoal(

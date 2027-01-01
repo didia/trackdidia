@@ -30,7 +30,6 @@ export type RawRow = Record<string, unknown>;
 export interface FieldCodec {
   kind: "field";
   spec: FieldClockSpec;
-  blankAtCreation?: Readonly<Record<string, (value: unknown) => boolean>>;
   decode(row: RawRow): JsonRecord;
 }
 
@@ -90,7 +89,6 @@ export const buildEntityCodec = (table: string, columns: readonly string[]): Ent
   return {
     kind: "field",
     spec,
-    blankAtCreation: registration.blankAtCreation,
     decode: (row) => {
       const record: JsonRecord = {};
       for (const column of fields) {

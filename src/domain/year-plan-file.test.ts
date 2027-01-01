@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { principlesInList, yearListFor } from "./definitions";
 import { defaultAppSettings } from "./settings";
 import { applyYearPlanSettings, parseYearPlanFile } from "./year-plan-file";
 
@@ -26,6 +27,8 @@ const content = {
 const settings = defaultAppSettings();
 const parse = (change: object = {}) =>
   parseYearPlanFile(JSON.stringify({ ...content, ...change }), settings);
+const parsedKeys = () =>
+  principlesInList(yearListFor({}, "2027", settings.principles)).map(({ key }) => key);
 const error = (result: ReturnType<typeof parseYearPlanFile>) =>
   "error" in result ? result.error : null;
 
@@ -109,6 +112,18 @@ describe("year plan file", () => {
     expect(error(parse({ plan: { ...content.plan, budget }, weeks }))).toBe("weeks");
   });
 
+  it("refuses ids sync could not carry and a year with nothing to answer", () => {
+    const long = "x".repeat(81);
+    const [goal] = content.goals;
+    expect(error(parse({ goals: [{ ...goal, id: long }] }))).toBe("goals");
+    const budget = [{ id: long, label: "Emploi", hours: 40 }];
+    expect(error(parse({ plan: { ...content.plan, budget }, weeks: [] }))).toBe("plan");
+    const hidden = [...parsedKeys(), "custom_move"];
+    const plan = { mission: "Tenir parole", commitments: [], aims: [], budget: [] };
+    const principles = { ...content.principles, hidden };
+    expect(error(parse({ plan, principles, goals: [], weeks: [] }))).toBe("principles");
+  });
+
   it("takes from a goal only what a plan may set", () => {
     const [goal] = content.goals;
     const result = parse({
@@ -145,7 +160,12 @@ describe("year plan file", () => {
       applyYearPlanSettings(before, result.file, { onlyPlanned: false }).yearLists["2027"]
         .principles.hidden,
     ).toEqual([]);
-    // Twice is once.
-    expect(applyYearPlanSettings(next, result.file, { onlyPlanned: true, now })).toEqual(next);
+    // Twice changes nothing but the dates.
+    const again = applyYearPlanSettings(next, result.file, { onlyPlanned: true, now });
+    expect({ ...again.yearPlans["2027"], updatedAt: "" }).toEqual({
+      ...next.yearPlans["2027"],
+      updatedAt: "",
+    });
+    expect(again.yearLists["2027"].principles).toEqual(next.yearLists["2027"].principles);
   });
 });

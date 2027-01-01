@@ -1,6 +1,14 @@
 import i18n, { t } from "../i18n";
 import { getTodayDate } from "../lib/date";
-import type { ListSettings, MetricKey, PrincipleKey, PrincipleSettings, YearList } from "./types";
+import { plannedPrincipleKeys, yearPlanFor } from "./commitments";
+import type {
+  ListSettings,
+  MetricKey,
+  PrincipleKey,
+  PrincipleSettings,
+  YearList,
+  YearPlan,
+} from "./types";
 
 export interface MetricDefinition {
   key: MetricKey;
@@ -103,6 +111,7 @@ const emptyList = <Key extends string>(): ListSettings<Key> => ({
 
 let baseList: YearList = { principles: emptyList(), metrics: emptyList() };
 let savedYears: Record<string, YearList> = {};
+let savedPlans: Record<string, YearPlan> = {};
 let currentYear = "";
 let applied: readonly unknown[] = [];
 const resolved = new Map<
@@ -127,9 +136,13 @@ export const yearListFor = (
   if (!own) {
     return fallback;
   }
+  const { principles, metrics, principlesUpdatedAt, metricsUpdatedAt } = years[own];
   return {
-    principles: { ...emptyList<PrincipleKey>(), ...years[own].principles },
-    metrics: { ...emptyList<MetricKey>(), ...years[own].metrics },
+    principles: { ...emptyList<PrincipleKey>(), ...principles },
+    metrics: { ...emptyList<MetricKey>(), ...metrics },
+    // Kept, so that the next write of a list is dated after this one.
+    ...(principlesUpdatedAt ? { principlesUpdatedAt } : {}),
+    ...(metricsUpdatedAt ? { metricsUpdatedAt } : {}),
   };
 };
 
@@ -171,13 +184,34 @@ export const metricsInList = (list: YearList): MetricDefinition[] =>
     }),
   );
 
+/**
+ * What the plan in force reads and this year's list does not know: a list made before the plan was
+ * imported still asks about it.
+ */
+const plannedElsewhere = (year: string, known: PrincipleDefinition[]): PrincipleDefinition[] => {
+  const listed = new Set(known.map(({ key }) => key));
+  const defined = new Map(
+    Object.keys(savedYears)
+      .sort()
+      .flatMap((other) => savedYears[other].principles?.added ?? [])
+      .map((item) => [item.key, addedPrinciple(item)]),
+  );
+  return [...plannedPrincipleKeys(yearPlanFor(savedPlans, `${year}-01-01`))].flatMap((key) =>
+    listed.has(key) ? [] : (defined.get(key) ?? []),
+  );
+};
+
 const listsFor = (date: string | undefined) => {
   const year = date?.slice(0, 4) ?? currentYear;
   let found = resolved.get(year);
   if (!found) {
     const list = yearListFor(savedYears, year, baseList.principles);
+    const all = principlesInList(list);
     found = {
-      principles: principlesInList(list).filter(({ key }) => !list.principles.hidden.includes(key)),
+      principles: [
+        ...all.filter(({ key }) => !list.principles.hidden.includes(key)),
+        ...plannedElsewhere(year, all),
+      ],
       metrics: metricsInList(list).filter(({ key }) => !list.metrics.hidden.includes(key)),
     };
     resolved.set(year, found);
@@ -219,12 +253,19 @@ export const applyDefinitionSettings = (
   principles: PrincipleSettings | undefined,
   years: Record<string, YearList> = {},
   today: string = getTodayDate(),
+  plans: Record<string, YearPlan> = {},
 ): void => {
   const year = today.slice(0, 4);
-  if (applied[0] === principles && applied[1] === years && applied[2] === year) {
+  if (
+    applied[0] === principles &&
+    applied[1] === years &&
+    applied[2] === year &&
+    applied[3] === plans
+  ) {
     return;
   }
-  applied = [principles, years, year];
+  applied = [principles, years, year, plans];
+  savedPlans = plans;
   baseList = {
     principles: { ...emptyList<PrincipleKey>(), ...principles },
     metrics: emptyList(),

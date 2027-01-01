@@ -107,7 +107,9 @@
     "title": "Les priorités de demain",
     "subtitle": "Jusqu'à trois. La première choisie est la principale.",
     "empty": "Aucune prochaine action à choisir.",
-    "main": "principale"
+    "main": "principale",
+    "later": "Des priorités sont déjà choisies pour le {{date}}. En choisir pour demain les effacera.",
+    "replace": "Choisir pour demain"
   },
   "plan": {
     "eyebrow": "Vie",

@@ -25,7 +25,8 @@ Beside an answer, `daily_entries.principle_details_json` keeps what does not fit
 objet" with its reason and, after a miss, when you start again and what got in the way. No cause is
 ever chosen for you. "Sans objet" is offered only for principles the plan reads, and leaves the
 discipline score's denominator. It counts as an answer: neither an implied "Oui", the evening
-reflection shortcut, a suggestion nor an assistant question replaces it. The answer and "Sans objet" are one
+reflection shortcut, a suggestion nor an assistant question replaces it. That protects an answer the
+laptop holds: between two laptops that have not synced, the later write wins, implied or not. The answer and "Sans objet" are one
 decision, stored as one value in `principles_json` (`"not_applicable"` beside yes and no), so
 [between laptops the later one wins](multi-device-sync.md#principle-answers-week-rows-and-year-settings). The reason, the causes and
 the restart note are kept apart, each under its own `<principle>.<note>` key so laptops merge them one
@@ -52,7 +53,8 @@ Tenu, Manqué, Sans objet, Non renseigné, and À venir for what is not due yet.
   recorded misses in a row, the card suggests a smaller action or another trigger.
 - **Evening closure** (`TomorrowPriorities`): up to three priorities for tomorrow, the first one being
   the main one. They use the priorities Today already shows. Only tasks still open count towards the
-  three, and today's picks are kept as today's before tomorrow's take their place.
+  three, and today's picks are kept as today's before tomorrow's take their place. Picks already
+  prepared for a later day are only replaced after you ask for it. The picks stay on their laptop.
 - **Week and month** (`CommitmentPeriodCard`): the figures against the month's target, a row of days
   per commitment grouped by dimension, the causes you noted and, for a week, the aims and the
   Sunday questions. A plan without daily commitments still shows its aims and questions.
@@ -68,7 +70,8 @@ delivered or not, a blocker and a next action (`weekly_commitments`, one row per
 `fields_json` holds only what was written; laptops merge it field by field).
 Empty planned hours follow the year's plan; changing them changes that week only.
 
-All lines are taken from 168 hours. Under the plan's free margin (5 hours by default) the week is
+All lines are taken from 168 hours. A `life` line always counts its planned hours from the plan and
+takes no confirmed time, whatever its weeks held while it was a `work` line. Under the plan's free margin (5 hours by default) the week is
 shown as overloaded, and nothing is changed or scheduled for you. When a line names a GTD context,
 the time confirmed in [Mon temps](time-allocation.md) for it is offered as real hours, on tap. Confirmed
 time is local to each laptop, so that suggestion only knows this one.
@@ -122,13 +125,14 @@ change before anything is written:
   percentages 0 to 100, days 0 to 7) is an error, never a default.
 - A week starts on a real Sunday, its Saturday falls in the plan's year (so the first one may start in
   December), it names a `work` budget line, and each week and line appear once. Goal ids are unique.
-- `year` is a number or a string of four digits.
+- `year` is a number or a string of four digits. Goal and budget line ids are at most 80 characters.
+- A file that would leave the year with no principle to answer is refused.
 
 Importing replaces that year's plan. It never changes an existing annual goal (same `id`), an existing
 week row, an answer or another year, so it can be run again. Goals and week rows are written only if
 absent at the time of the write; those saved since the preview are reported as left unchanged. A
 second laptop that imports the same file before it has synced creates the same goals again; the merge
-[keeps what was filled in](multi-device-sync.md#principle-answers-week-rows-and-year-settings). The
+[keeps what was edited](multi-device-sync.md#principle-answers-week-rows-and-year-settings). The
 preview lets you choose whether the principles listed in `hidden` stop being asked that year; one
 that a commitment reads is never hidden, and past answers stay.
 

@@ -330,17 +330,22 @@ merge after the update takes the usual safety backup because the schema differs.
 - **Each note merges on its own.** `principle_details_json` holds `<principle>.<note>` keys (reason,
   causes, restart note), so a note written on one laptop does not replace another one. See
   [Commitments](commitments.md#daily-commitments).
-- **A blank is not an edit when a row is first written.** A new day stores no unanswered principle or
-  empty metric, and a new annual goal dates neither an empty value, an `active` status nor an unfinished
-  milestone (`blankAtCreation`, `registry.ts`). So a second laptop creating the same day or goal cannot
-  blank what the first one filled in. Clearing something later is an edit and does travel.
+- **A first save dates only what was filled in.** A new day stores no unanswered built-in principle and
+  no empty built-in metric, so answering one thing on a second laptop cannot blank the rest. Clearing
+  something later is an edit and does travel.
+- **What a plan file seeds is older than any edit.** The goals and week rows an import creates get
+  clocks dated some thirty years back (`toSeedHlc`), so importing the same file on a second laptop never
+  undoes what was changed, answered or deleted on the first, and replacing a seeded value is not logged
+  as a conflict. This holds once sync is on: rows imported before it was enabled are dated when they are
+  first captured, like any other row.
 - **A week row merges field by field.** `weekly_commitments.fields_json` holds only written fields, so a
   row created on two laptops keeps what each wrote.
 - **Year settings merge year by year**, by the dates they carry, never by which setting changed last.
-  A `yearPlans` year comes from the copy written later (`updatedAt`); the principles list and the
-  metrics list of a `yearLists` year each have their own date, and a custom principle or metric defined
-  on either side is kept, since a plan may read it. A new write is always dated after the one it
-  replaces, even on a laptop whose clock is behind; equal dates are settled by content.
+  A `yearPlans` year comes from the copy written later (`updatedAt`). The principles list and the metrics
+  list of a `yearLists` year each have their own date, and each custom definition has its own too: a
+  definition known on either side is kept, since a plan may read it, and of two definitions of one key
+  the later one wins. A new write is always dated after the one it replaces, even on a laptop whose
+  clock is behind; equal dates are settled by content.
 
 ## Work-profile guards and shell
 

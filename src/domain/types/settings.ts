@@ -19,7 +19,8 @@ export interface ListSettings<Key extends string> {
   names: Partial<Record<Key, string>>;
   order: Key[];
   hidden: Key[];
-  added: Array<{ key: Key; label: string; unit?: string }>;
+  /** `updatedAt` settles two laptops that define the same key differently. */
+  added: Array<{ key: Key; label: string; unit?: string; updatedAt?: string }>;
 }
 
 export interface YearList {

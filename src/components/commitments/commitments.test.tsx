@@ -258,6 +258,15 @@ describe("tomorrow's priorities", () => {
     await waitFor(() => expect(screen.getByRole("checkbox", { name: "Quatre" })).toBeEnabled());
   });
 
+  it("asks before replacing the picks prepared for a later day", async () => {
+    const repository = new MemoryRepository();
+    const id = (await repository.createTask({ title: "Un", bucket: "next_action" })).id;
+    await open({ upcomingPriorities: { date: "2027-01-07", taskIds: [id] } }, repository);
+    expect(await screen.findByRole("checkbox", { name: "Un" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Choisir pour demain" }));
+    expect(screen.getByRole("checkbox", { name: "Un" })).toBeEnabled();
+  });
+
   it("frees the place of a pick that is no longer open", async () => {
     const repository = new MemoryRepository();
     const ids: string[] = [];

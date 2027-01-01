@@ -154,31 +154,58 @@ describe("a plan imported on two laptops", () => {
     id: "annual-goal:x",
     title: "But",
     dimension: "intellectuelle",
-    measurementType: "binary",
+    measurementType: "numeric",
+    manualCurrentValue: 0,
     milestones: [{ id: "m1", title: "Revue", completedAt: null, sortOrder: 0 }],
   });
+  const week = {
+    weekStartDate: "2027-01-03",
+    lineId: "job",
+    plannedHours: 10,
+    actualHours: null,
+    promisedResult: "Livrer",
+    done: null,
+    blocker: "",
+    nextAction: "",
+    updatedAt: "",
+  };
+  /** Sync is on before the file is imported, as on a laptop that already syncs. */
+  const laptops = async () => {
+    const sim = await createSyncHarness(["A", "B"]);
+    await sim.syncAll("personal");
+    return sim;
+  };
+  const importOn = async (device: SyncDevice) => {
+    await device.repo.createAnnualGoalIfAbsent(goal);
+    await device.repo.createWeeklyCommitmentIfAbsent(week);
+  };
 
   it.each([
-    ["after the progress was recorded", false],
-    ["before the progress was recorded", true],
-  ])("keeps a goal's progress when the second import comes %s", async (_name, early) => {
-    const sim = await createSyncHarness(["A", "B"]);
+    ["after the edits", false],
+    ["before the edits", true],
+  ])("keeps what was edited when the second import comes %s", async (_name, early) => {
+    const sim = await laptops();
     const [a, b] = sim.devices;
-    await a.repo.createAnnualGoalIfAbsent(goal);
+    await importOn(a);
     if (early) {
       tick(sim);
-      await b.repo.createAnnualGoalIfAbsent(goal);
+      await importOn(b);
     }
     tick(sim);
     await a.repo.saveAnnualGoal({
       ...goal,
-      manualCurrentValue: 100,
+      title: "But revu",
+      manualCurrentValue: 25,
       status: "achieved",
       milestones: [{ ...goal.milestones[0], completedAt: "2027-02-01" }],
     });
+    await a.repo.patchWeeklyCommitment("2027-01-03", "job", {
+      plannedHours: 15,
+      promisedResult: "Livrer le tout",
+    });
     if (!early) {
       tick(sim);
-      await b.repo.createAnnualGoalIfAbsent(goal);
+      await importOn(b);
     }
     await sim.syncAll("personal");
     await sim.syncAll("personal");
@@ -186,13 +213,44 @@ describe("a plan imported on two laptops", () => {
     for (const device of sim.devices) {
       expect(await device.repo.listAnnualGoals()).toMatchObject([
         {
-          manualCurrentValue: 100,
+          title: "But revu",
+          manualCurrentValue: 25,
           status: "achieved",
           milestones: [{ completedAt: "2027-02-01" }],
         },
       ]);
+      expect(await device.repo.listWeeklyCommitments("2027-01-03")).toMatchObject([
+        { plannedHours: 15, promisedResult: "Livrer le tout" },
+      ]);
       expect(await readConflicts(device)).toEqual([]);
     }
+  });
+
+  it("does not bring back a goal deleted on the other laptop", async () => {
+    const sim = await laptops();
+    const [a, b] = sim.devices;
+    await importOn(a);
+    await sim.syncAll("personal");
+    tick(sim);
+    await a.repo.deleteAnnualGoal(goal.id);
+    tick(sim);
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    expect(await b.repo.listAnnualGoals()).toEqual([]);
+  });
+
+  it("keeps a milestone removed by deleting and recreating the goal", async () => {
+    const sim = await laptops();
+    const [a, b] = sim.devices;
+    await a.repo.saveAnnualGoal(goal);
+    await sim.syncAll("personal");
+    tick(sim);
+    await a.repo.deleteAnnualGoal(goal.id);
+    tick(sim);
+    await a.repo.saveAnnualGoal({ ...goal, milestones: [] });
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    expect((await b.repo.listAnnualGoals())[0]?.milestones).toEqual([]);
   });
 });
 
@@ -299,6 +357,45 @@ describe("what two laptops write separately", () => {
     }
   });
 
+  it("keeps the later definition of a principle whatever order three laptops meet in", async () => {
+    for (const newFirst of [false, true]) {
+      const sim = await harness(["A", "B", "C"]);
+      const [a, b, c] = sim.devices;
+      const define = (device: SyncDevice, added: object[], at: string) =>
+        device.repo.updateSettings((current) => {
+          const base = yearListFor(current.yearLists, "2027", current.principles);
+          return {
+            ...current,
+            yearLists: {
+              ...current.yearLists,
+              "2027": {
+                ...base,
+                principles: { ...base.principles, added: added as never },
+                principlesUpdatedAt: at,
+              },
+            },
+          };
+        });
+      const entry = (label: string, updatedAt: string) => ({
+        key: "custom_x",
+        label,
+        updatedAt,
+      });
+      await define(a, [entry("old", "2027-01-01T01")], "2027-01-01T01");
+      await define(b, [entry("new", "2027-01-01T02")], "2027-01-01T02");
+      await define(c, [], "2027-01-01T03");
+      await sim.exchange(newFirst ? b : a, c, "personal");
+      await sim.exchange(newFirst ? a : b, c, "personal");
+      await sim.syncAll("personal");
+      await sim.syncAll("personal");
+      await sim.expectConverged("personal");
+      for (const device of sim.devices) {
+        const { yearLists } = await device.repo.getSettings();
+        expect(yearLists["2027"].principles.added.map(({ label }) => label)).toEqual(["new"]);
+      }
+    }
+  });
+
   it.each(["metrics", "principles"] as const)(
     "keeps a plan's own principle when the other laptop later changes the %s",
     async (kind) => {
@@ -329,7 +426,7 @@ describe("what two laptops write separately", () => {
       await sim.expectConverged("personal");
       for (const device of sim.devices) {
         const list = (await device.repo.getSettings()).yearLists["2027"];
-        expect(list.principles.added).toEqual(added);
+        expect(list.principles.added).toMatchObject(added);
         expect(list[kind].hidden).toEqual(hidden);
       }
     },

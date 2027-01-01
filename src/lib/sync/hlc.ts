@@ -232,3 +232,25 @@ export const isHlcAheadOfLocalTime = (
   const skew = hlcSkewMs(remote, nowMs);
   return skew !== null && skew > thresholdMs;
 };
+
+/** Some 31 years: far enough back that a seeded clock is older than anything a person wrote. */
+const SEED_OFFSET_MS = 1_000_000_000_000;
+/** Marks the counter of a seeded clock; a real one never counts this far in one millisecond. */
+const SEED_COUNTER = 0x800000;
+
+/**
+ * The clock of a value a file seeded rather than a person wrote. Any edit is later than it, and
+ * seeds keep their order among themselves.
+ */
+export const toSeedHlc = (clock: string): string => {
+  const parsed = parseHlc(clock);
+  if (!parsed || parsed.physicalMs < SEED_OFFSET_MS || parsed.counter >= SEED_COUNTER) return clock;
+  return encodeHlc(
+    parsed.physicalMs - SEED_OFFSET_MS,
+    parsed.counter + SEED_COUNTER,
+    parsed.deviceId,
+  );
+};
+
+export const isSeedHlc = (clock: string): boolean =>
+  (parseHlc(clock)?.counter ?? 0) >= SEED_COUNTER;

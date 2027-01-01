@@ -890,7 +890,8 @@ Merge rules (`src/lib/sync/merge-entity.ts`, built from the `merge-primitives.ts
   `dedupe_key` keeps the first row;
 - whole-row (`row_hlc`) tables: see [Pomodoro, AI proposals, objectives and results](#pomodoro-ai-proposals-objectives-and-results) and [Finance tables](#finance-tables-the-categorization-unit-and-statement-anchors);
 - settings: per key by the settings registry rule (`lww` by key clock, `monotonic-max`,
-  `non-empty-wins` by value), written through the same settings writer as `updateSettings` so device keys
+  `non-empty-wins` by value, `per-year` by the dates each year carries, see
+  [Multi-device sync](multi-device-sync.md#principle-answers-week-rows-and-year-settings)), written through the same settings writer as `updateSettings` so device keys
   are untouched. Secrets, device-scoped keys, unknown keys and keys of another domain are rejected by
   validation and re-checked by the apply step (`setting_not_syncable`).
 

@@ -15,7 +15,7 @@ import {
   setOwn,
   splitFieldClockKey,
 } from "./field-clocks";
-import { compareHlc, encodeHlc, maxHlc, maxHlcOf, parseHlc } from "./hlc";
+import { compareHlc, encodeHlc, isSeedHlc, maxHlc, maxHlcOf, parseHlc } from "./hlc";
 import {
   type MapEntry,
   mergeJsonMapPerKey,
@@ -606,7 +606,7 @@ const joinFieldClockRows = (input: JoinInput): JoinResult => {
   ): void => {
     if (
       won === "remote" &&
-      !(localClock === null && codec.blankAtCreation?.[field]?.(localValue)) &&
+      !(localClock !== null && isSeedHlc(localClock)) &&
       !BOOKKEEPING_FIELDS.has(field) &&
       !jsonDeepEqual(localValue, remoteValue) &&
       !senderHasSeen(localClock, senderClocks)
@@ -719,7 +719,7 @@ const joinFieldClockRows = (input: JoinInput): JoinResult => {
         r !== undefined &&
         sameEntry(item.kept, r) &&
         !sameEntry(item.kept, l) &&
-        !(l.clock === null && codec.blankAtCreation?.[column]?.(l.value)) &&
+        !(l.clock !== null && isSeedHlc(l.clock)) &&
         !senderHasSeen(l.clock, senderClocks)
       ) {
         overwritten.push({
@@ -1103,19 +1103,32 @@ const isLater = (theirs: unknown, theirsAt: string, mine: unknown, mineAt: strin
   (compareText(theirsAt, mineAt) ||
     compareText(canonicalJson(theirs ?? null), canonicalJson(mine ?? null))) > 0;
 
-/** The winning list, plus the custom entries only the other one defines: a plan may read them. */
-const keepingDefinitions = (winner: unknown, loser: unknown): unknown => {
-  const list = asObject(winner);
-  const added = (value: unknown): Json[] => {
-    const entries = asObject(value)?.added;
-    return Array.isArray(entries) ? (entries as Json[]) : [];
-  };
-  if (!list) return winner;
-  const held = new Set(added(winner).map((entry) => String(entry.key)));
-  const missing = added(loser)
-    .filter((entry) => !held.has(String(entry.key)))
-    .sort((a, b) => compareText(String(a.key), String(b.key)));
-  return missing.length > 0 ? { ...list, added: [...added(winner), ...missing] } : winner;
+const definitionsOf = (list: unknown): Json[] => {
+  const added = asObject(list)?.added;
+  return Array.isArray(added) ? (added as Json[]) : [];
+};
+
+/**
+ * Every definition of either list, the later one of a key winning whichever list carries it: a plan
+ * may read one that the winning list never had.
+ */
+const mergeDefinitions = (mine: unknown, theirs: unknown): Json[] => {
+  const byKey = new Map<string, Json>();
+  for (const entry of [...definitionsOf(mine), ...definitionsOf(theirs)]) {
+    const key = String(entry.key);
+    const held = byKey.get(key);
+    if (!held || isLater(entry, dateOf(entry, "updatedAt"), held, dateOf(held, "updatedAt"))) {
+      byKey.set(key, entry);
+    }
+  }
+  return [...byKey].sort(([a], [b]) => compareText(a, b)).map(([, entry]) => entry);
+};
+
+const withoutDefinitions = (list: unknown): unknown => {
+  const given = asObject(list);
+  if (!given) return list;
+  const { added, ...rest } = given;
+  return rest;
 };
 
 const mergeYear = (mine: Json, theirs: Json, parts: readonly string[] | undefined): Json => {
@@ -1126,9 +1139,17 @@ const mergeYear = (mine: Json, theirs: Json, parts: readonly string[] | undefine
   const merged: Json = { ...mine };
   for (const part of parts) {
     const at = `${part}UpdatedAt`;
-    const later = isLater(theirs[part], dateOf(theirs, at), mine[part], dateOf(mine, at));
-    const [winner, loser] = later ? [theirs, mine] : [mine, theirs];
-    merged[part] = keepingDefinitions(winner[part], loser[part]);
+    const later = isLater(
+      withoutDefinitions(theirs[part]),
+      dateOf(theirs, at),
+      withoutDefinitions(mine[part]),
+      dateOf(mine, at),
+    );
+    const winner = later ? theirs : mine;
+    const list = asObject(winner[part]);
+    merged[part] = list
+      ? { ...list, added: mergeDefinitions(mine[part], theirs[part]) }
+      : winner[part];
     if (winner[at] === undefined) delete merged[at];
     else merged[at] = winner[at];
   }

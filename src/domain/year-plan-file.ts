@@ -63,6 +63,9 @@ type Check = (value: unknown) => boolean;
 
 const isText: Check = (value) => typeof value === "string";
 const isName: Check = (value) => typeof value === "string" && value.trim() !== "";
+/** Ids name synced rows, and sync refuses a key much longer than this once encoded. */
+const MAX_ID_LENGTH = 80;
+const isId: Check = (value) => isName(value) && (value as string).length <= MAX_ID_LENGTH;
 const oneOf =
   (...allowed: readonly unknown[]): Check =>
   (value) =>
@@ -150,6 +153,7 @@ const planProblem = (plan: unknown): string | null => {
   for (const [field, identity] of Object.entries(IDENTITIES)) {
     if (!unique(records(given[field]).map((item) => item[identity]))) return `${field}.${identity}`;
   }
+  if (!records(given.budget).every(({ id }) => isId(id))) return "budget";
   const empty =
     !text(given.mission).trim() &&
     ["rules", "reviewQuestions"].every((field) =>
@@ -174,7 +178,7 @@ const principlesReadable = (value: unknown): boolean =>
     unique(records(record(value).added).map(({ key }) => key)));
 
 const GOAL_FIELDS = shaped({
-  id: isName,
+  id: isId,
   title: isName,
   measurementType: oneOf(...MEASUREMENTS),
   dimension: oneOf(...DIMENSIONS),
@@ -266,8 +270,17 @@ export const parseYearPlanFile = (
     ),
     ...principles.added.map(({ key }) => key),
   ]);
-  const unknown = [...plannedPrincipleKeys(plan)].filter((key) => !known.has(key));
+  const planned = plannedPrincipleKeys(plan);
+  const unknown = [...planned].filter((key) => !known.has(key));
   if (unknown.length > 0) return { error: "keys", detail: unknown.join(", ") };
+  // Like the editor, a file cannot leave a year with nothing to answer.
+  const hidden = new Set<string>([
+    ...yearListFor(settings.yearLists, year, settings.principles).principles.hidden,
+    ...principles.hidden,
+  ]);
+  if ([...known].every((key) => hidden.has(key) && !planned.has(key as PrincipleKey))) {
+    return { error: "principles" };
+  }
 
   if (raw.goals !== undefined && !listOf(GOAL_FIELDS)(raw.goals)) return { error: "goals" };
   const goals = records(raw.goals);
@@ -313,6 +326,13 @@ export const applyYearPlanSettings = (
   const base = yearListFor(settings.yearLists, year, settings.principles);
   const planned = plannedPrincipleKeys(plan);
   const addedKeys = principles.added.map(({ key }) => key);
+  // A definition the file does not change keeps its date.
+  const added = principles.added.map((item) => {
+    const held = base.principles.added.find(({ key }) => key === item.key);
+    return held?.label === item.label
+      ? held
+      : { ...item, updatedAt: stampAfter(held?.updatedAt, now) };
+  });
   const hidden = onlyPlanned
     ? [...new Set([...base.principles.hidden, ...principles.hidden])]
     : base.principles.hidden;
@@ -329,10 +349,7 @@ export const applyYearPlanSettings = (
         principlesUpdatedAt: stampAfter(base.principlesUpdatedAt, now),
         principles: {
           names: { ...base.principles.names, ...principles.names },
-          added: [
-            ...base.principles.added.filter(({ key }) => !addedKeys.includes(key)),
-            ...principles.added,
-          ],
+          added: [...base.principles.added.filter(({ key }) => !addedKeys.includes(key)), ...added],
           order: [
             ...principles.order,
             ...base.principles.order.filter((key) => !principles.order.includes(key)),

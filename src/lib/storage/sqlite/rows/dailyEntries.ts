@@ -66,14 +66,16 @@ const encodePrinciples = (
 };
 
 /**
- * What a map column writes: a blank only where the row already holds the key, so a first save dates
- * nothing nobody filled in and cannot blank what another laptop answered.
+ * What a map column writes. A built-in blank goes only where the row already holds the key, so a
+ * first save dates nothing nobody filled in and cannot blank what another laptop answered.
  */
-const written = (values: object, storedJson: string | undefined): string => {
+const written = (values: object, storedJson: string | undefined, blanks: object): string => {
   const stored = new Set(Object.keys(JSON.parse(storedJson || "{}")));
   return JSON.stringify(
     Object.fromEntries(
-      Object.entries(values).filter(([key, value]) => value !== null || stored.has(key)),
+      Object.entries(values).filter(
+        ([key, value]) => value !== null || stored.has(key) || !Object.hasOwn(blanks, key),
+      ),
     ),
   );
 };
@@ -95,11 +97,12 @@ export const toParams = (
   stored?: Pick<DailyEntryRow, "metrics_json" | "principles_json">,
 ): unknown[] => {
   const { answers, notes } = encodePrinciples(entity);
+  const blank = createEmptyDailyEntry(entity.date);
   return [
     entity.date,
     entity.status,
-    written(entity.metrics, stored?.metrics_json),
-    written(answers, stored?.principles_json),
+    written(entity.metrics, stored?.metrics_json, blank.metrics),
+    written(answers, stored?.principles_json, blank.principleChecks),
     entity.morningIntention,
     entity.nightReflection,
     entity.tomorrowFocus,

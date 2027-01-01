@@ -162,12 +162,6 @@ export interface TableRegistration {
   jsonMapColumns?: readonly string[];
   /** Id-list columns merged as OR-sets. */
   orSetColumns?: readonly string[];
-  /**
-   * What "nothing filled in yet" looks like, per column (per item for a JSON-map column). Such a
-   * value gets no clock when the row is created, so a second laptop creating the same row cannot
-   * blank what the first one filled in.
-   */
-  blankAtCreation?: Readonly<Record<string, (value: unknown) => boolean>>;
   rowFilter?: RowFilter;
   /**
    * Only on `by-entity-type` sidecars: the column holding the table name (or `setting`) of the
@@ -413,12 +407,6 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     naturalKeys: noKeys,
     references: noRefs,
     jsonMapColumns: ["evaluations_json", "progress_log_json", "milestones_json"],
-    // A year plan imported on two laptops creates the same goals on both.
-    blankAtCreation: {
-      manual_current_value: (value) => value === null,
-      status: (value) => value === "active",
-      milestones_json: (item) => (item as { completedAt?: unknown }).completedAt === null,
-    },
     notes:
       "evaluations.<key>, progress_log.<key> and milestones.<id> merge per key. source_id is a metric source name, not a reference.",
   },

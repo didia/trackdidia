@@ -339,8 +339,9 @@ export const buildAims = (
 
 const round = (hours: number): number => Math.round(hours * 100) / 100;
 
+/** Only a work line has weeks of its own; what a line held before it became `life` is ignored. */
 export const plannedHoursOf = (line: BudgetLine, row: WeeklyCommitment | undefined): number =>
-  row?.plannedHours ?? line.hours;
+  (line.kind === "work" ? row?.plannedHours : null) ?? line.hours;
 
 export interface BudgetSummary {
   work: number;
@@ -413,7 +414,9 @@ export const measuredHours = (
       id ? (contextsOf.get(id) ?? []) : [],
     );
     // One line per entry, so that the same hour is never counted twice.
-    const line = lines.find(({ contextId }) => contextId && contexts.includes(contextId));
+    const line = lines.find(
+      ({ kind, contextId }) => kind === "work" && contextId && contexts.includes(contextId),
+    );
     if (!line) continue;
     hours[line.id] =
       (hours[line.id] ?? 0) + (Date.parse(entry.endAt) - Date.parse(entry.startAt)) / 3_600_000;
@@ -445,7 +448,7 @@ export const summarizeAiTrials = (trials: readonly AiTrial[]) => {
 /** A write date later than the one it replaces, even on a laptop whose clock is behind. */
 export const stampAfter = (previous: string | undefined, now = new Date().toISOString()) => {
   const before = previous ? Date.parse(previous) : Number.NaN;
-  return Number.isNaN(before) || before <= Date.parse(now)
+  return Number.isNaN(before) || before < Date.parse(now)
     ? now
     : new Date(before + 1).toISOString();
 };

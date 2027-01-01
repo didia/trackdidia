@@ -7,7 +7,7 @@ import {
   readLiveSchema,
   SETTINGS_TABLE,
 } from "./capture-install";
-import { buildEntityCodec, contentHash, type FieldCodec, type RawRow } from "./capture-decode";
+import { buildEntityCodec, contentHash, type RawRow } from "./capture-decode";
 import {
   deleteBehavior,
   fetchSplitsOf,
@@ -30,7 +30,7 @@ import {
   setOwn,
   splitFieldClockKey,
 } from "./field-clocks";
-import { encodeHlc } from "./hlc";
+import { encodeHlc, toSeedHlc } from "./hlc";
 import { FINANCE_SPLITS, FINANCE_TRANSACTIONS } from "./merge-finance";
 import { parseTombstoneRow, type TombstoneRow, tombstoneRowJson } from "./tombstone-row";
 import { bumpChangeCounterSql } from "./domain-counters";
@@ -222,6 +222,26 @@ const withoutKeys = (clocks: FieldClocks, drop: (key: string) => boolean): Field
 };
 
 /**
+ * Ages the clocks of a row a plan just seeded, so any edit a person makes, here or on another
+ * laptop, is later than it. The row's ship cursor is left as it is.
+ */
+export const seedClocks = async (db: Database, table: string, entityId: string): Promise<void> => {
+  const rows = await db.select<{ field_clocks_json: string }[]>(
+    "SELECT field_clocks_json FROM sync_entity_meta WHERE entity_type = $1 AND entity_id = $2",
+    [table, entityId],
+  );
+  if (!rows[0]) return;
+  const clocks = parseClocks(rows[0].field_clocks_json);
+  for (const key of Object.keys(clocks)) {
+    setOwn(clocks, key, toSeedHlc(clocks[key] as string));
+  }
+  await db.execute(
+    "UPDATE sync_entity_meta SET field_clocks_json = $1 WHERE entity_type = $2 AND entity_id = $3",
+    [canonicalJson(clocks), table, entityId],
+  );
+};
+
+/**
  * `buildFieldClockUpdates` that survives user data it cannot merge per key, because a throw here
  * would roll back the user's own save, and keeps the clock map consistent with the stored shape of
  * every map column. A field is either atomic (one bare clock `field`) or per key (`field.<key>`
@@ -309,18 +329,6 @@ const computeClocks = (
     (key) => prefixes.some((prefix) => key.startsWith(prefix)) || bare.includes(key),
   );
 };
-
-/** The clocks of a brand new row, without those of what is still blank (`blankAtCreation`). */
-const withoutBlanks = (codec: FieldCodec, record: JsonRecord, clocks: FieldClocks): FieldClocks =>
-  withoutKeys(clocks, (clockKey) => {
-    const { field, key } = splitFieldClockKey(clockKey);
-    const isBlank = codec.blankAtCreation?.[field];
-    if (!isBlank) return false;
-    if (key === null) return isBlank(record[field] ?? null);
-    const items = record[field];
-    const item = Array.isArray(items) ? items.find((entry) => entry?.id === key) : undefined;
-    return item !== undefined && isBlank(item);
-  });
 
 // ---------------------------------------------------------------------------------------------
 // Batched reads and writes
@@ -550,9 +558,7 @@ const stampTableMarks = async (
           }
         }
         const hlc = await issuer.next();
-        const stamped = computeClocks(previous, record, hlc, codec.spec, existing, stale);
-        // Never stamped before: not an edit, a delete or a row that came back.
-        const clocks = meta ? stamped : withoutBlanks(codec, record, stamped);
+        const clocks = computeClocks(previous, record, hlc, codec.spec, existing, stale);
         if (table === "gtd_tasks") {
           // A recurring instance is a sequence of occurrences: record what this stamp changed in
           // the gtd sidecars, in the same transaction (see capture-recurrence.ts).

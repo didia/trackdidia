@@ -125,7 +125,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   settingsRef.current = settings;
   // Assigned during render so the timer screens never draw with the previous lengths.
   setPomodoroMinutes(settings.pomodoroMinutes);
-  applyDefinitionSettings(settings.principles, settings.yearLists);
+  applyDefinitionSettings(settings.principles, settings.yearLists, undefined, settings.yearPlans);
   const calendarDay = useLocalDayReconciliation(
     repository,
     settings.syncProfile === "personal" && settings.financeEnabled,

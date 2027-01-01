@@ -1,10 +1,11 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../app/app-context";
 import { useGtdExternalChangeRevision } from "../../app/gtd-external-change";
 import { useAsyncResource } from "../../app/use-latest-request";
 import { yearPlanFor } from "../../domain/commitments";
 import { prioritiesFor } from "../../domain/priorities";
-import { addDays, toLocalDateString } from "../../lib/date";
+import { addDays, formatDateLong, toLocalDateString } from "../../lib/date";
 import { SectionCard } from "../SectionCard";
 
 const MAX_PRIORITIES = 3;
@@ -21,6 +22,8 @@ export const TomorrowPriorities = ({ date }: { date: string }) => {
     () => (enabled ? repository.listTasks() : Promise.resolve([])),
     { refreshing: true },
   );
+  // The later day whose picks you agreed to replace.
+  const [replaced, setReplaced] = useState<string | null>(null);
   if (!enabled || !tasks) return null;
 
   const picked = prioritiesFor(settings, tomorrow);
@@ -36,6 +39,13 @@ export const TomorrowPriorities = ({ date }: { date: string }) => {
   // A pick finished or removed since no longer takes one of the places.
   const open = new Set(candidates.map((task) => task.id));
   const active = picked.filter((id) => open.has(id));
+  // One slot holds the picks to come: those prepared for a later day are only replaced on demand.
+  const { upcomingPriorities } = settings;
+  const later =
+    upcomingPriorities.date > tomorrow && upcomingPriorities.taskIds.length > 0
+      ? upcomingPriorities.date
+      : null;
+  const blocked = later !== null && replaced !== later;
   const toggle = (id: string) =>
     void updateSettings((current) => {
       const ids = prioritiesFor(current, tomorrow).filter((other) => open.has(other));
@@ -57,6 +67,14 @@ export const TomorrowPriorities = ({ date }: { date: string }) => {
 
   return (
     <SectionCard title={t("tomorrow.title")} subtitle={t("tomorrow.subtitle")}>
+      {blocked ? (
+        <div className="banner">
+          <p>{t("tomorrow.later", { date: formatDateLong(later) })}</p>
+          <button type="button" className="button" onClick={() => setReplaced(later)}>
+            {t("tomorrow.replace")}
+          </button>
+        </div>
+      ) : null}
       {candidates.length === 0 ? (
         <p className="empty-copy">{t("tomorrow.empty")}</p>
       ) : (
@@ -68,7 +86,9 @@ export const TomorrowPriorities = ({ date }: { date: string }) => {
                   <input
                     type="checkbox"
                     checked={picked.includes(task.id)}
-                    disabled={!picked.includes(task.id) && active.length >= MAX_PRIORITIES}
+                    disabled={
+                      blocked || (!picked.includes(task.id) && active.length >= MAX_PRIORITIES)
+                    }
                     onChange={() => toggle(task.id)}
                   />
                   <span>
