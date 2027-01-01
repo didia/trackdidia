@@ -19,9 +19,11 @@ const SHOWN = [
   "steps",
   "activeCalories",
   "totalCalories",
+  "weight",
 ] as const satisfies readonly HealthMetric[];
 
 const numberFormat = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 0 });
+const weightFormat = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 1 });
 
 export interface HealthLatestValuesProps {
   values: LatestHealthValue[];
@@ -48,9 +50,11 @@ export const HealthLatestValues = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<string[]>([]);
-  // A source you turned off stays off: reconnecting it here would turn it back on.
+  // A source you turned off stays off: reconnecting it here would turn it back on. RENPHO is left to
+  // its own card, which says what a new login does to the phone app.
   const expired = connections.filter(
-    (connection) => connection.needsReconnect && connection.enabled,
+    (connection) =>
+      connection.needsReconnect && connection.enabled && connection.source !== "renpho",
   );
 
   const reconnect = async () => {
@@ -123,7 +127,9 @@ export const HealthLatestValues = ({
                     <strong>
                       {metric === "sleepDuration"
                         ? formatSleepMinutes(latest.value as number)
-                        : numberFormat.format(latest.value as number)}
+                        : (metric === "weight" ? weightFormat : numberFormat).format(
+                            latest.value as number,
+                          )}
                     </strong>
                     <span className="muted-copy">
                       {t("health.latest.age", { count: latest.ageDays })} ·{" "}

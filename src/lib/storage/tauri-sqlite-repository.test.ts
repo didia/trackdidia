@@ -271,6 +271,7 @@ describe("TauriSqliteRepository health reads", () => {
     steps,
     activeCalories: null,
     totalCalories: null,
+    weightKg: null,
     sourceUpdatedAt: null,
     fetchedAt: "2026-12-02T08:00:00.000Z",
   });

@@ -193,6 +193,7 @@ export const mapOuraToDailyRecords = (
       steps: day?.steps ?? null,
       activeCalories: day?.activeCalories ?? null,
       totalCalories: day?.totalCalories ?? null,
+      weightKg: null,
       sourceUpdatedAt: null,
       fetchedAt: options.fetchedAt,
     };

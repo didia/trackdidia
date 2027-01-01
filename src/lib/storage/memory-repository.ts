@@ -142,7 +142,7 @@ import { monthKeyToLocalRange } from "../ai/analytics/month-range";
 import { getTodayDate } from "../date";
 import { reconcileGtdDay, type ReconcileDayResult } from "../gtd/reconcile";
 import { decorateDailyEntries } from "./decorate-entries";
-import { loadHealthDays } from "./health-days";
+import { loadHealthDays, loadWeightTrend } from "./health-days";
 import { addCustomVerse } from "../pastor/custom-verse";
 import {
   buildCarryoverEvents,
@@ -881,13 +881,11 @@ export class MemoryRepository implements AppRepository {
     const weeklySummaries = await Promise.all(
       weekStarts.map((weekStartDate) => this.computeWeeklyReviewSummary(weekStartDate)),
     );
-    return buildAnnualGoalSnapshots(
-      [...this.annualGoals.values()].map((goal) => cloneAnnualGoal(goal)),
-      year,
-      entries,
-      weeklySummaries,
-      asOfDate,
-    );
+    const goals = [...this.annualGoals.values()].map((goal) => cloneAnnualGoal(goal));
+    const weightTrend = goals.some((goal) => goal.sourceId === "health_weight_trend")
+      ? await loadWeightTrend(this, asOfDate)
+      : [];
+    return buildAnnualGoalSnapshots(goals, year, entries, weeklySummaries, asOfDate, weightTrend);
   }
 
   async getSettings(): Promise<AppSettings> {

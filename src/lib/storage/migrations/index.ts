@@ -1573,6 +1573,75 @@ export const migrations: Migration[] = [
       ],
     },
   },
+  {
+    id: 57,
+    name: "add_renpho_weight",
+    // RENPHO as a third health source, and the body weight of a day. SQLite cannot alter a CHECK, so
+    // both tables are rebuilt with every row copied; nothing references them. Still device-local.
+    sql: `
+      CREATE TABLE health_daily_records_next (
+        source TEXT NOT NULL CHECK (source IN ('oura', 'google_health', 'renpho')),
+        date TEXT NOT NULL,
+        sleep_minutes REAL,
+        sleep_start TEXT,
+        sleep_end TEXT,
+        sleep_deep_min REAL,
+        sleep_rem_min REAL,
+        sleep_light_min REAL,
+        sleep_awake_min REAL,
+        sleep_efficiency REAL,
+        sleep_score REAL,
+        readiness_score REAL,
+        hrv_ms REAL,
+        resting_heart_rate REAL,
+        steps REAL,
+        active_calories REAL,
+        total_calories REAL,
+        weight_kg REAL,
+        source_updated_at TEXT,
+        fetched_at TEXT NOT NULL,
+        PRIMARY KEY (source, date)
+      );
+      INSERT INTO health_daily_records_next (
+        source, date, sleep_minutes, sleep_start, sleep_end, sleep_deep_min, sleep_rem_min,
+        sleep_light_min, sleep_awake_min, sleep_efficiency, sleep_score, readiness_score,
+        hrv_ms, resting_heart_rate, steps, active_calories, total_calories, source_updated_at,
+        fetched_at
+      ) SELECT
+        source, date, sleep_minutes, sleep_start, sleep_end, sleep_deep_min, sleep_rem_min,
+        sleep_light_min, sleep_awake_min, sleep_efficiency, sleep_score, readiness_score,
+        hrv_ms, resting_heart_rate, steps, active_calories, total_calories, source_updated_at,
+        fetched_at
+      FROM health_daily_records;
+      DROP TABLE health_daily_records;
+      ALTER TABLE health_daily_records_next RENAME TO health_daily_records;
+      CREATE INDEX IF NOT EXISTS idx_health_daily_records_date
+        ON health_daily_records (date);
+
+      CREATE TABLE health_connections_next (
+        source TEXT PRIMARY KEY CHECK (source IN ('oura', 'google_health', 'renpho')),
+        enabled INTEGER NOT NULL DEFAULT 0,
+        connected INTEGER NOT NULL DEFAULT 0,
+        account_label TEXT NOT NULL DEFAULT '',
+        connected_at TEXT,
+        last_sync_at TEXT,
+        last_sync_status TEXT NOT NULL DEFAULT 'never'
+          CHECK (last_sync_status IN ('never', 'ok', 'error')),
+        last_error TEXT,
+        needs_reconnect INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+      INSERT INTO health_connections_next (
+        source, enabled, connected, account_label, connected_at, last_sync_at, last_sync_status,
+        last_error, needs_reconnect, updated_at
+      ) SELECT
+        source, enabled, connected, account_label, connected_at, last_sync_at, last_sync_status,
+        last_error, needs_reconnect, updated_at
+      FROM health_connections;
+      DROP TABLE health_connections;
+      ALTER TABLE health_connections_next RENAME TO health_connections;
+    `,
+  },
 ];
 
 /** Retains all repeatable SQL while skipping only guarded statements already applied. */

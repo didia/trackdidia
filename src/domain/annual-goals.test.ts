@@ -100,6 +100,31 @@ describe("annual goals domain", () => {
     expect(snapshots[1].currentValue).toBeCloseTo((2 / 3) * 100);
   });
 
+  it("reads the weight trend of the goal's own year, up to the date asked", () => {
+    const goal = createEmptyAnnualGoal({
+      id: "goal-weight",
+      title: "Poids",
+      sourceId: "health_weight_trend",
+    });
+    const trend = [
+      { date: "2026-12-31", weightKg: 90, trendKg: 90 },
+      { date: "2027-01-10", weightKg: 88, trendKg: 89.04 },
+      { date: "2027-01-31", weightKg: 88, trendKg: 88.46 },
+      { date: "2027-03-02", weightKg: 87, trendKg: 87.2 },
+    ];
+    const snapshot = (asOfDate: string, points = trend) =>
+      buildAnnualGoalSnapshots([goal], 2027, [], [], asOfDate, points)[0];
+    const month = (monthKey: string) =>
+      snapshot("2027-03-31").monthlyProgress.find((point) => point.monthKey === monthKey)?.value;
+
+    expect(snapshot("2027-03-31").currentValue).toBe(87.2);
+    expect(snapshot("2027-02-15").currentValue).toBe(88.5);
+    expect(snapshot("2027-01-01").currentValue).toBeNull();
+    expect(snapshot("2027-03-31", []).currentValue).toBeNull();
+    expect(month("2027-01")).toBe(88.5);
+    expect(month("2027-02")).toBeNull();
+  });
+
   it("updates monthly evaluation immutably", () => {
     const goal = createEmptyAnnualGoal({
       id: "goal-1",

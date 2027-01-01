@@ -10,9 +10,11 @@ import {
 import { defaultHealthMergePreferences, HEALTH_METRICS } from "./health";
 
 describe("health precedence groups", () => {
-  it("cover every metric exactly once", () => {
+  it("cover every metric two sources report, exactly once", () => {
     const covered = HEALTH_PRECEDENCE_GROUP_IDS.flatMap((id) => HEALTH_PRECEDENCE_GROUPS[id]);
-    expect([...covered].sort()).toEqual([...HEALTH_METRICS].sort());
+    expect([...covered].sort()).toEqual(
+      HEALTH_METRICS.filter((metric) => metric !== "weight").sort(),
+    );
   });
 
   it("reads the default primary of each group", () => {

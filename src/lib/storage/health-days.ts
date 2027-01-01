@@ -1,4 +1,5 @@
 import {
+  HEALTH_FULL_HISTORY_FROM,
   mergeHealthRange,
   type HealthDailyRecord,
   type HealthMergePreferences,
@@ -6,6 +7,11 @@ import {
 } from "../../domain/health";
 import { applyHealthSuggestions } from "../../domain/health-suggestions";
 import type { DailyEntry } from "../../domain/types";
+import {
+  buildWeightTrend,
+  weightPointsFromRecords,
+  type WeightTrendPoint,
+} from "../../domain/weight-trend";
 import { logDebug } from "../debug";
 
 export interface HealthDaysReader {
@@ -39,6 +45,25 @@ export const loadHealthDays = async (
   } catch {
     logDebug("error", "health.suggestions", "Lecture des donnees sante impossible");
     return new Map();
+  }
+};
+
+/**
+ * The smoothed weight up to `to`, from the whole history (each day's trend depends on the ones
+ * before). Never rejects, like `loadHealthDays`: without it a goal bound to it has no value.
+ */
+export const loadWeightTrend = async (
+  reader: HealthDaysReader,
+  to: string,
+): Promise<WeightTrendPoint[]> => {
+  try {
+    const records = await reader.listHealthDailyRecords({ from: HEALTH_FULL_HISTORY_FROM, to });
+    return records.some((record) => record.weightKg !== null)
+      ? buildWeightTrend(weightPointsFromRecords(records, await reader.getHealthMergePreferences()))
+      : [];
+  } catch {
+    logDebug("error", "health.weight", "Lecture du poids impossible");
+    return [];
   }
 };
 

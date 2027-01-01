@@ -3,13 +3,13 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../../app/app-context";
 import {
   defaultHealthMergePreferences,
-  HEALTH_SOURCES,
   type HealthMergePreferences,
   type HealthSource,
 } from "../../../domain/health";
 import {
   getGroupPrimarySource,
   HEALTH_PRECEDENCE_GROUP_IDS,
+  HEALTH_PRECEDENCE_SOURCES,
   setGroupPrimarySource,
 } from "../../../domain/health-precedence";
 
@@ -67,7 +67,7 @@ export const HealthPrecedenceEditor = ({ preferences, onSaved }: HealthPrecedenc
                     {t("health.precedence.customOption")}
                   </option>
                 ) : null}
-                {HEALTH_SOURCES.map((source) => (
+                {HEALTH_PRECEDENCE_SOURCES.map((source) => (
                   <option key={source} value={source}>
                     {t(`health.sources.${source}.name`)}
                   </option>

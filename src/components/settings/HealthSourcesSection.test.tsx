@@ -36,7 +36,10 @@ const renderSection = async (options: Options = {}) => {
   const repository = options.repository ?? new MemoryRepository();
   const fakes = makeFakeProviders();
   const notifyHealthDataChanged = vi.fn();
-  const readClientIds = vi.fn(async () => options.clientIds ?? { oura: "", google_health: "" });
+  const readClientIds = vi.fn(
+    async () =>
+      options.clientIds ?? { oura: "", google_health: "", renpho: "", renphoReadAccount: null },
+  );
   const rendered = await renderWithApp(
     <HealthSourcesSection providers={fakes.providers} readClientIds={readClientIds} />,
     {
@@ -97,7 +100,7 @@ describe("HealthSourcesSection cards", () => {
     expect(
       (
         screen.getByLabelText(
-          "URI de redirection à enregistrer chez le fournisseur",
+          "URI de redirection à enregistrer chez Oura et Google",
         ) as HTMLInputElement
       ).value,
     ).toBe("http://localhost:47822/oauth/callback");
@@ -118,7 +121,7 @@ describe("HealthSourcesSection cards", () => {
     });
     const { oura } = await renderSection({
       repository,
-      clientIds: { oura: "saved-id", google_health: "" },
+      clientIds: { oura: "saved-id", google_health: "", renpho: "", renphoReadAccount: null },
     });
     const scope = card("Oura Ring");
 
@@ -358,7 +361,9 @@ describe("HealthSourcesSection forget saved client", () => {
   const forgetName = /^Oublier l'identifiant et le secret enregistrés/;
 
   it("lets a saved client be removed while the source is not connected, after confirmation", async () => {
-    const { oura } = await renderSection({ clientIds: { oura: "saved-id", google_health: "" } });
+    const { oura } = await renderSection({
+      clientIds: { oura: "saved-id", google_health: "", renpho: "", renphoReadAccount: null },
+    });
     await screen.findByRole("region", { name: "Oura Ring" });
     const scope = card("Oura Ring");
     expect(card("Google Health").queryByRole("button", { name: forgetName })).toBeNull();
@@ -374,7 +379,10 @@ describe("HealthSourcesSection forget saved client", () => {
   it("is not offered for a connected source", async () => {
     const repository = new MemoryRepository();
     await connectSource(repository, "oura");
-    await renderSection({ repository, clientIds: { oura: "saved-id", google_health: "" } });
+    await renderSection({
+      repository,
+      clientIds: { oura: "saved-id", google_health: "", renpho: "", renphoReadAccount: null },
+    });
     await screen.findByRole("region", { name: "Oura Ring" });
     expect(card("Oura Ring").queryByRole("button", { name: forgetName })).toBeNull();
   });
@@ -412,5 +420,100 @@ describe("HealthSourcesSection latest values", () => {
 
     const latest = within(await screen.findByRole("region", { name: "Dernières valeurs" }));
     expect(latest.queryByRole("button", { name: "Reconnecter" })).toBeNull();
+  });
+});
+
+describe("HealthSourcesSection RENPHO card", () => {
+  const PASSWORD = " fake password ";
+  const renpho = () => card("RENPHO");
+  const saved = (readAccount: string | null): HealthClientIds => ({
+    oura: "",
+    google_health: "",
+    renpho: "scale@example.com",
+    renphoReadAccount: readAccount,
+  });
+
+  it("starts on a secondary account and says what each choice does to the phone", async () => {
+    await renderSection();
+    expect(renpho().getByText(/l'app de ton téléphone reste connectée/)).toBeInTheDocument();
+    expect(input(renpho(), "E-mail du compte secondaire")).toBeInTheDocument();
+    expect(input(renpho(), "Mot de passe").type).toBe("password");
+
+    fireEvent.click(renpho().getByRole("button", { name: "Mon compte principal" }));
+
+    expect(
+      renpho().getByText(/Te connecter ici déconnecte l'app RENPHO de ton téléphone/),
+    ).toBeInTheDocument();
+    expect(renpho().queryByLabelText("E-mail ou nom du compte principal à lire")).toBeNull();
+  });
+
+  it("connects a secondary account, then keeps the password nowhere on screen", async () => {
+    const { renpho: provider, repository, container } = await renderSection();
+    fireEvent.change(input(renpho(), "E-mail du compte secondaire"), {
+      target: { value: "scale@example.com" },
+    });
+    fireEvent.change(input(renpho(), "Mot de passe"), { target: { value: PASSWORD } });
+    fireEvent.click(button(renpho(), /^Connecter/));
+    expect(await renpho().findByText(/Entre l'e-mail ou le nom du compte principal/)).toBeVisible();
+    expect(provider.saved).toEqual([]);
+
+    fireEvent.change(input(renpho(), "E-mail ou nom du compte principal à lire"), {
+      target: { value: "main@example.com" },
+    });
+    fireEvent.click(button(renpho(), /^Connecter/));
+
+    expect(await renpho().findByText("Connecté : renpho account.")).toBeInTheDocument();
+    expect(provider.saved).toEqual([
+      { clientId: "scale@example.com", clientSecret: PASSWORD, readAccount: "main@example.com" },
+    ]);
+    expect((await repository.getHealthConnection("renpho")).connected).toBe(true);
+    expect(container.innerHTML).not.toContain(PASSWORD.trim());
+    expect([...container.querySelectorAll("input")].some((el) => el.value === PASSWORD)).toBe(
+      false,
+    );
+  });
+
+  it("connects the main account when that is what was chosen", async () => {
+    const { renpho: provider } = await renderSection();
+    fireEvent.click(renpho().getByRole("button", { name: "Mon compte principal" }));
+    fireEvent.change(input(renpho(), "E-mail du compte RENPHO"), {
+      target: { value: "main@example.com" },
+    });
+    fireEvent.change(input(renpho(), "Mot de passe"), { target: { value: PASSWORD } });
+    fireEvent.click(button(renpho(), /^Connecter/));
+    await renpho().findByText("Connecté : renpho account.");
+    expect(provider.saved).toEqual([
+      { clientId: "main@example.com", clientSecret: PASSWORD, readAccount: null },
+    ]);
+  });
+
+  it("explains an ended session and reconnects with the saved password in one click", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await connectSource(repository, "renpho", { needsReconnect: true });
+    await repository.upsertHealthDailyRecords([
+      { ...makeRecord("renpho", getTodayDate()), weightKg: 80.4 },
+    ]);
+    const { renpho: provider } = await renderSection({ repository, clientIds: saved(null) });
+
+    expect(renpho().getByText(/RENPHO a mis fin à la session/)).toBeInTheDocument();
+    // A new login signs the phone out: never offered without that explanation.
+    expect(screen.getAllByRole("button", { name: /^Reconnecter/ })).toHaveLength(1);
+
+    fireEvent.click(button(renpho(), /^Reconnecter/));
+    await renpho().findByText("Connecté : renpho account.");
+    expect(provider.saved).toEqual([]);
+  });
+
+  it("shows the last weight with its decimal", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await connectSource(repository, "renpho");
+    await repository.upsertHealthDailyRecords([
+      { ...makeRecord("renpho", getTodayDate()), weightKg: 80.44 },
+    ]);
+    await renderSection({ repository, clientIds: saved("main@example.com") });
+    const row = (await screen.findByText("Poids (kg)")).closest("li, tr, div") as HTMLElement;
+    expect(row).toHaveTextContent("80,4");
   });
 });

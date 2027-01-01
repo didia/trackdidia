@@ -205,7 +205,7 @@ import {
 } from "../gtd/scheduled";
 import { applyScheduleChange } from "../gtd/schedule";
 import { decorateDailyEntries } from "./decorate-entries";
-import { loadHealthDays } from "./health-days";
+import { loadHealthDays, loadWeightTrend } from "./health-days";
 import { cloneProject, cloneTask, createEntityId, nowIso } from "../gtd/shared";
 import { addDays, toLocalDateString } from "../date";
 import {
@@ -978,7 +978,10 @@ export class TauriSqliteRepository implements AppRepository {
     const weeklySummaries = await Promise.all(
       weekStarts.map((weekStartDate) => this.computeWeeklyReviewSummary(weekStartDate)),
     );
-    return buildAnnualGoalSnapshots(goals, year, entries, weeklySummaries, asOfDate);
+    const weightTrend = goals.some((goal) => goal.sourceId === "health_weight_trend")
+      ? await loadWeightTrend(this, asOfDate)
+      : [];
+    return buildAnnualGoalSnapshots(goals, year, entries, weeklySummaries, asOfDate, weightTrend);
   }
 
   async computeWeeklyReviewSummary(weekStartDate: string) {

@@ -21,6 +21,10 @@ fn resolve_key(kind: &str) -> Result<&'static str, String> {
         // refresh-token JSON. See `src/lib/google-health/credentials.ts`.
         "google_health_client" => Ok("health-google-client"),
         "google_health_credentials" => Ok("health-google-credentials"),
+        // RENPHO (health sources): the account JSON and the reusable session JSON.
+        // See `src/lib/renpho/credential-store.ts`.
+        "renpho_client" => Ok("health-renpho-client"),
+        "renpho_session" => Ok("health-renpho-session"),
         _ => Err("unsupported vault key kind".to_string()),
     }
 }
@@ -111,6 +115,12 @@ mod tests {
             resolve_key("google_health_credentials").unwrap(),
             "health-google-credentials"
         );
+    }
+
+    #[test]
+    fn resolve_key_maps_renpho_kinds_to_fixed_keys() {
+        assert_eq!(resolve_key("renpho_client").unwrap(), "health-renpho-client");
+        assert_eq!(resolve_key("renpho_session").unwrap(), "health-renpho-session");
     }
 
     #[test]

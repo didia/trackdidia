@@ -27,6 +27,7 @@ import settings from "../locales/fr/settings.json";
 import sync from "../locales/fr/sync.json";
 import timeAllocation from "../locales/fr/timeAllocation.json";
 import today from "../locales/fr/today.json";
+import weight from "../locales/fr/weight.json";
 
 export const defaultNS = "common";
 
@@ -56,6 +57,7 @@ export const resources = {
     finance,
     sync,
     timeAllocation,
+    weight,
     assistant,
     reprise,
   },

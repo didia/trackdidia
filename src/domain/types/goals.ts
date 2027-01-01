@@ -7,7 +7,12 @@ export type AnnualGoalDimension =
   | "intellectuelle"
   | "global";
 export type AnnualGoalTrend = "up" | "steady" | "down";
-export type AnnualGoalSourceType = "weekly_summary" | "daily_metric" | "daily_principle" | "manual";
+export type AnnualGoalSourceType =
+  | "weekly_summary"
+  | "daily_metric"
+  | "daily_principle"
+  | "health_weight"
+  | "manual";
 
 export type AnnualGoalSourceId =
   | "weekly_sleep_average"
@@ -24,7 +29,8 @@ export type AnnualGoalSourceId =
   | "daily_respect_reveil_rate"
   | "daily_priere_du_matin_rate"
   | "daily_priere_du_soir_rate"
-  | "daily_objectifs_atteints_rate";
+  | "daily_objectifs_atteints_rate"
+  | "health_weight_trend";
 
 export interface AnnualGoalEvaluation {
   monthKey: string;

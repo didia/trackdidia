@@ -503,15 +503,15 @@
   },
   "health": {
     "title": "Données de santé",
-    "subtitle": "Oura Ring et Google Health : importe tes données de sommeil, d'activité et de récupération depuis Oura et Google Health, et les fusionne par source prioritaire. Ces valeurs ne sont que des suggestions : une valeur saisie dans ta journée prévaut toujours.",
+    "subtitle": "Oura Ring, Google Health et RENPHO : importe ton sommeil, ton activité, ta récupération et ton poids, et fusionne les sources par priorité. Ces valeurs ne sont que des suggestions : une valeur saisie dans ta journée prévaut toujours.",
     "browserPreview": "Disponible uniquement dans l'application de bureau.",
     "workProfile": "Les données de santé sont réservées au profil personnel : elles ne sont pas disponibles sur le profil travail.",
     "unavailable": "La synchronisation santé est indisponible dans cette session (démarrage en mode mémoire ou en cours). Redémarre l'application pour la reprendre.",
     "loadError": "Impossible de charger l'état des sources de santé.",
     "retry": "Réessayer",
     "loading": "Chargement des données de santé…",
-    "privacy": "Les identifiants et jetons restent dans le trousseau de cet appareil. Les données de santé sont stockées localement, ne sont jamais envoyées à un service TrackDidia et ne sont pas incluses dans la synchronisation multi-appareils. Elles figurent dans les sauvegardes complètes de la base. Si l'IA est activée, les pas, les calories totales et le score de sommeil qui en sont tirés peuvent être envoyés au fournisseur d'IA configuré, comme les autres métriques.",
-    "redirectUri": "URI de redirection à enregistrer chez le fournisseur",
+    "privacy": "Les identifiants, mots de passe et jetons restent dans le trousseau de cet appareil. Les données de santé sont stockées localement, ne sont jamais envoyées à un service TrackDidia et ne sont pas incluses dans la synchronisation multi-appareils. Elles figurent dans les sauvegardes complètes de la base. Si l'IA est activée, les pas, les calories totales et le score de sommeil qui en sont tirés peuvent être envoyés au fournisseur d'IA configuré, comme les autres métriques. Le poids n'y est envoyé que si tu en fais la source d'un objectif annuel.",
+    "redirectUri": "URI de redirection à enregistrer chez Oura et Google",
     "redirectUriHint": "Ajoute exactement cette adresse comme URI de redirection autorisée de ton application OAuth.",
     "unverifiedApp": "Google peut afficher un écran « application non vérifiée » : c'est normal pour ton propre client OAuth. Choisis « Paramètres avancés », puis continue vers l'application.",
     "sources": {
@@ -522,6 +522,10 @@
       "google_health": {
         "name": "Google Health",
         "description": "Sommeil, pas, calories, fréquence cardiaque au repos et VFC (successeur de l'API Fitbit). Lie d'abord ton compte dans l'application mobile Google Health."
+      },
+      "renpho": {
+        "name": "RENPHO",
+        "description": "Poids de ta balance connectée. Connexion non officielle : RENPHO ne publie pas d'API, elle peut donc cesser de fonctionner sans préavis. Seules tes propres pesées sont lues, jamais celles des autres personnes qui utilisent la balance."
       }
     },
     "card": {
@@ -541,7 +545,7 @@
       "disconnect": "Déconnecter",
       "disconnecting": "Déconnexion…",
       "confirmTitle": "Confirmer la déconnexion",
-      "confirmBody": "Les données {{source}} enregistrées sur cet appareil seront supprimées et l'accès sera révoqué. Les données de l'autre source ne changent pas.",
+      "confirmBody": "Les données {{source}} enregistrées sur cet appareil seront supprimées et l'accès sera révoqué. Les données des autres sources ne changent pas.",
       "forgetClient": "Oublier aussi l'identifiant et le secret client",
       "forgetSavedClient": "Oublier l'identifiant et le secret enregistrés",
       "forgetConfirmTitle": "Confirmer l'oubli du client",
@@ -646,8 +650,31 @@
         "restingHeartRate": "Fréquence au repos",
         "steps": "Pas",
         "activeCalories": "Calories actives",
-        "totalCalories": "Calories totales"
+        "totalCalories": "Calories totales",
+        "weight": "Poids (kg)"
       }
+    },
+    "renpho": {
+      "mode": "Avec quel compte te connecter ?",
+      "modeFriend": "Un compte secondaire (conseillé)",
+      "modeOwn": "Mon compte principal",
+      "friendHelp": "RENPHO n'accepte qu'une session par compte. Avec un compte secondaire, l'app de ton téléphone reste connectée. Une seule fois : crée un deuxième compte RENPHO avec un e-mail et un mot de passe, ajoute-le comme ami de ton compte principal dans l'app, accepte l'invitation, puis entre ici les accès du compte secondaire.",
+      "ownHelp": "Attention : RENPHO n'accepte qu'une session par compte. Te connecter ici déconnecte l'app RENPHO de ton téléphone. Quand tu t'y reconnectes, TrackDidia perd sa session et s'arrête de synchroniser jusqu'à ce que tu le reconnectes, ce qui déconnecte de nouveau le téléphone.",
+      "ownSessionEnded": "RENPHO a mis fin à la session, sans doute parce que tu t'es reconnecté ailleurs. Reconnecter TrackDidia déconnectera l'app de ton téléphone.",
+      "email": "E-mail du compte RENPHO",
+      "emailFriend": "E-mail du compte secondaire",
+      "password": "Mot de passe",
+      "passwordSaved": "Mot de passe enregistré : laisse vide pour le conserver",
+      "passwordHint": "Le mot de passe est gardé dans le trousseau de cet appareil et n'est jamais réaffiché. TrackDidia ne s'en sert que lorsque tu appuies sur Connecter ou Reconnecter. Un compte créé avec Google ou Apple n'a pas de mot de passe et ne peut pas être utilisé ici.",
+      "readAccount": "E-mail ou nom du compte principal à lire",
+      "readAccountMissing": "Entre l'e-mail ou le nom du compte principal à lire.",
+      "historyHint": "La première connexion importe tout ton historique ; cela peut prendre une minute.",
+      "confirmBody": "Les pesées enregistrées sur cet appareil seront supprimées et la session oubliée. Les données des autres sources ne changent pas.",
+      "forgetClient": "Oublier aussi l'e-mail et le mot de passe",
+      "forgetSavedClient": "Oublier l'e-mail et le mot de passe enregistrés",
+      "forgetConfirmBody": "L'e-mail et le mot de passe enregistrés seront supprimés du trousseau de cet appareil. Il faudra les saisir à nouveau pour te connecter.",
+      "forgetClient_ok": "E-mail et mot de passe oubliés.",
+      "forgetConfirmTitle": "Confirmer l'oubli du compte"
     }
   },
   "timeAllocation": {

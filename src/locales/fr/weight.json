@@ -1,0 +1,52 @@
+{
+  "hero": {
+    "eyebrow": "Vie",
+    "title": "Poids",
+    "copy": "La tendance lisse les variations d'un jour à l'autre : c'est elle qui dit où tu en es."
+  },
+  "loading": "Chargement du poids…",
+  "loadError": "Impossible de charger tes pesées.",
+  "retry": "Réessayer",
+  "empty": {
+    "title": "Aucune pesée",
+    "copy": "Connecte ta balance RENPHO dans les paramètres pour importer tes pesées.",
+    "link": "Ouvrir les paramètres"
+  },
+  "needsReconnect": "La connexion RENPHO a expiré : les nouvelles pesées n'arrivent plus.",
+  "sync": "Synchroniser",
+  "syncing": "Synchronisation…",
+  "summary": {
+    "title": "Où j'en suis",
+    "trend": "Tendance",
+    "trendAt": "au {{date}}",
+    "latest": "Dernière pesée",
+    "rate": "Rythme",
+    "rateUnit": "{{value}} par semaine",
+    "rateNone": "Pas encore assez de pesées",
+    "rateHint": "Sur les 14 derniers jours de tendance"
+  },
+  "unit": "{{value}} kg",
+  "chart": {
+    "title": "Évolution",
+    "label": "Poids de {{from}} à {{to}} : tendance de {{start}} à {{end}}.",
+    "trend": "Tendance",
+    "weighIn": "Pesée",
+    "range": "Période",
+    "ranges": {
+      "month": "1 mois",
+      "quarter": "3 mois",
+      "year": "1 an",
+      "all": "Tout"
+    },
+    "none": "Aucune pesée dans cette période.",
+    "readout": "{{date}} : pesée {{weight}}, tendance {{trend}}",
+    "method": "Tendance : moyenne exponentielle à 10 % par jour. Un jour sans pesée ne compte pas comme une valeur ; s'il y a plusieurs pesées dans la journée, la plus basse est retenue."
+  },
+  "table": {
+    "show": "Voir les pesées",
+    "caption": "Pesées de la période, de la plus récente à la plus ancienne",
+    "date": "Date",
+    "weight": "Pesée",
+    "trend": "Tendance"
+  }
+}

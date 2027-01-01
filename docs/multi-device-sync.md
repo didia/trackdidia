@@ -60,7 +60,7 @@ bundle, never applied from one, and a registry/privacy test fails if one is clas
 The AI provider choice (`aiProvider`, `aiClaudeModel`, `aiChatgptModel`) is device-local too: it depends on
 what is installed and signed in on each computer.
 
-Health data (Oura / Google Health) is deliberately **not** synced: `health_daily_records`,
+Health data (Oura / Google Health / RENPHO) is deliberately **not** synced: `health_daily_records`,
 `health_connections` and the `healthMergePreferences` setting are device-local, and each laptop
 fetches from the providers itself. See [health-sources.md](health-sources.md).
 

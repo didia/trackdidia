@@ -28,6 +28,7 @@ const record = (
   steps: null,
   activeCalories: null,
   totalCalories: null,
+  weightKg: null,
   sourceUpdatedAt: null,
   fetchedAt: "2026-12-09T08:00:00.000Z",
   ...overrides,

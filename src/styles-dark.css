@@ -1141,6 +1141,57 @@ select {
   border-color: var(--muted);
 }
 
+.weight-summary dt,
+.weight-summary dd span {
+  color: var(--muted);
+}
+
+.weight-chart figcaption {
+  color: var(--muted);
+}
+
+.weight-chart output {
+  color: var(--ink);
+}
+
+.weight-chart__key--trend::before {
+  background: var(--accent);
+}
+
+.weight-chart__key--weight::before {
+  background: var(--muted);
+}
+
+.weight-chart svg text {
+  fill: var(--muted);
+}
+
+.weight-chart__grid {
+  stroke: var(--line);
+}
+
+.weight-chart__cursor {
+  stroke: var(--muted);
+}
+
+.weight-chart__dot {
+  fill: var(--muted);
+}
+
+.weight-chart__trend {
+  stroke: var(--accent);
+}
+
+.weight-chart__marker {
+  fill: var(--accent);
+  stroke: var(--panel-strong);
+}
+
+.weight-table th,
+.weight-table td {
+  border-bottom: 1px solid var(--line);
+}
+
 .finance-page {
   --fin-positive: hsla(153, 40.4%, 72.2%, 1);
   --fin-positive-soft: rgba(45, 106, 79, 0.12);

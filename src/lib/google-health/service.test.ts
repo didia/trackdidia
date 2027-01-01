@@ -440,6 +440,7 @@ describe("fetchGoogleHealthDailyRecords", () => {
         steps: 8430,
         activeCalories: 610,
         totalCalories: 2400,
+        weightKg: null,
         sourceUpdatedAt: null,
         fetchedAt: NOW.toISOString(),
       },

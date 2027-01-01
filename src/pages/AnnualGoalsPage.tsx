@@ -56,8 +56,19 @@ import { GatewayAiProvider } from "../lib/ai/structured-provider";
 import { getTodayDate } from "../lib/date";
 import { PageLoading } from "../components/PageLoading";
 
-const formatMaybeNumber = (value: number | null, unit: string, noneLabel: string): string =>
-  value === null ? noneLabel : `${Math.round(value)} ${unit}`.trim();
+/** Whole numbers, except a weight: a kilogram is too coarse to see one move. */
+const formatMaybeNumber = (
+  value: number | null,
+  goal: Pick<AnnualGoal, "unit" | "sourceId">,
+  noneLabel: string,
+): string => {
+  if (value === null) return noneLabel;
+  const shown =
+    goal.sourceId === "health_weight_trend"
+      ? value.toLocaleString("fr-CA", { maximumFractionDigits: 1 })
+      : Math.round(value);
+  return `${shown} ${goal.unit}`.trim();
+};
 
 const formatPercent = (value: number | null, noneLabel: string): string =>
   value === null ? noneLabel : `${Math.round(value * 100)}%`;
@@ -383,15 +394,15 @@ const AnnualGoalMeasurementReadout = ({
     <div className="weekly-overview-grid">
       <article className="status-card">
         <span>{t("card.fields.startingValue")}</span>
-        <strong>{formatMaybeNumber(goal.startingValue, goal.unit, t("format.none"))}</strong>
+        <strong>{formatMaybeNumber(goal.startingValue, goal, t("format.none"))}</strong>
       </article>
       <article className="status-card">
         <span>{t("card.metrics.current")}</span>
-        <strong>{formatMaybeNumber(snapshot.currentValue, goal.unit, t("format.none"))}</strong>
+        <strong>{formatMaybeNumber(snapshot.currentValue, goal, t("format.none"))}</strong>
       </article>
       <article className="status-card">
         <span>{t("card.fields.target")}</span>
-        <strong>{formatMaybeNumber(goal.targetValue, goal.unit, t("format.none"))}</strong>
+        <strong>{formatMaybeNumber(goal.targetValue, goal, t("format.none"))}</strong>
       </article>
       <article className="status-card">
         <span>{t("card.metrics.progress")}</span>

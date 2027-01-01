@@ -736,6 +736,7 @@ populate the 12-month row at all.
 | `daily_respect_reveil_rate` | Wake-time true entries / saved entries |
 | `daily_priere_du_matin_rate` | Morning-prayer true entries / saved entries |
 | `daily_priere_du_soir_rate` | Evening-prayer true entries / saved entries |
+| `health_weight_trend` | [Smoothed weight](health-sources.md#trend) in kg at the last weigh-in of the year (up to the date asked) or of the month; shown with one decimal. Read from device-local health data |
 | `daily_objectifs_atteints_rate` | Goals-achieved true entries / saved entries |
 
 Daily principle rates use all saved entries in the selected period as the

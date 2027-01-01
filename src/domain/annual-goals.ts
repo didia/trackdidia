@@ -26,6 +26,7 @@ import type {
   PrincipleKey,
   WeeklyReviewSummary,
 } from "./types";
+import type { WeightTrendPoint } from "./weight-trend";
 import { createEntityId } from "../lib/gtd/shared";
 
 export { computeAnnualGoalExpectedRatio };
@@ -36,11 +37,17 @@ interface AnnualGoalSourceDefinition {
   type: AnnualGoalSourceType;
   weeklyMetricLabels: string[];
   dailyHabitLabels: string[];
-  computeCurrent: (entries: DailyEntry[], weeklySummaries: WeeklyReviewSummary[]) => number | null;
+  /** `weightTrend` holds the days of the goal's year up to the date of the snapshot. */
+  computeCurrent: (
+    entries: DailyEntry[],
+    weeklySummaries: WeeklyReviewSummary[],
+    weightTrend: readonly WeightTrendPoint[],
+  ) => number | null;
   computeMonth: (
     monthKey: string,
     entries: DailyEntry[],
     weeklySummaries: WeeklyReviewSummary[],
+    weightTrend: readonly WeightTrendPoint[],
   ) => number | null;
 }
 
@@ -89,6 +96,12 @@ const dailyAverageMetric = (
       .filter((value): value is number => value !== null),
     null,
   );
+
+/** The trend at the last weigh-in, to the precision a scale shows. */
+const lastTrendWeight = (trend: readonly WeightTrendPoint[]): number | null => {
+  const last = trend[trend.length - 1];
+  return last ? Math.round(last.trendKg * 10) / 10 : null;
+};
 
 const sourceLabel = (id: AnnualGoalSourceId): string => t(`sources.${id}`, { ns: "goals" });
 const linkedMetricLabel = (id: string): string => t(`linkedMetric.${id}`, { ns: "goals" });
@@ -281,6 +294,16 @@ const sourceDefinitions: AnnualGoalSourceDefinition[] = [
     computeCurrent: (entries) => computePrincipleRate(entries, "objectifsAtteints"),
     computeMonth: (monthKey, entries) =>
       computePrincipleRate(filterEntriesByMonth(monthKey, entries), "objectifsAtteints"),
+  },
+  {
+    id: "health_weight_trend",
+    label: sourceLabel("health_weight_trend"),
+    type: "health_weight",
+    weeklyMetricLabels: [],
+    dailyHabitLabels: [habitLabel("pesee")],
+    computeCurrent: (_entries, _weeklySummaries, weightTrend) => lastTrendWeight(weightTrend),
+    computeMonth: (monthKey, _entries, _weeklySummaries, weightTrend) =>
+      lastTrendWeight(weightTrend.filter((point) => getMonthKey(point.date) === monthKey)),
   },
 ];
 
@@ -589,7 +612,12 @@ export const buildAnnualGoalSnapshots = (
   entries: DailyEntry[],
   weeklySummaries: WeeklyReviewSummary[],
   asOfDate: string = getTodayDate(),
+  /** The whole smoothed weight (`buildWeightTrend`); only the goals bound to it read it. */
+  weightTrend: readonly WeightTrendPoint[] = [],
 ): AnnualGoalSnapshot[] => {
+  const yearWeightTrend = weightTrend.filter(
+    (point) => point.date.startsWith(`${year}-`) && point.date <= asOfDate,
+  );
   const yearEntries = entries.filter((entry) => entry.date.startsWith(`${year}-`));
   const yearWeeklySummaries = weeklySummaries.filter(
     (summary) =>
@@ -605,10 +633,12 @@ export const buildAnnualGoalSnapshots = (
         ? getAnnualGoalSourceDefinition(goal.sourceId)
         : null;
     const sourceValues = {
-      currentValue: source?.computeCurrent(yearEntries, yearWeeklySummaries) ?? null,
+      currentValue:
+        source?.computeCurrent(yearEntries, yearWeeklySummaries, yearWeightTrend) ?? null,
       monthlyValues: buildMonthKeysForYear(year).map((monthKey) => ({
         monthKey,
-        value: source?.computeMonth(monthKey, yearEntries, yearWeeklySummaries) ?? null,
+        value:
+          source?.computeMonth(monthKey, yearEntries, yearWeeklySummaries, yearWeightTrend) ?? null,
       })),
     };
 

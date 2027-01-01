@@ -165,6 +165,7 @@ for the session). A query-string change on the same path keeps the position.
 | `/terminees` | Terminées | Search finished tasks and redo one |
 | `/gtd-health` | Santé GTD | Deterministic list and focus health (see [gtd.md](gtd.md#gtd-health)); both profiles |
 | `/principes` | Principes | 28-day history of each principle (personal) |
+| `/poids` | Poids | Smoothed weight, weekly rate and chart (personal; see [health-sources.md](health-sources.md#weight-page)) |
 | `/sync` | Synchronisation (experimental) | Peers, pending changes, "Synchroniser maintenant", last run and errors; always registered, shows a gate message unless `multiDeviceSyncEnabled` is on ([Multi-device sync](multi-device-sync.md)) |
 | `/parametres` | Settings | AI, debug, relationship draws, backup, GTD import, calendar sync, multi-device sync card |
 | `/waiting-someday` | Redirect | Legacy alias redirected to `/waiting-for` |
@@ -287,7 +288,7 @@ or Pomodoro tick — and both queue their startup check on a shared serial queue
   experimental sync triggers are active it runs the backup in the app's exclusive
   lane, the queue automatic syncs run in, so a backup and a sync never overlap.
 
-`useHealthSync` (`src/app/use-health-sync.ts`) adds Oura / Google Health syncing without touching
+`useHealthSync` (`src/app/use-health-sync.ts`) adds Oura / Google Health / RENPHO syncing without touching
 the schedulers above: one run shortly after startup, one at each local-day boundary (its own
 midnight timer plus a `calendarDay` change) and one on window focus or visibility, each throttled
 per source by the sync service and collapsed by its single-flight queue. It exposes
