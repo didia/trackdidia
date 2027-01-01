@@ -673,8 +673,8 @@ Weights are shown in kilograms.
 `buildWeightTrend` (`src/domain/weight-trend.ts`) follows **Happy Scale's recommended smoothing**. Happy
 Scale [publishes](https://happyscale.com/support) no formula, only that this method uses past and later
 weigh-ins. The rule below was inferred from 60 figures shown by the app and
-gives 59 of them to the decimal. It is not Happy Scale's code, and the rule for the newest days is deduced
-from how the first days of a series behave.
+gives 59 of them to the decimal. It then predicted five newer ones, up to the latest weigh-in, exactly. It
+is not Happy Scale's code.
 
 For one day:
 
