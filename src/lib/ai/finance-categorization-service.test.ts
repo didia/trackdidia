@@ -1,3 +1,4 @@
+import { getTodayDate } from "../date";
 import { defaultAppSettings } from "../../domain/daily-entry";
 import { MemoryRepository } from "../storage/memory-repository";
 import { FinanceCategorizationService } from "./finance-categorization-service";
@@ -356,7 +357,8 @@ describe("FinanceCategorizationService", () => {
       financeSettings({ aiEnabled: true, aiApiKey: "secret" }),
     );
 
-    const monthKey = timestamp.slice(0, 7);
+    // The local month: on a month's last evening the UTC one is already the next.
+    const monthKey = getTodayDate().slice(0, 7);
     const usage = await repository.computeAiUsageForMonth(monthKey);
     expect(usage.callCount).toBeGreaterThanOrEqual(1);
     expect(usage.tokensPrompt).toBeGreaterThanOrEqual(10);

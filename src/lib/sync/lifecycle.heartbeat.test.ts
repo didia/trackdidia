@@ -131,7 +131,8 @@ describe("a clean device and the manifest heartbeat, through the lifecycle", () 
       expect(Date.parse(value ?? "")).toBeGreaterThan(Date.parse(first[index] ?? ""));
     }
     lifecycle.stop();
-  });
+    // A week of hourly ticks through the real engine: 4 s in CI, far more on a busy laptop.
+  }, 60_000);
 
   it("blur and quit still publish nothing for a clean device", async () => {
     const { world, a } = await cleanDevice();
