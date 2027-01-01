@@ -3,6 +3,7 @@ import {
   CALORIES_DISAGREEMENT_RATIO,
   DEFAULT_HEALTH_MERGE_PREFERENCES,
   defaultHealthMergePreferences,
+  emptyHealthDailyRecord,
   type HealthDailyRecord,
   type HealthSource,
   isHealthLocalDate,
@@ -38,6 +39,7 @@ const record = (
   steps: null,
   activeCalories: null,
   totalCalories: null,
+  weightKg: null,
   sourceUpdatedAt: null,
   fetchedAt: "2026-12-02T08:00:00.000Z",
   ...overrides,
@@ -56,7 +58,28 @@ describe("defaults", () => {
       steps: ["google_health", "oura"],
       activeCalories: ["google_health", "oura"],
       totalCalories: ["google_health", "oura"],
+      weight: ["renpho"],
     });
+  });
+
+  it("reads a weight from RENPHO only, and treats zero as no weight", () => {
+    const weight = (source: "oura" | "renpho", weightKg: number) =>
+      mergeHealthDay(DATE, [{ ...emptyHealthDailyRecord(source, DATE, STAMP), weightKg }]).metrics
+        .weight;
+    const STAMP = "2026-12-09T12:00:00.000Z";
+    expect(weight("renpho", 80.4)).toMatchObject({ value: 80.4, chosenSource: "renpho" });
+    expect(weight("oura", 80.4).value).toBeNull();
+    expect(
+      normalizeHealthDailyRecord({
+        ...emptyHealthDailyRecord("renpho", DATE, STAMP),
+        weightKg: 0,
+      }).weightKg,
+    ).toBeNull();
+  });
+
+  it("completes preferences saved before weight existed", () => {
+    const { weight: _weight, ...older } = defaultHealthMergePreferences();
+    expect(normalizeHealthMergePreferences(older).weight).toEqual(["renpho"]);
   });
 
   it("exports the disagreement thresholds", () => {

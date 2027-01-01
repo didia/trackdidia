@@ -3927,3 +3927,155 @@ button.tag-chip:active:not(:disabled) {
   padding: 0;
   border: 0;
 }
+
+.weight-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.weight-banner p {
+  margin: 0;
+}
+
+.weight-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.weight-summary dt,
+.weight-summary dd span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.weight-summary dd {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+}
+
+.weight-summary dd strong {
+  font-size: 1.15rem;
+}
+
+.weight-summary__main dd strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+/* Tight enough for the four ranges to share one row on a phone. */
+.weight-range .tag-row {
+  gap: 8px;
+}
+
+.weight-chart {
+  margin: 14px 0;
+}
+
+.weight-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.weight-chart output {
+  margin-left: auto;
+  color: var(--ink);
+}
+
+.weight-chart__key::before {
+  content: "";
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.weight-chart__key--trend::before {
+  width: 16px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.weight-chart__key--weight::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.55;
+}
+
+.weight-chart svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+
+.weight-chart svg text {
+  font-size: 0.75rem;
+  fill: var(--muted);
+}
+
+.weight-chart__grid {
+  stroke: var(--line);
+}
+
+.weight-chart__cursor {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+}
+
+.weight-chart__dot {
+  fill: var(--muted);
+  opacity: 0.55;
+}
+
+.weight-chart__trend {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.weight-chart__marker {
+  fill: var(--accent);
+  stroke: var(--panel-strong);
+  stroke-width: 2;
+}
+
+.weight-table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.weight-table th,
+.weight-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+
+.weight-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.renpho-mode {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

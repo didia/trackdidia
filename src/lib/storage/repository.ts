@@ -714,7 +714,7 @@ export interface AppRepository {
   ): Promise<void>;
   clearCalendarSyncLinks(): Promise<void>;
 
-  // --- Health sources (Oura, Google Health): device-local, never synced ---------------------
+  // --- Health sources (Oura, Google Health, RENPHO): device-local, never synced -------------
 
   /** Rows with `from <= date <= to` (inclusive `YYYY-MM-DD`), ordered by date then source. */
   listHealthDailyRecords(range: {

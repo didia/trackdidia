@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryGoogleHealthStore } from "../google-health/credentials";
 import { createMemoryOuraCredentialStore } from "../oura";
+import { createMemoryRenphoCredentialStore } from "../renpho";
 import { readHealthClientIds } from "./client-ids";
 
 describe("readHealthClientIds", () => {
@@ -14,8 +15,16 @@ describe("readHealthClientIds", () => {
           client: { clientId: "g-id", clientSecret: "g-secret-value" },
         }),
       },
+      renphoStore: createMemoryRenphoCredentialStore({
+        client: { email: "a@example.com", password: "r-secret-value", readAccount: "main" },
+      }),
     });
-    expect(result).toEqual({ oura: "oura-id", google_health: "g-id" });
+    expect(result).toEqual({
+      oura: "oura-id",
+      google_health: "g-id",
+      renpho: "a@example.com",
+      renphoReadAccount: "main",
+    });
     expect(JSON.stringify(result)).not.toContain("secret");
   });
 
@@ -30,6 +39,11 @@ describe("readHealthClientIds", () => {
       ouraStore: failing,
       googleHealth: { store: createMemoryGoogleHealthStore() },
     });
-    expect(result).toEqual({ oura: "", google_health: "" });
+    expect(result).toEqual({
+      oura: "",
+      google_health: "",
+      renpho: "",
+      renphoReadAccount: null,
+    });
   });
 });

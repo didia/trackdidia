@@ -1,4 +1,5 @@
 import {
+  HEALTH_FULL_HISTORY_FROM,
   mergeHealthRange,
   type HealthDailyRecord,
   type HealthMergePreferences,
@@ -6,6 +7,13 @@ import {
 } from "../../domain/health";
 import { applyHealthSuggestions } from "../../domain/health-suggestions";
 import type { DailyEntry } from "../../domain/types";
+import {
+  buildWeightTrend,
+  WEIGHT_TREND_REACH_DAYS,
+  weightPointsFromRecords,
+  type WeightTrendPoint,
+} from "../../domain/weight-trend";
+import { addDays } from "../date";
 import { logDebug } from "../debug";
 
 export interface HealthDaysReader {
@@ -39,6 +47,29 @@ export const loadHealthDays = async (
   } catch {
     logDebug("error", "health.suggestions", "Lecture des donnees sante impossible");
     return new Map();
+  }
+};
+
+/**
+ * The smoothed weight up to `to`. A day's trend also depends on the weigh-ins after it, so the days
+ * that can still move it are read too, as on the weight page. Never rejects, like `loadHealthDays`: without it a goal bound to it has no value.
+ */
+export const loadWeightTrend = async (
+  reader: HealthDaysReader,
+  to: string,
+): Promise<WeightTrendPoint[]> => {
+  try {
+    const records = await reader.listHealthDailyRecords({
+      from: HEALTH_FULL_HISTORY_FROM,
+      // The reach itself, then the longest gap to the weigh-in that fills its last day.
+      to: addDays(to, 2 * WEIGHT_TREND_REACH_DAYS),
+    });
+    if (!records.some((record) => record.weightKg !== null)) return [];
+    const points = weightPointsFromRecords(records, await reader.getHealthMergePreferences());
+    return buildWeightTrend(points).filter((point) => point.date <= to);
+  } catch {
+    logDebug("error", "health.weight", "Lecture du poids impossible");
+    return [];
   }
 };
 

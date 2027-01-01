@@ -1,7 +1,7 @@
 /**
- * The seam between the orchestrator and the two provider clients. The orchestrator only knows
+ * The seam between the orchestrator and the provider clients. The orchestrator only knows
  * `HealthProvider`; tests pass fakes, production uses `createHealthProviders()` which wires the
- * Oura and Google Health clients (and, through their own deps, the OS vault and Rust HTTP).
+ * Oura, Google Health and RENPHO clients (and, through their own deps, the OS vault and Rust HTTP).
  */
 import type { HealthDailyRecord, HealthRecordMetricField, HealthSource } from "../../domain/health";
 import {
@@ -23,10 +23,22 @@ import {
   isOuraError,
   type OuraDeps,
 } from "../oura";
+import {
+  connectRenpho,
+  createVaultRenphoCredentialStore,
+  describeRenphoError,
+  disconnectRenpho,
+  fetchRenphoDailyRecords,
+  isRenphoError,
+  type RenphoDeps,
+} from "../renpho";
 
+/** An OAuth client id and secret; for RENPHO, the account's e-mail and password. */
 export interface HealthClientCredentials {
   clientId: string;
   clientSecret: string;
+  /** RENPHO only: the friend to read when the account is a secondary one, else `null`. */
+  readAccount?: string | null;
 }
 
 /** Non-fatal provider detail shown next to a successful connect (for example partial scopes). */
@@ -42,6 +54,12 @@ export interface HealthProviderConnectResult {
   accountLabel: string;
   connectedAt: string;
   warnings: HealthSourceWarning[];
+  /**
+   * For a grant that `connect` did not store yet (RENPHO): the orchestrator calls this in turn with
+   * the syncs, before it writes the connection row. `forgetStoredData` deletes this source's days,
+   * for a grant that reads someone else.
+   */
+  commit?: (forgetStoredData: () => Promise<void>) => Promise<void>;
 }
 
 export interface HealthProviderFetchResult {
@@ -51,13 +69,17 @@ export interface HealthProviderFetchResult {
   warnings?: string[];
   /** Fields this fetch did not read: stored values are kept for them. */
   unfetchedFields?: readonly HealthRecordMetricField[];
+  /** Every day of the range that has data is in `records`: a stored day that is not was deleted. */
+  complete?: boolean;
 }
 
 export interface HealthProvider {
   readonly source: HealthSource;
+  /** The first import takes all the history instead of the last `HEALTH_BACKFILL_DAYS` days. */
+  readonly importsFullHistory?: boolean;
   /** Persists the user's own OAuth client id/secret in the credential vault. */
   saveClientCredentials(client: HealthClientCredentials): Promise<void>;
-  /** Runs the whole consent flow and stores the tokens. Throws a typed provider error. */
+  /** Runs the whole consent flow and stores the grant, unless it returns `commit`. Typed errors. */
   connect(): Promise<HealthProviderConnectResult>;
   /** Revokes (best effort) and wipes stored tokens. Does not touch SQLite. */
   disconnect(options?: { forgetClient?: boolean }): Promise<unknown>;
@@ -76,6 +98,7 @@ export type HealthProviders = Record<HealthSource, HealthProvider>;
 export interface HealthProviderOptions {
   oura?: OuraDeps;
   googleHealth?: GoogleHealthOptions;
+  renpho?: RenphoDeps;
 }
 
 export const createOuraHealthProvider = (deps: OuraDeps = {}): HealthProvider => {
@@ -129,7 +152,34 @@ export const createGoogleHealthProvider = (options: GoogleHealthOptions = {}): H
   errorCode: (error) => (isGoogleHealthError(error) ? error.code : null),
 });
 
+export const createRenphoHealthProvider = (deps: RenphoDeps = {}): HealthProvider => {
+  const store = deps.store ?? createVaultRenphoCredentialStore();
+  const shared: RenphoDeps = { ...deps, store };
+  return {
+    source: "renpho",
+    importsFullHistory: true,
+    saveClientCredentials: ({ clientId, clientSecret, readAccount }) =>
+      store.saveClient({
+        email: clientId,
+        password: clientSecret,
+        readAccount: readAccount || null,
+      }),
+    connect: async () => {
+      const { accountLabel, connectedAt, commit } = await connectRenpho(shared);
+      return { accountLabel, connectedAt, warnings: [], commit };
+    },
+    disconnect: (options) => disconnectRenpho({ ...shared, ...options }),
+    fetchDailyRecords: async (range, now) => ({
+      ...(await fetchRenphoDailyRecords({ ...shared, ...range, now: () => now })),
+      complete: true,
+    }),
+    describeError: describeRenphoError,
+    errorCode: (error) => (isRenphoError(error) ? error.code : null),
+  };
+};
+
 export const createHealthProviders = (options: HealthProviderOptions = {}): HealthProviders => ({
   oura: createOuraHealthProvider(options.oura),
   google_health: createGoogleHealthProvider(options.googleHealth),
+  renpho: createRenphoHealthProvider(options.renpho),
 });

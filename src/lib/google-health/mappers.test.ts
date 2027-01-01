@@ -479,6 +479,7 @@ describe("buildGoogleHealthRecords", () => {
       steps: 8000,
       activeCalories: 600,
       totalCalories: 2400,
+      weightKg: null,
       sourceUpdatedAt: null,
       fetchedAt: "2026-03-07T10:00:00.000Z",
     });

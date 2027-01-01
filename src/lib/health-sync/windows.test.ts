@@ -5,7 +5,7 @@ import {
   HEALTH_MIN_AUTO_SYNC_INTERVAL_MS,
   HEALTH_REFETCH_DAYS,
 } from "./constants";
-import { computeHealthSyncWindow, isHealthAutoSyncDue } from "./windows";
+import { computeFullHistoryWindow, computeHealthSyncWindow, isHealthAutoSyncDue } from "./windows";
 
 // Local-calendar arithmetic must hold across DST: pin a zone with transitions on both edges.
 const originalTz = process.env.TZ;
@@ -140,5 +140,25 @@ describe("isHealthAutoSyncDue", () => {
   it("is due when the stamp is in the future or unparsable", () => {
     expect(isHealthAutoSyncDue({ lastSyncAt: at(-60) }, now)).toBe(true);
     expect(isHealthAutoSyncDue({ lastSyncAt: "garbage" }, now)).toBe(true);
+  });
+});
+
+describe("computeFullHistoryWindow", () => {
+  const now = local(2026, 12, 9);
+  const synced = { lastSyncAt: now.toISOString(), lastSyncStatus: "ok" as const };
+
+  it("takes everything until a first import is stored, and again for a new connection", () => {
+    const all = { from: "2000-01-01", to: "2026-12-09" };
+    expect(computeFullHistoryWindow(synced, null, now)).toEqual(all);
+    expect(
+      computeFullHistoryWindow({ lastSyncAt: null, lastSyncStatus: "never" }, "2026-12-08", now),
+    ).toEqual(all);
+  });
+
+  it("then starts six days before the newest stored day, however old or after a failure", () => {
+    expect(computeFullHistoryWindow(synced, "2026-09-10", now).from).toBe("2026-09-04");
+    expect(
+      computeFullHistoryWindow({ ...synced, lastSyncStatus: "error" }, "2026-12-08", now).from,
+    ).toBe("2026-12-02");
   });
 });

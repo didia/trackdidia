@@ -9,6 +9,8 @@ const DEFAULT_TIMEOUT_MS: u64 = 20_000;
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_RESCUETIME_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
+const RENPHO_HOST: &str = "cloud.renpho.com";
+
 const ALLOWED_HOSTS: &[&str] = &[
     "oauth2.googleapis.com",
     "www.googleapis.com",
@@ -18,6 +20,7 @@ const ALLOWED_HOSTS: &[&str] = &[
     "www.rescuetime.com",
     "api.ouraring.com",
     "health.googleapis.com",
+    RENPHO_HOST,
 ];
 
 #[derive(Deserialize)]
@@ -69,8 +72,18 @@ fn validate_request_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn redirect_policy(headers: &HeaderMap) -> Policy {
-    if headers.contains_key(AUTHORIZATION) {
+/// A redirect could leave the allowlist. RENPHO sends its session in a `token` header, which the
+/// HTTP client would forward to another host, and the password in the login body.
+fn may_follow_redirects(url: &str, headers: &HeaderMap) -> bool {
+    let is_renpho = reqwest::Url::parse(url)
+        .ok()
+        .and_then(|url| url.host_str().map(|host| host.eq_ignore_ascii_case(RENPHO_HOST)))
+        .unwrap_or(false);
+    !is_renpho && !headers.contains_key(AUTHORIZATION)
+}
+
+fn redirect_policy(url: &str, headers: &HeaderMap) -> Policy {
+    if !may_follow_redirects(url, headers) {
         Policy::none()
     } else {
         Policy::limited(3)
@@ -105,7 +118,7 @@ pub async fn provider_http_request(request: ProviderHttpRequest) -> Result<Provi
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_millis(timeout_ms))
-        .redirect(redirect_policy(&headers))
+        .redirect(redirect_policy(&request.url, &headers))
         .build()
         .map_err(|error| sanitize_error_message(format!("HTTP client failed: {error}")))?;
 
@@ -147,7 +160,8 @@ pub async fn provider_http_request(request: ProviderHttpRequest) -> Result<Provi
 
 #[cfg(test)]
 mod tests {
-    use super::{validate_request_url, ALLOWED_HOSTS};
+    use super::{may_follow_redirects, validate_request_url, ALLOWED_HOSTS};
+    use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
 
     #[test]
     fn rescuetime_is_allowlisted_only_on_https() {
@@ -163,6 +177,23 @@ mod tests {
         assert!(validate_request_url("https://api.ouraring.com/oauth/token").is_ok());
         assert!(validate_request_url("http://api.ouraring.com/oauth/token").is_err());
         assert!(validate_request_url("https://api.ouraring.com.evil.example/oauth/token").is_err());
+    }
+
+    #[test]
+    fn renpho_is_allowlisted_only_on_https() {
+        assert!(validate_request_url("https://cloud.renpho.com/renpho-aggregation/user/login").is_ok());
+        assert!(validate_request_url("http://cloud.renpho.com/renpho-aggregation/user/login").is_err());
+        assert!(validate_request_url("https://renpho.com/login").is_err());
+        assert!(validate_request_url("https://cloud.renpho.com.evil.example/login").is_err());
+    }
+
+    #[test]
+    fn redirects_are_refused_for_renpho_and_for_authorized_requests() {
+        let mut authorized = HeaderMap::new();
+        authorized.insert(AUTHORIZATION, HeaderValue::from_static("Bearer test"));
+        assert!(!may_follow_redirects("https://cloud.renpho.com/x", &HeaderMap::new()));
+        assert!(!may_follow_redirects("https://api.ouraring.com/x", &authorized));
+        assert!(may_follow_redirects("https://api.ouraring.com/x", &HeaderMap::new()));
     }
 
     #[test]

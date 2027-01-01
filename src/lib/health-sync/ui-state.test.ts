@@ -5,6 +5,7 @@ import { makeRecord } from "./test-helpers";
 import {
   buildHealthConnectInput,
   buildHealthPreviewDays,
+  buildRenphoConnectInput,
   collectHealthConnectNotes,
   describeHealthSync,
   formatSleepMinutes,
@@ -204,5 +205,40 @@ describe("collectHealthConnectNotes", () => {
       "oura",
     );
     expect(notes).toEqual(["partiel", "panne"]);
+  });
+});
+
+describe("buildRenphoConnectInput", () => {
+  const saved = { email: "a@example.com", readAccount: "main@example.com" };
+
+  it("reuses the saved account when nothing was changed", () => {
+    expect(
+      buildRenphoConnectInput(
+        { email: " a@example.com", password: "", readAccount: "main@example.com " },
+        saved,
+      ),
+    ).toEqual({});
+  });
+
+  it("asks for the password again when the account or the one to read changed", () => {
+    for (const draft of [
+      { email: "b@example.com", readAccount: saved.readAccount },
+      { email: saved.email, readAccount: null },
+    ]) {
+      expect(buildRenphoConnectInput({ ...draft, password: "" }, saved)).toEqual({
+        clientId: draft.email,
+        clientSecret: "",
+        readAccount: draft.readAccount,
+      });
+    }
+  });
+
+  it("sends a typed password as it is", () => {
+    expect(
+      buildRenphoConnectInput(
+        { email: "a@example.com", password: " p ", readAccount: null },
+        saved,
+      ),
+    ).toMatchObject({ clientSecret: " p " });
   });
 });

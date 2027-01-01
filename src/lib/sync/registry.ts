@@ -862,7 +862,7 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     naturalKeys: noKeys,
     references: noRefs,
     notes:
-      "Normalized Oura / Google Health daily metrics (sensitive health data). Each laptop fetches them from the providers itself; never published.",
+      "Normalized Oura / Google Health / RENPHO daily metrics, body weight included (sensitive health data). Each laptop fetches them from the providers itself; never published.",
   },
   {
     table: "health_connections",

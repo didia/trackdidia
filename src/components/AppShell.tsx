@@ -48,6 +48,7 @@ const navigation = [
   { to: "/plan", labelKey: "yearPlan", group: "life" },
   { to: "/objectifs-annuels", labelKey: "annualGoals", group: "life" },
   { to: "/principes", labelKey: "principles", group: "life" },
+  { to: "/poids", labelKey: "weight", group: "life" },
   // The reading view and the day view (`/historique`) are one area with one entry.
   { to: "/journal", labelKey: "journal", group: "life", alsoActiveOn: "/historique" },
   { to: "/finances", labelKey: "finances", flag: "financeEnabled", group: "more" },

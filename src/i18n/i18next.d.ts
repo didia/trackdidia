@@ -25,6 +25,7 @@ import type relationship from "../locales/fr/relationship.json";
 import type finance from "../locales/fr/finance.json";
 import type sync from "../locales/fr/sync.json";
 import type timeAllocation from "../locales/fr/timeAllocation.json";
+import type weight from "../locales/fr/weight.json";
 
 declare module "i18next" {
   interface CustomTypeOptions {
@@ -57,6 +58,7 @@ declare module "i18next" {
       finance: typeof finance;
       sync: typeof sync;
       timeAllocation: typeof timeAllocation;
+      weight: typeof weight;
     };
   }
 }

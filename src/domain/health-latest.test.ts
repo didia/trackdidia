@@ -16,6 +16,7 @@ const record = (date: string, overrides: Partial<HealthDailyRecord>): HealthDail
   steps: null,
   activeCalories: null,
   totalCalories: null,
+  weightKg: null,
   sourceUpdatedAt: null,
   fetchedAt: `${date}T12:00:00.000Z`,
   ...overrides,

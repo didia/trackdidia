@@ -1,10 +1,12 @@
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../../app/app-context";
+import { SegmentedToggle } from "../../SegmentedToggle";
 import type { HealthConnection } from "../../../domain/health";
 import { formatDateTimeShort } from "../../../lib/date";
 import {
   buildHealthConnectInput,
+  buildRenphoConnectInput,
   collectHealthConnectNotes,
   connectHealthSource,
   describeHealthSync,
@@ -23,10 +25,15 @@ interface CardFeedback {
   notes: string[];
 }
 
+/** RENPHO: log in as the user, or as a secondary account that is their friend. */
+type RenphoMode = "friend" | "own";
+
 export interface HealthSourceCardProps {
   connection: HealthConnection;
-  /** The client id saved in the vault, `""` when none. The secret is never read back. */
+  /** The client id (RENPHO: e-mail) saved in the vault, `""` when none. The secret is never read back. */
   savedClientId: string;
+  /** RENPHO only: the friend the saved account reads, `null` when it reads itself. */
+  savedReadAccount: string | null;
   providers?: HealthProviders;
   /** The other source is in its consent flow: both share one loopback port. */
   connectLocked: boolean;
@@ -38,6 +45,7 @@ export interface HealthSourceCardProps {
 export const HealthSourceCard = ({
   connection,
   savedClientId,
+  savedReadAccount,
   providers,
   connectLocked,
   onConnectingChange,
@@ -53,16 +61,30 @@ export const HealthSourceCard = ({
   // `null` = untouched: show the saved id.
   const [clientIdDraft, setClientIdDraft] = useState<string | null>(null);
   const [clientSecretDraft, setClientSecretDraft] = useState("");
+  const [modeDraft, setModeDraft] = useState<RenphoMode | null>(null);
+  const [readAccountDraft, setReadAccountDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState<CardAction | null>(null);
   const [feedback, setFeedback] = useState<CardFeedback | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [forgetClient, setForgetClient] = useState(false);
 
+  const isRenpho = source === "renpho";
+  const savedMode: RenphoMode =
+    savedClientId !== "" && savedReadAccount === null ? "own" : "friend";
+  const mode = modeDraft ?? savedMode;
+  const readAccount = readAccountDraft ?? savedReadAccount ?? "";
   const clientId = clientIdDraft ?? savedClientId;
   const state = getHealthCardState(connection, savedClientId !== "");
   const disabled = busy !== null;
   /** Both cards have the same visible button texts: the source name disambiguates them. */
   const named = (label: string) => `${label} — ${name}`;
+
+  const resetDrafts = () => {
+    setClientIdDraft(null);
+    setClientSecretDraft("");
+    setModeDraft(null);
+    setReadAccountDraft(null);
+  };
 
   const runAction = async (action: CardAction, task: () => Promise<CardFeedback | null>) => {
     setBusy(action);
@@ -83,7 +105,20 @@ export const HealthSourceCard = ({
   const connect = async (event: FormEvent) => {
     event.preventDefault();
     if (disabled || connectLocked) return;
-    const input = buildHealthConnectInput(clientId, clientSecretDraft, savedClientId);
+    if (isRenpho && mode === "friend" && !readAccount.trim()) {
+      setFeedback({ tone: "error", message: t("health.renpho.readAccountMissing"), notes: [] });
+      return;
+    }
+    const input = isRenpho
+      ? buildRenphoConnectInput(
+          {
+            email: clientId,
+            password: clientSecretDraft,
+            readAccount: mode === "friend" ? readAccount : null,
+          },
+          { email: savedClientId, readAccount: savedReadAccount },
+        )
+      : buildHealthConnectInput(clientId, clientSecretDraft, savedClientId);
     // The secret is not kept on screen or in state once submitted.
     setClientSecretDraft("");
     onConnectingChange(true);
@@ -92,9 +127,10 @@ export const HealthSourceCard = ({
       const result = await connectHealthSource(source, input, { repository, providers });
       // Reload either way: the client id may have been saved before the consent failed.
       await onChanged();
+      // A failed RENPHO connect may already have dropped another account's days.
+      if (result.ok || isRenpho) notifyHealthDataChanged();
       if (!result.ok) return { tone: "error", message: result.message, notes: [] };
-      setClientIdDraft(null);
-      notifyHealthDataChanged();
+      resetDrafts();
       const account = result.connection.accountLabel;
       return {
         tone: "success",
@@ -138,8 +174,7 @@ export const HealthSourceCard = ({
       if (!result.ok) return { tone: "error", message: result.message, notes: [] };
       setConfirming(false);
       setForgetClient(false);
-      setClientIdDraft(null);
-      setClientSecretDraft("");
+      resetDrafts();
       await onChanged();
       notifyHealthDataChanged();
       return { tone: "success", message: t("health.card.disconnected_ok"), notes: [] };
@@ -155,10 +190,13 @@ export const HealthSourceCard = ({
       });
       if (!result.ok) return { tone: "error", message: result.message, notes: [] };
       setConfirming(false);
-      setClientIdDraft(null);
-      setClientSecretDraft("");
+      resetDrafts();
       await onChanged();
-      return { tone: "success", message: t("health.card.forgetClient_ok"), notes: [] };
+      return {
+        tone: "success",
+        message: t(isRenpho ? "health.renpho.forgetClient_ok" : "health.card.forgetClient_ok"),
+        notes: [],
+      };
     });
 
   return (
@@ -198,7 +236,13 @@ export const HealthSourceCard = ({
       </div>
 
       {connection.needsReconnect ? (
-        <div className="banner">{t("health.card.needsReconnect")}</div>
+        <div className="banner">
+          {t(
+            isRenpho && savedMode === "own"
+              ? "health.renpho.ownSessionEnded"
+              : "health.card.needsReconnect",
+          )}
+        </div>
       ) : null}
       {connection.lastError ? (
         <div className="banner">
@@ -207,8 +251,32 @@ export const HealthSourceCard = ({
       ) : null}
 
       <form className="settings-form" onSubmit={(event) => void connect(event)}>
+        {isRenpho ? (
+          <fieldset className="renpho-mode" disabled={disabled}>
+            <legend>{t("health.renpho.mode")}</legend>
+            <SegmentedToggle<RenphoMode>
+              options={[
+                { value: "friend", label: t("health.renpho.modeFriend") },
+                { value: "own", label: t("health.renpho.modeOwn") },
+              ]}
+              value={mode}
+              onChange={setModeDraft}
+            />
+            <p className="field-card__helper">
+              {t(mode === "friend" ? "health.renpho.friendHelp" : "health.renpho.ownHelp")}
+            </p>
+          </fieldset>
+        ) : null}
         <label>
-          <span>{t("health.card.clientId")}</span>
+          <span>
+            {t(
+              isRenpho
+                ? mode === "friend"
+                  ? "health.renpho.emailFriend"
+                  : "health.renpho.email"
+                : "health.card.clientId",
+            )}
+          </span>
           <input
             type="text"
             autoComplete="off"
@@ -216,26 +284,49 @@ export const HealthSourceCard = ({
             value={clientId}
             disabled={disabled}
             onChange={(event) => setClientIdDraft(event.target.value)}
-            placeholder={t(
-              source === "oura"
-                ? "health.card.clientIdPlaceholderOura"
-                : "health.card.clientIdPlaceholderGoogle",
-            )}
+            placeholder={
+              isRenpho
+                ? undefined
+                : t(
+                    source === "oura"
+                      ? "health.card.clientIdPlaceholderOura"
+                      : "health.card.clientIdPlaceholderGoogle",
+                  )
+            }
           />
         </label>
         <label>
-          <span>{t("health.card.clientSecret")}</span>
+          <span>{t(isRenpho ? "health.renpho.password" : "health.card.clientSecret")}</span>
           <input
             type="password"
             autoComplete="off"
             value={clientSecretDraft}
             disabled={disabled}
             onChange={(event) => setClientSecretDraft(event.target.value)}
-            placeholder={savedClientId ? t("health.card.clientSecretSaved") : undefined}
+            placeholder={
+              savedClientId
+                ? t(isRenpho ? "health.renpho.passwordSaved" : "health.card.clientSecretSaved")
+                : undefined
+            }
           />
         </label>
+        {isRenpho && mode === "friend" ? (
+          <label>
+            <span>{t("health.renpho.readAccount")}</span>
+            <input
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              value={readAccount}
+              disabled={disabled}
+              onChange={(event) => setReadAccountDraft(event.target.value)}
+            />
+          </label>
+        ) : null}
         <p className="field-card__helper">
-          {t("health.card.clientSecretHint")} {t("health.card.connectHint")}
+          {isRenpho
+            ? `${t("health.renpho.passwordHint")} ${t("health.renpho.historyHint")}`
+            : `${t("health.card.clientSecretHint")} ${t("health.card.connectHint")}`}
         </p>
         <div className="form-actions">
           <button
@@ -306,18 +397,24 @@ export const HealthSourceCard = ({
             className="button"
             type="button"
             disabled={disabled || confirming}
-            aria-label={named(t("health.card.forgetSavedClient"))}
+            aria-label={named(
+              t(isRenpho ? "health.renpho.forgetSavedClient" : "health.card.forgetSavedClient"),
+            )}
             onClick={() => setConfirming(true)}
           >
-            {t("health.card.forgetSavedClient")}
+            {t(isRenpho ? "health.renpho.forgetSavedClient" : "health.card.forgetSavedClient")}
           </button>
         </div>
       ) : null}
 
       {!connection.connected && savedClientId !== "" && confirming ? (
         <fieldset className="banner" aria-labelledby={confirmTitleId}>
-          <strong id={confirmTitleId}>{named(t("health.card.forgetConfirmTitle"))}</strong>
-          <p>{t("health.card.forgetConfirmBody")}</p>
+          <strong id={confirmTitleId}>
+            {named(
+              t(isRenpho ? "health.renpho.forgetConfirmTitle" : "health.card.forgetConfirmTitle"),
+            )}
+          </strong>
+          <p>{t(isRenpho ? "health.renpho.forgetConfirmBody" : "health.card.forgetConfirmBody")}</p>
           <div className="form-actions">
             <button
               className="button button--primary"
@@ -342,7 +439,11 @@ export const HealthSourceCard = ({
       {connection.connected && confirming ? (
         <fieldset className="banner" aria-labelledby={confirmTitleId}>
           <strong id={confirmTitleId}>{named(t("health.card.confirmTitle"))}</strong>
-          <p>{t("health.card.confirmBody", { source: name })}</p>
+          <p>
+            {isRenpho
+              ? t("health.renpho.confirmBody")
+              : t("health.card.confirmBody", { source: name })}
+          </p>
           <label className="switch-row">
             <input
               type="checkbox"
@@ -350,7 +451,7 @@ export const HealthSourceCard = ({
               disabled={disabled}
               onChange={(event) => setForgetClient(event.target.checked)}
             />
-            <span>{t("health.card.forgetClient")}</span>
+            <span>{t(isRenpho ? "health.renpho.forgetClient" : "health.card.forgetClient")}</span>
           </label>
           <div className="form-actions">
             <button

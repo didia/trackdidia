@@ -73,7 +73,7 @@ export interface AppContextValue {
   retryLlmBridge: () => void;
   /** EXPERIMENTAL multi-device sync (manual and automatic; see `docs/multi-device-sync.md`). */
   sync: MultiDeviceSyncController;
-  /** Oura / Google Health sync (device-local; see `docs/health-sources.md#sync`). */
+  /** Oura / Google Health / RENPHO sync (device-local; see `docs/health-sources.md#sync`). */
   healthSyncState: HealthSyncState;
   /** False in the browser preview, under the in-memory startup fallback and on the work profile. */
   healthSyncAvailable: boolean;

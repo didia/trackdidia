@@ -8,6 +8,7 @@ export {
   createGoogleHealthProvider,
   createHealthProviders,
   createOuraHealthProvider,
+  createRenphoHealthProvider,
   type HealthClientCredentials,
   type HealthProvider,
   type HealthProviderConnectResult,
@@ -33,11 +34,17 @@ export {
   type HealthSyncSummary,
   type SyncHealthSourcesOptions,
 } from "./service";
-export { computeHealthSyncWindow, isHealthAutoSyncDue, type HealthSyncWindow } from "./windows";
+export {
+  computeFullHistoryWindow,
+  computeHealthSyncWindow,
+  isHealthAutoSyncDue,
+  type HealthSyncWindow,
+} from "./windows";
 export { readHealthClientIds, type HealthClientIds } from "./client-ids";
 export {
   buildHealthConnectInput,
   buildHealthPreviewDays,
+  buildRenphoConnectInput,
   collectHealthConnectNotes,
   describeHealthSync,
   formatSleepMinutes,
