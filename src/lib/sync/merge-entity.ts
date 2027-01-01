@@ -1147,9 +1147,12 @@ const mergeYear = (mine: Json, theirs: Json, parts: readonly string[] | undefine
     );
     const winner = later ? theirs : mine;
     const list = asObject(winner[part]);
-    merged[part] = list
-      ? { ...list, added: mergeDefinitions(mine[part], theirs[part]) }
-      : winner[part];
+    // Lists that already agree keep their order, so a replayed bundle changes nothing.
+    merged[part] = jsonDeepEqual(mine[part], theirs[part])
+      ? mine[part]
+      : list
+        ? { ...list, added: mergeDefinitions(mine[part], theirs[part]) }
+        : winner[part];
     if (winner[at] === undefined) delete merged[at];
     else merged[at] = winner[at];
   }

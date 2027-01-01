@@ -240,14 +240,16 @@ const SEED_COUNTER = 0x800000;
 
 /**
  * The clock of a value a file seeded rather than a person wrote. Any edit is later than it, and
- * seeds keep their order among themselves.
+ * seeds keep their order among themselves. A row brought back after a delete is dated just after
+ * that delete instead, so that it stays.
  */
-export const toSeedHlc = (clock: string): string => {
+export const toSeedHlc = (clock: string, deletedAt: string | null = null): string => {
   const parsed = parseHlc(clock);
   if (!parsed || parsed.physicalMs < SEED_OFFSET_MS || parsed.counter >= SEED_COUNTER) return clock;
+  const after = deletedAt === null ? null : parseHlc(deletedAt);
   return encodeHlc(
-    parsed.physicalMs - SEED_OFFSET_MS,
-    parsed.counter + SEED_COUNTER,
+    after ? after.physicalMs : parsed.physicalMs - SEED_OFFSET_MS,
+    (after ?? parsed).counter + SEED_COUNTER,
     parsed.deviceId,
   );
 };

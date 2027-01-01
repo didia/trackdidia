@@ -7,6 +7,7 @@ import {
   buildCommitmentPeriod,
   yearPlanFor,
 } from "../../domain/commitments";
+import { principlesFor } from "../../domain/definitions";
 import type { DailyEntry, PrincipleKey } from "../../domain/types";
 import { t as translate } from "../../i18n";
 import { addDays, formatDateShort, toLocalTimeInputValue } from "../../lib/date";
@@ -72,7 +73,15 @@ export const CommitmentPeriodCard = ({
     dates,
     { date: calendarDay, time: toLocalTimeInputValue(new Date().toISOString()) },
   );
-  const aims = kind === "week" ? buildAims(settings.yearPlans, data.entries, start) : [];
+  // A principle hidden that year and read by no commitment cannot be answered: no aim to miss.
+  const answerable = new Set<string>([
+    ...principlesFor(dates[0] ?? start).map(({ key }) => key),
+    ...(first?.commitments.flatMap(({ keys }) => keys) ?? []),
+  ]);
+  const aims =
+    kind === "week"
+      ? buildAims(settings.yearPlans, data.entries, start).filter(({ key }) => answerable.has(key))
+      : [];
   const friction = frictionCounts(data.entries);
 
   return (

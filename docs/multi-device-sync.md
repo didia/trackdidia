@@ -336,7 +336,8 @@ merge after the update takes the usual safety backup because the schema differs.
 - **What a plan file seeds is older than any edit.** The goals and week rows an import creates get
   clocks dated some thirty years back (`toSeedHlc`), so importing the same file on a second laptop never
   undoes what was changed, answered or deleted on the first, and replacing a seeded value is not logged
-  as a conflict. This holds once sync is on: rows imported before it was enabled are dated when they are
+  as a conflict. A goal or week that was deleted and comes back by importing again is dated just after
+  the delete, so it stays, and is still older than any edit made since. This holds once sync is on: rows imported before it was enabled are dated when they are
   first captured, like any other row.
 - **A week row merges field by field.** `weekly_commitments.fields_json` holds only written fields, so a
   row created on two laptops keeps what each wrote.
@@ -345,7 +346,8 @@ merge after the update takes the usual safety backup because the schema differs.
   list of a `yearLists` year each have their own date, and each custom definition has its own too: a
   definition known on either side is kept, since a plan may read it, and of two definitions of one key
   the later one wins. A new write is always dated after the one it replaces, even on a laptop whose
-  clock is behind; equal dates are settled by content.
+  clock is behind; equal dates are settled by content. A year list made by copying an earlier year is
+  dated only on the part that was edited, so the copy never beats an edit made to that year elsewhere.
 
 ## Work-profile guards and shell
 

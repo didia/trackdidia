@@ -9,6 +9,9 @@ import {
 import { yearListFor } from "../../domain/definitions";
 import { diffDailyEntry } from "../../domain/field-patch";
 import type { DailyEntry } from "../../domain/types";
+import { encodeHlc } from "./hlc";
+import { mergeSettingEntry } from "./merge-entity";
+import { SETTINGS_REGISTRY, type SettingRule } from "./registry";
 import {
   createSyncHarness,
   readConflicts,
@@ -226,6 +229,29 @@ describe("a plan imported on two laptops", () => {
     }
   });
 
+  it("keeps the progress of a goal imported again after both laptops saw it deleted", async () => {
+    const sim = await laptops();
+    const [a, b] = sim.devices;
+    await importOn(a);
+    await sim.syncAll("personal");
+    tick(sim);
+    await a.repo.deleteAnnualGoal(goal.id);
+    tick(sim);
+    await sim.syncAll("personal");
+    tick(sim);
+    await importOn(a);
+    tick(sim);
+    await a.repo.saveAnnualGoal({ ...goal, manualCurrentValue: 25 });
+    tick(sim);
+    await b.repo.createAnnualGoalIfAbsent(goal);
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    await sim.expectConverged("personal");
+    for (const device of sim.devices) {
+      expect(await device.repo.listAnnualGoals()).toMatchObject([{ manualCurrentValue: 25 }]);
+    }
+  });
+
   it("does not bring back a goal deleted on the other laptop", async () => {
     const sim = await laptops();
     const [a, b] = sim.devices;
@@ -355,6 +381,66 @@ describe("what two laptops write separately", () => {
     for (const device of sim.devices) {
       expect((await device.repo.getSettings()).yearPlans["2027"].mission).toBe("b");
     }
+  });
+
+  it("does not let a list copied from the year before beat an edit of the year", async () => {
+    const sim = await harness(["A", "B"]);
+    const [a, b] = sim.devices;
+    /** What the list editor writes: the list in force for the year, with one part changed. */
+    const edit = (
+      device: SyncDevice,
+      year: string,
+      part: "principles" | "metrics",
+      hidden: string,
+    ) =>
+      device.repo.updateSettings((current) => {
+        const base = yearListFor(current.yearLists, year, current.principles);
+        return {
+          ...current,
+          yearLists: {
+            ...current.yearLists,
+            [year]: {
+              ...base,
+              [part]: { ...base[part], hidden: [hidden] },
+              [`${part}UpdatedAt`]: stampAfter(
+                base[`${part}UpdatedAt`],
+                new Date(device.clock.now).toISOString(),
+              ),
+            },
+          },
+        };
+      });
+    await edit(a, "2027", "principles", "apprentissage");
+    tick(sim);
+    await edit(b, "2026", "principles", "ecriture");
+    await edit(b, "2027", "metrics", "marche");
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    await sim.expectConverged("personal");
+    for (const device of sim.devices) {
+      const year = (await device.repo.getSettings()).yearLists["2027"];
+      expect(year.principles.hidden).toEqual(["apprentissage"]);
+      expect(year.metrics.hidden).toEqual(["marche"]);
+    }
+  });
+
+  it("changes nothing when the same year list arrives again", () => {
+    const list = {
+      names: {},
+      order: [],
+      hidden: [],
+      added: [
+        { key: "custom_z", label: "Z" },
+        { key: "custom_a", label: "A" },
+      ],
+    };
+    const value = { "2027": { principles: list, metrics: { ...list, added: [] } } };
+    const result = mergeSettingEntry(
+      SETTINGS_REGISTRY.yearLists as Exclude<SettingRule, { merge: "device" }>,
+      { value, clock: null },
+      { value: structuredClone(value), rowHlc: encodeHlc(1, 0, "peer") },
+    );
+    expect(result.valueChanged).toBe(false);
   });
 
   it("keeps the later definition of a principle whatever order three laptops meet in", async () => {

@@ -136,7 +136,9 @@ export const yearListFor = (
   if (!own) {
     return fallback;
   }
-  const { principles, metrics, principlesUpdatedAt, metricsUpdatedAt } = years[own];
+  const { principles, metrics } = years[own];
+  // Dates belong to the year that was written: a copy for a later year must not beat an edit of it.
+  const { principlesUpdatedAt, metricsUpdatedAt } = own === year ? years[own] : fallback;
   return {
     principles: { ...emptyList<PrincipleKey>(), ...principles },
     metrics: { ...emptyList<MetricKey>(), ...metrics },

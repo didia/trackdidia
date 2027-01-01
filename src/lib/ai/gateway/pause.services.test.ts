@@ -168,6 +168,10 @@ describe("an automatic call that hits the limit", () => {
 });
 
 describe("the scheduled coach across a plan limit", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("keeps the slot due, says why, and writes it once the limit has reset", async () => {
     const date = "2026-12-22";
     const repository = await setup();
@@ -184,6 +188,9 @@ describe("the scheduled coach across a plan limit", () => {
         appOpenIntervals: [],
         focusSessionActive: false,
       });
+    // The loader asks which slot is due at the current time of day: in the early hours there is none.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${date}T20:00:00`));
     pauseAiProvider("claude", null);
 
     const held = await evaluate("08:00:00");
