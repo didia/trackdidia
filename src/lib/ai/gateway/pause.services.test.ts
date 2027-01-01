@@ -190,7 +190,7 @@ describe("the scheduled coach across a plan limit", () => {
       });
     // The loader asks which slot is due at the current time of day: in the early hours there is none.
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(`${date}T20:00:00`));
+    vi.setSystemTime(new Date(`${date}T08:05:00`));
     pauseAiProvider("claude", null);
 
     const held = await evaluate("08:00:00");
@@ -201,7 +201,8 @@ describe("the scheduled coach across a plan limit", () => {
 
     const published: (string | undefined)[] = [];
     await loadPassiveCoachPulse(
-      { repository, coachService: service, settings },
+      // As the app has them by now: the first opening of the day was recorded.
+      { repository, coachService: service, settings: await repository.getSettings() },
       {
         entry: createEmptyDailyEntry(date),
         stance: "open",

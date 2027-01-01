@@ -347,7 +347,8 @@ merge after the update takes the usual safety backup because the schema differs.
   definition known on either side is kept, since a plan may read it, and of two definitions of one key
   the later one wins. A new write is always dated after the one it replaces, even on a laptop whose
   clock is behind; equal dates are settled by content. A year list made by copying an earlier year is
-  dated only on the part that was edited, so the copy never beats an edit made to that year elsewhere.
+  dated only on the part that was edited, and its copied definitions are undated, so the copy never beats
+  an edit made to that year elsewhere.
 
 ## Work-profile guards and shell
 

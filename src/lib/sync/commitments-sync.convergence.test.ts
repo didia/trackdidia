@@ -8,7 +8,7 @@ import {
 } from "../../domain/daily-entry";
 import { yearListFor } from "../../domain/definitions";
 import { diffDailyEntry } from "../../domain/field-patch";
-import type { DailyEntry } from "../../domain/types";
+import type { DailyEntry, YearList } from "../../domain/types";
 import { encodeHlc } from "./hlc";
 import { mergeSettingEntry } from "./merge-entity";
 import { SETTINGS_REGISTRY, type SettingRule } from "./registry";
@@ -252,6 +252,26 @@ describe("a plan imported on two laptops", () => {
     }
   });
 
+  it("keeps progress recorded by a laptop whose clock is behind after a second import", async () => {
+    const sim = await laptops();
+    const [a, b] = sim.devices;
+    await importOn(a);
+    await sim.syncAll("personal");
+    tick(sim);
+    await a.repo.deleteAnnualGoal(goal.id);
+    await sim.syncAll("personal");
+    b.clock.set(a.clock.now - 120_000);
+    await b.repo.createAnnualGoalIfAbsent(goal);
+    await b.repo.saveAnnualGoal({ ...goal, manualCurrentValue: 25 });
+    await a.repo.createAnnualGoalIfAbsent(goal);
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    await sim.expectConverged("personal");
+    for (const device of sim.devices) {
+      expect(await device.repo.listAnnualGoals()).toMatchObject([{ manualCurrentValue: 25 }]);
+    }
+  });
+
   it("does not bring back a goal deleted on the other laptop", async () => {
     const sim = await laptops();
     const [a, b] = sim.devices;
@@ -421,6 +441,38 @@ describe("what two laptops write separately", () => {
       const year = (await device.repo.getSettings()).yearLists["2027"];
       expect(year.principles.hidden).toEqual(["apprentissage"]);
       expect(year.metrics.hidden).toEqual(["marche"]);
+    }
+  });
+
+  it("does not let a definition copied from the year before beat the year's own", async () => {
+    const sim = await harness(["A", "B"]);
+    const [a, b] = sim.devices;
+    const save = (device: SyncDevice, year: string, change: (base: YearList) => YearList) =>
+      device.repo.updateSettings((current) => ({
+        ...current,
+        yearLists: {
+          ...current.yearLists,
+          [year]: change(yearListFor(current.yearLists, year, current.principles)),
+        },
+      }));
+    const define = (label: string, at: string) => (base: YearList) => ({
+      ...base,
+      principles: {
+        ...base.principles,
+        added: [{ key: "custom_x" as const, label, updatedAt: at }],
+      },
+      principlesUpdatedAt: at,
+    });
+    await save(a, "2027", define("of 2027", "2027-01-01T01"));
+    tick(sim);
+    await save(b, "2026", define("of 2026", "2027-01-01T02"));
+    await save(b, "2027", (base) => ({ ...base, metricsUpdatedAt: "2027-01-01T03" }));
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    await sim.expectConverged("personal");
+    for (const device of sim.devices) {
+      const { yearLists } = await device.repo.getSettings();
+      expect(yearLists["2027"].principles.added.map(({ label }) => label)).toEqual(["of 2027"]);
     }
   });
 

@@ -82,6 +82,7 @@ export const CommitmentPeriodCard = ({
     kind === "week"
       ? buildAims(settings.yearPlans, data.entries, start).filter(({ key }) => answerable.has(key))
       : [];
+  if (committed.length === 0 && aims.length === 0 && questions.length === 0) return null;
   const friction = frictionCounts(data.entries);
 
   return (

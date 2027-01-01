@@ -235,24 +235,27 @@ export const isHlcAheadOfLocalTime = (
 
 /** Some 31 years: far enough back that a seeded clock is older than anything a person wrote. */
 const SEED_OFFSET_MS = 1_000_000_000_000;
-/** Marks the counter of a seeded clock; a real one never counts this far in one millisecond. */
-const SEED_COUNTER = 0x800000;
+/** Marks the device part of a seeded clock; a clock a laptop issues never carries it. */
+const SEED_SUFFIX = "~seed";
+
+export const isSeedHlc = (clock: string): boolean =>
+  parseHlc(clock)?.deviceId.endsWith(SEED_SUFFIX) ?? false;
 
 /**
  * The clock of a value a file seeded rather than a person wrote. Any edit is later than it, and
- * seeds keep their order among themselves. A row brought back after a delete is dated just after
- * that delete instead, so that it stays.
+ * seeds keep their order among themselves. A row brought back after a delete is dated at that
+ * delete instead, which the suffix sorts after: later than the delete, so the row stays, and
+ * earlier than the next clock any laptop can issue once it has seen it, even one running behind.
  */
 export const toSeedHlc = (clock: string, deletedAt: string | null = null): string => {
   const parsed = parseHlc(clock);
-  if (!parsed || parsed.physicalMs < SEED_OFFSET_MS || parsed.counter >= SEED_COUNTER) return clock;
+  if (!parsed || parsed.physicalMs < SEED_OFFSET_MS || isSeedHlc(clock)) return clock;
   const after = deletedAt === null ? null : parseHlc(deletedAt);
-  return encodeHlc(
-    after ? after.physicalMs : parsed.physicalMs - SEED_OFFSET_MS,
-    (after ?? parsed).counter + SEED_COUNTER,
-    parsed.deviceId,
-  );
+  return after
+    ? encodeHlc(after.physicalMs, after.counter, `${after.deviceId}${SEED_SUFFIX}`)
+    : encodeHlc(
+        parsed.physicalMs - SEED_OFFSET_MS,
+        parsed.counter,
+        `${parsed.deviceId}${SEED_SUFFIX}`,
+      );
 };
-
-export const isSeedHlc = (clock: string): boolean =>
-  (parseHlc(clock)?.counter ?? 0) >= SEED_COUNTER;
