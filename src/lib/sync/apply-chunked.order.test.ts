@@ -95,6 +95,40 @@ describe("a task that leaves the Planned queue (review repro A)", () => {
     await expectChunkedEqualsWhole(t, [bundle], ONE, "completed leaver");
   });
 
+  it("declares the residual: a deleted task keeps its repaired order until its edit is applied again", async () => {
+    const { a, b, t } = await queueWorld();
+    // B drags m to the front; T has a task of its own there, so T renumbers m without a clock.
+    b.clock.advance(60_000);
+    await b.db.execute("UPDATE gtd_tasks SET planned_order = 1 WHERE id = 'c'");
+    await b.db.execute("UPDATE gtd_tasks SET planned_order = 0 WHERE id = 'm'");
+    await b.stamp();
+    await insertQueueTask(t, "a0", "P", 0);
+    await t.stamp();
+    // A never saw the drag and deletes m later: T's tombstone keeps B's tuple, with T's order.
+    a.clock.advance(120_000);
+    await a.db.execute("DELETE FROM gtd_tasks WHERE id = 'm'");
+    await a.stamp();
+    const bundles = [await gtdBundle(b), await gtdBundle(a)];
+    const keptOrder = async () => {
+      const [meta] = await t.db.select<{ deleted_row_json: string }[]>(
+        "SELECT deleted_row_json FROM sync_entity_meta WHERE entity_type = 'gtd_tasks' AND entity_id = 'm'",
+      );
+      return (JSON.parse(meta?.deleted_row_json ?? "{}") as { planned_order?: number })
+        .planned_order;
+    };
+    const apply = async () => {
+      let tombstones = 0;
+      for (const { changeSet } of bundles) {
+        tombstones += (await t.repo.applySyncBundle("gtd", changeSet)).tombstonesApplied;
+      }
+      return { tombstones, order: await keptOrder() };
+    };
+    await expectEveryPrefixValid(t, bundles, ONE, "deleted after a repair");
+    expect(await apply()).toEqual({ tombstones: 1, order: 1 });
+    expect(await apply()).toEqual({ tombstones: 1, order: 0 });
+    expect(await apply()).toEqual({ tombstones: 0, order: 0 });
+  });
+
   it("declares the residual: a move to ANOTHER project leaves a valid state that converges on exchange", async () => {
     const { sim, b, t } = await queueWorld();
     b.clock.advance(60_000);

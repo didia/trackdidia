@@ -1395,7 +1395,8 @@ random states).
   in memory before anything is written. Gaps are left alone. A re-applied bundle is idempotent except
   for this repair: it may renumber `planned_order` again (the stored orders and the incoming ones then
   disagree at the same clock), which settles after at most two applies and never produces an endless
-  republish loop (a re-apply writes no clock and reports no tombstone).
+  republish loop (a re-apply writes no clock). A deleted task keeps the repaired order among its tombstone's
+  values, so that one value can move the same way: the re-apply then reports the tombstone as applied, once.
   The renumbering of the receiver's OWN queue members (rows the bundle does not carry) is written in
   batches of 250 rows per statement (`CASE id WHEN ... THEN ...`, `writePlannedOrders` in `apply-support.ts`),
   the same final rows as one `UPDATE` each: one incoming task that sorts ahead of a 5,000-task local queue costs
@@ -2103,8 +2104,9 @@ same path as a collision with a local row. `apply-chunked.cap.test.ts` pins all 
   order, the renumbering differs from the whole apply (the queue repair writes orders without a clock and is not a
   join). The same holds inside a group cut by the cap.
 - Because of the same repair, re-applying a `gtd` bundle that carries such a queue may renumber it again, in one
-  call or in chunks alike: "re-applying changes nothing" holds for every other domain and table, tombstones are
-  never applied twice, and the state after a re-apply equals the first pass except for `planned_order` (the test
+  call or in chunks alike: "re-applying changes nothing" holds for every other domain and table, a tombstone
+  changes only in the `planned_order` it remembers (a task renumbered here, then deleted by a laptop that had not
+  seen its last reorder), and the state after a re-apply equals the first pass except for `planned_order` (the test
   helper compares exactly that).
 
 **Equivalence is proven by tests, not argued.** `apply-chunked.equivalence.test.ts` runs seeded random
@@ -2116,8 +2118,8 @@ the senders' final bundles to two clones of the target, whole on one and in chun
 other, in the natural and in a shuffled order, and compares every row, clock, snapshot, alias, setting and logged
 conflict. A third clone applies chunk by chunk and must pass `PRAGMA foreign_key_check`, have the apply flag down
 and no mark left after EACH chunk; applying all chunks again must change nothing (except the `gtd` queue renumbering
-above: no tombstone is re-applied, the state equals the first pass with `planned_order` masked, and one more pass
-changes nothing else). A separate property (`expectGroupsIntact`) checks on every random bundle, with a cap of 1 and 2,
+above: no tombstone changes in anything but its `planned_order`, the state equals the first pass with
+`planned_order` masked, and one more pass changes nothing else). A separate property (`expectGroupsIntact`) checks on every random bundle, with a cap of 1 and 2,
 that no group other than a project's queue is ever cut. `apply-chunked.scenarios.test.ts` and
 `apply-chunked.order.test.ts` build each group and each review repro deliberately; with the splitter as it was
 (queue key on planned tasks only, proposals grouped by message) 11 and 39 of 40 random seeds, and those tests, fail.

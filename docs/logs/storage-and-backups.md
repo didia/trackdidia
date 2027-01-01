@@ -1,3 +1,5 @@
+- 2027-01-01: Correct the idempotence rule of a re-applied `gtd` bundle: the `planned_order` a deleted task remembers in its tombstone can move once, like the order of a live task in a repaired queue (no behavior change; the random test wrongly expected none). See [GTD task and recurring template rules](../storage-and-backups.md#gtd-task-and-recurring-template-rules).
+
 - 2026-12-31: Migration 56 `add_commitments` adds `principle_details_json` to `daily_entries` and the synced `weekly_commitments` and `ai_trials` tables. See [commitments.md](../commitments.md).
 
 - 2026-12-22: Migration 54 `add_assistant_action_edited` adds `edited` to `assistant_actions`. See [assistant.md](../assistant.md#earning-autonomy).
