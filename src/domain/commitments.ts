@@ -441,3 +441,11 @@ export const summarizeAiTrials = (trials: readonly AiTrial[]) => {
     reviewed: reviewed.length,
   };
 };
+
+/** A write date later than the one it replaces, even on a laptop whose clock is behind. */
+export const stampAfter = (previous: string | undefined, now = new Date().toISOString()) => {
+  const before = previous ? Date.parse(previous) : Number.NaN;
+  return Number.isNaN(before) || before <= Date.parse(now)
+    ? now
+    : new Date(before + 1).toISOString();
+};

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { normalizeYearPlan } from "../../domain/commitments";
+import { createEmptyAnnualGoal } from "../../domain/annual-goals";
+import { normalizeYearPlan, stampAfter } from "../../domain/commitments";
 import {
   createEmptyDailyEntry,
   updatePrinciple,
   updatePrincipleDetail,
 } from "../../domain/daily-entry";
+import { yearListFor } from "../../domain/definitions";
 import { diffDailyEntry } from "../../domain/field-patch";
 import type { DailyEntry } from "../../domain/types";
 import {
@@ -117,6 +119,80 @@ describe("a principle decision across laptops", () => {
     await write(a, (entry) => updatePrincipleDetail(entry, KEY, { resume: "demain" }));
     await sim.syncAll("personal");
     await expectDay(sim, null, true);
+    for (const device of sim.devices) {
+      expect((await read(device)).principleDetails?.[KEY]).toEqual({
+        notApplicable: true,
+        reason: "voyage",
+        resume: "demain",
+      });
+    }
+  });
+
+  it("is not blanked by the first save of the same day on another laptop", async () => {
+    const sim = await createSyncHarness(["A", "B"]);
+    const [a, b] = sim.devices;
+    await write(a, (entry) => ({
+      ...why(skip(entry)),
+      metrics: { ...entry.metrics, marche: 8000 },
+    }));
+    tick(sim);
+    await write(b, (entry) => updatePrinciple(entry, "priereDuMatin", true));
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    await expectDay(sim, null, true);
+    for (const device of sim.devices) {
+      const entry = await read(device);
+      expect(entry.metrics.marche).toBe(8000);
+      expect(entry.principleChecks.priereDuMatin).toBe(true);
+      expect(entry.principleDetails?.[KEY]?.reason).toBe("voyage");
+    }
+  });
+});
+
+describe("a plan imported on two laptops", () => {
+  const goal = createEmptyAnnualGoal({
+    id: "annual-goal:x",
+    title: "But",
+    dimension: "intellectuelle",
+    measurementType: "binary",
+    milestones: [{ id: "m1", title: "Revue", completedAt: null, sortOrder: 0 }],
+  });
+
+  it.each([
+    ["after the progress was recorded", false],
+    ["before the progress was recorded", true],
+  ])("keeps a goal's progress when the second import comes %s", async (_name, early) => {
+    const sim = await createSyncHarness(["A", "B"]);
+    const [a, b] = sim.devices;
+    await a.repo.createAnnualGoalIfAbsent(goal);
+    if (early) {
+      tick(sim);
+      await b.repo.createAnnualGoalIfAbsent(goal);
+    }
+    tick(sim);
+    await a.repo.saveAnnualGoal({
+      ...goal,
+      manualCurrentValue: 100,
+      status: "achieved",
+      milestones: [{ ...goal.milestones[0], completedAt: "2027-02-01" }],
+    });
+    if (!early) {
+      tick(sim);
+      await b.repo.createAnnualGoalIfAbsent(goal);
+    }
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    await sim.expectConverged("personal");
+    for (const device of sim.devices) {
+      expect(await device.repo.listAnnualGoals()).toMatchObject([
+        {
+          manualCurrentValue: 100,
+          status: "achieved",
+          milestones: [{ completedAt: "2027-02-01" }],
+        },
+      ]);
+      expect(await readConflicts(device)).toEqual([]);
+    }
   });
 });
 
@@ -174,4 +250,88 @@ describe("what two laptops write separately", () => {
       expect(yearPlans["2028"].mission).toBe("b");
     }
   });
+
+  const writePlan = (device: SyncDevice, year: string, mission: string, now: string) =>
+    device.repo.updateSettings((current) => ({
+      ...current,
+      yearPlans: {
+        ...current.yearPlans,
+        [year]: {
+          ...normalizeYearPlan({ mission }),
+          updatedAt: stampAfter(current.yearPlans[year]?.updatedAt, now),
+        },
+      },
+    }));
+
+  it("settles a year the same way whatever order three laptops meet in", async () => {
+    const missions: string[] = [];
+    for (const otherFirst of [false, true]) {
+      const sim = await harness(["A", "B", "C"]);
+      const [a, b, c] = sim.devices;
+      const now = "2027-01-01T10:00:00.000Z";
+      await writePlan(a, "2027", "a", now);
+      tick(sim);
+      await writePlan(b, "2027", "b", now);
+      tick(sim);
+      await writePlan(c, "2028", "c", now);
+      // Either A and B meet first, or A hears from C (the later setting clock) before meeting B.
+      if (otherFirst) await sim.exchange(c, a, "personal");
+      else await sim.exchange(b, a, "personal");
+      await sim.syncAll("personal");
+      await sim.syncAll("personal");
+      await sim.expectConverged("personal");
+      missions.push((await a.repo.getSettings()).yearPlans["2027"].mission);
+    }
+    expect(missions[0]).toBe(missions[1]);
+  });
+
+  it("keeps an edit made after a plan was received, by a laptop whose clock is behind", async () => {
+    const sim = await harness(["A", "B"]);
+    const [a, b] = sim.devices;
+    await writePlan(a, "2027", "a", "2027-01-01T10:00:00.000Z");
+    await sim.syncAll("personal");
+    tick(sim);
+    await writePlan(b, "2027", "b", "2027-01-01T09:59:59.000Z");
+    await sim.syncAll("personal");
+    await sim.syncAll("personal");
+    for (const device of sim.devices) {
+      expect((await device.repo.getSettings()).yearPlans["2027"].mission).toBe("b");
+    }
+  });
+
+  it.each(["metrics", "principles"] as const)(
+    "keeps a plan's own principle when the other laptop later changes the %s",
+    async (kind) => {
+      const sim = await harness(["A", "B"]);
+      const [a, b] = sim.devices;
+      const change = (device: SyncDevice, part: typeof kind, value: object, now: string) =>
+        device.repo.updateSettings((current) => {
+          const base = yearListFor(current.yearLists, "2027", current.principles);
+          return {
+            ...current,
+            yearLists: {
+              ...current.yearLists,
+              "2027": {
+                ...base,
+                [part]: { ...base[part], ...value },
+                [`${part}UpdatedAt`]: now,
+              },
+            },
+          };
+        });
+      const added = [{ key: "custom_x", label: "Bouger" }];
+      await change(a, "principles", { added }, "2027-01-01T10:00:00.000Z");
+      tick(sim);
+      const hidden = kind === "metrics" ? ["marche"] : ["ecriture"];
+      await change(b, kind, { hidden }, "2027-01-01T11:00:00.000Z");
+      await sim.syncAll("personal");
+      await sim.syncAll("personal");
+      await sim.expectConverged("personal");
+      for (const device of sim.devices) {
+        const list = (await device.repo.getSettings()).yearLists["2027"];
+        expect(list.principles.added).toEqual(added);
+        expect(list[kind].hidden).toEqual(hidden);
+      }
+    },
+  );
 });

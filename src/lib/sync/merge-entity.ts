@@ -606,6 +606,7 @@ const joinFieldClockRows = (input: JoinInput): JoinResult => {
   ): void => {
     if (
       won === "remote" &&
+      !(localClock === null && codec.blankAtCreation?.[field]?.(localValue)) &&
       !BOOKKEEPING_FIELDS.has(field) &&
       !jsonDeepEqual(localValue, remoteValue) &&
       !senderHasSeen(localClock, senderClocks)
@@ -718,6 +719,7 @@ const joinFieldClockRows = (input: JoinInput): JoinResult => {
         r !== undefined &&
         sameEntry(item.kept, r) &&
         !sameEntry(item.kept, l) &&
+        !(l.clock === null && codec.blankAtCreation?.[column]?.(l.value)) &&
         !senderHasSeen(l.clock, senderClocks)
       ) {
         overwritten.push({
@@ -1087,23 +1089,60 @@ const yearsOf = (value: unknown): Json => {
   return value as Json;
 };
 
-const writtenAt = (entry: unknown): string => {
-  const at = (entry as { updatedAt?: unknown } | null)?.updatedAt;
-  return typeof at === "string" ? at : "";
-};
+const asObject = (value: unknown): Json | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Json) : null;
+
+const dateOf = (value: Json, field: string): string =>
+  typeof value[field] === "string" ? (value[field] as string) : "";
 
 /**
- * The years of both sides; a year both hold comes from the side that wrote it later (its own
- * `updatedAt`), and when that says nothing, from the side with the later setting clock.
+ * Whether `theirs` was written later by its own date. The content settles a tie, so every laptop
+ * picks the same one whatever order the changes arrive in.
  */
-const mergePerYear = (local: Json, remote: Json, remoteIsLater: boolean): Json => {
+const isLater = (theirs: unknown, theirsAt: string, mine: unknown, mineAt: string): boolean =>
+  (compareText(theirsAt, mineAt) ||
+    compareText(canonicalJson(theirs ?? null), canonicalJson(mine ?? null))) > 0;
+
+/** The winning list, plus the custom entries only the other one defines: a plan may read them. */
+const keepingDefinitions = (winner: unknown, loser: unknown): unknown => {
+  const list = asObject(winner);
+  const added = (value: unknown): Json[] => {
+    const entries = asObject(value)?.added;
+    return Array.isArray(entries) ? (entries as Json[]) : [];
+  };
+  if (!list) return winner;
+  const held = new Set(added(winner).map((entry) => String(entry.key)));
+  const missing = added(loser)
+    .filter((entry) => !held.has(String(entry.key)))
+    .sort((a, b) => compareText(String(a.key), String(b.key)));
+  return missing.length > 0 ? { ...list, added: [...added(winner), ...missing] } : winner;
+};
+
+const mergeYear = (mine: Json, theirs: Json, parts: readonly string[] | undefined): Json => {
+  if (!parts) {
+    const later = isLater(theirs, dateOf(theirs, "updatedAt"), mine, dateOf(mine, "updatedAt"));
+    return later ? theirs : mine;
+  }
+  const merged: Json = { ...mine };
+  for (const part of parts) {
+    const at = `${part}UpdatedAt`;
+    const later = isLater(theirs[part], dateOf(theirs, at), mine[part], dateOf(mine, at));
+    const [winner, loser] = later ? [theirs, mine] : [mine, theirs];
+    merged[part] = keepingDefinitions(winner[part], loser[part]);
+    if (winner[at] === undefined) delete merged[at];
+    else merged[at] = winner[at];
+  }
+  return merged;
+};
+
+/** The years of both sides; a year both hold is merged by the dates it carries. */
+const mergePerYear = (local: Json, remote: Json, parts: readonly string[] | undefined): Json => {
   const merged: Json = { ...local };
-  for (const [year, theirs] of Object.entries(remote)) {
-    const mine = getOwn(local, year);
-    const order = compareText(writtenAt(theirs), writtenAt(mine));
-    if (mine === undefined || order > 0 || (order === 0 && remoteIsLater)) {
-      setOwn(merged, year, theirs);
-    }
+  for (const [year, value] of Object.entries(remote)) {
+    const theirs = asObject(value);
+    if (!theirs) continue;
+    const mine = asObject(getOwn(local, year));
+    setOwn<unknown>(merged, year, mine ? mergeYear(mine, theirs, parts) : theirs);
   }
   return merged;
 };
@@ -1126,9 +1165,8 @@ export const mergeSettingEntry = (
     value = result.value;
     clock = result.clock;
   } else if (rule.merge === "per-year") {
-    // The whole-value winner only settles years that carry no date of their own.
-    const whole = mergeLww(local.value, local.clock, remote.value, remote.rowHlc);
-    value = mergePerYear(yearsOf(local.value), yearsOf(remote.value), whole.winner === "remote");
+    // The setting's own clock never decides: writing one year says nothing about another.
+    value = mergePerYear(yearsOf(local.value), yearsOf(remote.value), rule.parts);
     clock = maxHlc(local.clock, remote.rowHlc);
   } else {
     if (!isTextOrNull(local.value) || !isTextOrNull(remote.value)) {

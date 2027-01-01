@@ -28,8 +28,8 @@ discipline score's denominator. It counts as an answer: neither an implied "Oui"
 reflection shortcut, a suggestion nor an assistant question replaces it. The answer and "Sans objet" are one
 decision, stored as one value in `principles_json` (`"not_applicable"` beside yes and no), so
 [between laptops the later one wins](multi-device-sync.md#principle-answers-week-rows-and-year-settings). The reason, the causes and
-the restart note are kept apart, field by field, and shown only while the answer they describe
-stands; writing one never changes the answer. An implied or inferred "Oui" is written only where
+the restart note are kept apart, each under its own `<principle>.<note>` key so laptops merge them one
+by one, and shown only while the answer they describe stands; writing one never changes the answer. An implied or inferred "Oui" is written only where
 nothing is decided yet, and only keeping a commitment itself implies others: answering one of the
 principles it implies does not.
 
@@ -87,7 +87,9 @@ write code, client or employer details in the category.
 
 ## Year plan (`/plan`)
 
-Every word and number of the plan can be changed there. Changing a year that follows an earlier one
+The mission, rules, review questions, causes, each commitment's wording and due time, the monthly
+targets and aims, the hours of each budget line and the free margin can be changed there. Which
+principles a commitment reads, and budget names and evidence, change through the file. Changing a year that follows an earlier one
 gives it its own copy. Commitments and budget lines themselves are added or removed through the file.
 The year picker lists this year, the next one and every year with a plan.
 
@@ -119,11 +121,14 @@ change before anything is written:
   added principle keys are unique. A field with the wrong type or out of range (hours 0 to 168,
   percentages 0 to 100, days 0 to 7) is an error, never a default.
 - A week starts on a real Sunday, its Saturday falls in the plan's year (so the first one may start in
-  December), it names a budget line, and each week and line appear once. Goal ids are unique.
+  December), it names a `work` budget line, and each week and line appear once. Goal ids are unique.
+- `year` is a number or a string of four digits.
 
 Importing replaces that year's plan. It never changes an existing annual goal (same `id`), an existing
 week row, an answer or another year, so it can be run again. Goals and week rows are written only if
-absent at the time of the write; those saved since the preview are reported as left unchanged. The
+absent at the time of the write; those saved since the preview are reported as left unchanged. A
+second laptop that imports the same file before it has synced creates the same goals again; the merge
+[keeps what was filled in](multi-device-sync.md#principle-answers-week-rows-and-year-settings). The
 preview lets you choose whether the principles listed in `hidden` stop being asked that year; one
 that a commitment reads is never hidden, and past answers stay.
 

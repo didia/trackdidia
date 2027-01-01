@@ -143,6 +143,38 @@ export const implyPrinciple = (entry: DailyEntry, key: PrincipleKey): DailyEntry
         impliedAnswers: [...(entry.impliedAnswers ?? []), key],
       };
 
+const NOTE_FIELDS = ["reason", "friction", "resume"] as const;
+
+/** Only the notes: whatever else an object carries never travels with them. */
+export const principleNotes = (detail: PrincipleDetail): Omit<PrincipleDetail, "notApplicable"> =>
+  Object.fromEntries(
+    NOTE_FIELDS.flatMap((field) =>
+      detail[field] === undefined ? [] : [[field, detail[field]] as const],
+    ),
+  );
+
+/** The shape a day is stored in: one decision per principle, and no empty notes. */
+export const normalizePrinciples = (entry: DailyEntry): DailyEntry => {
+  const { principleDetails, ...rest } = entry;
+  const checks = { ...entry.principleChecks };
+  const details: PrincipleDetails = {};
+  for (const [name, detail] of Object.entries(principleDetails ?? {})) {
+    if (!detail) continue;
+    const key = name as PrincipleKey;
+    if (detail.notApplicable) checks[key] = null;
+    const kept = {
+      ...principleNotes(detail),
+      ...(detail.notApplicable ? { notApplicable: true } : {}),
+    };
+    if (Object.keys(kept).length > 0) details[key] = kept;
+  }
+  return {
+    ...rest,
+    principleChecks: checks,
+    ...(Object.keys(details).length > 0 ? { principleDetails: details } : {}),
+  };
+};
+
 /** Changes what is noted beside an answer, without changing the answer. */
 export const updatePrincipleDetail = (
   entry: DailyEntry,

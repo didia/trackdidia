@@ -326,14 +326,21 @@ merge after the update takes the usual safety backup because the schema differs.
 ## Principle answers, week rows and year settings
 
 - **A principle is one value per day.** "Sans objet" is stored in `principles_json` beside yes and no, so
-  two laptops can never leave a principle both answered and not applicable; the later write wins and the
-  replaced one is logged. The reason, the causes and the restart note sit in `principle_details_json`,
-  apart from the answer. See [Commitments](commitments.md#daily-commitments).
+  two laptops can never leave a principle both answered and not applicable; the later write wins.
+- **Each note merges on its own.** `principle_details_json` holds `<principle>.<note>` keys (reason,
+  causes, restart note), so a note written on one laptop does not replace another one. See
+  [Commitments](commitments.md#daily-commitments).
+- **A blank is not an edit when a row is first written.** A new day stores no unanswered principle or
+  empty metric, and a new annual goal dates neither an empty value, an `active` status nor an unfinished
+  milestone (`blankAtCreation`, `registry.ts`). So a second laptop creating the same day or goal cannot
+  blank what the first one filled in. Clearing something later is an edit and does travel.
 - **A week row merges field by field.** `weekly_commitments.fields_json` holds only written fields, so a
   row created on two laptops keeps what each wrote.
-- **Year settings merge year by year.** `yearPlans` and `yearLists` keep every year of both sides; a year
-  both hold comes from the one written later (its `updatedAt`, from that laptop's clock), not from
-  whichever setting changed last.
+- **Year settings merge year by year**, by the dates they carry, never by which setting changed last.
+  A `yearPlans` year comes from the copy written later (`updatedAt`); the principles list and the
+  metrics list of a `yearLists` year each have their own date, and a custom principle or metric defined
+  on either side is kept, since a plan may read it. A new write is always dated after the one it
+  replaces, even on a laptop whose clock is behind; equal dates are settled by content.
 
 ## Work-profile guards and shell
 

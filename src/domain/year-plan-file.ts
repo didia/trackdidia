@@ -4,6 +4,7 @@ import {
   createWeeklyCommitment,
   normalizeYearPlan,
   plannedPrincipleKeys,
+  stampAfter,
   WEEK_HOURS,
 } from "./commitments";
 import { principlesInList, yearListFor } from "./definitions";
@@ -232,7 +233,7 @@ export const parseYearPlanFile = (
   } catch {
     return { error: "json" };
   }
-  const year = String(raw.year ?? "");
+  const year = typeof raw.year === "number" || typeof raw.year === "string" ? String(raw.year) : "";
   if (
     raw.format !== YEAR_PLAN_FORMAT ||
     raw.version !== YEAR_PLAN_VERSION ||
@@ -272,7 +273,8 @@ export const parseYearPlanFile = (
   const goals = records(raw.goals);
   if (!unique(goals.map(({ id }) => id))) return { error: "goals" };
 
-  const lineIds = plan.budget.map(({ id }) => id);
+  // Only a work line has a weekly card to show and change its week.
+  const lineIds = plan.budget.filter(({ kind }) => kind === "work").map(({ id }) => id);
   if (raw.weeks !== undefined && !listOf(WEEK_FIELDS)(raw.weeks)) return { error: "weeks" };
   const weeks = records(raw.weeks);
   // A week belongs to the year of its last day, whose plan it follows: it may start in December.
@@ -316,12 +318,15 @@ export const applyYearPlanSettings = (
     : base.principles.hidden;
   return {
     ...settings,
-    yearPlans: { ...settings.yearPlans, [year]: { ...plan, updatedAt: now } },
+    yearPlans: {
+      ...settings.yearPlans,
+      [year]: { ...plan, updatedAt: stampAfter(settings.yearPlans[year]?.updatedAt, now) },
+    },
     yearLists: {
       ...settings.yearLists,
       [year]: {
         ...base,
-        updatedAt: now,
+        principlesUpdatedAt: stampAfter(base.principlesUpdatedAt, now),
         principles: {
           names: { ...base.principles.names, ...principles.names },
           added: [

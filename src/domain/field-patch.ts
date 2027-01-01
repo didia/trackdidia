@@ -3,7 +3,12 @@
  * only the fields it changed since, so a write made by someone else (the assistant, another window,
  * sync) in another field survives. In the same field, the last writer wins: what you typed.
  */
-import { isPrincipleAnswered, updatePrinciple, updatePrincipleDetail } from "./daily-entry";
+import {
+  implyPrinciple,
+  principleNotes,
+  updatePrinciple,
+  updatePrincipleDetail,
+} from "./daily-entry";
 import type {
   DailyEntry,
   MonthlyReview,
@@ -24,7 +29,7 @@ export type DailyEntryPatch = Partial<
   /** The decision on each principle changed here: yes, no, cleared or not applicable. */
   principleChecks?: Partial<Record<PrincipleKey, PrincipleAnswer>>;
   /** Answers nobody tapped (implied or inferred): written only where nothing is decided yet. */
-  principleChecksIfUnanswered?: Partial<Record<PrincipleKey, boolean>>;
+  principleChecksIfUnanswered?: Partial<Record<PrincipleKey, true>>;
   /** The notes beside a decision, field by field; they never change the decision. */
   principleDetails?: Partial<Record<PrincipleKey, PrincipleNotes>>;
 };
@@ -90,7 +95,7 @@ const diffPrinciples = (
   "principleChecks" | "principleChecksIfUnanswered" | "principleDetails"
 > => {
   const checks: Record<string, PrincipleAnswer> = {};
-  const unasked: Record<string, boolean> = {};
+  const unasked: Record<string, true> = {};
   const details: Record<string, PrincipleNotes> = {};
   const keys = new Set([
     ...Object.keys(base.principleChecks),
@@ -102,8 +107,8 @@ const diffPrinciples = (
     const decision = decisionOf(next, key);
     const decided = decision !== decisionOf(base, key);
     if (decided) {
-      if (next.impliedAnswers?.includes(key) && typeof decision === "boolean") {
-        unasked[key] = decision;
+      if (next.impliedAnswers?.includes(key) && decision === true) {
+        unasked[key] = true;
       } else {
         checks[key] = decision;
       }
@@ -158,13 +163,15 @@ const patchPrinciples = (entry: DailyEntry, patch: DailyEntryPatch): DailyEntry 
   for (const [key, answer] of Object.entries(patch.principleChecks ?? {})) {
     next = updatePrinciple(next, key as PrincipleKey, answer as PrincipleAnswer);
   }
-  for (const [key, answer] of Object.entries(patch.principleChecksIfUnanswered ?? {})) {
-    if (!isPrincipleAnswered(next, key as PrincipleKey)) {
-      next = updatePrinciple(next, key as PrincipleKey, answer as boolean);
-    }
+  for (const key of Object.keys(patch.principleChecksIfUnanswered ?? {})) {
+    next = implyPrinciple(next, key as PrincipleKey);
   }
   for (const [key, notes] of Object.entries(patch.principleDetails ?? {})) {
-    next = updatePrincipleDetail(next, key as PrincipleKey, notes as PrincipleNotes);
+    next = updatePrincipleDetail(
+      next,
+      key as PrincipleKey,
+      principleNotes(notes as PrincipleNotes),
+    );
   }
   return next;
 };

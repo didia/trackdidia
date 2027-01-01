@@ -7,7 +7,7 @@ import { PlanImport } from "../components/commitments/PlanImport";
 import { PageHeader } from "../components/PageHeader";
 import { PersistedTextarea } from "../components/PersistedTextarea";
 import { SectionCard } from "../components/SectionCard";
-import { summarizeBudget, yearPlanFor } from "../domain/commitments";
+import { stampAfter, summarizeBudget, yearPlanFor } from "../domain/commitments";
 import type { YearPlan } from "../domain/types";
 import { t as translate } from "../i18n";
 
@@ -43,7 +43,11 @@ export const YearPlanPage = () => {
             ...all,
             yearPlans: {
               ...all.yearPlans,
-              [year]: { ...current, ...change(current), updatedAt: new Date().toISOString() },
+              [year]: {
+                ...current,
+                ...change(current),
+                updatedAt: stampAfter(all.yearPlans[year]?.updatedAt),
+              },
             },
           }
         : all;

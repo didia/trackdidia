@@ -271,7 +271,8 @@ types and serializers are therefore part of the persisted contract.
 | `date` | Local `YYYY-MM-DD` primary key |
 | `status` | `not_started`, `morning_done`, or `closed` |
 | `metrics_json` | Explicit `DailyMetrics`; suggested values are derived |
-| `principles_json` | One answer per principle: true, false, null, or `"not_applicable"` (read back as a null check marked not applicable) |
+| `principles_json` | One answer per principle: true, false, null, or `"not_applicable"` (read back as a null check marked not applicable). A principle never answered may be absent |
+| `principle_details_json` | Notes beside an answer, one `<principle>.<note>` key each |
 | `morning_intention` | Morning journal text |
 | `night_reflection` | Evening journal text |
 | `tomorrow_focus` | Next-day focus text |

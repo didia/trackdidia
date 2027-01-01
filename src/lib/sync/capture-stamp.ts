@@ -7,7 +7,7 @@ import {
   readLiveSchema,
   SETTINGS_TABLE,
 } from "./capture-install";
-import { buildEntityCodec, contentHash, type RawRow } from "./capture-decode";
+import { buildEntityCodec, contentHash, type FieldCodec, type RawRow } from "./capture-decode";
 import {
   deleteBehavior,
   fetchSplitsOf,
@@ -310,6 +310,18 @@ const computeClocks = (
   );
 };
 
+/** The clocks of a brand new row, without those of what is still blank (`blankAtCreation`). */
+const withoutBlanks = (codec: FieldCodec, record: JsonRecord, clocks: FieldClocks): FieldClocks =>
+  withoutKeys(clocks, (clockKey) => {
+    const { field, key } = splitFieldClockKey(clockKey);
+    const isBlank = codec.blankAtCreation?.[field];
+    if (!isBlank) return false;
+    if (key === null) return isBlank(record[field] ?? null);
+    const items = record[field];
+    const item = Array.isArray(items) ? items.find((entry) => entry?.id === key) : undefined;
+    return item !== undefined && isBlank(item);
+  });
+
 // ---------------------------------------------------------------------------------------------
 // Batched reads and writes
 // ---------------------------------------------------------------------------------------------
@@ -538,7 +550,9 @@ const stampTableMarks = async (
           }
         }
         const hlc = await issuer.next();
-        const clocks = computeClocks(previous, record, hlc, codec.spec, existing, stale);
+        const stamped = computeClocks(previous, record, hlc, codec.spec, existing, stale);
+        // Never stamped before: not an edit, a delete or a row that came back.
+        const clocks = meta ? stamped : withoutBlanks(codec, record, stamped);
         if (table === "gtd_tasks") {
           // A recurring instance is a sequence of occurrences: record what this stamp changed in
           // the gtd sidecars, in the same transaction (see capture-recurrence.ts).

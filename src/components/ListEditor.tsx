@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
+import { stampAfter } from "../domain/commitments";
 import { metricsInList, principlesInList, yearListFor } from "../domain/definitions";
 import type { AppSettings, ListSettings, YearList } from "../domain/types";
 
@@ -30,7 +31,7 @@ export const ListEditor = ({ kind }: { kind: Kind }) => {
       const next = {
         ...base,
         [kind]: patch(base[kind] as ListSettings<string>),
-        updatedAt: new Date().toISOString(),
+        [`${kind}UpdatedAt`]: stampAfter(base[`${kind}UpdatedAt`]),
       } as YearList;
       return { ...all, yearLists: { ...all.yearLists, [year]: next } };
     });

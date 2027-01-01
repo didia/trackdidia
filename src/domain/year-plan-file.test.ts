@@ -99,6 +99,16 @@ describe("year plan file", () => {
     expect(error(parse({ weeks: [week("2026-12-27")] }))).toBeNull();
   });
 
+  it("takes a year that is a number, and weeks of work lines only", () => {
+    expect(error(parse({ year: [2027] }))).toBe("format");
+    const budget = [
+      ...content.plan.budget,
+      { id: "home", label: "Maison", hours: 5, kind: "life" },
+    ];
+    const weeks = [{ weekStartDate: "2027-01-03", lineId: "home", promisedResult: "x" }];
+    expect(error(parse({ plan: { ...content.plan, budget }, weeks }))).toBe("weeks");
+  });
+
   it("takes from a goal only what a plan may set", () => {
     const [goal] = content.goals;
     const result = parse({

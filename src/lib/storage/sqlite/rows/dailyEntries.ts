@@ -1,10 +1,9 @@
-import type {
-  DailyEntry,
-  PrincipleChecks,
-  PrincipleDetail,
-  PrincipleDetails,
-  PrincipleKey,
-} from "../../../../domain/types";
+import {
+  createEmptyDailyEntry,
+  normalizePrinciples,
+  principleNotes,
+} from "../../../../domain/daily-entry";
+import type { DailyEntry, PrincipleChecks, PrincipleDetails } from "../../../../domain/types";
 
 export interface DailyEntryRow {
   date: string;
@@ -26,47 +25,64 @@ export const COLUMNS =
  */
 const NOT_APPLICABLE = "not_applicable";
 
+/** Notes are stored flat, `<principle>.<note>`, so laptops merge each one on its own. */
 const decodePrinciples = (
   row: DailyEntryRow,
 ): Pick<DailyEntry, "principleChecks" | "principleDetails"> => {
-  const stored: Record<string, unknown> = JSON.parse(row.principles_json);
-  const details: PrincipleDetails = row.principle_details_json
-    ? JSON.parse(row.principle_details_json)
-    : {};
-  const checks: Record<string, unknown> = {};
-  for (const [key, answer] of Object.entries(stored)) {
+  const checks: Record<string, unknown> = { ...createEmptyDailyEntry(row.date).principleChecks };
+  const details: Record<string, Record<string, unknown>> = {};
+  const noted: Record<string, unknown> = JSON.parse(row.principle_details_json || "{}");
+  for (const [path, value] of Object.entries(noted)) {
+    const dot = path.lastIndexOf(".");
+    const key = path.slice(0, dot);
+    details[key] = { ...details[key], [path.slice(dot + 1)]: value };
+  }
+  const answers: Record<string, unknown> = JSON.parse(row.principles_json);
+  for (const [key, answer] of Object.entries(answers)) {
     const skipped = answer === NOT_APPLICABLE;
     checks[key] = skipped ? null : answer;
-    if (skipped) {
-      details[key as PrincipleKey] = { ...details[key as PrincipleKey], notApplicable: true };
-    }
+    if (skipped) details[key] = { ...details[key], notApplicable: true };
   }
   return {
     principleChecks: checks as PrincipleChecks,
-    ...(Object.keys(details).length > 0 ? { principleDetails: details } : {}),
+    ...(Object.keys(details).length > 0 ? { principleDetails: details as PrincipleDetails } : {}),
   };
 };
 
-const encodePrinciples = (entity: DailyEntry): [answers: string, details: string] => {
-  const answers: Record<string, unknown> = { ...entity.principleChecks };
-  const details: Record<string, PrincipleDetail | null> = {};
-  for (const [key, detail] of Object.entries(entity.principleDetails ?? {})) {
-    if (!detail) {
-      details[key] = null;
-      continue;
+const encodePrinciples = (
+  entity: DailyEntry,
+): { answers: Record<string, unknown>; notes: Record<string, unknown> } => {
+  const { principleChecks, principleDetails } = normalizePrinciples(entity);
+  const answers: Record<string, unknown> = { ...principleChecks };
+  const notes: Record<string, unknown> = {};
+  for (const [key, detail] of Object.entries(principleDetails ?? {})) {
+    if (!detail) continue;
+    if (detail.notApplicable) answers[key] = NOT_APPLICABLE;
+    for (const [field, value] of Object.entries(principleNotes(detail))) {
+      notes[`${key}.${field}`] = value;
     }
-    const { notApplicable, ...notes } = detail;
-    if (notApplicable) answers[key] = NOT_APPLICABLE;
-    if (Object.keys(notes).length > 0) details[key] = notes;
   }
-  return [JSON.stringify(answers), JSON.stringify(details)];
+  return { answers, notes };
+};
+
+/**
+ * What a map column writes: a blank only where the row already holds the key, so a first save dates
+ * nothing nobody filled in and cannot blank what another laptop answered.
+ */
+const written = (values: object, storedJson: string | undefined): string => {
+  const stored = new Set(Object.keys(JSON.parse(storedJson || "{}")));
+  return JSON.stringify(
+    Object.fromEntries(
+      Object.entries(values).filter(([key, value]) => value !== null || stored.has(key)),
+    ),
+  );
 };
 
 export const fromRow = (row: DailyEntryRow): DailyEntry => {
   return {
     date: row.date,
     status: row.status,
-    metrics: JSON.parse(row.metrics_json),
+    metrics: { ...createEmptyDailyEntry(row.date).metrics, ...JSON.parse(row.metrics_json) },
     ...decodePrinciples(row),
     morningIntention: row.morning_intention ?? "",
     nightReflection: row.night_reflection ?? "",
@@ -74,17 +90,20 @@ export const fromRow = (row: DailyEntryRow): DailyEntry => {
     updatedAt: row.updated_at,
   };
 };
-export const toParams = (entity: DailyEntry): unknown[] => {
-  const [answers, details] = encodePrinciples(entity);
+export const toParams = (
+  entity: DailyEntry,
+  stored?: Pick<DailyEntryRow, "metrics_json" | "principles_json">,
+): unknown[] => {
+  const { answers, notes } = encodePrinciples(entity);
   return [
     entity.date,
     entity.status,
-    JSON.stringify(entity.metrics),
-    answers,
+    written(entity.metrics, stored?.metrics_json),
+    written(answers, stored?.principles_json),
     entity.morningIntention,
     entity.nightReflection,
     entity.tomorrowFocus,
     entity.updatedAt,
-    details,
+    JSON.stringify(notes),
   ];
 };

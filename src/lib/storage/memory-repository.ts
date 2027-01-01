@@ -74,7 +74,7 @@ import type {
 } from "../../domain/time-allocation/types";
 import { normalizeHealthMergePreferences } from "../../domain/health";
 import { createWeeklyCommitment } from "../../domain/commitments";
-import { cloneEntry, createEmptyDailyEntry } from "../../domain/daily-entry";
+import { cloneEntry, createEmptyDailyEntry, normalizePrinciples } from "../../domain/daily-entry";
 import { mergeObjectiveSecondsPayload } from "../../domain/rescuetime-goals";
 import { journalPeriodOverlaps } from "../../domain/journal-feed";
 import {
@@ -464,7 +464,7 @@ export class MemoryRepository implements AppRepository {
   }
 
   private saveDailyEntryInternal(entry: DailyEntry): void {
-    const { impliedAnswers, ...stored } = cloneEntry(entry);
+    const { impliedAnswers, ...stored } = normalizePrinciples(cloneEntry(entry));
     this.entries.set(entry.date, stored);
   }
 

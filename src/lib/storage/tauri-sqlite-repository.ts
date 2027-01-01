@@ -593,6 +593,10 @@ export class TauriSqliteRepository implements AppRepository {
 
   private async saveDailyEntryInternal(tx: TxContext, entry: DailyEntry): Promise<void> {
     const db = transactionDb(tx);
+    const stored = await db.select<dailyEntriesRows.DailyEntryRow[]>(
+      `SELECT ${dailyEntriesRows.COLUMNS} FROM daily_entries WHERE date = $1`,
+      [entry.date],
+    );
 
     await db.execute(
       `INSERT INTO daily_entries (${dailyEntriesRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -605,7 +609,7 @@ export class TauriSqliteRepository implements AppRepository {
         tomorrow_focus = excluded.tomorrow_focus,
         updated_at = excluded.updated_at,
         principle_details_json = excluded.principle_details_json`,
-      dailyEntriesRows.toParams(entry),
+      dailyEntriesRows.toParams(entry, stored[0]),
     );
   }
 
