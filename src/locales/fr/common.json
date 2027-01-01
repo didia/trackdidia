@@ -40,7 +40,8 @@
   },
   "boolean": {
     "yes": "Oui",
-    "no": "Non"
+    "no": "Non",
+    "notApplicable": "Sans objet"
   },
   "fields": {
     "title": "Titre",

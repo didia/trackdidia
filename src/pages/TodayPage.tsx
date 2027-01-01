@@ -9,6 +9,7 @@ import { useLatestRequest } from "../app/use-latest-request";
 import { useDailyEntry } from "../app/use-daily-entry";
 import { usePastorVerse } from "../app/use-pastor-verse";
 import { AssistantDecisions } from "../components/assistant/AssistantDecisions";
+import { CommitmentsCard } from "../components/commitments/CommitmentsCard";
 import { CoachPulsePanel } from "../components/CoachPulsePanel";
 import { DailyTruthLine } from "../components/DailyTruthLine";
 import { DayMoment } from "../components/DayMoment";
@@ -165,6 +166,8 @@ export const TodayPage = () => {
       </p>
 
       {browserPreview ? <div className="banner">{t("banner.browserPreview")}</div> : null}
+
+      <CommitmentsCard entry={entry} save={save} />
 
       <DayMoment entry={entry} />
 

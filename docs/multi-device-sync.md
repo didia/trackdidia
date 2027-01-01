@@ -234,7 +234,7 @@ still load when opened.
   The record is never cleared: a first merge that stalls for weeks (a peer that keeps failing) later continues
   against the old pre-merge backup, which is stale by then; take a manual backup before resuming such a merge.
 - **Schema skew.** A peer on a newer schema is refused until this device is updated. Merging an older
-  schema takes a `schema_skew` safety backup. This release uses schema 55 and format 3.
+  schema takes a `schema_skew` safety backup. This release uses schema 56 and format 3.
 - **Automatic publishing is per domain.** A task edit rebuilds the `gtd` bundle only; a periodic manifest
   heartbeat (30 days) keeps the untouched folder from looking absent
   ([details](storage-and-backups.md#per-domain-change-detection-and-the-manifest-heartbeat)).
@@ -317,11 +317,35 @@ values of the deleted row** next to its clocks. Consequences you can rely on:
 - **Row-clock data** (finance, Pomodoro history, AI proposals) keeps a tombstone without values: they are compared
   as whole rows, which needs none. Pomodoro tombstones are still never published.
 
-**Updating devices.** Tombstone values arrived in schema 48 and format 2; this release writes format 3 and schema 55. A laptop that is
+**Updating devices.** Tombstone values arrived in schema 48 and format 2; this release writes format 3 and schema 56. A laptop that is
 already on the new version reads format 1 and 2 bundles and manifests. An older laptop refuses format 3 and shows an update warning and merges nothing from it until it is updated (its own
 changes keep being published and the updated laptop keeps reading them); update both within the same few days. The first
 merge after the update takes the usual safety backup because the schema differs. Details and the format decision:
 [Tombstones carry the last field values](storage-and-backups.md#tombstones-carry-the-last-field-values).
+
+## Principle answers, week rows and year settings
+
+- **A principle is one value per day.** "Sans objet" is stored in `principles_json` beside yes and no, so
+  two laptops can never leave a principle both answered and not applicable; the later write wins.
+- **Each note merges on its own.** `principle_details_json` holds `<principle>.<note>` keys (reason,
+  causes, restart note), so a note written on one laptop does not replace another one. See
+  [Commitments](commitments.md#daily-commitments).
+- **A first save dates only what was filled in.** A new day stores no unanswered built-in principle and
+  no empty built-in metric, so answering one thing on a second laptop cannot blank the rest. Clearing
+  something later is an edit and does travel.
+- **What a plan file seeds is older than any edit.** The goals and week rows an import creates get
+  clocks dated some thirty years back (`toSeedHlc`), so importing the same file on a second laptop never
+  undoes what was changed, answered or deleted on the first, and replacing a seeded value is not logged
+  as a conflict. This holds once sync is on: rows imported before it was enabled are dated when they are
+  first captured, like any other row.
+- **A week row merges field by field.** `weekly_commitments.fields_json` holds only written fields, so a
+  row created on two laptops keeps what each wrote.
+- **Year settings merge year by year**, by the dates they carry, never by which setting changed last.
+  A `yearPlans` year comes from the copy written later (`updatedAt`). The principles list and the metrics
+  list of a `yearLists` year each have their own date, and each custom definition has its own too: a
+  definition known on either side is kept, since a plan may read it, and of two definitions of one key
+  the later one wins. A new write is always dated after the one it replaces, even on a laptop whose
+  clock is behind; equal dates are settled by content.
 
 ## Work-profile guards and shell
 

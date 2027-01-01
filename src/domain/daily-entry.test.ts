@@ -239,4 +239,29 @@ describe("updateNote and the daily retrospective", () => {
     );
     expect(updateNote(blank, "morningIntention", "x").principleChecks.retroJournalier).toBeNull();
   });
+
+  it("leaves a principle that did not apply out of the discipline score, and counts it answered", () => {
+    const [first, second] = principleDefinitions;
+    let entry = updatePrinciple(createEmptyDailyEntry("2027-01-04"), first.key, true);
+    entry = updatePrinciple(entry, second.key, "not_applicable");
+    expect(entry.principleChecks[second.key]).toBeNull();
+    expect(computeDisciplineScore(entry)).toBeCloseTo(1 / (principleDefinitions.length - 1));
+    // Answering it afterwards takes the mark away.
+    entry = updatePrinciple(entry, second.key, false);
+    expect(entry.principleDetails?.[second.key]?.notApplicable).toBeFalsy();
+    expect(computeDisciplineScore(entry)).toBeCloseTo(1 / principleDefinitions.length);
+  });
+});
+
+describe("a principle marked as not applicable", () => {
+  it("is not answered for you by writing a reflection", () => {
+    const skipped = updatePrinciple(
+      createEmptyDailyEntry("2027-01-04"),
+      "retroJournalier",
+      "not_applicable",
+    );
+    const written = updateNote(skipped, "nightReflection", "Bilan");
+    expect(written.principleChecks.retroJournalier).toBeNull();
+    expect(written.principleDetails?.retroJournalier).toEqual({ notApplicable: true });
+  });
 });

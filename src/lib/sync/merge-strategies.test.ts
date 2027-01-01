@@ -28,6 +28,8 @@ describe("merge strategies", () => {
       "weekly_reviews",
       "monthly_reviews",
       "mid_week_decisions",
+      "weekly_commitments",
+      "ai_trials",
       "annual_goals",
       "weekly_objectives",
       "weekly_objective_results",

@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { PrincipleEvidence } from "../domain/assistant/principle-evidence";
+import { useOptionalAppContext } from "../app/app-context";
+import { isNotApplicable, plannedPrincipleKeys, yearPlanFor } from "../domain/commitments";
 import { principlesFor } from "../domain/definitions";
-import type { DailyEntry, PrincipleKey } from "../domain/types";
+import type { DailyEntry, PrincipleAnswer, PrincipleKey } from "../domain/types";
 import { t as translate } from "../i18n";
 import { PrincipleTrend, useRecentDays } from "./RecentTrend";
 
@@ -10,7 +12,7 @@ interface PrincipleChecklistProps {
   keys?: PrincipleKey[];
   /** Highlights one answer and says why; the tap that stores it stays the user's. */
   suggestions?: Partial<Record<PrincipleKey, PrincipleEvidence>>;
-  onChange: (key: PrincipleKey, value: boolean) => void;
+  onChange: (key: PrincipleKey, value: PrincipleAnswer) => void;
 }
 
 export const PrincipleChecklist = ({
@@ -22,6 +24,10 @@ export const PrincipleChecklist = ({
   const { t } = useTranslation("common");
   const tracked = principlesFor(entry.date);
   const days = useRecentDays(entry);
+  // Only what a year plan asks about can be marked as not applicable.
+  const planned = plannedPrincipleKeys(
+    yearPlanFor(useOptionalAppContext()?.settings.yearPlans ?? {}, entry.date),
+  );
   const definitions = keys
     ? keys
         .map((key) => tracked.find((definition) => definition.key === key))
@@ -33,7 +39,9 @@ export const PrincipleChecklist = ({
       {definitions.map((definition) => {
         const value = entry.principleChecks[definition.key];
         const label = translate(`${definition.key}.label`, { ns: "principles" });
-        const suggestion = value === null ? suggestions?.[definition.key] : undefined;
+        const notApplicable = isNotApplicable(entry, definition.key);
+        const suggestion =
+          value === null && !notApplicable ? suggestions?.[definition.key] : undefined;
         const suggested = (answer: boolean) =>
           suggestion?.answer === answer ? " toggle--suggested" : "";
         return (
@@ -72,6 +80,16 @@ export const PrincipleChecklist = ({
               >
                 {t("boolean.no")}
               </button>
+              {planned.has(definition.key) ? (
+                <button
+                  type="button"
+                  aria-pressed={notApplicable}
+                  className={`toggle toggle--ghost${notApplicable ? " toggle--active" : ""}`}
+                  onClick={() => onChange(definition.key, notApplicable ? null : "not_applicable")}
+                >
+                  {t("boolean.notApplicable")}
+                </button>
+              ) : null}
             </div>
           </div>
         );

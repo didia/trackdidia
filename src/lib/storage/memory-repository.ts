@@ -36,6 +36,7 @@ import {
   type DailyEntryPatch,
   type MonthlyReviewPatch,
   type WeeklyReviewPatch,
+  definedFields,
 } from "../../domain/field-patch";
 import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
@@ -72,7 +73,8 @@ import type {
   TimeEntryDraft,
 } from "../../domain/time-allocation/types";
 import { normalizeHealthMergePreferences } from "../../domain/health";
-import { cloneEntry, createEmptyDailyEntry } from "../../domain/daily-entry";
+import { createWeeklyCommitment } from "../../domain/commitments";
+import { cloneEntry, createEmptyDailyEntry, normalizePrinciples } from "../../domain/daily-entry";
 import { mergeObjectiveSecondsPayload } from "../../domain/rescuetime-goals";
 import { journalPeriodOverlaps } from "../../domain/journal-feed";
 import {
@@ -98,6 +100,9 @@ import type {
   DailyEntry,
   DailyTaskStats,
   GtdImportSummary,
+  AiTrial,
+  WeeklyCommitment,
+  WeeklyCommitmentPatch,
   MidWeekDecisions,
   MidWeekDecisionsSaveInput,
   MonthlyReview,
@@ -241,6 +246,8 @@ export class MemoryRepository implements AppRepository {
   private weeklyObjectives = new Map<string, WeeklyObjective>();
   private weeklyObjectiveResults = new Map<string, WeeklyObjectiveResult>();
   private midWeekDecisions = new Map<string, MidWeekDecisions>();
+  private weeklyCommitments = new Map<string, WeeklyCommitment>();
+  private aiTrials = new Map<string, AiTrial>();
   private rescueTimeSnapshotCache = new Map<string, RescueTimeSnapshotCacheEntry>();
   private monthlyReviews = new Map<string, MonthlyReview>();
   private annualGoals = new Map<string, AnnualGoal>();
@@ -457,7 +464,8 @@ export class MemoryRepository implements AppRepository {
   }
 
   private saveDailyEntryInternal(entry: DailyEntry): void {
-    this.entries.set(entry.date, cloneEntry(entry));
+    const { impliedAnswers, ...stored } = normalizePrinciples(cloneEntry(entry));
+    this.entries.set(entry.date, stored);
   }
 
   async listDailyEntries(limit = 30): Promise<DailyEntry[]> {
@@ -615,6 +623,62 @@ export class MemoryRepository implements AppRepository {
         : (stored?.laggingSnapshot ?? null),
       updatedAt: input.updatedAt,
     });
+  }
+
+  async listWeeklyCommitments(weekStartDate: string): Promise<WeeklyCommitment[]> {
+    const week = buildWeekDates(weekStartDate);
+    return [...this.weeklyCommitments.values()]
+      .filter((row) => row.weekStartDate === week)
+      .sort((left, right) => (left.lineId < right.lineId ? -1 : 1))
+      .map((row) => ({ ...row }));
+  }
+
+  async patchWeeklyCommitment(
+    weekStartDate: string,
+    lineId: string,
+    patch: WeeklyCommitmentPatch,
+  ): Promise<WeeklyCommitment> {
+    const week = buildWeekDates(weekStartDate);
+    const key = `${week}:${lineId}`;
+    const row = {
+      ...(this.weeklyCommitments.get(key) ?? createWeeklyCommitment(week, lineId)),
+      ...definedFields(patch),
+      updatedAt: nowIso(),
+    };
+    this.weeklyCommitments.set(key, row);
+    return { ...row };
+  }
+
+  async createWeeklyCommitmentIfAbsent(row: WeeklyCommitment): Promise<boolean> {
+    const weekStartDate = buildWeekDates(row.weekStartDate);
+    const key = `${weekStartDate}:${row.lineId}`;
+    if (this.weeklyCommitments.has(key)) return false;
+    this.weeklyCommitments.set(key, { ...row, weekStartDate, updatedAt: nowIso() });
+    return true;
+  }
+
+  async listAiTrials(fromWeek: string, toWeek: string): Promise<AiTrial[]> {
+    const [from, to] = [buildWeekDates(fromWeek), buildWeekDates(toWeek)];
+    return [...this.aiTrials.values()]
+      .filter((trial) => trial.weekStartDate >= from && trial.weekStartDate <= to)
+      .sort((left, right) =>
+        `${left.createdAt}${left.id}` < `${right.createdAt}${right.id}` ? -1 : 1,
+      )
+      .map((trial) => ({ ...trial }));
+  }
+
+  async saveAiTrial(trial: AiTrial): Promise<void> {
+    const stored = this.aiTrials.get(trial.id);
+    this.aiTrials.set(trial.id, {
+      ...trial,
+      weekStartDate: stored?.weekStartDate ?? buildWeekDates(trial.weekStartDate),
+      createdAt: stored?.createdAt ?? trial.createdAt,
+      updatedAt: nowIso(),
+    });
+  }
+
+  async deleteAiTrial(id: string): Promise<void> {
+    this.aiTrials.delete(id);
   }
 
   private rescueTimeCacheKey(
@@ -781,6 +845,12 @@ export class MemoryRepository implements AppRepository {
 
   async saveAnnualGoal(goal: AnnualGoal): Promise<AnnualGoal> {
     return this.saveAnnualGoalInternal(goal);
+  }
+
+  async createAnnualGoalIfAbsent(goal: AnnualGoal): Promise<boolean> {
+    if (this.annualGoals.has(goal.id)) return false;
+    this.saveAnnualGoalInternal(goal);
+    return true;
   }
 
   private saveAnnualGoalInternal(goal: AnnualGoal): AnnualGoal {

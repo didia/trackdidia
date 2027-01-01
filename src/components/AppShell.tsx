@@ -45,6 +45,7 @@ const navigation = [
   { to: "/mi-semaine", labelKey: "midWeek", group: "reviews" },
   { to: "/mois", labelKey: "month", group: "reviews" },
   { to: "/annee", labelKey: "year", group: "reviews" },
+  { to: "/plan", labelKey: "yearPlan", group: "life" },
   { to: "/objectifs-annuels", labelKey: "annualGoals", group: "life" },
   { to: "/principes", labelKey: "principles", group: "life" },
   // The reading view and the day view (`/historique`) are one area with one entry.

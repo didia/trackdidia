@@ -9,7 +9,10 @@ import type {
   DailyStatus,
   DailyTaskStats,
   MetricKey,
+  PrincipleAnswer,
   PrincipleChecks,
+  PrincipleDetail,
+  PrincipleDetails,
   PrincipleKey,
 } from "./types";
 
@@ -70,12 +73,24 @@ export const createEmptyDailyEntry = (date: string): DailyEntry => ({
   updatedAt: new Date().toISOString(),
 });
 
+const cloneDetails = (details: PrincipleDetails): PrincipleDetails =>
+  Object.fromEntries(
+    Object.entries(details).map(([key, detail]) => [
+      key,
+      detail && {
+        ...detail,
+        ...(detail.friction ? { friction: [...detail.friction] } : {}),
+      },
+    ]),
+  );
+
 export const cloneEntry = (entry: DailyEntry): DailyEntry => ({
   ...entry,
   metrics: { ...entry.metrics },
   suggestedMetrics: entry.suggestedMetrics ? { ...entry.suggestedMetrics } : undefined,
   ...(entry.healthSuggestions ? { healthSuggestions: { ...entry.healthSuggestions } } : {}),
   principleChecks: { ...entry.principleChecks },
+  ...(entry.principleDetails ? { principleDetails: cloneDetails(entry.principleDetails) } : {}),
 });
 
 export const updateMetric = (
@@ -94,15 +109,92 @@ export const updateMetric = (
 export const updatePrinciple = (
   entry: DailyEntry,
   key: PrincipleKey,
-  value: boolean | null,
+  value: PrincipleAnswer,
+): DailyEntry => {
+  const notApplicable = value === "not_applicable";
+  const next: DailyEntry = {
+    ...cloneEntry(entry),
+    principleChecks: { ...entry.principleChecks, [key]: notApplicable ? null : value },
+    updatedAt: new Date().toISOString(),
+  };
+  if (entry.impliedAnswers) {
+    // A tap makes the answer yours, whatever had filled it in.
+    next.impliedAnswers = entry.impliedAnswers.filter((other) => other !== key);
+  }
+  const detail = entry.principleDetails?.[key];
+  if (notApplicable) {
+    next.principleDetails = {
+      ...entry.principleDetails,
+      [key]: detail?.notApplicable ? detail : { notApplicable: true },
+    };
+  } else if (detail && (value !== false || detail.notApplicable)) {
+    // What was noted beside the previous answer does not describe the new one.
+    next.principleDetails = { ...entry.principleDetails, [key]: null };
+  }
+  return next;
+};
+
+/** An answer that follows from something else, never over one already given. */
+export const implyPrinciple = (entry: DailyEntry, key: PrincipleKey): DailyEntry =>
+  isPrincipleAnswered(entry, key)
+    ? entry
+    : {
+        ...updatePrinciple(entry, key, true),
+        impliedAnswers: [...(entry.impliedAnswers ?? []), key],
+      };
+
+const NOTE_FIELDS = ["reason", "friction", "resume"] as const;
+
+/** Only the notes: whatever else an object carries never travels with them. */
+export const principleNotes = (detail: PrincipleDetail): Omit<PrincipleDetail, "notApplicable"> =>
+  Object.fromEntries(
+    NOTE_FIELDS.flatMap((field) =>
+      detail[field] === undefined ? [] : [[field, detail[field]] as const],
+    ),
+  );
+
+/** The shape a day is stored in: one decision per principle, and no empty notes. */
+export const normalizePrinciples = (entry: DailyEntry): DailyEntry => {
+  const { principleDetails, ...rest } = entry;
+  const checks = { ...entry.principleChecks };
+  const details: PrincipleDetails = {};
+  for (const [name, detail] of Object.entries(principleDetails ?? {})) {
+    if (!detail) continue;
+    const key = name as PrincipleKey;
+    if (detail.notApplicable) checks[key] = null;
+    const kept = {
+      ...principleNotes(detail),
+      ...(detail.notApplicable ? { notApplicable: true } : {}),
+    };
+    if (Object.keys(kept).length > 0) details[key] = kept;
+  }
+  return {
+    ...rest,
+    principleChecks: checks,
+    ...(Object.keys(details).length > 0 ? { principleDetails: details } : {}),
+  };
+};
+
+/** Changes what is noted beside an answer, without changing the answer. */
+export const updatePrincipleDetail = (
+  entry: DailyEntry,
+  key: PrincipleKey,
+  patch: PrincipleDetail,
 ): DailyEntry => ({
   ...cloneEntry(entry),
-  principleChecks: {
-    ...entry.principleChecks,
-    [key]: value,
+  principleDetails: {
+    ...entry.principleDetails,
+    [key]: { ...entry.principleDetails?.[key], ...patch },
   },
   updatedAt: new Date().toISOString(),
 });
+
+const notApplicable = (entry: DailyEntry, key: PrincipleKey): boolean =>
+  entry.principleDetails?.[key]?.notApplicable === true;
+
+/** Yes, no or not applicable: nothing is left to ask. */
+export const isPrincipleAnswered = (entry: DailyEntry, key: PrincipleKey): boolean =>
+  entry.principleChecks[key] != null || notApplicable(entry, key);
 
 export const updateNote = (
   entry: DailyEntry,
@@ -111,9 +203,10 @@ export const updateNote = (
 ): DailyEntry => {
   const next = { ...cloneEntry(entry), [key]: value, updatedAt: new Date().toISOString() };
   // Writing the reflection is the daily retrospective. An answer already given stays.
-  if (key === "nightReflection" && value.trim() && next.principleChecks.retroJournalier == null) {
-    next.principleChecks.retroJournalier = true;
+  if (key === "nightReflection" && value.trim()) {
+    return implyPrinciple(next, "retroJournalier");
   }
+
   return next;
 };
 
@@ -148,7 +241,7 @@ export const prefillMorningIntentionFromYesterday = (
  */
 export const computeAnsweredDisciplineScore = (entry: DailyEntry): number | null => {
   const answered = principlesFor(entry.date).filter(
-    ({ key }) => entry.principleChecks[key] != null,
+    ({ key }) => entry.principleChecks[key] != null && !notApplicable(entry, key),
   );
   if (answered.length === 0) {
     return null;
@@ -159,14 +252,13 @@ export const computeAnsweredDisciplineScore = (entry: DailyEntry): number | null
 };
 
 export const computeDisciplineScore = (entry: DailyEntry): number => {
-  if (principlesFor(entry.date).length === 0) {
+  const applicable = principlesFor(entry.date).filter(({ key }) => !notApplicable(entry, key));
+  if (applicable.length === 0) {
     return 0;
   }
 
-  const completed = principlesFor(entry.date).filter(
-    ({ key }) => entry.principleChecks[key] === true,
-  ).length;
-  return completed / principlesFor(entry.date).length;
+  const completed = applicable.filter(({ key }) => entry.principleChecks[key] === true).length;
+  return completed / applicable.length;
 };
 
 export const computeCompletionPercent = (entry: DailyEntry): number => {
@@ -177,8 +269,8 @@ export const computeCompletionPercent = (entry: DailyEntry): number => {
   const completedMetrics = metricsFor(entry.date).filter(
     ({ key }) => entry.metrics[key] != null,
   ).length;
-  const completedPrinciples = principlesFor(entry.date).filter(
-    ({ key }) => entry.principleChecks[key] != null,
+  const completedPrinciples = principlesFor(entry.date).filter(({ key }) =>
+    isPrincipleAnswered(entry, key),
   ).length;
   const completedNotes = [
     entry.morningIntention,
@@ -291,5 +383,5 @@ export const findMissingMetricKeys = (entry: DailyEntry): MetricKey[] =>
 
 export const findUnansweredPrincipleKeys = (entry: DailyEntry): PrincipleKey[] =>
   principlesFor(entry.date)
-    .filter(({ key }) => entry.principleChecks[key] == null)
+    .filter(({ key }) => !isPrincipleAnswered(entry, key))
     .map(({ key }) => key);

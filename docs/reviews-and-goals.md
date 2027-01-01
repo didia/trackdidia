@@ -28,6 +28,9 @@ Weekly and monthly review saves are field-level, like the day's
 With the assistant's routine on, drafts can already wait in the steps of this review and of the monthly
 one: see [Sunday and the month, prepared](assistant.md#sunday-and-the-month-prepared).
 
+When the year has a plan, the week opens with its commitments, responsibilities and AI-assisted work, and the
+month with its commitments: see [commitments.md](commitments.md). They do not enter the weekly score.
+
 ### Calendar model
 
 The business week always begins Sunday and ends Saturday. Any selected date is

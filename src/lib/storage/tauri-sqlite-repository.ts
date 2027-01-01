@@ -1,4 +1,6 @@
 import { isPickedFrom } from "../../domain/priorities";
+import * as aiTrialsRows from "./sqlite/rows/aiTrials";
+import * as weeklyCommitmentsRows from "./sqlite/rows/weeklyCommitments";
 import * as midWeekDecisionsRows from "./sqlite/rows/midWeekDecisions";
 import * as rescueTimeCacheRows from "./sqlite/rows/rescueTimeCache";
 import * as dailyEntriesRows from "./sqlite/rows/dailyEntries";
@@ -53,6 +55,7 @@ import {
   type DailyEntryPatch,
   type MonthlyReviewPatch,
   type WeeklyReviewPatch,
+  definedFields,
 } from "../../domain/field-patch";
 import { referencedTaskIds, selectExpiredProposalIds } from "../ai/proposals/expiry";
 import {
@@ -92,6 +95,7 @@ import {
   updateAnnualGoalEvaluation,
   createEmptyAnnualGoal,
 } from "../../domain/annual-goals";
+import { writtenWeekFields } from "../../domain/commitments";
 import { createEmptyDailyEntry } from "../../domain/daily-entry";
 import {
   buildMonthlyReviewSummary,
@@ -114,6 +118,9 @@ import type {
   CatalogVerse,
   DailyEntry,
   GtdImportSummary,
+  AiTrial,
+  WeeklyCommitment,
+  WeeklyCommitmentPatch,
   MidWeekDecisions,
   MidWeekDecisionsSaveInput,
   MonthlyReview,
@@ -250,7 +257,8 @@ import {
   startOrResumeBackfill,
 } from "../sync/backfill-run";
 import { disableSyncCapture, ensureSyncCapture, installSyncCapture } from "../sync/capture-install";
-import { stampDirtyEntities } from "../sync/capture-stamp";
+import { seedClocks, stampDirtyEntities } from "../sync/capture-stamp";
+import { entityIdOf } from "../sync/entity-id";
 import type { SyncApplyOptions, SyncApplyResult, SyncChangeSet } from "../sync/change-set";
 import type { SyncConflict, SyncConflictResolution } from "../sync/conflicts";
 import { resolveConflict } from "../sync/conflict-resolution";
@@ -586,9 +594,13 @@ export class TauriSqliteRepository implements AppRepository {
 
   private async saveDailyEntryInternal(tx: TxContext, entry: DailyEntry): Promise<void> {
     const db = transactionDb(tx);
+    const stored = await db.select<dailyEntriesRows.DailyEntryRow[]>(
+      `SELECT ${dailyEntriesRows.COLUMNS} FROM daily_entries WHERE date = $1`,
+      [entry.date],
+    );
 
     await db.execute(
-      `INSERT INTO daily_entries (${dailyEntriesRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO daily_entries (${dailyEntriesRows.COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       ON CONFLICT(date) DO UPDATE SET
         status = excluded.status,
         metrics_json = excluded.metrics_json,
@@ -596,8 +608,9 @@ export class TauriSqliteRepository implements AppRepository {
         morning_intention = excluded.morning_intention,
         night_reflection = excluded.night_reflection,
         tomorrow_focus = excluded.tomorrow_focus,
-        updated_at = excluded.updated_at`,
-      dailyEntriesRows.toParams(entry),
+        updated_at = excluded.updated_at,
+        principle_details_json = excluded.principle_details_json`,
+      dailyEntriesRows.toParams(entry, stored[0]),
     );
   }
 
@@ -864,6 +877,44 @@ export class TauriSqliteRepository implements AppRepository {
   async saveAnnualGoal(goal: AnnualGoal): Promise<AnnualGoal> {
     return this.writeTransaction((tx) => this.saveAnnualGoalInternal(tx, goal));
   }
+
+  async createAnnualGoalIfAbsent(goal: AnnualGoal): Promise<boolean> {
+    return this.writeTransaction(async (tx) => {
+      const rows = await transactionDb(tx).select<{ id: string }[]>(
+        "SELECT id FROM annual_goals WHERE id = $1",
+        [goal.id],
+      );
+      if (rows.length > 0) return false;
+      await this.seed(tx, "annual_goals", [goal.id], () => this.saveAnnualGoalInternal(tx, goal));
+      return true;
+    });
+  }
+  /**
+   * Writes a row a file seeds. With capture on, its clocks are aged (`seedClocks`) unless this
+   * laptop knew the row before, so importing a file again never undoes an edit or a delete.
+   */
+  private async seed(
+    tx: TxContext,
+    table: string,
+    key: string[],
+    insert: () => Promise<unknown>,
+  ): Promise<void> {
+    const db = transactionDb(tx);
+    if (!this.captureEnabled) {
+      await insert();
+      return;
+    }
+    const entityId = entityIdOf(table, key);
+    const known = await db.select<{ present: number }[]>(
+      "SELECT 1 AS present FROM sync_entity_meta WHERE entity_type = $1 AND entity_id = $2",
+      [table, entityId],
+    );
+    await insert();
+    if (known.length > 0) return;
+    await stampDirtyEntities(db, this.now());
+    await seedClocks(db, table, entityId);
+  }
+
   private async saveAnnualGoalInternal(tx: TxContext, goal: AnnualGoal): Promise<AnnualGoal> {
     const db = transactionDb(tx);
     const timestamp = nowIso();
@@ -1050,6 +1101,107 @@ export class TauriSqliteRepository implements AppRepository {
            )`,
         midWeekDecisionsRows.toParams(input),
       );
+    });
+  }
+
+  async listWeeklyCommitments(weekStartDate: string): Promise<WeeklyCommitment[]> {
+    const db = await this.getDb();
+    const rows = await db.select<weeklyCommitmentsRows.WeeklyCommitmentRow[]>(
+      `SELECT ${weeklyCommitmentsRows.COLUMNS} FROM weekly_commitments
+      WHERE week_start_date = $1 ORDER BY line_id`,
+      [buildWeekDates(weekStartDate)],
+    );
+    return rows.map(weeklyCommitmentsRows.fromRow);
+  }
+
+  async patchWeeklyCommitment(
+    weekStartDate: string,
+    lineId: string,
+    patch: WeeklyCommitmentPatch,
+  ): Promise<WeeklyCommitment> {
+    const week = buildWeekDates(weekStartDate);
+    return this.writeTransaction(async (tx) => {
+      const db = transactionDb(tx);
+      const find = () =>
+        db.select<weeklyCommitmentsRows.WeeklyCommitmentRow[]>(
+          `SELECT ${weeklyCommitmentsRows.COLUMNS} FROM weekly_commitments
+          WHERE week_start_date = $1 AND line_id = $2`,
+          [week, lineId],
+        );
+      // Laid over what is stored, so what another writer wrote stays.
+      const fields = {
+        ...weeklyCommitmentsRows.fieldsOf((await find())[0]),
+        ...definedFields(patch),
+      };
+      await db.execute(
+        `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT(week_start_date, line_id) DO UPDATE SET
+           fields_json = excluded.fields_json,
+           updated_at = excluded.updated_at`,
+        weeklyCommitmentsRows.toParams(week, lineId, fields, nowIso()),
+      );
+      return weeklyCommitmentsRows.fromRow((await find())[0]);
+    });
+  }
+
+  async createWeeklyCommitmentIfAbsent(row: WeeklyCommitment): Promise<boolean> {
+    return this.writeTransaction(async (tx) => {
+      const db = transactionDb(tx);
+      const existing = await db.select<{ present: number }[]>(
+        "SELECT 1 AS present FROM weekly_commitments WHERE week_start_date = $1 AND line_id = $2",
+        [row.weekStartDate, row.lineId],
+      );
+      if (existing.length > 0) return false;
+      await this.seed(tx, "weekly_commitments", [row.weekStartDate, row.lineId], () =>
+        db.execute(
+          `INSERT INTO weekly_commitments (${weeklyCommitmentsRows.COLUMNS})
+           VALUES ($1, $2, $3, $4)`,
+          weeklyCommitmentsRows.toParams(
+            row.weekStartDate,
+            row.lineId,
+            writtenWeekFields(row),
+            nowIso(),
+          ),
+        ),
+      );
+      return true;
+    });
+  }
+
+  async listAiTrials(fromWeek: string, toWeek: string): Promise<AiTrial[]> {
+    const db = await this.getDb();
+    const rows = await db.select<aiTrialsRows.AiTrialRow[]>(
+      `SELECT ${aiTrialsRows.COLUMNS} FROM ai_trials
+      WHERE week_start_date >= $1 AND week_start_date <= $2 ORDER BY created_at, id`,
+      [buildWeekDates(fromWeek), buildWeekDates(toWeek)],
+    );
+    return rows.map(aiTrialsRows.fromRow);
+  }
+
+  async saveAiTrial(trial: AiTrial): Promise<void> {
+    return this.writeExclusive(async () => {
+      const db = await this.getDb();
+      await db.execute(
+        `INSERT INTO ai_trials (${aiTrialsRows.COLUMNS})
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT(id) DO UPDATE SET
+           category = excluded.category,
+           estimated_minutes = excluded.estimated_minutes,
+           hands_on_minutes = excluded.hands_on_minutes,
+           interruptions = excluded.interruptions,
+           elapsed_minutes = excluded.elapsed_minutes,
+           passed_review = excluded.passed_review,
+           updated_at = excluded.updated_at`,
+        aiTrialsRows.toParams({ ...trial, updatedAt: nowIso() }),
+      );
+    });
+  }
+
+  async deleteAiTrial(id: string): Promise<void> {
+    return this.writeExclusive(async () => {
+      const db = await this.getDb();
+      await db.execute("DELETE FROM ai_trials WHERE id = $1", [id]);
     });
   }
 

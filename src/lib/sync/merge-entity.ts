@@ -15,7 +15,7 @@ import {
   setOwn,
   splitFieldClockKey,
 } from "./field-clocks";
-import { compareHlc, encodeHlc, maxHlc, maxHlcOf, parseHlc } from "./hlc";
+import { compareHlc, encodeHlc, isSeedHlc, maxHlc, maxHlcOf, parseHlc } from "./hlc";
 import {
   type MapEntry,
   mergeJsonMapPerKey,
@@ -606,6 +606,7 @@ const joinFieldClockRows = (input: JoinInput): JoinResult => {
   ): void => {
     if (
       won === "remote" &&
+      !(localClock !== null && isSeedHlc(localClock)) &&
       !BOOKKEEPING_FIELDS.has(field) &&
       !jsonDeepEqual(localValue, remoteValue) &&
       !senderHasSeen(localClock, senderClocks)
@@ -718,6 +719,7 @@ const joinFieldClockRows = (input: JoinInput): JoinResult => {
         r !== undefined &&
         sameEntry(item.kept, r) &&
         !sameEntry(item.kept, l) &&
+        !(l.clock !== null && isSeedHlc(l.clock)) &&
         !senderHasSeen(l.clock, senderClocks)
       ) {
         overwritten.push({
@@ -1079,6 +1081,93 @@ export interface SettingMergeResult {
 const isTextOrNull = (value: unknown): value is string | null | undefined =>
   value === null || value === undefined || typeof value === "string";
 
+const yearsOf = (value: unknown): Json => {
+  if (value === null || value === undefined) return {};
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError('A "per-year" setting must hold an object or null');
+  }
+  return value as Json;
+};
+
+const asObject = (value: unknown): Json | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Json) : null;
+
+const dateOf = (value: Json, field: string): string =>
+  typeof value[field] === "string" ? (value[field] as string) : "";
+
+/**
+ * Whether `theirs` was written later by its own date. The content settles a tie, so every laptop
+ * picks the same one whatever order the changes arrive in.
+ */
+const isLater = (theirs: unknown, theirsAt: string, mine: unknown, mineAt: string): boolean =>
+  (compareText(theirsAt, mineAt) ||
+    compareText(canonicalJson(theirs ?? null), canonicalJson(mine ?? null))) > 0;
+
+const definitionsOf = (list: unknown): Json[] => {
+  const added = asObject(list)?.added;
+  return Array.isArray(added) ? (added as Json[]) : [];
+};
+
+/**
+ * Every definition of either list, the later one of a key winning whichever list carries it: a plan
+ * may read one that the winning list never had.
+ */
+const mergeDefinitions = (mine: unknown, theirs: unknown): Json[] => {
+  const byKey = new Map<string, Json>();
+  for (const entry of [...definitionsOf(mine), ...definitionsOf(theirs)]) {
+    const key = String(entry.key);
+    const held = byKey.get(key);
+    if (!held || isLater(entry, dateOf(entry, "updatedAt"), held, dateOf(held, "updatedAt"))) {
+      byKey.set(key, entry);
+    }
+  }
+  return [...byKey].sort(([a], [b]) => compareText(a, b)).map(([, entry]) => entry);
+};
+
+const withoutDefinitions = (list: unknown): unknown => {
+  const given = asObject(list);
+  if (!given) return list;
+  const { added, ...rest } = given;
+  return rest;
+};
+
+const mergeYear = (mine: Json, theirs: Json, parts: readonly string[] | undefined): Json => {
+  if (!parts) {
+    const later = isLater(theirs, dateOf(theirs, "updatedAt"), mine, dateOf(mine, "updatedAt"));
+    return later ? theirs : mine;
+  }
+  const merged: Json = { ...mine };
+  for (const part of parts) {
+    const at = `${part}UpdatedAt`;
+    const later = isLater(
+      withoutDefinitions(theirs[part]),
+      dateOf(theirs, at),
+      withoutDefinitions(mine[part]),
+      dateOf(mine, at),
+    );
+    const winner = later ? theirs : mine;
+    const list = asObject(winner[part]);
+    merged[part] = list
+      ? { ...list, added: mergeDefinitions(mine[part], theirs[part]) }
+      : winner[part];
+    if (winner[at] === undefined) delete merged[at];
+    else merged[at] = winner[at];
+  }
+  return merged;
+};
+
+/** The years of both sides; a year both hold is merged by the dates it carries. */
+const mergePerYear = (local: Json, remote: Json, parts: readonly string[] | undefined): Json => {
+  const merged: Json = { ...local };
+  for (const [year, value] of Object.entries(remote)) {
+    const theirs = asObject(value);
+    if (!theirs) continue;
+    const mine = asObject(getOwn(local, year));
+    setOwn<unknown>(merged, year, mine ? mergeYear(mine, theirs, parts) : theirs);
+  }
+  return merged;
+};
+
 /**
  * Per-key merge by the settings registry rule: `lww` by clock; `monotonic-max` (dates that only
  * move forward) and `non-empty-wins` (one-time markers) by value, with the key clock moving to the
@@ -1096,6 +1185,10 @@ export const mergeSettingEntry = (
     const result = mergeLww(local.value, local.clock, remote.value, remote.rowHlc);
     value = result.value;
     clock = result.clock;
+  } else if (rule.merge === "per-year") {
+    // The setting's own clock never decides: writing one year says nothing about another.
+    value = mergePerYear(yearsOf(local.value), yearsOf(remote.value), rule.parts);
+    clock = maxHlc(local.clock, remote.rowHlc);
   } else {
     if (!isTextOrNull(local.value) || !isTextOrNull(remote.value)) {
       throw new TypeError(`A "${rule.merge}" setting must hold text or null`);

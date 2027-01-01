@@ -3,10 +3,17 @@ import type { EveningPreparation } from "../../app/use-evening-prep";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../../app/app-context";
+import { useAnnounceTaskChanges } from "../../app/use-announce-task-changes";
 import { useGtdWorkspace } from "../../app/use-gtd";
 import type { EveningPrep } from "../../domain/assistant/evening-prep";
 import { autoSuggestedMetricKeys } from "../../domain/daily-entry";
-import type { DailyEntry, MetricKey, PrincipleKey, Task } from "../../domain/types";
+import type {
+  DailyEntry,
+  MetricKey,
+  PrincipleAnswer,
+  PrincipleKey,
+  Task,
+} from "../../domain/types";
 import { GtdTaskList } from "../gtd/GtdTaskList";
 import { MetricGrid } from "../MetricGrid";
 import { PrincipleChecklist } from "../PrincipleChecklist";
@@ -17,7 +24,7 @@ interface FactsProps {
   metricKeys: MetricKey[];
   principleKeys: PrincipleKey[];
   onMetric: (key: MetricKey, value: number | null) => void;
-  onPrinciple: (key: PrincipleKey, value: boolean | null) => void;
+  onPrinciple: (key: PrincipleKey, value: PrincipleAnswer) => void;
   evidence?: EveningPreparation["evidence"];
 }
 
@@ -96,6 +103,7 @@ export const OpenWork = ({ prep, onChanged }: { prep: EveningPrep; onChanged: ()
   const { t } = useTranslation("evening");
   const { pomodoro } = useAppContext();
   const workspace = useGtdWorkspace();
+  useAnnounceTaskChanges(workspace);
   // What is done to a task here announces nothing: the preparation is told to read again.
   const seenRef = useRef<Task[] | null>(null);
   useEffect(() => {

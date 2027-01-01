@@ -35,6 +35,7 @@ import { TimeAllocationPage } from "./pages/TimeAllocationPage";
 import { MidWeekReviewPage } from "./pages/MidWeekReviewPage";
 import { TodayPage } from "./pages/TodayPage";
 import { WaitingForPage } from "./pages/WaitingForPage";
+import { YearPlanPage } from "./pages/YearPlanPage";
 import { YearReviewPage } from "./pages/YearReviewPage";
 import { WeeklyReviewPage } from "./pages/WeeklyReviewPage";
 
@@ -79,6 +80,7 @@ export const AppRoutes = () => {
             <Route path="objectifs-annuels/:goalId?" element={<AnnualGoalsPage />} />
             <Route path="historique" element={<HistoryPage />} />
             <Route path="principes" element={<PrinciplesPage />} />
+            <Route path="plan" element={<YearPlanPage />} />
             <Route path="annee" element={<YearReviewPage />} />
             <Route path="journal" element={<JournalPage />} />
             <Route path="assistant" element={<AssistantPage />} />

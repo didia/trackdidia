@@ -10,6 +10,7 @@ import {
   updateNote,
   updatePrinciple,
 } from "../domain/daily-entry";
+import { applyDailyEntryPatch, diffDailyEntry, isEmptyPatch } from "../domain/field-patch";
 import { copyHealthSuggestions } from "../domain/health-suggestions";
 import type { DailyEntry, MetricKey, PrincipleKey } from "../domain/types";
 import { formatDateLong } from "../lib/date";
@@ -35,6 +36,8 @@ export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
   // On first launch there is no yesterday to finish: wait for a day the app has actually seen.
   const [hasHistory, setHasHistory] = useState(false);
   const [draft, setDraft] = useState<DailyEntry | null>(null);
+  // The day as the draft started, to tell what was filled in here from what changed elsewhere.
+  const [original, setOriginal] = useState<DailyEntry | null>(null);
   const [missing, setMissing] = useState<MissingFields | null>(null);
 
   useEffect(() => {
@@ -55,6 +58,7 @@ export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
     }
 
     setDraft(entry);
+    setOriginal(entry);
     setMissing({
       metricKeys: findMissingMetricKeys(entry),
       principleKeys: findUnansweredPrincipleKeys(entry),
@@ -66,7 +70,7 @@ export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
     return null;
   }
 
-  if (!draft || !missing) {
+  if (!draft || !original || !missing) {
     return null;
   }
 
@@ -80,13 +84,10 @@ export const PreviousDayReviewCard = ({ date }: PreviousDayReviewCardProps) => {
   }
 
   const handleSave = async () => {
-    const hasChanges =
-      missing.metricKeys.some((key) => draft.metrics[key] != null) ||
-      missing.principleKeys.some((key) => draft.principleChecks[key] != null) ||
-      draft.nightReflection.trim() !== entry.nightReflection.trim();
-
-    if (hasChanges) {
-      await save(draft);
+    // Only what was filled in here goes over the day as it is now.
+    const patch = diffDailyEntry(original, draft);
+    if (!isEmptyPatch(patch)) {
+      await save((current) => applyDailyEntryPatch(current, patch));
     }
 
     await updateSettings((current) => ({ ...current, previousDayReviewDoneDate: date }));

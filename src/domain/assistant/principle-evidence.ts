@@ -3,6 +3,7 @@
  * principle stays unanswered, and out of the discipline score, until the user taps. Principles
  * about faith, family or a relationship are absent by design and must stay so.
  */
+import { isPrincipleAnswered } from "../daily-entry";
 import type { DailyEntry, PrincipleKey, Task } from "../types";
 
 export type PrincipleEvidence =
@@ -38,7 +39,7 @@ export const principleEvidence = ({
 }: PrincipleEvidenceInput): Partial<Record<PrincipleKey, PrincipleEvidence>> => {
   const evidence: Partial<Record<PrincipleKey, PrincipleEvidence>> = {};
   const suggest = (key: PrincipleKey, value: PrincipleEvidence) => {
-    if (keys.includes(key) && entry.principleChecks[key] === null) evidence[key] = value;
+    if (keys.includes(key) && !isPrincipleAnswered(entry, key)) evidence[key] = value;
   };
 
   if (entry.nightReflection.trim()) {

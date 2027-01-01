@@ -21,6 +21,7 @@ Chronological documentation activity is recorded in domain logs under
 |---|---|
 | [daily-routines.md](daily-routines.md) | Today dashboard, morning/evening rituals, metrics, principles, history |
 | [reviews-and-goals.md](reviews-and-goals.md) | Sunday-to-Saturday summaries, monthly ritual, annual goal sources and evaluations |
+| [commitments.md](commitments.md) | Year plan (`/plan`), daily commitments grouped from principles, adherence and coverage, weekly responsibilities and hours, AI-assisted work, plan file import |
 | [gtd.md](gtd.md) | Buckets, contexts, projects, task lifecycle events, Google Tasks import, daily counts |
 | [recurrences-and-pomodoro.md](recurrences-and-pomodoro.md) | Recurrence templates/generation/previews and Pomodoro sessions/segments/notifications |
 | [ai-settings-and-privacy.md](ai-settings-and-privacy.md) | Local/AI coaching, OpenRouter request data, relationship draws, debug and settings |
@@ -37,6 +38,7 @@ Chronological documentation activity is recorded in domain logs under
 | Concern | Primary source |
 |---|---|
 | Health sources (types, merge engine, suggestions, stores) | `src/domain/health.ts`, `src/domain/health-suggestions.ts`, `src/lib/storage/health-days.ts`, `src/lib/storage/health-sqlite-store.ts`, `src/lib/storage/health-memory-store.ts` |
+| Commitments and year plan | `src/domain/commitments.ts`, `src/domain/year-plan-file.ts`, `src/components/commitments/`, `src/pages/YearPlanPage.tsx` |
 | Routes | `src/App.tsx` |
 | Time allocation (engine, services, screen, git reader) | `src/domain/time-allocation/`, `src/lib/time-allocation/`, `src/pages/TimeAllocationPage.tsx`, `src-tauri/src/git_log.rs` |
 | Global startup and settings | `src/app/app-context.tsx` |

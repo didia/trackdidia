@@ -68,7 +68,8 @@ describe("FinanceAlertsCard", () => {
       id: "",
       accountId: account.id,
       postedDate: getTodayDate(),
-      amountMinor: -5_000,
+      // Overspent, not just emptied: on the month's last day an emptied envelope is settled.
+      amountMinor: -5_001,
       currency: "CAD",
       descriptionRaw: "IGA",
       descriptionOriginal: null,

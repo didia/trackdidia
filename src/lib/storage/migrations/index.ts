@@ -1535,6 +1535,44 @@ export const migrations: Migration[] = [
       ],
     },
   },
+  {
+    id: 56,
+    name: "add_commitments",
+    // Year commitments: what sits beside a principle answer (not applicable and why, what followed a
+    // miss), the week's responsibilities and the AI-assisted tasks. Preserve-first: one column with
+    // a default and two new tables; no stored answer changes.
+    sql: `ALTER TABLE daily_entries ADD COLUMN principle_details_json TEXT NOT NULL DEFAULT '{}';
+      CREATE TABLE IF NOT EXISTS weekly_commitments (
+        week_start_date TEXT NOT NULL,
+        line_id TEXT NOT NULL,
+        fields_json TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (week_start_date, line_id)
+      );
+      CREATE TABLE IF NOT EXISTS ai_trials (
+        id TEXT PRIMARY KEY,
+        week_start_date TEXT NOT NULL,
+        category TEXT NOT NULL,
+        estimated_minutes INTEGER,
+        hands_on_minutes INTEGER,
+        interruptions INTEGER,
+        elapsed_minutes INTEGER,
+        passed_review INTEGER,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_ai_trials_week ON ai_trials (week_start_date);`,
+    guards: {
+      skipIfColumnExists: [
+        {
+          table: "daily_entries",
+          column: "principle_details_json",
+          statement:
+            "ALTER TABLE daily_entries ADD COLUMN principle_details_json TEXT NOT NULL DEFAULT '{}';",
+        },
+      ],
+    },
+  },
 ];
 
 /** Retains all repeatable SQL while skipping only guarded statements already applied. */

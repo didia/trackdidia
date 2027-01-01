@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { notifyGtdExternalChange } from "../app/gtd-external-change";
 import userEvent from "@testing-library/user-event";
 import { createEmptyDailyEntry, defaultAppSettings, updateNote } from "../domain/daily-entry";
 import { getTodayDate } from "../lib/date";
@@ -170,5 +171,38 @@ describe("PreviousDayReviewCard", () => {
 
     await screen.findByRole("spinbutton", { name: /pushups/i });
     expect(screen.queryByText("Finaliser hier")).not.toBeInTheDocument();
+  });
+
+  it("keeps what was answered elsewhere while the card was open", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveDailyEntry(createEmptyDailyEntry(yesterday));
+    await renderWithApp(<MorningRoutinePage />, { repository });
+    await screen.findByText("Finaliser hier");
+
+    await repository.patchDailyEntry(yesterday, {
+      principleChecks: { priereDuSoir: "not_applicable" },
+      principleDetails: { priereDuSoir: { reason: "voyage" } },
+      metrics: { marche: 8000 },
+    });
+    act(() => notifyGtdExternalChange());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const retroGroup = screen.getByRole("group", { name: /rétro journalier/i });
+    await user.click(within(retroGroup).getByRole("button", { name: /oui/i }));
+    await user.click(screen.getByRole("button", { name: /enregistrer hier/i }));
+
+    await waitFor(async () =>
+      expect((await repository.getDailyEntry(yesterday))?.principleChecks.retroJournalier).toBe(
+        true,
+      ),
+    );
+    const saved = await repository.getDailyEntry(yesterday);
+    expect(saved?.metrics.marche).toBe(8000);
+    expect(saved?.principleDetails?.priereDuSoir).toEqual({
+      notApplicable: true,
+      reason: "voyage",
+    });
   });
 });

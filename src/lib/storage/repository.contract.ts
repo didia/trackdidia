@@ -1,3 +1,4 @@
+import { createEmptyAnnualGoal } from "../../domain/annual-goals";
 import type { AcceptEffect } from "../ai/proposals/accept-effect";
 import { applyCoachProposal, type ProposalApplyContext } from "../ai/proposals/apply-proposal";
 import { gtdAcceptEffectFromProposal } from "../ai/proposals/accept-effect";
@@ -3959,6 +3960,163 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
 
           await expect(readMerged(repository, "fp-b")).resolves.toBeNull();
         });
+      });
+    });
+
+    describe("year commitments", () => {
+      it("keeps what sits beside a principle answer, field by field", async () => {
+        const repository = await factory();
+        await repository.patchDailyEntry("2027-01-04", {
+          principleChecks: { priereDuSoir: false },
+          principleDetails: { priereDuSoir: { friction: ["fatigue"], resume: "demain" } },
+        });
+        await repository.patchDailyEntry("2027-01-04", {
+          principleChecks: { priereDuMatin: "not_applicable" },
+          principleDetails: { priereDuMatin: { reason: "voyage" } },
+        });
+        await expect(repository.getDailyEntry("2027-01-04")).resolves.toMatchObject({
+          principleChecks: { priereDuSoir: false, priereDuMatin: null },
+          principleDetails: {
+            priereDuSoir: { friction: ["fatigue"], resume: "demain" },
+            priereDuMatin: { notApplicable: true, reason: "voyage" },
+          },
+        });
+      });
+
+      it("stores one weekly commitment per responsibility, on the week's Sunday", async () => {
+        const repository = await factory();
+        await repository.patchWeeklyCommitment("2027-01-05", "client", {
+          plannedHours: 2.5,
+          promisedResult: "Livrer",
+        });
+        await repository.patchWeeklyCommitment("2027-01-05", "autre", {});
+        const rows = await repository.listWeeklyCommitments("2027-01-09");
+        expect(rows).toMatchObject([
+          { lineId: "autre", weekStartDate: "2027-01-03", done: null, promisedResult: "" },
+          { lineId: "client", plannedHours: 2.5, actualHours: null, done: null },
+        ]);
+        expect(rows[0].updatedAt).not.toBe("");
+        await expect(repository.listWeeklyCommitments("2027-01-10")).resolves.toEqual([]);
+      });
+
+      it("writes over only the fields a week patch gives", async () => {
+        const repository = await factory();
+        await repository.patchWeeklyCommitment("2027-01-03", "client", {
+          actualHours: 30,
+          done: true,
+        });
+        const stored = await repository.patchWeeklyCommitment("2027-01-05", "client", {
+          plannedHours: 2,
+          blocker: "attente",
+        });
+        expect(stored).toMatchObject({
+          weekStartDate: "2027-01-03",
+          plannedHours: 2,
+          actualHours: 30,
+          done: true,
+          blocker: "attente",
+        });
+        await expect(
+          repository.patchWeeklyCommitment("2027-01-03", "client", { actualHours: 0, done: false }),
+        ).resolves.toMatchObject({ plannedHours: 2, actualHours: 0, done: false });
+      });
+
+      it("never writes over a week row or a goal that is already there", async () => {
+        const repository = await factory();
+        await repository.patchWeeklyCommitment("2027-01-03", "client", { actualHours: 30 });
+        const row = {
+          ...(await repository.listWeeklyCommitments("2027-01-03"))[0],
+          actualHours: null,
+        };
+        await expect(repository.createWeeklyCommitmentIfAbsent(row)).resolves.toBe(false);
+        await expect(
+          repository.createWeeklyCommitmentIfAbsent({ ...row, weekStartDate: "2027-01-12" }),
+        ).resolves.toBe(true);
+        await expect(repository.listWeeklyCommitments("2027-01-03")).resolves.toMatchObject([
+          { actualHours: 30 },
+        ]);
+        await expect(repository.listWeeklyCommitments("2027-01-10")).resolves.toHaveLength(1);
+
+        const goal = createEmptyAnnualGoal({
+          id: "annual-goal:kept",
+          title: "Le mien",
+          dimension: "physique",
+        });
+        await expect(repository.createAnnualGoalIfAbsent(goal)).resolves.toBe(true);
+        await expect(
+          repository.createAnnualGoalIfAbsent({ ...goal, title: "Du fichier" }),
+        ).resolves.toBe(false);
+        await expect(repository.listAnnualGoals()).resolves.toMatchObject([{ title: "Le mien" }]);
+      });
+
+      it("keeps an answer and its not-applicable flag as one decision", async () => {
+        const repository = await factory();
+        const key = "priereDuSoir" as const;
+        await repository.patchDailyEntry("2027-01-04", { principleChecks: { [key]: true } });
+        await expect(
+          repository.patchDailyEntry("2027-01-04", {
+            principleChecks: { [key]: "not_applicable" },
+          }),
+        ).resolves.toMatchObject({
+          principleChecks: { [key]: null },
+          principleDetails: { [key]: { notApplicable: true } },
+        });
+        await repository.patchDailyEntry("2027-01-04", { principleChecks: { [key]: false } });
+        const answered = await repository.getDailyEntry("2027-01-04");
+        expect(answered?.principleChecks[key]).toBe(false);
+        expect(answered?.principleDetails?.[key]?.notApplicable).toBeUndefined();
+      });
+
+      it("never lets an implied answer or a note replace a decision", async () => {
+        const repository = await factory();
+        const key = "retroJournalier" as const;
+        await repository.patchDailyEntry("2027-01-04", {
+          principleChecks: { [key]: "not_applicable" },
+          principleDetails: { [key]: { reason: "voyage" } },
+        });
+        await repository.patchDailyEntry("2027-01-04", {
+          principleChecksIfUnanswered: { [key]: true, priereDuSoir: true },
+          principleDetails: { [key]: { resume: "demain" } },
+        });
+        await expect(repository.getDailyEntry("2027-01-04")).resolves.toMatchObject({
+          principleChecks: { [key]: null, priereDuSoir: true },
+          principleDetails: { [key]: { notApplicable: true, reason: "voyage", resume: "demain" } },
+        });
+      });
+
+      it("hands out copies of what it stores", async () => {
+        const repository = await factory();
+        const saved = await repository.patchDailyEntry("2027-01-04", {
+          principleChecks: { ecriture: false },
+          principleDetails: { ecriture: { friction: ["fatigue"] } },
+        });
+        saved.principleDetails?.ecriture?.friction?.push("ajout");
+        const read = await repository.getDailyEntry("2027-01-04");
+        expect(read?.principleDetails?.ecriture?.friction).toEqual(["fatigue"]);
+      });
+
+      it("stores, lists by week and deletes AI trials", async () => {
+        const repository = await factory();
+        const trial = {
+          id: "ai-trial:1",
+          weekStartDate: "2027-01-03",
+          category: "tests",
+          estimatedMinutes: 60,
+          handsOnMinutes: 75,
+          interruptions: null,
+          elapsedMinutes: null,
+          passedReview: false,
+          createdAt: "2027-01-04T12:00:00.000Z",
+          updatedAt: "",
+        };
+        await repository.saveAiTrial(trial);
+        await repository.saveAiTrial({ ...trial, passedReview: true });
+        await expect(repository.listAiTrials("2026-12-13", "2027-01-03")).resolves.toMatchObject([
+          { id: "ai-trial:1", handsOnMinutes: 75, interruptions: null, passedReview: true },
+        ]);
+        await expect(repository.listAiTrials("2027-01-10", "2027-01-31")).resolves.toEqual([]);
+        await repository.deleteAiTrial("ai-trial:1");
+        await expect(repository.listAiTrials("2027-01-03", "2027-01-03")).resolves.toEqual([]);
       });
     });
 

@@ -29,6 +29,9 @@ import { ReviewDrafts } from "../components/assistant/ReviewDrafts";
 import { subscribeAssistantChange } from "../app/assistant-change";
 import { useAssistantInbox } from "../app/use-assistant-inbox";
 import { weeklyStepProposals } from "../domain/assistant/review-drafts";
+import { AiTrialsCard } from "../components/commitments/AiTrialsCard";
+import { CommitmentPeriodCard } from "../components/commitments/CommitmentPeriodCard";
+import { ResponsibilitiesCard } from "../components/commitments/ResponsibilitiesCard";
 import { IdleGoalsCard } from "../components/IdleGoalsCard";
 import { TrendsCard } from "../components/TrendsCard";
 import { WeeklyFocusCard } from "../components/WeeklyFocusCard";
@@ -640,6 +643,10 @@ export const WeeklyReviewPage = () => {
         </button>
         {hasValidSelectedWeek ? null : <p className="empty-copy">{t("weekly.picker.invalid")}</p>}
       </div>
+
+      <CommitmentPeriodCard kind="week" start={summary.weekStartDate} />
+      <ResponsibilitiesCard weekStart={summary.weekStartDate} />
+      <AiTrialsCard weekStart={summary.weekStartDate} />
 
       <SectionCard title={t("weekly.overview.title")} subtitle={t("weekly.overview.subtitle")}>
         <div className="weekly-overview-grid">

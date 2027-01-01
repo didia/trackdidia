@@ -506,6 +506,8 @@ describe("domain and merge-class sanity", () => {
         "weekly_reviews",
         "monthly_reviews",
         "mid_week_decisions",
+        "weekly_commitments",
+        "ai_trials",
         "annual_goals",
         "weekly_objectives",
         "weekly_objective_results",
@@ -543,6 +545,8 @@ describe("domain and merge-class sanity", () => {
       "weekly_reviews",
       "monthly_reviews",
       "mid_week_decisions",
+      "weekly_commitments",
+      "ai_trials",
       "annual_goals",
       "weekly_objectives",
       "weekly_objective_results",
@@ -684,6 +688,7 @@ describe("domain and merge-class sanity", () => {
     expect(registration("daily_entries").jsonMapColumns).toEqual([
       "metrics_json",
       "principles_json",
+      "principle_details_json",
     ]);
     expect(registration("weekly_reviews").jsonMapColumns).toEqual(["notes_json"]);
     expect(registration("monthly_reviews").jsonMapColumns).toEqual(["notes_json"]);

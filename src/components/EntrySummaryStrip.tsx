@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { buildEntrySummary, deriveStatusLabel } from "../domain/daily-entry";
+import { buildEntrySummary, deriveStatusLabel, isPrincipleAnswered } from "../domain/daily-entry";
 import { principlesFor } from "../domain/definitions";
 import type { DailyEntry } from "../domain/types";
 import { formatPercent } from "../lib/format";
@@ -21,8 +21,8 @@ export const EntrySummaryStrip = ({ entry }: { entry: DailyEntry }) => {
           {entry.status === "closed"
             ? formatPercent(summary.disciplineScore)
             : t("summary.answered", {
-                count: principlesFor(entry.date).filter(
-                  ({ key }) => entry.principleChecks[key] != null,
+                count: principlesFor(entry.date).filter(({ key }) =>
+                  isPrincipleAnswered(entry, key),
                 ).length,
                 total: principlesFor(entry.date).length,
               })}

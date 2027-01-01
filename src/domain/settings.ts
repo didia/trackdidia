@@ -5,6 +5,7 @@ import {
   normalizeDayPlanProposal,
   normalizeWorkHours,
 } from "./day-plan";
+import { normalizeYearPlans } from "./commitments";
 import { normalizeAutonomyGrants } from "./assistant/earned";
 import type { AppSettings } from "./types";
 import { tList } from "../i18n";
@@ -112,6 +113,7 @@ export const defaultAppSettings = (): AppSettings => ({
   goalProjectLinks: {},
   principles: { names: {}, order: [], hidden: [] },
   yearLists: {},
+  yearPlans: {},
   financeEnabled: false,
   financeBaseCurrency: "CAD",
   financeAiCategorizationEnabled: false,
@@ -206,6 +208,7 @@ export const normalizeAppSettings = (
   dayPlanProposal: normalizeDayPlanProposal(settings.dayPlanProposal),
   upcomingDayPlan: normalizeDayPlanProposal(settings.upcomingDayPlan),
   yearLists: { ...settings.yearLists },
+  yearPlans: normalizeYearPlans(settings.yearPlans),
   goalProjectLinks:
     settings.goalProjectLinks && typeof settings.goalProjectLinks === "object"
       ? settings.goalProjectLinks

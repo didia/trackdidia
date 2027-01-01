@@ -4,6 +4,7 @@ import type { AutonomyGrants } from "../assistant/earned";
 import type { MetricKey, PrincipleKey } from "./daily";
 import type { AssistantAutonomyOverrides } from "../assistant/types";
 import type { HealthMergePreferences } from "../health";
+import type { YearPlan } from "./commitments";
 import type { AiPayloadScope, AiSurface, CatalogVerse } from "./ai";
 
 /** How the principles are shown: chosen names, order and the ones no longer tracked. */
@@ -18,12 +19,16 @@ export interface ListSettings<Key extends string> {
   names: Partial<Record<Key, string>>;
   order: Key[];
   hidden: Key[];
-  added: Array<{ key: Key; label: string; unit?: string }>;
+  /** `updatedAt` settles two laptops that define the same key differently. */
+  added: Array<{ key: Key; label: string; unit?: string; updatedAt?: string }>;
 }
 
 export interface YearList {
   principles: ListSettings<PrincipleKey>;
   metrics: ListSettings<MetricKey>;
+  /** When each list was last written: laptops merge them, year by year, each on its own. */
+  principlesUpdatedAt?: string;
+  metricsUpdatedAt?: string;
 }
 
 /** Who answers AI requests: OpenRouter with its key, or a subscription through its own tool. */
@@ -105,6 +110,8 @@ export interface AppSettings {
    * the years before the first one use `principles` and the built-in metrics.
    */
   yearLists: Record<string, YearList>;
+  /** Commitments, aims and weekly hours per year, keyed "2027"; see `domain/commitments.ts`. */
+  yearPlans: Record<string, YearPlan>;
   /** Feature flag; nav entry and bootstrap work stay hidden while false. */
   financeEnabled: boolean;
   financeBaseCurrency: string;

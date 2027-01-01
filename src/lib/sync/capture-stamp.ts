@@ -30,7 +30,7 @@ import {
   setOwn,
   splitFieldClockKey,
 } from "./field-clocks";
-import { encodeHlc } from "./hlc";
+import { encodeHlc, toSeedHlc } from "./hlc";
 import { FINANCE_SPLITS, FINANCE_TRANSACTIONS } from "./merge-finance";
 import { parseTombstoneRow, type TombstoneRow, tombstoneRowJson } from "./tombstone-row";
 import { bumpChangeCounterSql } from "./domain-counters";
@@ -219,6 +219,26 @@ const withoutKeys = (clocks: FieldClocks, drop: (key: string) => boolean): Field
     if (!drop(key) && value !== undefined) setOwn(result, key, value);
   }
   return result;
+};
+
+/**
+ * Ages the clocks of a row a plan just seeded, so any edit a person makes, here or on another
+ * laptop, is later than it. The row's ship cursor is left as it is.
+ */
+export const seedClocks = async (db: Database, table: string, entityId: string): Promise<void> => {
+  const rows = await db.select<{ field_clocks_json: string }[]>(
+    "SELECT field_clocks_json FROM sync_entity_meta WHERE entity_type = $1 AND entity_id = $2",
+    [table, entityId],
+  );
+  if (!rows[0]) return;
+  const clocks = parseClocks(rows[0].field_clocks_json);
+  for (const key of Object.keys(clocks)) {
+    setOwn(clocks, key, toSeedHlc(clocks[key] as string));
+  }
+  await db.execute(
+    "UPDATE sync_entity_meta SET field_clocks_json = $1 WHERE entity_type = $2 AND entity_id = $3",
+    [canonicalJson(clocks), table, entityId],
+  );
 };
 
 /**

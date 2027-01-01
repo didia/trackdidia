@@ -348,8 +348,8 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     primaryKey: ["date"],
     naturalKeys: noKeys,
     references: noRefs,
-    jsonMapColumns: ["metrics_json", "principles_json"],
-    notes: "metrics.<key> and principles.<key> merge per key.",
+    jsonMapColumns: ["metrics_json", "principles_json", "principle_details_json"],
+    notes: "metrics.<key>, principles.<key> and principle_details.<key> merge per key.",
   },
   {
     table: "weekly_reviews",
@@ -379,6 +379,25 @@ export const TABLE_REGISTRY: readonly TableRegistration[] = [
     naturalKeys: noKeys,
     references: noRefs,
     notes: "lagging_snapshot_json is one atomic field.",
+  },
+  {
+    table: "weekly_commitments",
+    domain: "personal",
+    mergeClass: "field-clock",
+    primaryKey: ["week_start_date", "line_id"],
+    naturalKeys: noKeys,
+    references: noRefs,
+    jsonMapColumns: ["fields_json"],
+    notes:
+      "line_id names a budget line of the yearPlans setting, not a row. fields.<name> merge per key, only written fields are stored.",
+  },
+  {
+    table: "ai_trials",
+    domain: "personal",
+    mergeClass: "field-clock",
+    primaryKey: ["id"],
+    naturalKeys: noKeys,
+    references: noRefs,
   },
   {
     table: "annual_goals",
@@ -1122,12 +1141,18 @@ export const assertSidecarPublishable = (
 // Settings registry
 // ---------------------------------------------------------------------------------------------
 
-export type SettingMerge = "device" | "lww" | "monotonic-max" | "non-empty-wins";
+export type SettingMerge = "device" | "lww" | "monotonic-max" | "non-empty-wins" | "per-year";
 
 /** `device` keys never merge; every other scope merges per key. Secrets are always `device`. */
 export type SettingRule =
   | { scope: "device"; merge: "device"; secret?: true }
-  | { scope: SyncDomain; merge: Exclude<SettingMerge, "device">; secret?: never };
+  | {
+      scope: SyncDomain;
+      merge: Exclude<SettingMerge, "device">;
+      secret?: never;
+      /** `per-year` only: the parts of a year merged each on its own, dated `<part>UpdatedAt`. */
+      parts?: readonly string[];
+    };
 
 export type SettingScope = SettingRule["scope"];
 
@@ -1136,6 +1161,11 @@ const secret: SettingRule = { scope: "device", merge: "device", secret: true };
 const lww = (scope: SyncDomain): SettingRule => ({ scope, merge: "lww" });
 const monotonicMax = (scope: SyncDomain): SettingRule => ({ scope, merge: "monotonic-max" });
 const nonEmptyWins = (scope: SyncDomain): SettingRule => ({ scope, merge: "non-empty-wins" });
+const perYear = (scope: SyncDomain, parts?: readonly string[]): SettingRule => ({
+  scope,
+  merge: "per-year",
+  parts,
+});
 
 /**
  * One rule per `AppSettings` key. The `Record<keyof AppSettings, …>` type makes a missing key a
@@ -1199,7 +1229,8 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   upcomingPriorities: device,
   goalProjectLinks: lww("personal"),
   principles: lww("personal"),
-  yearLists: lww("personal"),
+  yearLists: perYear("personal", ["principles", "metrics"]),
+  yearPlans: perYear("personal"),
   // Health data is device-local (each laptop fetches from the providers itself), so is its precedence.
   healthMergePreferences: device,
   // Time allocation: entries and rules are device-local, so are the settings that drive them.

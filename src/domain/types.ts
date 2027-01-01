@@ -1,4 +1,5 @@
 export type * from "./types/ai";
+export type * from "./types/commitments";
 export type * from "./types/daily";
 export type * from "./types/goals";
 export type * from "./types/gtd";

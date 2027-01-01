@@ -1,3 +1,5 @@
+- 2026-12-31: Migration 56 `add_commitments` adds `principle_details_json` to `daily_entries` and the synced `weekly_commitments` and `ai_trials` tables. See [commitments.md](../commitments.md).
+
 - 2026-12-22: Migration 54 `add_assistant_action_edited` adds `edited` to `assistant_actions`. See [assistant.md](../assistant.md#earning-autonomy).
 
 - 2026-12-22: Migration 52 `create_assistant_journal` adds the device-local `assistant_clients`, `assistant_runs` and `assistant_actions` tables. See [assistant.md](../assistant.md#journal-and-undo).

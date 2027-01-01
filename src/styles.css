@@ -3783,3 +3783,147 @@ button.tag-chip:active:not(:disabled) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+
+/* Year commitments: the daily card, the week's figures and responsibilities. */
+.commitment-priority {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.commitment-priority small {
+  display: block;
+  color: var(--muted);
+}
+
+.commitment-list {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commitment-list > li {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.commitment-list > li[data-status="done"] {
+  border-color: var(--success);
+}
+
+.commitment-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.commitment-row h3,
+.commitment-row p {
+  margin: 0;
+}
+
+.commitment-row p,
+.commitment-row small {
+  color: var(--muted);
+}
+
+.commitment-row--part {
+  margin-top: 8px;
+  padding-left: 14px;
+}
+
+.commitment-list .toggle {
+  padding: 6px 12px;
+}
+
+.commitment-after {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.commitment-next {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+
+.commitment-mission {
+  white-space: pre-line;
+}
+
+.commitment-figures,
+.commitment-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.commitment-figures {
+  align-items: stretch;
+  margin: 14px 0;
+}
+
+.commitment-figures small {
+  color: var(--muted);
+}
+
+.commitment-trends {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.commitment-trends li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 72px;
+  gap: 14px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.commitment-trends__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 310px;
+}
+
+.commitment-trends__days i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+.commitment-trends__days i[data-status="done"] {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.commitment-trends__days i[data-status="missed"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.commitment-trends__days i[data-status="unlogged"] {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+
+.commitment-trends__days i[data-status="not_applicable"] {
+  opacity: 0.35;
+}
+
+.commitment-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
