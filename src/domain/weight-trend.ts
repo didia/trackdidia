@@ -1,13 +1,11 @@
 /**
  * Body weight by local day and its smoothed trend. Pure.
  *
- * The trend is the exponentially smoothed moving average of John Walker's "The Hacker's Diet":
- * `trend = previous + 0.1 * (weight - previous)`, starting at the first weight
- * (https://fourmilab.ch/hackdiet/e4/pencilpaper.html). Happy Scale publishes neither its formula nor
- * its coefficients (https://happyscale.com/support): its recommended method also looks at later
- * weigh-ins, so these figures are not meant to match it.
+ * The trend and the weekly rate follow Happy Scale's recommended smoothing. Happy Scale publishes no
+ * formula (https://happyscale.com/support only says that it uses past and later weigh-ins): this one
+ * was inferred from figures shown by the app, so it is a close match and not its code.
  */
-import { addDays, atLocalNoon, isValidLocalDate } from "../lib/date";
+import { atLocalNoon, isValidLocalDate } from "../lib/date";
 import {
   type HealthDailyRecord,
   type HealthMergePreferences,
@@ -15,13 +13,12 @@ import {
   mergeHealthRange,
 } from "./health";
 
-/** Share of the gap between a weight and the trend that one day closes. */
+/** Share of the gap between a weight and the average that one day closes. */
 export const WEIGHT_TREND_SMOOTHING = 0.1;
-/** The weekly rate is read from the trend over this many days ending at the last weigh-in. */
+/** Days read on each side of a day. A longer break between two weigh-ins starts a new trend. */
+export const WEIGHT_TREND_REACH_DAYS = 30;
+/** The weekly rate compares the trend with the one this many days earlier. */
 export const WEIGHT_RATE_WINDOW_DAYS = 14;
-/** Below this span, or under three weigh-ins, a weekly rate would be noise. */
-export const WEIGHT_RATE_MIN_SPAN_DAYS = 7;
-const WEIGHT_RATE_MIN_POINTS = 3;
 
 export interface WeightPoint {
   /** Local calendar day, `YYYY-MM-DD`. */
@@ -31,6 +28,8 @@ export interface WeightPoint {
 
 export interface WeightTrendPoint extends WeightPoint {
   trendKg: number;
+  /** Kilograms per week; `null` until the trend is `WEIGHT_RATE_WINDOW_DAYS` days old. */
+  weeklyChangeKg: number | null;
 }
 
 const isUsableWeight = (value: number): boolean => Number.isFinite(value) && value > 0;
@@ -44,14 +43,41 @@ export const lowestWeight = (weights: readonly number[]): number | null => {
 const daysBetween = (from: string, to: string): number =>
   Math.round((atLocalNoon(to).getTime() - atLocalNoon(from).getTime()) / 86_400_000);
 
+/** One weight per day from the first weigh-in to the last, missing days on a straight line. */
+const fillMissingDays = (points: readonly WeightPoint[]): number[] =>
+  points.flatMap(({ date, weightKg }, index) => {
+    if (index === 0) return [weightKg];
+    const previous = points[index - 1];
+    const gap = daysBetween(previous.date, date);
+    return Array.from(
+      { length: gap },
+      (_, day) => previous.weightKg + ((weightKg - previous.weightKg) * (day + 1)) / gap,
+    );
+  });
+
+/** Exponential average of `weights` read in order, starting from their mean. */
+const exponentialAverage = (weights: readonly number[]): number =>
+  weights.reduce(
+    (average, weight) => average + WEIGHT_TREND_SMOOTHING * (weight - average),
+    weights.reduce((sum, weight) => sum + weight, 0) / weights.length,
+  );
+
+/** Average of the days leading to `day` and, read backwards, of the days after it. */
+const trendAt = (weights: readonly number[], day: number): number => {
+  const reach = Math.min(WEIGHT_TREND_REACH_DAYS, day, weights.length - 1 - day);
+  const before = weights.slice(day - reach, day + 1);
+  const after = weights.slice(day, day + reach + 1).reverse();
+  return (exponentialAverage(before) + exponentialAverage(after)) / 2;
+};
+
 /**
  * One trend point per day that has a weight, in date order whatever the input order.
  *
- * - First weight: the trend starts there.
  * - Several weights on one day: the lowest counts.
- * - Missing days: no point is invented. The next weight counts once per elapsed day, so after `n`
- *   days it closes `1 - 0.9^n` of the gap: after a long break the trend follows the new weight
- *   instead of staying near one from months ago. (The Hacker's Diet does not cover missed days.)
+ * - Both sides of a day reach equally far: 30 days, or less near the first or last weigh-in. So the
+ *   newest trend equals the weight itself, and the last 30 days move as weigh-ins arrive.
+ * - Missing days: filled for the calculation only, no point is returned for them.
+ * - A break of more than 30 days: the trend starts again, or a line drawn over months would bend it.
  * - Invalid dates and weights are ignored.
  */
 export const buildWeightTrend = (points: readonly WeightPoint[]): WeightTrendPoint[] => {
@@ -60,41 +86,31 @@ export const buildWeightTrend = (points: readonly WeightPoint[]): WeightTrendPoi
     if (!isValidLocalDate(date) || !isUsableWeight(weightKg)) continue;
     byDate.set(date, Math.min(weightKg, byDate.get(date) ?? weightKg));
   }
-  const trend: WeightTrendPoint[] = [];
+  const stretches: WeightPoint[][] = [];
   for (const date of [...byDate.keys()].sort()) {
-    const weightKg = byDate.get(date) as number;
-    const previous = trend[trend.length - 1];
-    const trendKg = previous
-      ? weightKg +
-        (previous.trendKg - weightKg) *
-          (1 - WEIGHT_TREND_SMOOTHING) ** daysBetween(previous.date, date)
-      : weightKg;
-    trend.push({ date, weightKg, trendKg });
+    const point = { date, weightKg: byDate.get(date) as number };
+    const stretch = stretches[stretches.length - 1];
+    const previous = stretch?.[stretch.length - 1];
+    if (previous && daysBetween(previous.date, date) <= WEIGHT_TREND_REACH_DAYS)
+      stretch.push(point);
+    else stretches.push([point]);
   }
-  return trend;
-};
-
-/**
- * Kilograms per week: seven times the least-squares slope of the trend over the last
- * `WEIGHT_RATE_WINDOW_DAYS` days, as in The Hacker's Diet. `null` while there is too little to tell.
- */
-export const weeklyWeightChange = (trend: readonly WeightTrendPoint[]): number | null => {
-  const last = trend[trend.length - 1];
-  if (!last) return null;
-  const from = addDays(last.date, -(WEIGHT_RATE_WINDOW_DAYS - 1));
-  const recent = trend.filter((point) => point.date >= from);
-  const days = recent.map((point) => daysBetween(from, point.date));
-  const span = days[days.length - 1] - days[0];
-  if (recent.length < WEIGHT_RATE_MIN_POINTS || span < WEIGHT_RATE_MIN_SPAN_DAYS) return null;
-  const meanDay = days.reduce((sum, day) => sum + day, 0) / days.length;
-  const meanTrend = recent.reduce((sum, point) => sum + point.trendKg, 0) / recent.length;
-  let covariance = 0;
-  let variance = 0;
-  recent.forEach((point, index) => {
-    covariance += (days[index] - meanDay) * (point.trendKg - meanTrend);
-    variance += (days[index] - meanDay) ** 2;
+  return stretches.flatMap((stretch) => {
+    const weights = fillMissingDays(stretch);
+    return stretch.map((point) => {
+      const day = daysBetween(stretch[0].date, point.date);
+      const trendKg = trendAt(weights, day);
+      const earlier = day - WEIGHT_RATE_WINDOW_DAYS;
+      return {
+        ...point,
+        trendKg,
+        weeklyChangeKg:
+          earlier < 0
+            ? null
+            : ((trendKg - trendAt(weights, earlier)) * 7) / WEIGHT_RATE_WINDOW_DAYS,
+      };
+    });
   });
-  return (covariance / variance) * 7;
 };
 
 export interface MergedWeightPoint extends WeightPoint {

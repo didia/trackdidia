@@ -2,7 +2,7 @@
   "hero": {
     "eyebrow": "Vie",
     "title": "Poids",
-    "copy": "La tendance lisse les variations d'un jour à l'autre : c'est elle qui dit où tu en es."
+    "copy": "La tendance lisse les variations d'un jour à l'autre. Celle des derniers jours bouge encore avec tes prochaines pesées."
   },
   "loading": "Chargement du poids…",
   "loadError": "Impossible de charger tes pesées.",
@@ -22,8 +22,8 @@
     "latest": "Dernière pesée",
     "rate": "Rythme",
     "rateUnit": "{{value}} par semaine",
-    "rateNone": "Pas encore assez de pesées",
-    "rateHint": "Sur les 14 derniers jours de tendance"
+    "rateNone": "Il faut 14 jours de pesées",
+    "rateHint": "Tendance comparée à celle d'il y a 14 jours"
   },
   "chart": {
     "title": "Évolution",
@@ -39,7 +39,7 @@
     },
     "none": "Aucune pesée dans cette période.",
     "readout": "{{date}} : pesée {{weight}}, tendance {{trend}}",
-    "method": "Tendance : moyenne exponentielle à 10 % par jour. Un jour sans pesée ne compte pas comme une valeur ; s'il y a plusieurs pesées dans la journée, la plus basse est retenue."
+    "method": "Tendance : calcul déduit de celui de Happy Scale. Elle fait la moyenne des 30 jours avant et des 30 jours après, avec un poids qui baisse de 10 % par jour d'écart. Près de la dernière pesée, il y a moins de jours à lire : la tendance du jour même est égale à la pesée, puis elle se corrige. Les jours sans pesée sont estimés en ligne droite ; s'il y a plusieurs pesées dans la journée, la plus basse est retenue."
   },
   "table": {
     "show": "Voir les pesées",

@@ -670,30 +670,39 @@ Weights are shown in kilograms.
 
 ### Trend
 
-`buildWeightTrend` is an exponentially smoothed moving average with the method and 10 % factor of John
-Walker's [The Hacker's Diet](https://fourmilab.ch/hackdiet/e4/pencilpaper.html):
-`trend = previous + 0.1 × (weight − previous)`.
+`buildWeightTrend` (`src/domain/weight-trend.ts`) follows **Happy Scale's recommended smoothing**. Happy
+Scale [publishes](https://happyscale.com/support) no formula, only that this method uses past and later
+weigh-ins. The rule below was inferred from 60 figures shown by the app and
+gives 59 of them to the decimal. It is not Happy Scale's code, and the rule for the newest days is deduced
+from how the first days of a series behave.
+
+For one day:
+
+1. Take the lowest weight of each day, and fill missing days on a straight line.
+2. Read up to 30 days before it and as many after it. Near the first or last weigh-in both sides shrink to
+   the shorter one.
+3. Run `average = average + 0.1 × (weight − average)` from the oldest of the days before up to the day, and
+   again from the furthest of the days after back to it. Each starts from the mean of its own side.
+4. The trend is the average of the two.
 
 | Case | Rule |
 |---|---|
-| First weight | The trend starts there |
-| Several weigh-ins in a day | The lowest counts |
-| Missing days | No value is invented. After `n` days the next weight closes `1 − 0.9ⁿ` of the gap, as if it counted once per elapsed day, so the trend does not stay near a months-old weight. The Hacker's Diet does not cover this case |
+| First and last weigh-in | No day on one side, so the trend equals the weight |
+| Recent days | The trend of the last 30 days moves as weigh-ins arrive |
+| Missing days | Filled for the calculation only: no point is shown or stored for them |
+| Break of more than 30 days | The trend starts again after it. This is TrackDidia's choice: a line drawn over months would bend the days on both sides |
 | Import out of order | Recomputed from all the days in date order, so the order does not matter |
 | Impossible date or weight | Ignored |
 
-**It is not Happy Scale's figure.** Happy Scale offers four methods but
-[publishes](https://happyscale.com/support) neither formulas nor coefficients, and its recommended one
-also uses later weigh-ins, so past values move there and do not here.
-
-`weeklyWeightChange` is seven times the least-squares slope of the trend over the 14 days ending at the
-last weigh-in. With fewer than three weigh-ins, or less than 7 days between the first and the last, the
-page says there is not enough to tell.
+The **weekly rate** (`weeklyChangeKg`) is the trend minus the trend 14 days earlier, divided by 2, also as
+in Happy Scale. Until a stretch is 14 days long the page says so instead of showing a rate.
 
 ### Annual goal
 
 The source **Poids (tendance lissée, kg)** (`health_weight_trend`) gives an
-[annual goal](reviews-and-goals.md) the trend at the last weigh-in of its year. Health data is
+[annual goal](reviews-and-goals.md) the trend at the last weigh-in of its year: in the current
+year that is the latest weight itself ([Trend](#trend)). It reads the same trend as the page, including the
+weigh-ins just after the date asked when there are some. Health data is
 device-local, so a laptop where RENPHO is not connected shows no value for that goal.
 
 ## Daily-entry integration

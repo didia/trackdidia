@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2027-01-01 | The weight trend and weekly rate follow Happy Scale's recommended smoothing, inferred from the app's figures: past and later days, 30-day reach, 14-day rate. Recent days now move as weigh-ins arrive | [trend](../health-sources.md#trend) | `weight-trend.test.ts`, `WeightPage.test.tsx` |
 | 2026-12-31 | RENPHO is a third source, for body weight: own unofficial-API client, secondary-account mode that leaves the phone signed in, no automatic login, whole history on the first import. New `/poids` page with a smoothed trend, and an annual-goal source for it | [health-sources.md](../health-sources.md#renpho-client), [weight page](../health-sources.md#weight-page) | `src/lib/renpho/`, `weight-trend.test.ts`, `WeightPage.test.tsx` |
 | 2026-12-22 | Settings shows each health metric's last value and age with one "Reconnecter" button; health is read again before a prepared evening (10-second limit for a bridge evening run) | [health-sources.md](../health-sources.md#latest-values) | `health-latest.test.ts`, `before-evening.test.ts`, `HealthSourcesSection.test.tsx` |
 | 2026-12-21 | Calculated and device values show as filled facts with a "Corriger" link instead of pale placeholders | `docs/health-sources.md` | `MetricGrid.tsx` |

@@ -9,11 +9,7 @@ import { SectionCard } from "../components/SectionCard";
 import { SegmentedToggle } from "../components/SegmentedToggle";
 import { WeightChart } from "../components/WeightChart";
 import { HEALTH_FULL_HISTORY_FROM } from "../domain/health";
-import {
-  buildWeightTrend,
-  weeklyWeightChange,
-  weightPointsFromRecords,
-} from "../domain/weight-trend";
+import { buildWeightTrend, weightPointsFromRecords } from "../domain/weight-trend";
 import { addDays, formatDateMedium } from "../lib/date";
 import { formatWeight, formatWeightChange } from "../lib/format";
 
@@ -54,7 +50,7 @@ export const WeightPage = () => {
 
   const trend = data?.trend ?? [];
   const latest = trend[trend.length - 1];
-  const change = weeklyWeightChange(trend);
+  const change = latest?.weeklyChangeKg ?? null;
   const days = RANGE_DAYS[range];
   const from = days === null ? "" : addDays(calendarDay, -(days - 1));
   const shown = trend.filter((point) => point.date >= from);

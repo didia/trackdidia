@@ -338,10 +338,13 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         await expect(current("2026-12-31")).resolves.toBeNull();
         await repository.upsertHealthDailyRecords([
           row("renpho", "2026-12-01", { weightKg: 80 }),
-          row("renpho", "2026-12-02", { weightKg: 90 }),
+          row("renpho", "2026-12-02", { weightKg: 82 }),
+          row("renpho", "2026-12-03", { weightKg: 80 }),
         ]);
         await expect(current("2026-12-01")).resolves.toBe(80);
-        await expect(current("2026-12-31")).resolves.toBe(81);
+        // The day after the one asked already counts, as on the weight page: 81.01, rounded.
+        await expect(current("2026-12-02")).resolves.toBe(81);
+        await expect(current("2026-12-31")).resolves.toBe(80);
       });
 
       it("canonicalizes fetchedAt and rejects a whole invalid batch without writing", async () => {

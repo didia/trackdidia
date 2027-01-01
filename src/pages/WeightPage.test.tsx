@@ -51,21 +51,21 @@ describe("WeightPage", () => {
   });
 
   it("leads with the trend, then the weekly rate and the last weigh-in", async () => {
-    // Ten days at 82, then today at 80: the trend closes a tenth of the gap.
-    await render([80, ...Array<number>(10).fill(82)]);
+    // Steadily down 0.1 kg a day to 80: the trend follows the line.
+    await render(Array.from({ length: 40 }, (_, index) => 80 + index / 10));
     await screen.findByText("Où j'en suis");
-    expect(figure("Tendance")).toHaveTextContent("81,8 kg");
+    expect(figure("Tendance")).toHaveTextContent("80,0 kg");
     expect(figure("Dernière pesée")).toHaveTextContent("80,0 kg");
-    expect(figure("Rythme")).toHaveTextContent(/−0,\d kg par semaine/);
+    expect(figure("Rythme")).toHaveTextContent("−0,7 kg par semaine");
     expect(
-      screen.getByRole("img", { name: /tendance de 82,0\skg à 81,8\skg/ }),
+      screen.getByRole("img", { name: /tendance de 83,9\skg à 80,0\skg/ }),
     ).toBeInTheDocument();
   });
 
-  it("says when there are too few weigh-ins for a rate", async () => {
+  it("says when there are too few days for a rate", async () => {
     await render([80, 81]);
     await screen.findByText("Où j'en suis");
-    expect(figure("Rythme")).toHaveTextContent("Pas encore assez de pesées");
+    expect(figure("Rythme")).toHaveTextContent("Il faut 14 jours de pesées");
   });
 
   it("narrows the chart and the table to the range, without changing the trend", async () => {
