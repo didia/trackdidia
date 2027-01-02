@@ -9,6 +9,7 @@ import { SectionCard } from "../SectionCard";
 
 const ERRORS = [
   "missing_client_id",
+  "missing_client_secret",
   "missing_refresh_token",
   "access_denied",
   "oauth_loopback_busy",
@@ -27,6 +28,7 @@ export const BusyTimesSection = () => {
   const { repository, settings, updateSettings, browserPreview, deviceProfile } = useAppContext();
   const busyTimes = settings.busyTimes;
   const [clientId, setClientId] = useState(busyTimes.clientId);
+  const [clientSecret, setClientSecret] = useState("");
   const [calendars, setCalendars] = useState(busyTimes.calendarIds.join("\n"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -92,6 +94,24 @@ export const BusyTimesSection = () => {
             onChange={(event) => setClientId(event.target.value)}
           />
         </label>
+        {busyTimes.state !== "connected" ? (
+          <>
+            <label className="stacked-field">
+              <span>{t("busy.clientSecret")}</span>
+              <input
+                type="password"
+                autoComplete="off"
+                value={clientSecret}
+                disabled={busy}
+                placeholder={
+                  busyTimes.state === "reconnect_required" ? t("busy.clientSecretSaved") : undefined
+                }
+                onChange={(event) => setClientSecret(event.target.value)}
+              />
+            </label>
+            <p className="field-card__helper">{t("busy.clientSecretHint")}</p>
+          </>
+        ) : null}
         <label className="stacked-field">
           <span>{t("busy.calendars")}</span>
           <textarea
@@ -142,8 +162,10 @@ export const BusyTimesSection = () => {
             disabled={busy}
             onClick={() =>
               void run(async () => {
+                // The secret is not kept on screen or in state once submitted.
+                setClientSecret("");
                 await saveCalendars();
-                return connectBusyTimes(repository, clientId.trim());
+                return connectBusyTimes(repository, { clientId: clientId.trim(), clientSecret });
               })
             }
           >

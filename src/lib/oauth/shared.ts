@@ -17,6 +17,9 @@ export interface ProviderCredentials {
   refreshToken: string;
   tokenType: string;
   scope: string;
+  /** The OAuth client the grant was issued to, and its secret when that client has one. */
+  clientId?: string;
+  clientSecret?: string;
 }
 export interface OAuthTokenPayload {
   access_token?: string;
@@ -45,11 +48,18 @@ export const parseProviderCredentials = (raw: string | null): ProviderCredential
       tokenType: parsed.tokenType ?? "Bearer",
       // Compatibility default for credentials saved before a scope was recorded.
       scope: parsed.scope ?? "https://www.googleapis.com/auth/gmail.modify",
+      ...(typeof parsed.clientId === "string" ? { clientId: parsed.clientId } : {}),
+      ...(typeof parsed.clientSecret === "string" ? { clientSecret: parsed.clientSecret } : {}),
     };
   } catch {
     return null;
   }
 };
+/** The secret kept with a grant, only for the client that grant was issued to. */
+export const storedClientSecret = (
+  credentials: ProviderCredentials | null,
+  clientId: string,
+): string => (credentials?.clientId === clientId ? (credentials.clientSecret ?? "") : "");
 export const maskEmailAddress = (email: string): string => {
   const normalized = email.trim().toLowerCase();
   const atIndex = normalized.indexOf("@");
@@ -88,7 +98,13 @@ const requestToken = async (
 export const exchangeAuthorizationCode = (
   http: HttpClient,
   tokenUrl: string,
-  options: { clientId: string; code: string; redirectUri: string; codeVerifier: string },
+  options: {
+    clientId: string;
+    clientSecret?: string;
+    code: string;
+    redirectUri: string;
+    codeVerifier: string;
+  },
   policy: TokenResponsePolicy,
   scope?: string,
 ): Promise<OAuthTokens> =>
@@ -97,6 +113,7 @@ export const exchangeAuthorizationCode = (
     tokenUrl,
     {
       client_id: options.clientId,
+      ...(options.clientSecret ? { client_secret: options.clientSecret } : {}),
       code: options.code,
       redirect_uri: options.redirectUri,
       grant_type: "authorization_code",
@@ -108,7 +125,7 @@ export const exchangeAuthorizationCode = (
 export const refreshAccessToken = (
   http: HttpClient,
   tokenUrl: string,
-  options: { clientId: string; refreshToken: string },
+  options: { clientId: string; clientSecret?: string; refreshToken: string },
   policy: TokenResponsePolicy,
   scope?: string,
 ): Promise<OAuthTokens> =>
@@ -117,6 +134,7 @@ export const refreshAccessToken = (
     tokenUrl,
     {
       client_id: options.clientId,
+      ...(options.clientSecret ? { client_secret: options.clientSecret } : {}),
       refresh_token: options.refreshToken,
       grant_type: "refresh_token",
       ...(scope ? { scope } : {}),

@@ -104,6 +104,18 @@ describe("connectCalendarSyncAccount", () => {
     expect(result).toEqual({ ok: false, error: "missing_client_id" });
   });
 
+  it("asks for the client secret before opening the browser", async () => {
+    loadCalendarVaultSecretMock.mockResolvedValue(
+      JSON.stringify({ refreshToken: "old", clientId: "another", clientSecret: "not-ours" }),
+    );
+    const result = await connectCalendarSyncAccount(asRepository(new FakeCalendarRepository()), {
+      clientId: "client-id",
+    });
+    expect(result).toEqual({ ok: false, error: "missing_client_secret" });
+    expect(openUrlMock).not.toHaveBeenCalled();
+    expect(__oauthLoopbackGuardForTests.current()).toBeNull();
+  });
+
   it("refuses to start when the shared OAuth loopback is already busy", async () => {
     const lease = acquireOAuthLoopbackLease("calendar_sync");
     expect(lease.ok).toBe(true);
@@ -111,6 +123,7 @@ describe("connectCalendarSyncAccount", () => {
       const repo = new FakeCalendarRepository();
       const result = await connectCalendarSyncAccount(asRepository(repo), {
         clientId: "client-id",
+        clientSecret: "shh",
       });
       expect(result).toEqual({ ok: false, error: "oauth_loopback_busy" });
     } finally {
@@ -155,13 +168,24 @@ describe("connectCalendarSyncAccount", () => {
     });
 
     const repo = new FakeCalendarRepository();
-    const result = await connectCalendarSyncAccount(asRepository(repo), { clientId: "client-id" });
+    const result = await connectCalendarSyncAccount(asRepository(repo), {
+      clientId: "client-id",
+      clientSecret: "shh",
+    });
 
     expect(result).toEqual({ ok: true });
     expect(storeCalendarVaultSecretMock).toHaveBeenCalledWith(
       "calendar_credentials",
       expect.stringContaining("refresh-token"),
     );
+    expect(httpRequestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ body: expect.stringContaining("client_secret=shh") }),
+    );
+    expect(storeCalendarVaultSecretMock).toHaveBeenCalledWith(
+      "calendar_credentials",
+      expect.stringContaining('"clientSecret":"shh"'),
+    );
+    expect(JSON.stringify(repo.settings)).not.toContain("shh");
     expect(repo.settings.enabled).toBe(true);
     expect(repo.settings.state).toBe("active");
     expect(repo.settings.connectedAccountId).toBe("person@example.com");
@@ -208,9 +232,16 @@ describe("connectCalendarSyncAccount", () => {
       state: "reconnect_required",
       generation: 3,
     };
+    // The secret field is left empty on reconnect: the one kept with the grant serves.
+    loadCalendarVaultSecretMock.mockResolvedValue(
+      JSON.stringify({ refreshToken: "old", clientId: "client-id", clientSecret: "kept" }),
+    );
     const result = await connectCalendarSyncAccount(asRepository(repo));
 
     expect(result).toEqual({ ok: true });
+    expect(httpRequestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ body: expect.stringContaining("client_secret=kept") }),
+    );
     expect(repo.settings.calendarId).toBe("existing-calendar-id");
     expect(repo.settings.generation).toBe(3);
   });
@@ -220,7 +251,7 @@ describe("connectCalendarSyncAccount", () => {
     const repo = new FakeCalendarRepository();
     vi.spyOn(repo, "saveCalendarSyncSettings").mockRejectedValue(new Error("write failed"));
     await expect(
-      connectCalendarSyncAccount(asRepository(repo), { clientId: "client" }),
+      connectCalendarSyncAccount(asRepository(repo), { clientId: "client", clientSecret: "shh" }),
     ).rejects.toThrow("write failed");
     expect(storeCalendarVaultSecretMock).toHaveBeenLastCalledWith(
       "calendar_credentials",
@@ -244,7 +275,7 @@ describe("connectCalendarSyncAccount", () => {
     setCachedAccessToken(CALENDAR_SYNC_TOKEN_CACHE_KEY, "old-access", 3600);
     const repo = new FakeCalendarRepository();
     await expect(
-      connectCalendarSyncAccount(asRepository(repo), { clientId: "client" }),
+      connectCalendarSyncAccount(asRepository(repo), { clientId: "client", clientSecret: "shh" }),
     ).rejects.toThrow("vault failed");
     expect(deleteCalendarVaultSecretMock).toHaveBeenCalledWith("calendar_credentials");
     expect(httpRequestMock).toHaveBeenCalledWith(expect.objectContaining({ method: "DELETE" }));
@@ -261,7 +292,7 @@ describe("connectCalendarSyncAccount", () => {
     const repo = new FakeCalendarRepository();
     vi.spyOn(repo, "saveCalendarSyncSettings").mockRejectedValue(new Error("write failed"));
     await expect(
-      connectCalendarSyncAccount(asRepository(repo), { clientId: "client" }),
+      connectCalendarSyncAccount(asRepository(repo), { clientId: "client", clientSecret: "shh" }),
     ).rejects.toThrow("connect_failed");
     expect(httpRequestMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -283,7 +314,9 @@ describe("connectCalendarSyncAccount", () => {
       state: "active",
     };
     vi.spyOn(repo, "saveCalendarSyncSettings").mockRejectedValue(new Error("write failed"));
-    await expect(connectCalendarSyncAccount(asRepository(repo))).rejects.toThrow("write failed");
+    await expect(
+      connectCalendarSyncAccount(asRepository(repo), { clientSecret: "shh" }),
+    ).rejects.toThrow("write failed");
     expect(storeCalendarVaultSecretMock).toHaveBeenLastCalledWith(
       "calendar_credentials",
       "old-secret",
@@ -298,6 +331,7 @@ describe("connectCalendarSyncAccount", () => {
     await expect(
       connectCalendarSyncAccount(asRepository(new FakeCalendarRepository()), {
         clientId: "client",
+        clientSecret: "shh",
       }),
     ).rejects.toThrow("vault unavailable");
     expect(storeCalendarVaultSecretMock).not.toHaveBeenCalled();
@@ -316,9 +350,15 @@ describe("connectCalendarSyncAccount", () => {
           finishVault = resolve;
         }),
     );
-    const first = connectCalendarSyncAccount(asRepository(repo), { clientId: "client" });
+    const first = connectCalendarSyncAccount(asRepository(repo), {
+      clientId: "client",
+      clientSecret: "shh",
+    });
     await vi.waitFor(() => expect(storeCalendarVaultSecretMock).toHaveBeenCalled());
-    const second = await connectCalendarSyncAccount(asRepository(repo), { clientId: "client" });
+    const second = await connectCalendarSyncAccount(asRepository(repo), {
+      clientId: "client",
+      clientSecret: "shh",
+    });
     expect(second).toEqual({ ok: false, error: "oauth_loopback_busy" });
     const save = saveCalendarSyncPreferences(asRepository(repo), {
       enabled: false,
@@ -364,6 +404,7 @@ describe("connectCalendarSyncAccount", () => {
       expect(
         await connectCalendarSyncAccount(asRepository(new FakeCalendarRepository()), {
           clientId: "client",
+          clientSecret: "shh",
         }),
       ).toEqual({
         ok: false,

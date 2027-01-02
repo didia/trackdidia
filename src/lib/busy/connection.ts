@@ -13,6 +13,7 @@ import {
   parseProviderCredentials,
   refreshGmailAccessToken,
   serializeProviderCredentials,
+  storedClientSecret,
 } from "../oauth/google-oauth";
 import {
   LoopbackAuthorizationError,
@@ -62,6 +63,7 @@ const accessToken = async (clientId: string, deps: BusyTimesDeps): Promise<strin
   try {
     const refreshed = await refreshGmailAccessToken(deps.http, {
       clientId,
+      clientSecret: storedClientSecret(credentials, clientId),
       refreshToken: credentials.refreshToken,
     });
     setCachedAccessToken(TOKEN_CACHE_KEY, refreshed.accessToken, refreshed.expiresIn);
@@ -153,11 +155,16 @@ export const ensureFreshBusyTimes = async (
 
 export const connectBusyTimes = async (
   repository: AppRepository,
-  clientId: string,
+  { clientId, clientSecret }: { clientId: string; clientSecret: string },
   deps: BusyTimesDeps = systemDeps(),
 ): Promise<{ ok: boolean; error?: string }> => {
   if (!clientId) return { ok: false, error: "missing_client_id" };
   try {
+    // Google refuses the exchange without it. Left empty, the one kept with the grant serves.
+    const secret =
+      clientSecret.trim() ||
+      storedClientSecret(parseProviderCredentials(await deps.loadSecret()), clientId);
+    if (!secret) return { ok: false, error: "missing_client_secret" };
     const authorization = await deps.authorize({
       owner: "busy_times",
       buildAuthorizeUrl: ({ redirectUri, state, codeChallenge }) =>
@@ -170,6 +177,7 @@ export const connectBusyTimes = async (
     });
     const tokens = await exchangeGmailAuthorizationCode(deps.http, {
       clientId,
+      clientSecret: secret,
       code: authorization.code,
       redirectUri: authorization.redirectUri,
       codeVerifier: authorization.codeVerifier ?? "",
@@ -180,6 +188,8 @@ export const connectBusyTimes = async (
         refreshToken: tokens.refreshToken,
         tokenType: tokens.tokenType,
         scope: tokens.scope,
+        clientId,
+        clientSecret: secret,
       }),
     );
     setCachedAccessToken(TOKEN_CACHE_KEY, tokens.accessToken, tokens.expiresIn);

@@ -29,7 +29,12 @@ export type {
   OAuthTokens as GmailOAuthTokens,
   ProviderCredentials as GmailProviderCredentials,
 } from "./shared";
-export { serializeProviderCredentials, parseProviderCredentials, maskEmailAddress } from "./shared";
+export {
+  serializeProviderCredentials,
+  parseProviderCredentials,
+  storedClientSecret,
+  maskEmailAddress,
+} from "./shared";
 
 export const gmailExchangePolicy: TokenResponsePolicy = {
   defaultScope: GMAIL_OAUTH_SCOPE,
@@ -60,13 +65,19 @@ export const gmailRefreshPolicy: TokenResponsePolicy = {
 
 export const exchangeGmailAuthorizationCode = (
   http: HttpClient,
-  options: { clientId: string; code: string; redirectUri: string; codeVerifier: string },
+  options: {
+    clientId: string;
+    clientSecret?: string;
+    code: string;
+    redirectUri: string;
+    codeVerifier: string;
+  },
 ): Promise<OAuthTokens> =>
   exchangeAuthorizationCode(http, GMAIL_TOKEN_URL, options, gmailExchangePolicy);
 
 export const refreshGmailAccessToken = async (
   http: HttpClient,
-  options: { clientId: string; refreshToken: string },
+  options: { clientId: string; clientSecret?: string; refreshToken: string },
 ): Promise<{ accessToken: string; expiresIn: number; tokenType: string }> => {
   const tokens = await refreshAccessToken(http, GMAIL_TOKEN_URL, options, gmailRefreshPolicy);
   return {

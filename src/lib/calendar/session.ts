@@ -11,6 +11,7 @@ import {
   parseCalendarSyncCredentials,
   refreshCalendarSyncAccessToken,
   resolveCalendarSyncOAuthClientId,
+  storedCalendarSyncClientSecret,
 } from "./google-calendar-oauth";
 import { loadCalendarVaultSecret } from "./vault";
 
@@ -44,6 +45,7 @@ export const createCalendarSyncAccessTokenGetter = (
     try {
       const refreshed = await refreshCalendarSyncAccessToken(createTauriHttpClient(), {
         clientId,
+        clientSecret: storedCalendarSyncClientSecret(credentials, clientId),
         refreshToken: credentials.refreshToken,
       });
       setCachedAccessToken(
