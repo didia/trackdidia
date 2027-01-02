@@ -3,19 +3,19 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
 import {
   DEFAULT_MILESTONE_COUNT,
-  isAtMilestone,
   listWeightMilestones,
   MAX_MILESTONE_COUNT,
   MILESTONE_CONFIRM_DAYS,
   MIN_MILESTONE_STEP_KG,
   parseRewards,
+  remainingToMilestone,
   saveWeightMilestones,
   validateWeightMilestones,
   type WeightMilestonePlan,
 } from "../domain/weight-milestones";
 import type { WeightTrendPoint } from "../domain/weight-trend";
 import { formatDateMedium } from "../lib/date";
-import { formatExactWeight, formatWeight } from "../lib/format";
+import { formatExactWeight } from "../lib/format";
 import { SectionCard } from "./SectionCard";
 import { WeightRewardsList } from "./WeightRewardsList";
 
@@ -56,7 +56,8 @@ const MilestonesProgress = ({ plan, trendKg }: { plan: WeightMilestonePlan; tren
   const milestones = listWeightMilestones(plan);
   const reached = milestones.filter((milestone) => milestone.reached).length;
   const next = milestones.find((milestone) => !milestone.reached);
-  const confirming = next !== undefined && isAtMilestone(trendKg, next.weightKg);
+  const remaining = next ? remainingToMilestone(trendKg, next.weightKg) : 0;
+  const confirming = next !== undefined && remaining === 0;
 
   const statusOf = (weightKg: number, isReached: boolean): string => {
     const won = plan.unlocked.find((entry) => entry.weightKg === weightKg);
@@ -82,9 +83,7 @@ const MilestonesProgress = ({ plan, trendKg }: { plan: WeightMilestonePlan; tren
               <dd>
                 <strong>{formatExactWeight(next.weightKg)}</strong>
                 {confirming ? null : (
-                  <span>
-                    {t("milestones.remaining", { value: formatWeight(trendKg - next.weightKg) })}
-                  </span>
+                  <span>{t("milestones.remaining", { value: formatExactWeight(remaining) })}</span>
                 )}
               </dd>
             </div>

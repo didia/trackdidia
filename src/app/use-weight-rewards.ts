@@ -21,6 +21,9 @@ export const useWeightRewards = (
   },
 ): void => {
   const { allowStart, calendarDay, healthRevision, updateSettings } = options;
+  // Every settings write rebuilds the plan object: compared by content, so that saving something
+  // else does not read the whole weight history again.
+  const planKey = JSON.stringify(plan);
 
   useEffect(() => {
     if (!repository || !allowStart || !plan) return;
@@ -40,5 +43,5 @@ export const useWeightRewards = (
     return () => {
       current = false;
     };
-  }, [repository, allowStart, plan, calendarDay, healthRevision, updateSettings]);
+  }, [repository, allowStart, planKey, calendarDay, healthRevision, updateSettings]);
 };

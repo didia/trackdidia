@@ -110,6 +110,17 @@ describe("saveWeightMilestones", () => {
     expect(unlockWeightRewards(edited, trendOf(...days(7, 79)))).toBe(edited);
     expect(listWeightMilestones(edited)[1].reward).toBe("Glace");
   });
+
+  it("finds the same milestone in an edited objective, whatever its steps round like", () => {
+    // Both objectives have one at 72.575: step 33 of the first, step 30 of the second.
+    const first = plan({ targetKg: 71, count: 40 });
+    const trend = trendOf(...days(7, 72.5));
+    const won = unlockWeightRewards(first, trend);
+    expect(Math.min(...wonWeights(won))).toBe(72.58);
+    const edited = saveWeightMilestones(won, { ...first, targetKg: 70.1 }, "2026-05-01");
+    expect(listWeightMilestones(edited)[29].weightKg).toBe(72.58);
+    expect(unlockWeightRewards(edited, trend)).toBe(edited);
+  });
 });
 
 describe("claimWeightReward", () => {

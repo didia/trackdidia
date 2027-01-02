@@ -30,11 +30,15 @@ const setup = async () => {
   const updateSettings = vi.fn(repository.updateSettings.bind(repository));
   const hook = renderHook(
     (props: { healthRevision: number; allowStart: boolean }) =>
-      useWeightRewards(repository, plan, { ...props, calendarDay: TODAY, updateSettings }),
+      useWeightRewards(repository, structuredClone(plan), {
+        ...props,
+        calendarDay: TODAY,
+        updateSettings,
+      }),
     { initialProps: { healthRevision: 0, allowStart: false } },
   );
   const won = async () => (await repository.getSettings()).weightMilestones?.unlocked ?? [];
-  return { weigh, updateSettings, won, ...hook };
+  return { repository, weigh, updateSettings, won, ...hook };
 };
 
 describe("useWeightRewards", () => {
@@ -51,6 +55,18 @@ describe("useWeightRewards", () => {
     expect(await won()).toEqual([
       { weightKg: 79.5, reachedOn: "2026-12-25", reward: "Glace", claimedOn: null },
     ]);
+  });
+
+  it("does not read the history again when another setting is saved", async () => {
+    const { repository, weigh, rerender } = await setup();
+    await weigh(80);
+    const read = vi.spyOn(repository, "listHealthDailyRecords");
+    rerender({ healthRevision: 0, allowStart: true });
+    expect(read).toHaveBeenCalledTimes(1);
+    rerender({ healthRevision: 0, allowStart: true });
+    expect(read).toHaveBeenCalledTimes(1);
+    rerender({ healthRevision: 1, allowStart: true });
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it("writes nothing while the milestone is not reached", async () => {

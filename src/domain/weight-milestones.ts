@@ -70,7 +70,7 @@ export const parseRewards = (text: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-const toHundredth = (value: number): number => Math.round(value * 100) / 100;
+const hundredths = (value: number): number => Math.round(value * 100);
 /** The trend as it is displayed, so "75,0 kg" on screen always means that 75 kg is reached. */
 const toTenth = (value: number): number => Math.round(value * 10) / 10;
 
@@ -88,10 +88,12 @@ export interface WeightMilestone {
  */
 export const listWeightMilestones = (plan: WeightMilestonePlan): WeightMilestone[] => {
   const lowestWon = Math.min(...plan.unlocked.map(({ weightKg }) => weightKg));
+  // Whole hundredths up to the one division: the same weight must come out identical from two
+  // different objectives, or a milestone already won would look like a new one.
+  const start = hundredths(plan.startKg);
+  const distance = start - hundredths(plan.targetKg);
   return Array.from({ length: plan.count }, (_, index) => {
-    const weightKg = toHundredth(
-      plan.startKg - ((plan.startKg - plan.targetKg) * (index + 1)) / plan.count,
-    );
+    const weightKg = Math.round((start * plan.count - distance * (index + 1)) / plan.count) / 100;
     const won = plan.unlocked.find((entry) => entry.weightKg === weightKg);
     return {
       number: index + 1,
@@ -102,9 +104,9 @@ export const listWeightMilestones = (plan: WeightMilestonePlan): WeightMilestone
   });
 };
 
-/** True when the trend, as displayed, is at the milestone or under it. */
-export const isAtMilestone = (trendKg: number, weightKg: number): boolean =>
-  toTenth(trendKg) <= weightKg;
+/** What is left before the milestone, from the trend as displayed; 0 once it is there or under it. */
+export const remainingToMilestone = (trendKg: number, weightKg: number): number =>
+  Math.max(0, hundredths(toTenth(trendKg)) - hundredths(weightKg)) / 100;
 
 /** Adds the rewards the trend has newly won. Returns `plan` itself when there is none. */
 export const unlockWeightRewards = (
@@ -116,7 +118,7 @@ export const unlockWeightRewards = (
   );
   const won = listWeightMilestones(plan).flatMap(({ weightKg, reward, reached }) => {
     if (reached) return [];
-    const day = counted.find((point) => isAtMilestone(point.trendKg, weightKg));
+    const day = counted.find((point) => remainingToMilestone(point.trendKg, weightKg) === 0);
     return day ? [{ weightKg, reachedOn: day.date, reward, claimedOn: null }] : [];
   });
   return won.length === 0 ? plan : { ...plan, unlocked: [...plan.unlocked, ...won] };

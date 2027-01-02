@@ -69,6 +69,12 @@ describe("WeightMilestonesCard", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("never shows nothing left before a milestone that is not reached", async () => {
+    // Milestones every 0.25 kg: the next one is 79.25, and 79.26 displays as 79.3.
+    await render({ ...plan, count: 40 }, { trendKg: 79.26 });
+    expect(screen.getByText(/encore 0,05/)).toBeInTheDocument();
+  });
+
   it("says that a milestone just touched still has to be confirmed", async () => {
     await render(plan, { trendKg: 78.9 });
     expect(screen.getByRole("status")).toHaveTextContent("3 jours avant et 3 jours après");
