@@ -101,6 +101,16 @@ export const fullState = async (
 const maskPlannedOrder = (state: Record<string, unknown>): string =>
   JSON.stringify(state).replace(/(\\?"planned_order\\?":)(null|-?\d+(\.\d+)?)/g, "$1MASKED");
 
+/** Every tombstone's meta row by entity. */
+const readTombstones = async (
+  device: SyncDevice,
+): Promise<Map<string, Record<string, unknown>>> => {
+  const rows = await device.db.select<Record<string, unknown>[]>(
+    "SELECT * FROM sync_entity_meta WHERE deleted_at IS NOT NULL",
+  );
+  return new Map(rows.map((row) => [`${row.entity_type} ${row.entity_id}`, row] as const));
+};
+
 export const foreignKeyProblems = (device: SyncDevice) =>
   device.db.select("PRAGMA foreign_key_check");
 
@@ -197,13 +207,30 @@ export const expectEveryPrefixValid = async (
   // Applying every chunk again changes nothing, with ONE declared exception: the Planned queue repair
   // renumbers without a clock and is not a join, so re-applying a gtd bundle that carries a queue with
   // a duplicate order may renumber `planned_order` again (the whole apply does exactly the same; see
-  // the docs). So: no tombstone is ever applied again, every other domain applies nothing, and the
-  // state after the re-apply equals the state of the first pass except for `planned_order`.
+  // the docs). A deleted task remembers the order it had, repaired or not, so that value in its
+  // tombstone may move the same way. So: no tombstone changes in anything else, every other domain
+  // applies nothing, and the state after the re-apply equals the state of the first pass except for
+  // `planned_order`.
   const settled = maskPlannedOrder(await fullState(stepwise, known));
+  let tombstones = await readTombstones(stepwise);
   for (const { domain, chunks } of plans) {
     for (const chunk of chunks) {
       const again = await stepwise.repo.applySyncBundle(domain, chunk);
-      expect(again.tombstonesApplied, `${label} ${domain}: tombstones re-applied`).toBe(0);
+      if (domain === "gtd" && again.tombstonesApplied > 0) {
+        const now = await readTombstones(stepwise);
+        const changed = [...now].filter(
+          ([key, row]) => JSON.stringify(row) !== JSON.stringify(tombstones.get(key)),
+        );
+        expect(changed.length, `${label} gtd: tombstones re-applied`).toBe(again.tombstonesApplied);
+        for (const [key, row] of changed) {
+          expect(maskPlannedOrder(row), `${label} gtd: ${key} re-applied`).toBe(
+            maskPlannedOrder(tombstones.get(key) ?? {}),
+          );
+        }
+        tombstones = now;
+      } else {
+        expect(again.tombstonesApplied, `${label} ${domain}: tombstones re-applied`).toBe(0);
+      }
       if (domain !== "gtd") {
         expect(again, `${label} ${domain}: re-applying a chunk`).toMatchObject({ applied: 0 });
       }
