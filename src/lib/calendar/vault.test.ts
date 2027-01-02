@@ -6,13 +6,11 @@ import { loadCalendarVaultSecret } from "./vault";
 
 beforeEach(() => invokeMock.mockReset());
 
-it("distinguishes missing credentials from vault read failure during connection recovery", async () => {
+it("distinguishes missing credentials from a vault read failure", async () => {
   invokeMock.mockResolvedValueOnce(null);
-  expect(await loadCalendarVaultSecret("calendar_credentials", { throwOnError: true })).toBeNull();
-  invokeMock.mockRejectedValueOnce(new Error("vault unavailable"));
-  await expect(
-    loadCalendarVaultSecret("calendar_credentials", { throwOnError: true }),
-  ).rejects.toThrow("vault unavailable");
-  invokeMock.mockRejectedValueOnce(new Error("vault unavailable"));
   expect(await loadCalendarVaultSecret("calendar_credentials")).toBeNull();
+  invokeMock.mockRejectedValueOnce("Vault load failed: native detail");
+  await expect(loadCalendarVaultSecret("calendar_credentials")).rejects.toThrow(
+    /^vault_unavailable$/,
+  );
 });
