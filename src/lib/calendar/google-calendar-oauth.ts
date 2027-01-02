@@ -10,6 +10,7 @@ import {
   parseProviderCredentials,
   refreshGmailAccessToken,
   serializeProviderCredentials,
+  storedClientSecret,
   type GmailOAuthTokens,
   type GmailProviderCredentials,
 } from "../oauth/google-oauth";
@@ -34,6 +35,7 @@ export {
   parseProviderCredentials as parseCalendarSyncCredentials,
   serializeProviderCredentials as serializeCalendarSyncCredentials,
   maskEmailAddress as maskCalendarSyncAccountEmail,
+  storedClientSecret as storedCalendarSyncClientSecret,
 };
 
 export const buildCalendarSyncAuthorizationUrl = (options: {

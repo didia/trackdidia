@@ -300,6 +300,13 @@ fails visibly. The crate's Windows backend is left out because its credentials c
 computers. A vault that cannot be read (locked, access denied) is not a missing token: the run fails
 and the next one retries, without asking to reconnect. The access token stays in memory only (`src/lib/calendar/session.ts`).
 
+**Client and secret.** The OAuth client must be of type **Desktop app** (the loopback redirect uses a
+random port), with the Google Calendar API enabled in its project. Google refuses such a client without
+its secret, so Connect asks for it and it is sent to exchange the code and to renew access. The secret
+is kept in the same vault entry as the refresh token, with the client id it belongs to: never in SQLite,
+settings, backups or logs. Left empty on a reconnect, the kept one serves (only for the same client id).
+Disconnecting deletes it, so it is typed again afterwards.
+
 **Loopback authorization helper.** The browser step (state, optional PKCE, listener,
 system browser, callback validation) lives in
 `src/lib/oauth/loopback-authorization.ts` (`runLoopbackAuthorization`), shared with
@@ -353,7 +360,7 @@ helper acquire and release it.
 ## Settings card
 
 A "Calendrier Google" card on `/parametres` (no new route): enable toggle, an
-advanced OAuth client-id field, Connecter/Reconnecter/Déconnecter, the connected
+advanced OAuth client-id field, a client-secret field (never read back, cleared on submit), Connecter/Reconnecter/Déconnecter, the connected
 account and calendar name (read-only), last sync, last error, a "Synchroniser
 maintenant" button, and the `needs_confirmation` banner with a French confirm
 prompt. The connect action is disabled without a resolved client id (settings field,
@@ -414,7 +421,9 @@ are text written by other people.
   the settings row. They are not synced between devices, but **backups include them**, like the rest
   of that row. The ranges are read again before use when older than 30 minutes
   (`ensureFreshBusyTimes`, `src/lib/busy/`).
-- The refresh token is in the OS vault (`calendar_freebusy`), separate from the sync's.
+- The refresh token is in the OS vault (`calendar_freebusy`), separate from the sync's. The same
+  Desktop-app client may serve both, but its secret is typed in this card too and kept with this
+  token, under the [same rules](#oauth-vault-and-scopes).
 - A failed read keeps the last ranges and says so. It asks to reconnect only when Google says the
   permission is gone (`invalid_grant`, a missing scope, or a token just made and still refused). An
   answer without the primary calendar is a failure, never free time; an added calendar that cannot be

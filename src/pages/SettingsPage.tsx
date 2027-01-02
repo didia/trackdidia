@@ -263,6 +263,7 @@ export const SettingsPage = () => {
   const calendarLoad = useLatestRequest();
   const [calendarEnabledDraft, setCalendarEnabledDraft] = useState(false);
   const [calendarClientIdDraft, setCalendarClientIdDraft] = useState("");
+  const [calendarClientSecretDraft, setCalendarClientSecretDraft] = useState("");
   const [calendarSavingSettings, setCalendarSavingSettings] = useState(false);
   const [calendarSettingsMessage, setCalendarSettingsMessage] = useState("");
   const [calendarConnecting, setCalendarConnecting] = useState(false);
@@ -423,7 +424,12 @@ export const SettingsPage = () => {
         return;
       }
       const connectFn = reconnect ? reconnectCalendarSyncAccount : connectCalendarSyncAccount;
-      const result = await connectFn(repository, { clientId: calendarClientIdDraft });
+      // The secret is not kept on screen or in state once submitted.
+      setCalendarClientSecretDraft("");
+      const result = await connectFn(repository, {
+        clientId: calendarClientIdDraft,
+        clientSecret: calendarClientSecretDraft,
+      });
       setCalendarActionError(
         result.ok ? null : `connectErrors.${result.error ?? "connect_failed"}`,
       );
@@ -1150,6 +1156,23 @@ export const SettingsPage = () => {
                       placeholder={t("calendar.oauthClientIdPlaceholder")}
                     />
                   </label>
+
+                  <label>
+                    <span>{t("calendar.oauthClientSecret")}</span>
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={calendarClientSecretDraft}
+                      disabled={calendarBusy}
+                      onChange={(event) => setCalendarClientSecretDraft(event.target.value)}
+                      placeholder={
+                        calendarSettings.state === "disconnected"
+                          ? undefined
+                          : t("calendar.clientSecretSaved")
+                      }
+                    />
+                  </label>
+                  <p className="field-card__helper">{t("calendar.clientSecretHint")}</p>
                 </div>
 
                 <div className="form-actions">

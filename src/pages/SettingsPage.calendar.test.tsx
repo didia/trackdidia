@@ -312,6 +312,35 @@ describe("SettingsPage calendar sync card", () => {
     expect(within(section).queryByText(/Une autre connexion OAuth/)).not.toBeInTheDocument();
   });
 
+  it("passes the typed client secret to Connect and clears the field", async () => {
+    const user = userEvent.setup();
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveCalendarSyncSettings({
+      ...(await repository.getCalendarSyncSettings()),
+      enabled: true,
+      oauthClientId: "client",
+    });
+    await renderWithApp(<SettingsPage />, {
+      route: "/parametres?section=connexions",
+      repository,
+      contextOverrides: { browserPreview: false },
+    });
+    const section = screen.getByRole("region", { name: "Calendrier Google" });
+    const secret = await within(section).findByLabelText("Secret client OAuth");
+    await user.type(secret, "shh");
+    await user.click(within(section).getByRole("button", { name: "Connecter" }));
+
+    await waitFor(() =>
+      expect(connectCalendarSyncAccountMock).toHaveBeenCalledWith(repository, {
+        clientId: "client",
+        clientSecret: "shh",
+      }),
+    );
+    expect(secret).toHaveValue("");
+    expect(JSON.stringify(await repository.getCalendarSyncSettings())).not.toContain("shh");
+  });
+
   it.each(["access_denied", "unrecognized_code"])("shows French copy for %s", async (error) => {
     const user = userEvent.setup();
     const repository = new MemoryRepository();

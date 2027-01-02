@@ -16,8 +16,10 @@ import { GoogleCalendarApiClient } from "./google-calendar-api";
 import {
   buildCalendarSyncAuthorizationUrl,
   exchangeCalendarSyncAuthorizationCode,
+  parseCalendarSyncCredentials,
   resolveCalendarSyncOAuthClientId,
   serializeCalendarSyncCredentials,
+  storedCalendarSyncClientSecret,
   type CalendarSyncOAuthTokens,
 } from "./google-calendar-oauth";
 import { CALENDAR_SYNC_TOKEN_CACHE_KEY, clearCalendarSyncAccessTokenCache } from "./session";
@@ -43,7 +45,7 @@ export interface CalendarSyncConnectResult {
  */
 export const connectCalendarSyncAccount = async (
   repository: AppRepository,
-  options: { clientId?: string | null } = {},
+  options: { clientId?: string | null; clientSecret?: string | null } = {},
 ): Promise<CalendarSyncConnectResult> => {
   if (!isTauriRuntime()) {
     return { ok: false, error: "browser_preview" };
@@ -63,6 +65,16 @@ export const connectCalendarSyncAccount = async (
       if (!clientId) {
         return { ok: false, error: "missing_client_id" };
       }
+      // Google refuses the exchange without it. Left empty, the one kept with the grant serves.
+      const clientSecret =
+        options.clientSecret?.trim() ||
+        storedCalendarSyncClientSecret(
+          parseCalendarSyncCredentials(await loadCalendarVaultSecret("calendar_credentials")),
+          clientId,
+        );
+      if (!clientSecret) {
+        return { ok: false, error: "missing_client_secret" };
+      }
 
       let tokens: CalendarSyncOAuthTokens;
       try {
@@ -81,6 +93,7 @@ export const connectCalendarSyncAccount = async (
         });
         tokens = await exchangeCalendarSyncAuthorizationCode(createTauriHttpClient(), {
           clientId,
+          clientSecret,
           code: authorization.code,
           redirectUri: authorization.redirectUri,
           codeVerifier: authorization.codeVerifier ?? "",
@@ -128,6 +141,8 @@ export const connectCalendarSyncAccount = async (
           refreshToken: tokens.refreshToken,
           tokenType: tokens.tokenType,
           scope: tokens.scope,
+          clientId,
+          clientSecret,
         });
         vaultWriteAttempted = true;
         await storeCalendarVaultSecret("calendar_credentials", credentials);
