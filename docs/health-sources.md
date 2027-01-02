@@ -747,8 +747,8 @@ A milestone is **reached by the trend**, compared as displayed (one decimal), no
 **A reward is unlocked once.** `useWeightRewards` writes it (weight, day, text) after startup, on a new day,
 when weigh-ins arrive and when the objective changes, whichever page is open. The record stays if the weight
 goes back up or the trend is corrected, and reaching the same weight again gives nothing. After a change of
-objective, milestones at or above the lowest one already won, or less than 0.1 kg under it, count as reached
-without a new reward. The starting weight and the target take two decimals at most. Deleting
+objective, milestones at or above the lowest one already won, or reached by the same displayed
+trend (78.99 and 78.91 both need 78.9), count as reached without a new reward. The starting weight and the target take two decimals at most. Deleting
 the objective deletes the rewards and this memory too, after a confirmation.
 
 Rewards waiting to be enjoyed are listed on the card and on Today, until "J'en ai profité".

@@ -77,6 +77,9 @@ export const parseRewards = (text: string): string[] =>
 /** The trend as it is displayed, so "75,0 kg" on screen always means that 75 kg is reached. */
 const toTenth = (value: number): number => Math.round(value * 10) / 10;
 
+/** The highest displayed trend that reaches a milestone, in tenths: 78.9 for both 78.99 and 78.91. */
+const qualifyingTenths = (weightKg: number): number => Math.floor(hundredths(weightKg) / 10);
+
 export interface WeightMilestone {
   /** 1 for the first below the starting weight, `count` for the target. */
   number: number;
@@ -87,12 +90,11 @@ export interface WeightMilestone {
 
 /**
  * Every milestone, from the starting weight down to the target. Those at or above the lowest one
- * already won, or less than one smallest step under it, count as reached: changing the objective
- * never gives the same kilos a second reward.
+ * already won, or reached by the same displayed trend, count as reached: changing the objective never
+ * gives the same kilos a second reward. Steps of 0.1 kg or more keep those of one objective apart.
  */
 export const listWeightMilestones = (plan: WeightMilestonePlan): WeightMilestone[] => {
-  const lowestWon = Math.min(...plan.unlocked.map(({ weightKg }) => weightKg));
-  const sameAsWon = hundredths(lowestWon) - hundredths(MIN_MILESTONE_STEP_KG);
+  const lowestWon = Math.min(...plan.unlocked.map(({ weightKg }) => qualifyingTenths(weightKg)));
   // Whole hundredths up to the one division: the same weight comes out identical from two objectives.
   const start = hundredths(plan.startKg);
   const distance = start - hundredths(plan.targetKg);
@@ -103,7 +105,7 @@ export const listWeightMilestones = (plan: WeightMilestonePlan): WeightMilestone
       number: index + 1,
       weightKg,
       reward: won?.reward ?? plan.rewards[index % plan.rewards.length],
-      reached: hundredths(weightKg) > sameAsWon,
+      reached: qualifyingTenths(weightKg) >= lowestWon,
     };
   });
 };

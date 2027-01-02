@@ -124,18 +124,29 @@ describe("saveWeightMilestones", () => {
 });
 
 describe("an edited objective", () => {
-  const won = unlockWeightRewards(plan(), trendOf(...days(7, 79)));
   // One milestone only, at the target.
-  const moved = (targetKg: number) =>
+  const single = (targetKg: number, trendKg: number, from: WeightMilestonePlan | null = null) =>
     unlockWeightRewards(
-      saveWeightMilestones(won, { ...plan(), targetKg, count: 1 }, START),
-      trendOf(...days(7, 78)),
+      saveWeightMilestones(from, { ...plan(), targetKg, count: 1 }, START),
+      trendOf(...days(7, trendKg)),
     );
 
-  it("does not reward a milestone moved by less than 0.1 kg", () => {
-    expect(wonWeights(moved(78.99))).toEqual([79.5, 79]);
-    expect(wonWeights(moved(78.91))).toEqual([79.5, 79]);
-    expect(wonWeights(moved(78.9))).toEqual([79.5, 79, 78.9]);
+  it("keeps a lower target open until the trend gets down to it", () => {
+    const won = single(79, 79);
+    const before = single(78.99, 79, won);
+    expect(wonWeights(before)).toEqual([79]);
+    expect(listWeightMilestones(before)[0].reached).toBe(false);
+    const after = single(78.99, 78.9, before);
+    expect(wonWeights(after)).toEqual([79, 78.99]);
+    expect(listWeightMilestones(after)[0].reached).toBe(true);
+  });
+
+  it("does not reward again a target that the same displayed trend reaches", () => {
+    const won = single(78.99, 78.9);
+    const edited = single(78.91, 78.9, won);
+    expect(wonWeights(edited)).toEqual([78.99]);
+    expect(listWeightMilestones(edited)[0].reached).toBe(true);
+    expect(wonWeights(single(78.89, 78.8, edited))).toEqual([78.99, 78.89]);
   });
 
   it("keeps every milestone of the tightest objective apart", () => {
