@@ -45,6 +45,7 @@ import {
   type TriggerHealthSyncOptions,
 } from "./use-health-sync";
 import { useTimeEvidenceRetention } from "./use-time-evidence-retention";
+import { useWeightRewards } from "./use-weight-rewards";
 import { useLlmBridge, type LlmBridgeStatus } from "./use-llm-bridge";
 import { useEveningLoopGuard } from "./use-evening-loop-guard";
 import { useMorningRun } from "./use-morning-run";
@@ -273,6 +274,13 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   useTimeEvidenceRetention(repository, settings, {
     allowStart: !loading && !startupError,
     calendarDay,
+  });
+
+  useWeightRewards(repository, settings.weightMilestones, {
+    allowStart: !loading && !startupError && settings.syncProfile === "personal",
+    calendarDay,
+    healthRevision: health.revision,
+    updateSettings,
   });
 
   useEffect(() => {

@@ -47,5 +47,63 @@
     "date": "Date",
     "weight": "Pesée",
     "trend": "Tendance"
+  },
+  "milestones": {
+    "title": "Jalons et récompenses",
+    "intro": "Découpe ton objectif en petits jalons égaux. Chaque jalon atteint par la tendance débloque une récompense, une seule fois.",
+    "set": "Définir mon objectif",
+    "edit": "Modifier",
+    "progress": "{{reached}} sur {{count}}",
+    "progressLabel": "Jalons atteints",
+    "next": "Prochain jalon",
+    "remaining": "encore {{value}}",
+    "reward": "Récompense",
+    "confirming": "La tendance y est. Le jalon se confirme quand elle s'appuie sur {{count}} jours avant et {{count}} jours après.",
+    "done": "Objectif atteint : tous les jalons sont débloqués.",
+    "show": "Voir les jalons",
+    "caption": "Jalons, du poids de départ à l'objectif",
+    "columns": {
+      "weight": "Jalon",
+      "reward": "Récompense",
+      "status": "État"
+    },
+    "status": {
+      "open": "À venir",
+      "reached": "Atteint",
+      "unlocked": "Débloquée le {{date}}",
+      "claimed": "Savourée le {{date}}"
+    },
+    "form": {
+      "start": "Poids de départ (kg)",
+      "target": "Objectif (kg)",
+      "count": "Nombre de jalons",
+      "rewards": "Récompenses, une par ligne",
+      "rewardsHint": "La première ligne va au premier jalon, et ainsi de suite. Si la liste est plus courte que le nombre de jalons, elle recommence au début.",
+      "rewardsPlaceholder": "Crème glacée\nBiscuits\nRepas au resto",
+      "step": "Un jalon tous les {{value}}.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "keeps": "Les récompenses déjà débloquées restent acquises. Un jalon déjà dépassé n'en donne pas une deuxième.",
+      "remove": "Supprimer l'objectif",
+      "removeAsk": "Supprimer l'objectif et l'historique des récompenses ?",
+      "removeConfirm": "Oui, supprimer",
+      "failed": "L'enregistrement a échoué. Réessaie."
+    },
+    "errors": {
+      "weights": "Entre un poids de départ et un objectif valides, en kilogrammes.",
+      "precision": "Entre des poids avec deux décimales au plus.",
+      "order": "L'objectif doit être plus bas que le poids de départ.",
+      "count": "Entre un nombre de jalons de 1 à {{max}}.",
+      "step": "Les jalons sont trop serrés : il faut au moins {{value}} entre deux jalons.",
+      "rewards": "Ajoute au moins une récompense."
+    }
+  },
+  "rewards": {
+    "title": "Récompenses débloquées",
+    "waiting": "Jalon de {{weight}} atteint le {{date}}",
+    "claim": "J'en ai profité",
+    "claimLabel": "J'en ai profité : {{reward}} ({{weight}})",
+    "link": "Voir mon poids",
+    "failed": "L'enregistrement a échoué. Réessaie."
   }
 }

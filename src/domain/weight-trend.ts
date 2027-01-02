@@ -33,6 +33,11 @@ export interface WeightPoint {
 
 export interface WeightTrendPoint extends WeightPoint {
   trendKg: number;
+  /**
+   * Days up to the nearer end of the weigh-ins, 30 at most: 0 on the first and the newest one. The
+   * estimated days after the newest weigh-in do not count.
+   */
+  reachDays: number;
   /** Kilograms per week; `null` until the trend is `WEIGHT_RATE_WINDOW_DAYS` days old. */
   weeklyChangeKg: number | null;
 }
@@ -83,6 +88,10 @@ const daysAhead = (weights: readonly number[]): number[] => {
   );
 };
 
+/** Days between `day` and the nearer end of the stretch, up to the reach. Days ahead do not count. */
+const reachAt = (weights: readonly number[], day: number): number =>
+  Math.min(WEIGHT_TREND_REACH_DAYS, day, weights.length - 1 - day);
+
 /** Average of the days leading to `day` and, read backwards, of the days after it. */
 const trendAt = (weights: readonly number[], ahead: readonly number[], day: number): number => {
   const daysAfter = Math.max(WEIGHT_TREND_MIN_REACH_DAYS, weights.length - 1 - day);
@@ -131,6 +140,7 @@ export const buildWeightTrend = (points: readonly WeightPoint[]): WeightTrendPoi
       return {
         ...point,
         trendKg,
+        reachDays: reachAt(weights, day),
         weeklyChangeKg:
           earlier < 0
             ? null

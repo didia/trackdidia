@@ -31,6 +31,13 @@ describe("buildWeightTrend", () => {
     expect(newest).toBeLessThan(80.4);
   });
 
+  it("does not count the estimated later days as days on each side", () => {
+    const trend = buildWeightTrend(daily("2026-03-01", Array<number>(40).fill(80)));
+    const reach = trend.map(({ reachDays }) => reachDays);
+    expect(reach.slice(0, 3)).toEqual([0, 1, 2]);
+    expect(reach.slice(-3)).toEqual([2, 1, 0]);
+  });
+
   it("reads the missing later days on the line of the last two weeks", () => {
     // Least squares over three days: mean 82 on the middle day, 0.85 more each day.
     const weights = [81, 82.3, 82.7];
@@ -129,7 +136,9 @@ describe("buildWeightTrend", () => {
         { date: "2026-03-01", weightKg: 80 },
         { date: "2026-03-01", weightKg: 82 },
       ]),
-    ).toEqual([{ date: "2026-03-01", weightKg: 80, trendKg: 80, weeklyChangeKg: null }]);
+    ).toEqual([
+      { date: "2026-03-01", weightKg: 80, trendKg: 80, reachDays: 0, weeklyChangeKg: null },
+    ]);
     expect(lowestWeight([81, 0, Number.NaN, 80])).toBe(80);
     expect(lowestWeight([0])).toBeNull();
   });
