@@ -38,7 +38,7 @@ export interface BusyTimesDeps {
 const systemDeps = (): BusyTimesDeps => ({
   http: createTauriHttpClient(),
   // A locked vault is a failed read, not a lost connection.
-  loadSecret: () => loadCalendarVaultSecret(VAULT_KIND, { throwOnError: true }),
+  loadSecret: () => loadCalendarVaultSecret(VAULT_KIND),
   storeSecret: (secret) => storeCalendarVaultSecret(VAULT_KIND, secret),
   deleteSecret: () => deleteCalendarVaultSecret(VAULT_KIND),
   authorize: runLoopbackAuthorization,

@@ -231,6 +231,10 @@ const syncOneSource = async (
     fetched = await provider.fetchDailyRecords(window, now);
   } catch (error) {
     const message = provider.describeError(error);
+    logDebug("error", "health.sync", "Echec de la lecture sante", {
+      source,
+      code: provider.errorCode(error),
+    });
     await saveSyncOutcome(repository, source, stamp, {
       lastSyncStatus: "error",
       lastError: message,
@@ -537,7 +541,10 @@ export const connectHealthSource = async (
       sync,
     };
   } catch (error) {
-    return { ok: false, code: provider.errorCode(error), message: provider.describeError(error) };
+    const code = provider.errorCode(error);
+    // The code only: an untyped error could carry provider text.
+    logDebug("error", "health.connect", "Echec de la connexion sante", { source, code });
+    return { ok: false, code, message: provider.describeError(error) };
   }
 };
 

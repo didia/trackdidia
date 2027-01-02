@@ -39,9 +39,9 @@ export const storeCalendarVaultSecret = async (
   });
 };
 
+/** `null` only when nothing is stored: a locked or missing vault throws, so callers can retry. */
 export const loadCalendarVaultSecret = async (
   kind: CalendarVaultEntryKind,
-  options: { throwOnError?: boolean } = {},
 ): Promise<string | null> => {
   if (!isTauriRuntime()) {
     return null;
@@ -51,9 +51,8 @@ export const loadCalendarVaultSecret = async (
       kind,
       accountId: null,
     });
-  } catch (error) {
-    if (options.throwOnError) throw error;
-    return null;
+  } catch {
+    throw new Error("vault_unavailable");
   }
 };
 

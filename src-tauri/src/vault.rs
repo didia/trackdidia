@@ -1,7 +1,19 @@
+use keyring::credential::CredentialPersistence;
 use keyring::Entry;
 use serde::Serialize;
 
 const VAULT_SERVICE: &str = "trackdidia";
+const DEV_VAULT_SERVICE: &str = "trackdidia.dev";
+
+/// Debug builds have their own database, so they need their own secrets too: a session opened in
+/// one build must never feed the other's data. Same discriminator as `storage_paths.rs`.
+fn vault_service(debug_build: bool) -> &'static str {
+    if debug_build {
+        DEV_VAULT_SERVICE
+    } else {
+        VAULT_SERVICE
+    }
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,8 +41,21 @@ fn resolve_key(kind: &str) -> Result<&'static str, String> {
     }
 }
 
+/// Built without a native backend, keyring falls back to a mock store: writes succeed and the next
+/// read finds nothing. Refusing it turns that silent loss into an error.
+fn has_native_store() -> bool {
+    !matches!(
+        keyring::default::default_credential_builder().persistence(),
+        CredentialPersistence::EntryOnly
+    )
+}
+
 fn entry_for(key: &str) -> Result<Entry, String> {
-    Entry::new(VAULT_SERVICE, key).map_err(|error| format!("Vault entry unavailable: {error}"))
+    if !has_native_store() {
+        return Err("No native credential store in this build".to_string());
+    }
+    Entry::new(vault_service(cfg!(debug_assertions)), key)
+        .map_err(|error| format!("Vault entry unavailable: {error}"))
 }
 
 #[tauri::command]
@@ -86,6 +111,31 @@ pub fn vault_delete_secret(kind: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn development_and_release_secrets_are_separate() {
+        // The release name is fixed: changing it would lose every stored secret.
+        assert_eq!(vault_service(false), "trackdidia");
+        assert_ne!(vault_service(true), vault_service(false));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn secrets_go_to_the_native_store_not_to_the_mock() {
+        assert!(has_native_store());
+    }
+
+    /// Writes to the real store of this machine: `cargo test vault -- --ignored`.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore]
+    fn a_secret_is_read_back_by_another_entry() {
+        let key = format!("vault-test-{}", uuid::Uuid::new_v4());
+        entry_for(&key).unwrap().set_password("fake").unwrap();
+        let read = entry_for(&key).unwrap().get_password();
+        entry_for(&key).unwrap().delete_credential().unwrap();
+        assert_eq!(read.unwrap(), "fake");
+    }
 
     #[test]
     fn resolve_key_maps_calendar_credentials_to_a_fixed_key() {

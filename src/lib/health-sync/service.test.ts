@@ -8,6 +8,7 @@ import {
   syncHealthSources,
 } from "./service";
 import { emptyHealthDailyRecord } from "../../domain/health";
+import { clearDebugLogs, getDebugEntries } from "../debug";
 import { makeConnectedRepository, makeFakeProviders, makeRecord } from "./test-helpers";
 
 const NOW = new Date(2026, 11, 9, 12, 0); // 2026-12-09 12:00 local
@@ -447,6 +448,24 @@ describe("connectHealthSource", () => {
       message: "erreur google_health: account_not_linked",
     });
     expect(await repository.getHealthConnection("google_health")).toEqual(before);
+  });
+
+  it("logs a failed connect with its source and code, without the credentials", async () => {
+    const repository = await makeConnectedRepository();
+    const { providers, renpho } = makeFakeProviders();
+    renpho.connectImpl = async () => {
+      throw new Error("not_configured");
+    };
+    clearDebugLogs();
+    await connectHealthSource(
+      "renpho",
+      { clientId: "scale@example.com", clientSecret: "fake-password", readAccount: null },
+      { repository, providers, now: () => NOW },
+    );
+    const entry = getDebugEntries().find(({ scope }) => scope === "health.connect");
+    expect(entry).toMatchObject({ level: "error" });
+    expect(entry?.details).toContain("not_configured");
+    expect(JSON.stringify(getDebugEntries())).not.toMatch(/fake-password|scale@example/);
   });
 
   it("rejects half-filled credentials without calling the provider", async () => {
