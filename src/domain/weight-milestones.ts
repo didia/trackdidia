@@ -13,8 +13,8 @@ export const MAX_MILESTONE_COUNT = 100;
 export const MIN_MILESTONE_STEP_KG = 0.1;
 export const MAX_WEIGHT_KG = 500;
 /**
- * The trend of the newest day is the weigh-in itself (see `buildWeightTrend`), so one light morning
- * would unlock a reward. A day counts once it is averaged with this many days on each side.
+ * The trend of the newest days rests on estimated later days (see `buildWeightTrend`), so a few light
+ * mornings could unlock a reward. A day counts once the weigh-ins go this many days past it, each side.
  */
 export const MILESTONE_CONFIRM_DAYS = 3;
 

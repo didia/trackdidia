@@ -17,6 +17,11 @@ import {
 export const WEIGHT_TREND_SMOOTHING = 0.1;
 /** Days read on each side of a day. A longer break between two weigh-ins starts a new trend. */
 export const WEIGHT_TREND_REACH_DAYS = 30;
+/**
+ * Days read on each side of the newest days. Later days that do not exist yet are read on a straight
+ * line through this many days and the newest one.
+ */
+export const WEIGHT_TREND_MIN_REACH_DAYS = 14;
 /** The weekly rate compares the trend with the one this many days earlier. */
 export const WEIGHT_RATE_WINDOW_DAYS = 14;
 
@@ -28,7 +33,10 @@ export interface WeightPoint {
 
 export interface WeightTrendPoint extends WeightPoint {
   trendKg: number;
-  /** Days averaged on each side; 0 when the trend is the weigh-in itself. */
+  /**
+   * Days up to the nearer end of the weigh-ins, 30 at most: 0 on the first and the newest one. The
+   * estimated days after the newest weigh-in do not count.
+   */
   reachDays: number;
   /** Kilograms per week; `null` until the trend is `WEIGHT_RATE_WINDOW_DAYS` days old. */
   weeklyChangeKg: number | null;
@@ -64,15 +72,33 @@ const exponentialAverage = (weights: readonly number[]): number =>
     weights.reduce((sum, weight) => sum + weight, 0) / weights.length,
   );
 
-/** Days available on both sides of `day`, up to the reach. */
+/** The days after the last weight, on the least-squares line through the last days. */
+const daysAhead = (weights: readonly number[]): number[] => {
+  const recent = weights.slice(-(WEIGHT_TREND_MIN_REACH_DAYS + 1));
+  const center = (recent.length - 1) / 2;
+  const mean = recent.reduce((sum, weight) => sum + weight, 0) / recent.length;
+  const spread = recent.reduce((sum, _, day) => sum + (day - center) ** 2, 0);
+  const slope =
+    spread === 0
+      ? 0
+      : recent.reduce((sum, weight, day) => sum + (day - center) * (weight - mean), 0) / spread;
+  return Array.from(
+    { length: WEIGHT_TREND_MIN_REACH_DAYS },
+    (_, day) => mean + slope * (recent.length + day - center),
+  );
+};
+
+/** Days between `day` and the nearer end of the stretch, up to the reach. Days ahead do not count. */
 const reachAt = (weights: readonly number[], day: number): number =>
   Math.min(WEIGHT_TREND_REACH_DAYS, day, weights.length - 1 - day);
 
 /** Average of the days leading to `day` and, read backwards, of the days after it. */
-const trendAt = (weights: readonly number[], day: number): number => {
-  const reach = reachAt(weights, day);
-  const before = weights.slice(day - reach, day + 1);
-  const after = weights.slice(day, day + reach + 1).reverse();
+const trendAt = (weights: readonly number[], ahead: readonly number[], day: number): number => {
+  const daysAfter = Math.max(WEIGHT_TREND_MIN_REACH_DAYS, weights.length - 1 - day);
+  const reach = Math.min(WEIGHT_TREND_REACH_DAYS, day, daysAfter);
+  const days = [...weights.slice(day - reach, day + reach + 1), ...ahead];
+  const before = days.slice(0, reach + 1);
+  const after = days.slice(reach, 2 * reach + 1).reverse();
   return (exponentialAverage(before) + exponentialAverage(after)) / 2;
 };
 
@@ -80,8 +106,11 @@ const trendAt = (weights: readonly number[], day: number): number => {
  * One trend point per day that has a weight, in date order whatever the input order.
  *
  * - Several weights on one day: the lowest counts.
- * - Both sides of a day reach equally far: 30 days, or less near the first or last weigh-in. So the
- *   newest trend equals the weight itself, and the last 30 days move as weigh-ins arrive.
+ * - Both sides of a day reach equally far: 30 days, or less near the first or last weigh-in, but not
+ *   less than 14 near the last. There the missing later days follow the line of the last two weeks, so
+ *   the last 30 days move as weigh-ins arrive.
+ * - The first trend equals the weight itself. So, nearly, does the first one after a long gap while it
+ *   is the newest: the filled days lead straight to it. Later weigh-ins then move it like any other.
  * - Missing days: filled for the calculation only, no point is returned for them.
  * - A break of more than 30 days: the trend starts again, or a line drawn over months would bend it.
  * - Invalid dates and weights are ignored.
@@ -103,9 +132,10 @@ export const buildWeightTrend = (points: readonly WeightPoint[]): WeightTrendPoi
   }
   return stretches.flatMap((stretch) => {
     const weights = fillMissingDays(stretch);
+    const ahead = daysAhead(weights);
     return stretch.map((point) => {
       const day = daysBetween(stretch[0].date, point.date);
-      const trendKg = trendAt(weights, day);
+      const trendKg = trendAt(weights, ahead, day);
       const earlier = day - WEIGHT_RATE_WINDOW_DAYS;
       return {
         ...point,
@@ -114,7 +144,7 @@ export const buildWeightTrend = (points: readonly WeightPoint[]): WeightTrendPoi
         weeklyChangeKg:
           earlier < 0
             ? null
-            : ((trendKg - trendAt(weights, earlier)) * 7) / WEIGHT_RATE_WINDOW_DAYS,
+            : ((trendKg - trendAt(weights, ahead, earlier)) * 7) / WEIGHT_RATE_WINDOW_DAYS,
       };
     });
   });
