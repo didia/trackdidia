@@ -3636,13 +3636,20 @@ button.tag-chip:active:not(:disabled) {
 
 .principle-editor li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   margin-bottom: 8px;
 }
 
 .principle-editor input[type="text"] {
   flex: 1;
+}
+
+.principle-editor .principle-editor__planned {
+  flex-basis: 100%;
+  padding-left: 24px;
+  margin: 0 0 8px;
 }
 
 .list-editor__add {

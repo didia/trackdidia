@@ -39,7 +39,12 @@
     "legend": "Plein : tenu. Clair : manqué. Vide : sans réponse."
   },
   "listEditor": {
-    "principles": { "title": "Modifier les principes", "new": "Nouveau principe" },
+    "principles": {
+      "title": "Modifier les principes",
+      "new": "Nouveau principe",
+      "planned_one": "Même décoché, ce principe reste demandé par l'engagement {{names}}.",
+      "planned_other": "Même décoché, ce principe reste demandé par les engagements {{names}}."
+    },
     "metrics": { "title": "Modifier les mesures", "new": "Nouvelle mesure" },
     "note": "Une liste par année : la changer ne touche pas aux années précédentes. Les réponses sont gardées ; les pourcentages de l'année choisie sont recalculés.",
     "year": "Année",

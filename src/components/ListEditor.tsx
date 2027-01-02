@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../app/app-context";
-import { stampAfter } from "../domain/commitments";
+import { commitmentsReading, stampAfter, yearPlanFor } from "../domain/commitments";
 import { metricsInList, principlesInList, yearListFor } from "../domain/definitions";
-import type { AppSettings, ListSettings, YearList } from "../domain/types";
+import type { AppSettings, ListSettings, PrincipleKey, YearList } from "../domain/types";
 
 type Kind = "principles" | "metrics";
 
@@ -17,12 +17,15 @@ export const ListEditor = ({ kind }: { kind: Kind }) => {
   const thisYear = Number(calendarDay.slice(0, 4));
   const [year, setYear] = useState(String(thisYear));
   const [draft, setDraft] = useState("");
+  const id = useId();
 
   const current = yearListFor(settings.yearLists, year, settings.principles);
   const list = current[kind] as ListSettings<string>;
   const entries: Array<{ key: string; label: string }> =
     kind === "principles" ? principlesInList(current) : metricsInList(current);
   const trackedCount = entries.filter(({ key }) => !list.hidden.includes(key)).length;
+  // A commitment keeps asking a principle it reads, whether or not the list tracks it.
+  const plan = kind === "principles" ? yearPlanFor(settings.yearPlans, `${year}-01-01`) : null;
 
   // The first change to a year copies the list it was following.
   const save = (patch: (value: ListSettings<string>) => ListSettings<string>) =>
@@ -70,11 +73,14 @@ export const ListEditor = ({ kind }: { kind: Kind }) => {
       <ul className="principle-editor">
         {entries.map(({ key, label: name }, index) => {
           const tracked = !list.hidden.includes(key);
+          const readers = commitmentsReading(plan, key as PrincipleKey);
+          const noteId = readers.length > 0 ? `${id}-${key}` : undefined;
           return (
             <li key={`${year}-${key}`}>
               <input
                 type="checkbox"
                 aria-label={t("listEditor.track", { name })}
+                aria-describedby={noteId}
                 checked={tracked}
                 disabled={tracked && trackedCount <= 1}
                 onChange={(event) => toggle(key, event.target.checked)}
@@ -112,6 +118,14 @@ export const ListEditor = ({ kind }: { kind: Kind }) => {
               >
                 ↓
               </button>
+              {noteId ? (
+                <small id={noteId} className="muted-copy principle-editor__planned">
+                  {t("listEditor.principles.planned", {
+                    count: readers.length,
+                    names: readers.map(({ label }) => `« ${label} »`).join(", "),
+                  })}
+                </small>
+              ) : null}
             </li>
           );
         })}

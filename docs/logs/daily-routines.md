@@ -5,6 +5,7 @@ Back to [Documentation Log](../log.md). Canonical page:
 
 | Date | Change | Canonical pages | Evidence |
 |---|---|---|---|
+| 2027-01-02 | The principle editor names the commitments that keep asking a principle, checked or not | [daily-routines.md](../daily-routines.md#editing-the-principles-and-metrics) | `ListEditor.test.tsx`, `commitments.test.ts` |
 | 2026-12-31 | Commitments of the day on Today, "Sans objet" answers, tomorrow's priorities in the evening | [commitments.md](../commitments.md) | `commitments.test.tsx`, `daily-entry.test.ts` |
 | 2026-12-22 | Today plans the day into free time, keeps a quarter free and starts a Pomodoro in one tap; the assistant may propose the order | [daily-routines.md](../daily-routines.md#day-plan) | `day-plan.test.ts`, `use-morning-run.test.ts`, `day-tools.test.ts` |
 | 2026-12-22 | change | `daily-routines` | A 14-day trend beside every metric and principle field (`RecentTrend`) |
