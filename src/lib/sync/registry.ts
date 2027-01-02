@@ -1231,8 +1231,10 @@ export const SETTINGS_REGISTRY: Readonly<Record<keyof AppSettings, SettingRule>>
   principles: lww("personal"),
   yearLists: perYear("personal", ["principles", "metrics"]),
   yearPlans: perYear("personal"),
-  // Health data is device-local (each laptop fetches from the providers itself), so is its precedence.
+  // Health data is device-local (each laptop fetches from the providers itself), so is its precedence,
+  // and so are the milestones and rewards read from it.
   healthMergePreferences: device,
+  weightMilestones: device,
   // Time allocation: entries and rules are device-local, so are the settings that drive them.
   timeAllocationTimeZone: device,
   timeAllocationRecentDays: device,

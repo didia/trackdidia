@@ -8,6 +8,7 @@ import {
 import { normalizeYearPlans } from "./commitments";
 import { normalizeAutonomyGrants } from "./assistant/earned";
 import type { AppSettings } from "./types";
+import { normalizeWeightMilestones } from "./weight-milestones";
 import { tList } from "../i18n";
 import { defaultHealthMergePreferences, normalizeHealthMergePreferences } from "./health";
 import { normalizeAutonomyOverrides } from "./assistant/policy";
@@ -147,6 +148,7 @@ export const defaultAppSettings = (): AppSettings => ({
   syncGtdFolderDir: "",
   syncDeviceName: DEFAULT_SYNC_DEVICE_NAME,
   healthMergePreferences: defaultHealthMergePreferences(),
+  weightMilestones: null,
   timeAllocationTimeZone: DEFAULT_ALLOCATION_TIME_ZONE,
   timeAllocationRecentDays: DEFAULT_ALLOCATION_RECENT_DAYS,
   timeAllocationEvidenceRetentionDays: DEFAULT_EVIDENCE_RETENTION_DAYS,
@@ -296,6 +298,7 @@ export const normalizeAppSettings = (
       ? settings.syncDeviceName.trim().slice(0, SYNC_DEVICE_NAME_MAX_LENGTH)
       : defaults.syncDeviceName,
   healthMergePreferences: normalizeHealthMergePreferences(settings.healthMergePreferences),
+  weightMilestones: normalizeWeightMilestones(settings.weightMilestones),
   timeAllocationTimeZone: isValidTimeZone(settings.timeAllocationTimeZone)
     ? settings.timeAllocationTimeZone
     : defaults.timeAllocationTimeZone,

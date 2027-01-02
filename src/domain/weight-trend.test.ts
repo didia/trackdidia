@@ -98,7 +98,9 @@ describe("buildWeightTrend", () => {
         { date: "2026-03-01", weightKg: 80 },
         { date: "2026-03-01", weightKg: 82 },
       ]),
-    ).toEqual([{ date: "2026-03-01", weightKg: 80, trendKg: 80, weeklyChangeKg: null }]);
+    ).toEqual([
+      { date: "2026-03-01", weightKg: 80, trendKg: 80, reachDays: 0, weeklyChangeKg: null },
+    ]);
     expect(lowestWeight([81, 0, Number.NaN, 80])).toBe(80);
     expect(lowestWeight([0])).toBeNull();
   });

@@ -25,6 +25,12 @@ const kilograms = new Intl.NumberFormat("fr-CA", {
 /** "80,4 kg", with a no-break space so the unit never wraps alone. */
 export const formatWeight = (weightKg: number): string => `${kilograms.format(weightKg)}\u00a0kg`;
 
+const exactKilograms = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 2 });
+
+/** "74,65 kg", "75 kg": a weight that was set rather than measured, without rounding it to a tenth. */
+export const formatExactWeight = (weightKg: number): string =>
+  `${exactKilograms.format(weightKg)}\u00a0kg`;
+
 /** "+0,3 kg", "−0,3 kg"; a change that rounds to nothing has no sign. */
 export const formatWeightChange = (changeKg: number): string => {
   const size = Math.round(Math.abs(changeKg) * 10) / 10;

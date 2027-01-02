@@ -16,6 +16,7 @@ import { DayMoment } from "../components/DayMoment";
 import { FamilyMomentsCard } from "../components/FamilyMomentsCard";
 import { EntrySummaryStrip } from "../components/EntrySummaryStrip";
 import { GettingStartedCard } from "../components/GettingStartedCard";
+import { WeightRewardsCard } from "../components/WeightRewardsCard";
 import { FinanceAlertsCard } from "../components/FinanceAlertsCard";
 import { PastorVerseCard } from "../components/PastorVerseCard";
 import { PersistedTextarea, type PersistedTextareaHandle } from "../components/PersistedTextarea";
@@ -182,6 +183,8 @@ export const TodayPage = () => {
       <DayPlanCard date={entry.date} />
 
       <FamilyMomentsCard />
+
+      <WeightRewardsCard />
 
       <FinanceAlertsCard />
 

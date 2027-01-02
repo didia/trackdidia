@@ -61,7 +61,7 @@ The AI provider choice (`aiProvider`, `aiClaudeModel`, `aiChatgptModel`) is devi
 what is installed and signed in on each computer.
 
 Health data (Oura / Google Health / RENPHO) is deliberately **not** synced: `health_daily_records`,
-`health_connections` and the `healthMergePreferences` setting are device-local, and each laptop
+`health_connections` and the `healthMergePreferences` and `weightMilestones` settings are device-local, and each laptop
 fetches from the providers itself. See [health-sources.md](health-sources.md).
 
 The **personal** folder is the existing `backupDestinationDir` (the backup folder): the personal

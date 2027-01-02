@@ -295,8 +295,9 @@ transaction. See [settings storage](ai-settings-and-privacy.md#settings-storage)
 for field ownership and form behavior.
 
 `healthMergePreferences` (per-metric source order, always complete
-after normalization) is a device-scope key of this JSON; see
-[health-sources.md](health-sources.md#merge-preferences).
+after normalization) and `weightMilestones` (the weight objective and the rewards won, `null` when
+none) are device-scope keys of this JSON; see [merge preferences](health-sources.md#merge-preferences)
+and [milestones and rewards](health-sources.md#milestones-and-rewards).
 
 ### `gtd_contexts`
 

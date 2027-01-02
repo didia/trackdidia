@@ -4,6 +4,7 @@ import type { AutonomyGrants } from "../assistant/earned";
 import type { MetricKey, PrincipleKey } from "./daily";
 import type { AssistantAutonomyOverrides } from "../assistant/types";
 import type { HealthMergePreferences } from "../health";
+import type { WeightMilestonePlan } from "../weight-milestones";
 import type { YearPlan } from "./commitments";
 import type { AiPayloadScope, AiSurface, CatalogVerse } from "./ai";
 
@@ -182,6 +183,11 @@ export interface AppSettings {
    * `normalizeAppSettings`. Device-local like all health data; see docs/health-sources.md.
    */
   healthMergePreferences: HealthMergePreferences;
+  /**
+   * The weight objective, its milestones and the rewards won; `null` when none is set.
+   * Device-local like all health data; see `domain/weight-milestones.ts`.
+   */
+  weightMilestones: WeightMilestonePlan | null;
   /** IANA zone of the RescueTime account: its timestamps are local wall time. */
   timeAllocationTimeZone: string;
   /** Days up to this age are "recent": uncertain time is left to the user to check. */

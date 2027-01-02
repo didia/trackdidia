@@ -165,7 +165,7 @@ for the session). A query-string change on the same path keeps the position.
 | `/terminees` | Terminées | Search finished tasks and redo one |
 | `/gtd-health` | Santé GTD | Deterministic list and focus health (see [gtd.md](gtd.md#gtd-health)); both profiles |
 | `/principes` | Principes | 28-day history of each principle (personal) |
-| `/poids` | Poids | Smoothed weight, weekly rate and chart (personal; see [health-sources.md](health-sources.md#weight-page)) |
+| `/poids` | Poids | Smoothed weight, weekly rate, milestones with rewards, and chart (personal; see [health-sources.md](health-sources.md#weight-page)) |
 | `/sync` | Synchronisation (experimental) | Peers, pending changes, "Synchroniser maintenant", last run and errors; always registered, shows a gate message unless `multiDeviceSyncEnabled` is on ([Multi-device sync](multi-device-sync.md)) |
 | `/parametres` | Settings | AI, debug, relationship draws, backup, GTD import, calendar sync, multi-device sync card |
 | `/waiting-someday` | Redirect | Legacy alias redirected to `/waiting-for` |
