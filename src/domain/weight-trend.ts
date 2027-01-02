@@ -28,6 +28,8 @@ export interface WeightPoint {
 
 export interface WeightTrendPoint extends WeightPoint {
   trendKg: number;
+  /** Days averaged on each side; 0 when the trend is the weigh-in itself. */
+  reachDays: number;
   /** Kilograms per week; `null` until the trend is `WEIGHT_RATE_WINDOW_DAYS` days old. */
   weeklyChangeKg: number | null;
 }
@@ -62,9 +64,13 @@ const exponentialAverage = (weights: readonly number[]): number =>
     weights.reduce((sum, weight) => sum + weight, 0) / weights.length,
   );
 
+/** Days available on both sides of `day`, up to the reach. */
+const reachAt = (weights: readonly number[], day: number): number =>
+  Math.min(WEIGHT_TREND_REACH_DAYS, day, weights.length - 1 - day);
+
 /** Average of the days leading to `day` and, read backwards, of the days after it. */
 const trendAt = (weights: readonly number[], day: number): number => {
-  const reach = Math.min(WEIGHT_TREND_REACH_DAYS, day, weights.length - 1 - day);
+  const reach = reachAt(weights, day);
   const before = weights.slice(day - reach, day + 1);
   const after = weights.slice(day, day + reach + 1).reverse();
   return (exponentialAverage(before) + exponentialAverage(after)) / 2;
@@ -104,6 +110,7 @@ export const buildWeightTrend = (points: readonly WeightPoint[]): WeightTrendPoi
       return {
         ...point,
         trendKg,
+        reachDays: reachAt(weights, day),
         weeklyChangeKg:
           earlier < 0
             ? null

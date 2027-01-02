@@ -1051,6 +1051,7 @@ describe("settings registry", () => {
         "autoBackupIntervalHours",
         "backupDestinationDir",
         "healthMergePreferences",
+        "weightMilestones",
         "lastBackupAt",
         "lastBackupPath",
         "launchAtLogin",

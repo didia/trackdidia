@@ -1192,6 +1192,22 @@ select {
   border-bottom: 1px solid var(--line);
 }
 
+.weight-milestones__steps i {
+  background: var(--line);
+}
+
+.weight-milestones__steps i[data-reached="true"] {
+  background: var(--accent);
+}
+
+.weight-rewards li {
+  border-bottom: 1px solid var(--line);
+}
+
+.weight-rewards span {
+  color: var(--muted);
+}
+
 .finance-page {
   --fin-positive: hsla(153, 40.4%, 72.2%, 1);
   --fin-positive-soft: rgba(45, 106, 79, 0.12);

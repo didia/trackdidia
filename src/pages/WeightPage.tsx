@@ -8,6 +8,7 @@ import { PageLoading } from "../components/PageLoading";
 import { SectionCard } from "../components/SectionCard";
 import { SegmentedToggle } from "../components/SegmentedToggle";
 import { WeightChart } from "../components/WeightChart";
+import { WeightMilestonesCard } from "../components/WeightMilestonesCard";
 import { HEALTH_FULL_HISTORY_FROM } from "../domain/health";
 import { buildWeightTrend, weightPointsFromRecords } from "../domain/weight-trend";
 import { addDays, formatDateMedium } from "../lib/date";
@@ -138,6 +139,8 @@ export const WeightPage = () => {
               </div>
             </dl>
           </SectionCard>
+
+          <WeightMilestonesCard latest={latest} />
 
           <SectionCard title={t("chart.title")}>
             <div className="weight-range">

@@ -22,6 +22,9 @@ entry always wins, exactly like the suggested GTD/Pomodoro metrics in
 | Suggested daily metrics from a merged day (pure) | `src/domain/health-suggestions.ts` |
 | Weight by day, smoothed trend, weekly rate (pure) | `src/domain/weight-trend.ts` |
 | Loading merged days for daily reads, and the trend for annual goals | `src/lib/storage/health-days.ts` |
+| Weight milestones and rewards (pure) | `src/domain/weight-milestones.ts` |
+| Unlocking rewards after startup and each sync | `src/app/use-weight-rewards.ts` |
+| Milestone card, rewards on Today | `src/components/WeightMilestonesCard.tsx`, `src/components/WeightRewardsCard.tsx` |
 | Weight page and chart | `src/pages/WeightPage.tsx`, `src/components/WeightChart.tsx` |
 | SQLite store / in-memory store | `src/lib/storage/health-sqlite-store.ts`, `src/lib/storage/health-memory-store.ts` |
 | Repository methods | `AppRepository` in `src/lib/storage/repository.ts`, both `TauriSqliteRepository` and `MemoryRepository` |
@@ -150,8 +153,8 @@ updates the connection).
 ## Multi-device sync and backups
 
 - **Device-local, not synced.** Both tables are registered `device-local` in the sync registry
-  (`src/lib/sync/registry.ts`) and `healthMergePreferences` is a `device`-scope setting, so
-  none of it enters a change set or bundle. Each laptop fetches from the providers itself. See
+  (`src/lib/sync/registry.ts`) and the settings `healthMergePreferences`
+  and `weightMilestones` are `device`-scope, so none of it enters a change set or bundle. Each laptop fetches from the providers itself. See
   [multi-device-sync.md](multi-device-sync.md).
 - **Backups.** Manual and automatic backups use `VACUUM INTO`, which copies the whole database,
   so both tables and the preferences are included without any backup change. A restored
@@ -727,6 +730,29 @@ For one day:
 
 The **weekly rate** (`weeklyChangeKg`) is the trend minus the trend 14 days earlier, divided by 2, also as
 in Happy Scale. Until a stretch is 14 days long the page says so instead of showing a rate.
+
+### Milestones and rewards
+
+The card **Jalons et récompenses** on the weight page cuts a weight objective into equal milestones (20 by
+default, 1 to 100, at least 0.1 kg apart). The form takes the starting weight (the current trend is filled
+in), the target, the number of milestones and the rewards, one per line: the first line goes to the first
+milestone, and a shorter list starts over. It is kept in the `weightMilestones` setting (device-local).
+
+A milestone is **reached by the trend**, compared as displayed (one decimal), not by one weigh-in:
+
+- The [trend](#trend) of the newest day is the weigh-in itself, so a day counts only once it is averaged with
+  3 days on each side (`MILESTONE_CONFIRM_DAYS`). Until then the card says that the milestone is being
+  confirmed.
+- Days before the objective was set unlock nothing.
+
+**A reward is unlocked once.** `useWeightRewards` writes it (weight, day, text) after startup, on a new day,
+when weigh-ins arrive and when the objective changes, whichever page is open. The record stays if the weight
+goes back up or the trend is corrected, and reaching the same weight again gives nothing. After a change of
+objective, milestones at or above the lowest one already won, or reached by the same displayed
+trend (78.99 and 78.91 both need 78.9), count as reached without a new reward. The starting weight and the target take two decimals at most. Deleting
+the objective deletes the rewards and this memory too, after a confirmation.
+
+Rewards waiting to be enjoyed are listed on the card and on Today, until "J'en ai profité".
 
 ### Annual goal
 

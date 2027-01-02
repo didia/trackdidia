@@ -107,10 +107,10 @@ describe("annual goals domain", () => {
       sourceId: "health_weight_trend",
     });
     const trend = [
-      { date: "2026-12-31", weightKg: 90, trendKg: 90, weeklyChangeKg: null },
-      { date: "2027-01-10", weightKg: 88, trendKg: 89.04, weeklyChangeKg: null },
-      { date: "2027-01-31", weightKg: 88, trendKg: 88.46, weeklyChangeKg: null },
-      { date: "2027-03-02", weightKg: 87, trendKg: 87.2, weeklyChangeKg: null },
+      { date: "2026-12-31", weightKg: 90, trendKg: 90, reachDays: 0, weeklyChangeKg: null },
+      { date: "2027-01-10", weightKg: 88, trendKg: 89.04, reachDays: 0, weeklyChangeKg: null },
+      { date: "2027-01-31", weightKg: 88, trendKg: 88.46, reachDays: 0, weeklyChangeKg: null },
+      { date: "2027-03-02", weightKg: 87, trendKg: 87.2, reachDays: 0, weeklyChangeKg: null },
     ];
     const snapshot = (asOfDate: string, points = trend) =>
       buildAnnualGoalSnapshots([goal], 2027, [], [], asOfDate, points)[0];

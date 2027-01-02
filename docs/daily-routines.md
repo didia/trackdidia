@@ -48,6 +48,7 @@ The Today screen is the daily control center. It:
   when today has no journal or movement yet, using yesterday's saved entry
   (especially `tomorrowFocus`) as context — see
   [AI settings and privacy](ai-settings-and-privacy.md#delta-gate-before-any-model-call);
+- lists the [weight rewards](health-sources.md#milestones-and-rewards) won and not enjoyed yet, if any;
 - optionally shows a "Pasteur IA" verse-of-the-day card (`aiPastorEnabled`, off by
   default) above the coach panel — see
   [AI settings and privacy](ai-settings-and-privacy.md#pasteur-ia-pastor_verse);
