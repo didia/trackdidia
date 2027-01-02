@@ -32,7 +32,9 @@ urlencoding = "2"
 # before the later COMMIT runs. See src/db.rs for the custom db_connect/db_execute/db_select
 # commands that replace it.
 sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
-keyring = "3"
+# The native backends are opt-in: without these features keyring silently uses a mock store that
+# forgets every secret (src/vault.rs refuses it).
+keyring = { version = "3", features = ["apple-native", "windows-native"] }
 # Device id generation (src-tauri/src/device_id.rs); already in the lockfile transitively.
 uuid = { version = "1", features = ["v4"] }
 # Folder sync (src-tauri/src/sync_folder.rs): SHA-256 of published bundles and base64 transfer of

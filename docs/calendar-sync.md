@@ -292,7 +292,10 @@ token is stored in the OS vault under the fixed `calendar_credentials` kind
 (`src-tauri/src/vault.rs` `resolve_key`, which also resolves the health-source kinds
 `oura_client`, `oura_tokens`, `google_health_client` and `google_health_credentials`, see
 [health-sources.md](health-sources.md); there is only ever one connected calendar account,
-so no `accountId` is needed). The access token stays in memory only (`src/lib/calendar/session.ts`).
+so no `accountId` is needed). The vault is the macOS Keychain or the Windows credential manager,
+through the `keyring` crate's `apple-native` / `windows-native` features. Without a native backend
+(Linux builds) the crate would use a mock store that forgets every secret; `vault.rs` refuses it, so
+each vault call fails visibly instead. The access token stays in memory only (`src/lib/calendar/session.ts`).
 
 **Loopback authorization helper.** The browser step (state, optional PKCE, listener,
 system browser, callback validation) lives in

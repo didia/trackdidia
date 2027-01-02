@@ -1,3 +1,4 @@
+use keyring::credential::CredentialPersistence;
 use keyring::Entry;
 use serde::Serialize;
 
@@ -29,7 +30,19 @@ fn resolve_key(kind: &str) -> Result<&'static str, String> {
     }
 }
 
+/// Built without a native backend, keyring falls back to a mock store: writes succeed and the next
+/// read finds nothing. Refusing it turns that silent loss into an error.
+fn has_native_store() -> bool {
+    !matches!(
+        keyring::default::default_credential_builder().persistence(),
+        CredentialPersistence::EntryOnly
+    )
+}
+
 fn entry_for(key: &str) -> Result<Entry, String> {
+    if !has_native_store() {
+        return Err("No native credential store in this build".to_string());
+    }
     Entry::new(VAULT_SERVICE, key).map_err(|error| format!("Vault entry unavailable: {error}"))
 }
 
@@ -86,6 +99,24 @@ pub fn vault_delete_secret(kind: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[test]
+    fn secrets_go_to_the_native_store_not_to_the_mock() {
+        assert!(has_native_store());
+    }
+
+    /// Writes to the real store of this machine: `cargo test vault -- --ignored`.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[test]
+    #[ignore]
+    fn a_secret_is_read_back_by_another_entry() {
+        let key = format!("vault-test-{}", uuid::Uuid::new_v4());
+        entry_for(&key).unwrap().set_password("fake").unwrap();
+        let read = entry_for(&key).unwrap().get_password();
+        entry_for(&key).unwrap().delete_credential().unwrap();
+        assert_eq!(read.unwrap(), "fake");
+    }
 
     #[test]
     fn resolve_key_maps_calendar_credentials_to_a_fixed_key() {
