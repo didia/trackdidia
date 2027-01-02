@@ -110,9 +110,7 @@ export const connectCalendarSyncAccount = async (
       }
 
       // A failed vault read must abort before creating a calendar or overwriting credentials.
-      const previousSecret = await loadCalendarVaultSecret("calendar_credentials", {
-        throwOnError: true,
-      });
+      const previousSecret = await loadCalendarVaultSecret("calendar_credentials");
       const current = await repository.getCalendarSyncSettings();
       const existingCalendarId =
         current.connectedAccountId === accountEmail ? current.calendarId : null;

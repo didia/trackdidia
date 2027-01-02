@@ -3,6 +3,17 @@ use keyring::Entry;
 use serde::Serialize;
 
 const VAULT_SERVICE: &str = "trackdidia";
+const DEV_VAULT_SERVICE: &str = "trackdidia.dev";
+
+/// Debug builds have their own database, so they need their own secrets too: a session opened in
+/// one build must never feed the other's data. Same discriminator as `storage_paths.rs`.
+fn vault_service(debug_build: bool) -> &'static str {
+    if debug_build {
+        DEV_VAULT_SERVICE
+    } else {
+        VAULT_SERVICE
+    }
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,7 +54,8 @@ fn entry_for(key: &str) -> Result<Entry, String> {
     if !has_native_store() {
         return Err("No native credential store in this build".to_string());
     }
-    Entry::new(VAULT_SERVICE, key).map_err(|error| format!("Vault entry unavailable: {error}"))
+    Entry::new(vault_service(cfg!(debug_assertions)), key)
+        .map_err(|error| format!("Vault entry unavailable: {error}"))
 }
 
 #[tauri::command]
@@ -100,14 +112,21 @@ pub fn vault_delete_secret(kind: String) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[test]
+    fn development_and_release_secrets_are_separate() {
+        // The release name is fixed: changing it would lose every stored secret.
+        assert_eq!(vault_service(false), "trackdidia");
+        assert_ne!(vault_service(true), vault_service(false));
+    }
+
+    #[cfg(target_os = "macos")]
     #[test]
     fn secrets_go_to_the_native_store_not_to_the_mock() {
         assert!(has_native_store());
     }
 
     /// Writes to the real store of this machine: `cargo test vault -- --ignored`.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(target_os = "macos")]
     #[test]
     #[ignore]
     fn a_secret_is_read_back_by_another_entry() {

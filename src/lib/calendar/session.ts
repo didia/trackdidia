@@ -24,7 +24,8 @@ export const clearCalendarSyncAccessTokenCache = (): void =>
  * Builds an access-token getter that serves the in-memory cache first, then refreshes from
  * the vault-stored refresh token. Throws `reconnect_required` when no credentials are
  * stored or the refresh token has been revoked (`invalid_grant`), the convention
- * consumed by the reconciler (Phase 2).
+ * consumed by the reconciler (Phase 2). A vault that cannot be read is another error, retried by
+ * the next run.
  */
 export const createCalendarSyncAccessTokenGetter = (
   clientId: string,

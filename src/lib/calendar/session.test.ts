@@ -34,6 +34,28 @@ describe("createCalendarSyncAccessTokenGetter", () => {
     await expect(getAccessToken()).rejects.toThrow("reconnect_required");
   });
 
+  it("does not ask to reconnect when the vault cannot be read, and recovers once it can", async () => {
+    loadCalendarVaultSecretMock.mockRejectedValueOnce(new Error("vault_unavailable"));
+    const client = createCalendarSyncApiClient({ oauthClientId: "client" })!;
+    expect(await client.lookupEventsByOccurrence("calendar", "task", "2026-10-04")).toEqual({
+      ok: false,
+      reason: "request_failed",
+    });
+    expect(httpRequestMock).not.toHaveBeenCalled();
+
+    loadCalendarVaultSecretMock.mockResolvedValue(JSON.stringify({ refreshToken: "refresh-1" }));
+    httpRequestMock
+      .mockResolvedValueOnce({
+        status: 200,
+        body: JSON.stringify({ access_token: "access-1", expires_in: 3600 }),
+      })
+      .mockResolvedValueOnce({ status: 200, body: JSON.stringify({ items: [] }) });
+    expect(await client.lookupEventsByOccurrence("calendar", "task", "2026-10-04")).toEqual({
+      ok: true,
+      hits: [],
+    });
+  });
+
   it("refreshes and caches an access token from the stored refresh token", async () => {
     loadCalendarVaultSecretMock.mockResolvedValue(
       JSON.stringify({ refreshToken: "refresh-1", tokenType: "Bearer", scope: "calendar" }),
