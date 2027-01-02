@@ -565,7 +565,8 @@ during a sync waits for it, so the run's upsert can never resurrect records afte
 
 Provider warnings (Google partial scopes, a refused data group) are returned in the summary's
 per-source `warnings`; they are not persisted. No token, secret or response body ever reaches
-`lastError`, the summary or a log.
+`lastError`, the summary or a log. A failed connect or fetch is logged in the debug panel
+(`health.connect`, `health.sync`) with the source and the provider's machine code.
 
 ### Connection management (for Settings)
 

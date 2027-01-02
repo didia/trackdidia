@@ -57,6 +57,7 @@ window. Debug builds use:
 
 - `trackdidia.dev.db`;
 - backups under the chosen destination's `backups-dev/` subdirectory;
+- their own Keychain entries (service `trackdidia.dev`), so accounts are connected separately;
 - debug logging enabled by `import.meta.env.DEV`.
 
 The configured main window is 1440×960, resizable, with minimum 1100×760.
