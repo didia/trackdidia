@@ -6,12 +6,13 @@ import {
   gtdMetricKeys,
   resolveMetricValue,
 } from "../../../domain/daily-entry";
+import type { HealthSource } from "../../../domain/health";
 import { metricDefinitions } from "../../../domain/definitions";
 import type { DailyEntry, MetricKey, Task } from "../../../domain/types";
 import { toLocalDateString } from "../../date";
 import { isTaskScheduledForDate } from "../../gtd/shared";
 
-export type MetricSource = "explicit" | "pomodoro" | "gtd" | "oura" | "google_health" | "missing";
+export type MetricSource = "explicit" | "pomodoro" | "gtd" | HealthSource | "missing";
 
 const metricSource = (entry: DailyEntry, key: MetricKey): MetricSource => {
   if (entry.metrics[key] != null) return "explicit";

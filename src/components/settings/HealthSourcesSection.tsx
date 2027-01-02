@@ -1,5 +1,5 @@
 /**
- * Settings "Données de santé": connect and manage Oura / Google Health, choose the merge
+ * Settings "Données de santé": connect and manage Oura / Google Health / RENPHO, choose the merge
  * precedence and preview the last days. All rules live in `src/domain/health*` and
  * `src/lib/health-sync/`; see docs/health-sources.md#settings.
  */
@@ -93,6 +93,7 @@ const HealthSourcesContent = ({
             key={source}
             connection={connection}
             savedClientId={data.clientIds[source]}
+            savedReadAccount={source === "renpho" ? data.clientIds.renphoReadAccount : null}
             providers={providers}
             connectLocked={connectingSource !== null && connectingSource !== source}
             onConnectingChange={(connecting) => setConnectingSource(connecting ? source : null)}

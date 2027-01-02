@@ -352,6 +352,7 @@ export const buildGoogleHealthRecords = (
       steps: inputs.steps?.get(date) ?? null,
       activeCalories: inputs.activeCalories?.get(date) ?? null,
       totalCalories: inputs.totalCalories?.get(date) ?? null,
+      weightKg: null,
       sourceUpdatedAt: sleep?.sourceUpdatedAt ?? null,
       fetchedAt,
     });

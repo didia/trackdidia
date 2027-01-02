@@ -139,7 +139,8 @@
     "daily_respect_reveil_rate": "Respect réveil",
     "daily_priere_du_matin_rate": "Prière du matin",
     "daily_priere_du_soir_rate": "Prière du soir",
-    "daily_objectifs_atteints_rate": "Objectifs atteints"
+    "daily_objectifs_atteints_rate": "Objectifs atteints",
+    "health_weight_trend": "Poids (tendance lissée, kg)"
   },
   "dimensions": {
     "physique": "Dimension physique",
@@ -183,7 +184,8 @@
     "respectReveil": "Respect réveil",
     "priereDuMatin": "Prière du matin",
     "priereDuSoir": "Prière du soir",
-    "objectifsAtteints": "Objectifs atteints"
+    "objectifsAtteints": "Objectifs atteints",
+    "pesee": "Pesée"
   },
   "yearReview": {
     "eyebrow": "Revues",

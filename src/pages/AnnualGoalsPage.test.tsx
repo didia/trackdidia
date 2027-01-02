@@ -1,9 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { Route, Routes } from "react-router-dom";
+import { AppContext, useAppContext } from "../app/app-context";
 import { createEmptyAnnualGoal } from "../domain/annual-goals";
 import { defaultAppSettings } from "../domain/daily-entry";
+import { emptyHealthDailyRecord } from "../domain/health";
 import { GOAL_PACING_PROMPT_VERSION, GoalPacingService } from "../lib/ai/goal-pacing-service";
+import { getTodayDate } from "../lib/date";
 import { MemoryRepository } from "../lib/storage/memory-repository";
 import { renderWithApp } from "../test/test-utils";
 import { ToastProvider, UNDO_WINDOW_MS } from "../app/toast";
@@ -576,5 +580,128 @@ describe("AnnualGoalsPage", () => {
       expect(goal?.direction).toBeNull();
       expect(goal?.manualCurrentValue).toBeNull();
     });
+  });
+});
+
+describe("AnnualGoalsPage and health data", () => {
+  /** The page under a health revision the test moves, as a sync does once the page is open. */
+  const renderWeightGoal = async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    await repository.saveAnnualGoal(
+      createEmptyAnnualGoal({
+        id: "goal-weight",
+        title: "Poids",
+        sourceId: "health_weight_trend",
+        startingValue: 90,
+        targetValue: 70,
+      }),
+    );
+    let bump = () => {};
+    const Synced = () => {
+      const context = useAppContext();
+      const [healthRevision, setHealthRevision] = useState(0);
+      bump = () => setHealthRevision((current) => current + 1);
+      return (
+        <AppContext.Provider value={{ ...context, healthRevision }}>{page}</AppContext.Provider>
+      );
+    };
+    const weigh = (weightKg: number, fetchedAt: string) =>
+      repository.upsertHealthDailyRecords([
+        { ...emptyHealthDailyRecord("renpho", getTodayDate(), fetchedAt), weightKg },
+      ]);
+    const open = () =>
+      renderWithApp(<Synced />, {
+        repository,
+        route: "/objectifs-annuels/goal-weight",
+        contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
+      });
+    const sync = async () => {
+      await act(async () => bump());
+    };
+    const current = async () => {
+      const card = await findGoalCard("Poids");
+      return within(card).getByText("État actuel").closest("article")?.querySelector("strong")
+        ?.textContent;
+    };
+    return { repository, weigh, open, sync, current };
+  };
+
+  it("reads the weight again after a sync that ends once the page is open", async () => {
+    const { weigh, open, sync, current } = await renderWeightGoal();
+    await open();
+    expect(await current()).toBe("—");
+
+    await weigh(80, "2026-01-01T00:00:00.000Z");
+    await sync();
+    await waitFor(async () => expect(await current()).toMatch(/^80/));
+    expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
+  });
+
+  it("ignores a slower load that started before the sync", async () => {
+    const { repository, weigh, open, sync, current } = await renderWeightGoal();
+    await weigh(85, "2026-01-01T00:00:00.000Z");
+    const compute = repository.computeAnnualGoalSnapshots.bind(repository);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(repository, "computeAnnualGoalSnapshots").mockImplementationOnce(async (year) => {
+      const stale = await compute(year);
+      await held;
+      return stale;
+    });
+    await open();
+
+    await weigh(80, "2026-01-02T00:00:00.000Z");
+    await sync();
+    await waitFor(async () => expect(await current()).toMatch(/^80/));
+
+    await act(async () => release());
+    expect(await current()).toMatch(/^80/);
+  });
+
+  it("keeps a new goal's page open when a sync overtakes the load that follows its creation", async () => {
+    const repository = new MemoryRepository();
+    await repository.initialize();
+    let bump = () => {};
+    const Synced = () => {
+      const context = useAppContext();
+      const [healthRevision, setHealthRevision] = useState(0);
+      bump = () => setHealthRevision((current) => current + 1);
+      return (
+        <AppContext.Provider value={{ ...context, healthRevision }}>{page}</AppContext.Provider>
+      );
+    };
+    const user = userEvent.setup();
+    await renderWithApp(<Synced />, {
+      repository,
+      route: "/objectifs-annuels",
+      contextOverrides: { settings: { ...defaultAppSettings(), aiEnabled: false } },
+    });
+    await user.type(await screen.findByLabelText(/^titre$/i), "Poids");
+
+    const list = repository.listAnnualGoals.bind(repository);
+    let releaseSave = () => {};
+    let releaseSync = () => {};
+    vi.spyOn(repository, "listAnnualGoals")
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          releaseSave = resolve;
+        });
+        return list();
+      })
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          releaseSync = resolve;
+        });
+        return list();
+      });
+    await user.click(screen.getByRole("button", { name: /ajouter l'objectif/i }));
+    await act(async () => bump());
+    await act(async () => releaseSave());
+    await act(async () => releaseSync());
+
+    expect(await findGoalCard("Poids")).toBeInTheDocument();
   });
 });

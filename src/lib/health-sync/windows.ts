@@ -1,4 +1,4 @@
-import type { HealthConnection } from "../../domain/health";
+import { HEALTH_FULL_HISTORY_FROM, type HealthConnection } from "../../domain/health";
 import { addDays, toLocalDateString } from "../date";
 import {
   HEALTH_BACKFILL_DAYS,
@@ -43,6 +43,26 @@ export const computeHealthSyncWindow = (
   const anchor = lastSyncDay < to ? lastSyncDay : to;
   const refetchFrom = addDays(anchor, -(HEALTH_REFETCH_DAYS - 1));
   return { from: refetchFrom < backfillFrom ? backfillFrom : refetchFrom, to };
+};
+
+/**
+ * The days to fetch for a source that imports its whole history: all of it until a first import was
+ * stored, then only from `HEALTH_REFETCH_DAYS - 1` days before the newest stored day. A batch is
+ * stored whole or not at all, so a stored day proves that the first import completed, and a failed
+ * later sync never downloads everything again. A new connection (`never`) starts over. Connecting to
+ * someone else deletes the stored days, so their first import, if it fails, is retried in full.
+ */
+export const computeFullHistoryWindow = (
+  connection: Pick<HealthConnection, "lastSyncAt" | "lastSyncStatus">,
+  newestStoredDay: string | null,
+  now: Date,
+): HealthSyncWindow => {
+  const to = toLocalDateString(now);
+  if (connection.lastSyncStatus === "never" || newestStoredDay === null) {
+    return { from: HEALTH_FULL_HISTORY_FROM, to };
+  }
+  const anchor = newestStoredDay < to ? newestStoredDay : to;
+  return { from: addDays(anchor, -(HEALTH_REFETCH_DAYS - 1)), to };
 };
 
 /**

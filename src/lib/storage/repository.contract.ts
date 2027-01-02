@@ -216,6 +216,7 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         steps: null,
         activeCalories: null,
         totalCalories: null,
+        weightKg: null,
         sourceUpdatedAt: null,
         fetchedAt: "2026-12-02T08:00:00.000Z",
         ...overrides,
@@ -301,6 +302,49 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         const [stored] = await repository.listHealthDailyRecords(range);
         expect(stored.steps).toBe(120);
         expect(stored.hrvMs).toBeNull();
+      });
+
+      it("keeps a RENPHO weight beside the other sources and clears it like any metric", async () => {
+        const repository = await factory();
+        const weighed = row("renpho", "2026-12-01", { weightKg: 80.45 });
+        await repository.upsertHealthDailyRecords([row("oura", "2026-12-01"), weighed]);
+        await expect(
+          repository.listHealthDailyRecords({ ...range, source: "renpho" }),
+        ).resolves.toEqual([weighed]);
+        await repository.upsertHealthDailyRecords([
+          row("renpho", "2026-12-01", { fetchedAt: "2026-12-02T09:00:00.000Z" }),
+        ]);
+        const [cleared] = await repository.listHealthDailyRecords({ ...range, source: "renpho" });
+        expect(cleared.weightKg).toBeNull();
+        const connection = await repository.saveHealthConnection({
+          ...(await repository.getHealthConnection("renpho")),
+          enabled: true,
+          connected: true,
+        });
+        await expect(repository.getHealthConnection("renpho")).resolves.toEqual(connection);
+      });
+
+      it("gives a goal bound to the weight its smoothed value up to the date asked", async () => {
+        const repository = await factory();
+        await repository.saveAnnualGoal(
+          createEmptyAnnualGoal({
+            id: "goal-weight",
+            title: "Poids",
+            sourceId: "health_weight_trend",
+          }),
+        );
+        const current = async (asOfDate: string) =>
+          (await repository.computeAnnualGoalSnapshots(2026, asOfDate))[0].currentValue;
+        await expect(current("2026-12-31")).resolves.toBeNull();
+        await repository.upsertHealthDailyRecords([
+          row("renpho", "2026-12-01", { weightKg: 80 }),
+          row("renpho", "2026-12-02", { weightKg: 82 }),
+          row("renpho", "2026-12-03", { weightKg: 80 }),
+        ]);
+        await expect(current("2026-12-01")).resolves.toBe(80);
+        // The day after the one asked already counts, as on the weight page: 81.01, rounded.
+        await expect(current("2026-12-02")).resolves.toBe(81);
+        await expect(current("2026-12-31")).resolves.toBe(80);
       });
 
       it("canonicalizes fetchedAt and rejects a whole invalid batch without writing", async () => {
@@ -399,10 +443,10 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         await repository.deleteHealthDailyRecords("oura");
       });
 
-      it("returns default connections for both sources until saved, then persists them", async () => {
+      it("returns default connections for every source until saved, then persists them", async () => {
         const repository = await factory();
         const initial = await repository.listHealthConnections();
-        expect(initial.map((c) => c.source)).toEqual(["oura", "google_health"]);
+        expect(initial.map((c) => c.source)).toEqual(["oura", "google_health", "renpho"]);
         expect(
           initial.every((c) => !c.enabled && !c.connected && c.lastSyncStatus === "never"),
         ).toBe(true);
@@ -483,6 +527,7 @@ export const describeRepositoryContract = (name: string, factory: () => Promise<
         steps: null,
         activeCalories: null,
         totalCalories: null,
+        weightKg: null,
         sourceUpdatedAt: null,
         fetchedAt: "2026-04-20T08:00:00.000Z",
         ...overrides,

@@ -7,6 +7,7 @@ import {
   setHealthSourceEnabled,
   syncHealthSources,
 } from "./service";
+import { emptyHealthDailyRecord } from "../../domain/health";
 import { makeConnectedRepository, makeFakeProviders, makeRecord } from "./test-helpers";
 
 const NOW = new Date(2026, 11, 9, 12, 0); // 2026-12-09 12:00 local
@@ -24,6 +25,7 @@ describe("syncHealthSources", () => {
     expect(summary.results.map((r) => [r.source, r.status])).toEqual([
       ["oura", "synced"],
       ["google_health", "synced"],
+      ["renpho", "skipped"],
     ]);
     expect(summary.changed).toBe(true);
     const stored = await repository.listHealthDailyRecords({
@@ -160,6 +162,7 @@ describe("syncHealthSources", () => {
           steps: null,
           restingHeartRate: null,
           totalCalories: null,
+          weightKg: null,
           sleepMinutes: 400,
         }),
       ],
@@ -183,6 +186,7 @@ describe("syncHealthSources", () => {
       steps: 9000,
       restingHeartRate: 55,
       totalCalories: null,
+      weightKg: null,
       sleepMinutes: 400,
     });
   });
@@ -196,7 +200,11 @@ describe("syncHealthSources", () => {
     });
     const { providers, oura, google } = makeFakeProviders();
     const summary = await syncHealthSources({ repository, providers, now: () => NOW, force: true });
-    expect(summary.results.map((r) => r.skipReason)).toEqual(["disabled", "not_connected"]);
+    expect(summary.results.map((r) => r.skipReason)).toEqual([
+      "disabled",
+      "not_connected",
+      "disabled",
+    ]);
     expect(oura.fetches).toHaveLength(0);
     expect(google.fetches).toHaveLength(0);
     expect((await repository.getHealthConnection("oura")).lastSyncAt).toBeNull();
@@ -209,7 +217,7 @@ describe("syncHealthSources", () => {
     await syncHealthSources({ repository, providers, now: () => NOW });
 
     const auto = await syncHealthSources({ repository, providers, now: () => later(10) });
-    expect(auto.results.map((r) => r.skipReason)).toEqual(["throttled", "throttled"]);
+    expect(auto.results.map((r) => r.skipReason)).toEqual(["throttled", "throttled", "disabled"]);
     expect(oura.fetches).toHaveLength(1);
 
     const forced = await syncHealthSources({
@@ -218,7 +226,7 @@ describe("syncHealthSources", () => {
       now: () => later(10),
       force: true,
     });
-    expect(forced.results.map((r) => r.status)).toEqual(["synced", "synced"]);
+    expect(forced.results.map((r) => r.status)).toEqual(["synced", "synced", "skipped"]);
     expect(oura.fetches).toHaveLength(2);
 
     // Per source: only the one whose stamp is old enough runs.
@@ -227,7 +235,7 @@ describe("syncHealthSources", () => {
       lastSyncAt: new Date(later(10).getTime() - 31 * 60_000).toISOString(),
     });
     const mixed = await syncHealthSources({ repository, providers, now: () => later(10) });
-    expect(mixed.results.map((r) => r.status)).toEqual(["synced", "skipped"]);
+    expect(mixed.results.map((r) => r.status)).toEqual(["synced", "skipped", "skipped"]);
     expect(google.fetches).toHaveLength(2);
   });
 
@@ -590,5 +598,93 @@ describe("connect and disconnect edge cases", () => {
     expect(await repository.getHealthConnection("google_health")).toMatchObject({
       connected: false,
     });
+  });
+});
+
+describe("a source that imports its whole history", () => {
+  const weighed = (date: string, weightKg: number) => ({
+    ...emptyHealthDailyRecord("renpho", date, STAMP),
+    weightKg,
+  });
+  const setup = async () => {
+    const repository = await makeConnectedRepository();
+    const fakes = makeFakeProviders();
+    Object.assign(fakes.renpho, { importsFullHistory: true });
+    const connected = await connectHealthSource(
+      "renpho",
+      { clientId: " scale@example.com ", clientSecret: " pass ", readAccount: " main " },
+      { repository, providers: fakes.providers, now: () => NOW, syncAfterConnect: false },
+    );
+    expect(connected.ok).toBe(true);
+    const sync = (at: Date) =>
+      syncHealthSources({
+        repository,
+        providers: fakes.providers,
+        now: () => at,
+        force: true,
+        sources: ["renpho"],
+      });
+    const stored = async () =>
+      (await repository.listHealthDailyRecords({ from: "2000-01-01", to: "2030-01-01" }))
+        .filter(({ source }) => source === "renpho")
+        .map(({ date, weightKg }) => [date, weightKg]);
+    return { repository, ...fakes, sync, stored };
+  };
+
+  it("keeps the spaces of a password and passes on the account to read", async () => {
+    const { renpho } = await setup();
+    expect(renpho.saved).toEqual([
+      { clientId: "scale@example.com", clientSecret: " pass ", readAccount: "main" },
+    ]);
+  });
+
+  it("takes everything once, then only what is new", async () => {
+    const { renpho, sync, stored } = await setup();
+    renpho.fetchImpl = async () => ({
+      records: [weighed("2019-05-01", 82), weighed("2026-12-08", 80)],
+      complete: true,
+    });
+    await sync(NOW);
+    expect(renpho.fetches[0]).toMatchObject({ from: "2000-01-01", to: "2026-12-09" });
+    expect(await stored()).toEqual([
+      ["2019-05-01", 82],
+      ["2026-12-08", 80],
+    ]);
+
+    renpho.fetchImpl = async () => ({ records: [weighed("2026-12-08", 80)], complete: true });
+    const again = await sync(later(60));
+    expect(renpho.fetches[1]).toMatchObject({ from: "2026-12-02", to: "2026-12-09" });
+    expect(again.changed).toBe(false);
+  });
+
+  it("starts from everything again when the first import failed", async () => {
+    const { renpho, sync } = await setup();
+    renpho.fetchImpl = async () => {
+      throw new Error("network");
+    };
+    await sync(NOW);
+    await sync(later(60));
+    expect(renpho.fetches.map(({ from }) => from)).toEqual(["2000-01-01", "2000-01-01"]);
+  });
+
+  it("empties a day deleted at the source, but not when nothing came back at all", async () => {
+    const { renpho, sync, stored } = await setup();
+    renpho.fetchImpl = async () => ({
+      records: [weighed("2026-12-07", 99), weighed("2026-12-08", 80)],
+      complete: true,
+    });
+    await sync(NOW);
+    renpho.fetchImpl = async () => ({ records: [], complete: true });
+    await sync(later(60));
+    expect(await stored()).toEqual([
+      ["2026-12-07", 99],
+      ["2026-12-08", 80],
+    ]);
+    renpho.fetchImpl = async () => ({ records: [weighed("2026-12-08", 80)], complete: true });
+    expect((await sync(later(120))).changed).toBe(true);
+    expect(await stored()).toEqual([
+      ["2026-12-07", null],
+      ["2026-12-08", 80],
+    ]);
   });
 });

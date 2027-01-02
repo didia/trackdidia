@@ -1,17 +1,23 @@
 /**
- * Settings-level view of the per-metric merge preferences: the ten metrics are edited in five
- * groups, each with one primary source (the other source becomes the fallback). Pure, no I/O; the
+ * Settings-level view of the per-metric merge preferences: the metrics Oura and Google Health
+ * both report are edited in five groups, each with one primary source (the other becomes the
+ * fallback). Weight has a single source, so there is nothing to choose. Pure, no I/O; the
  * merge formulas themselves stay in `health.ts`.
  */
 import {
   DEFAULT_HEALTH_MERGE_PREFERENCES,
   defaultHealthMergePreferences,
-  HEALTH_SOURCES,
   normalizeHealthMergePreferences,
   type HealthMergePreferences,
   type HealthMetric,
   type HealthSource,
 } from "./health";
+
+/** The sources a group can be given to. */
+export const HEALTH_PRECEDENCE_SOURCES = [
+  "oura",
+  "google_health",
+] as const satisfies readonly HealthSource[];
 
 export const HEALTH_PRECEDENCE_GROUP_IDS = [
   "sleepBasics",
@@ -54,7 +60,7 @@ export const setGroupPrimarySource = (
   group: HealthPrecedenceGroupId,
   primary: HealthSource,
 ): HealthMergePreferences => {
-  const order = [primary, ...HEALTH_SOURCES.filter((source) => source !== primary)];
+  const order = [primary, ...HEALTH_PRECEDENCE_SOURCES.filter((source) => source !== primary)];
   const next: Record<string, HealthSource[]> = { ...preferences };
   for (const metric of HEALTH_PRECEDENCE_GROUPS[group]) next[metric] = [...order];
   return normalizeHealthMergePreferences(next);

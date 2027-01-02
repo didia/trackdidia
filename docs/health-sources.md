@@ -1,12 +1,13 @@
-# Health sources (Oura, Google Health)
+# Health sources (Oura, Google Health, RENPHO)
 
 Back to [Documentation Index](index.md). Chronology: [logs/health-sources.md](logs/health-sources.md).
 
-TrackDidia can hold daily health metrics from two providers, **Oura Ring** and **Google
-Health** (the successor of the Fitbit Web API), and merge them per metric by a configurable
-source precedence. This page documents what is **shipped**: the storage layer, the pure merge
-engine, the two provider clients ([Oura](#oura-client), [Google Health](#google-health-client)),
-the [sync orchestrator](#sync) with its app lifecycle hook, the [Settings UI](#settings) and the
+TrackDidia can hold daily health metrics from three providers, **Oura Ring**, **Google
+Health** (the successor of the Fitbit Web API) and **RENPHO** (body weight from a smart scale), and
+merge them per metric by a configurable source precedence. This page documents what is **shipped**: the storage layer, the pure merge
+engine, the provider clients ([Oura](#oura-client), [Google Health](#google-health-client),
+[RENPHO](#renpho-client)), the [sync orchestrator](#sync) with its app lifecycle hook, the
+[Settings UI](#settings), the [weight page](#weight-page) and the
 [daily-entry integration](#daily-entry-integration).
 
 The merged value is a **suggestion only**. An explicit value the user entered in a daily
@@ -19,20 +20,22 @@ entry always wins, exactly like the suggested GTD/Pomodoro metrics in
 |---|---|
 | Types, merge engine, preferences, record normalization (pure, no I/O) | `src/domain/health.ts` |
 | Suggested daily metrics from a merged day (pure) | `src/domain/health-suggestions.ts` |
-| Loading merged days for daily reads | `src/lib/storage/health-days.ts` |
+| Weight by day, smoothed trend, weekly rate (pure) | `src/domain/weight-trend.ts` |
+| Loading merged days for daily reads, and the trend for annual goals | `src/lib/storage/health-days.ts` |
+| Weight page and chart | `src/pages/WeightPage.tsx`, `src/components/WeightChart.tsx` |
 | SQLite store / in-memory store | `src/lib/storage/health-sqlite-store.ts`, `src/lib/storage/health-memory-store.ts` |
 | Repository methods | `AppRepository` in `src/lib/storage/repository.ts`, both `TauriSqliteRepository` and `MemoryRepository` |
 | Sync orchestrator (windows, single-flight, connect/disconnect, provider seam) | `src/lib/health-sync/` |
 | App lifecycle hook and context fields | `src/app/use-health-sync.ts`, `src/app/app-context.tsx` |
 | Settings UI and its pure rules | `src/components/settings/HealthSourcesSection.tsx`, `src/components/settings/health/`, `src/domain/health-precedence.ts`, `src/lib/health-sync/ui-state.ts`, `client-ids.ts` |
-| Schema | migration 50 `create_health_sources` in `src/lib/storage/migrations/index.ts` |
+| Schema | migrations 50 `create_health_sources` and 57 `add_renpho_weight` in `src/lib/storage/migrations/index.ts` |
 
 ## Data model
 
 ### `HealthDailyRecord` (table `health_daily_records`)
 
-One normalized row per `(source, date)`; `source` is `oura` or `google_health` (also a
-`CHECK` constraint) and `date` is the local calendar day `YYYY-MM-DD` (the day the sleep
+One normalized row per `(source, date)`; `source` is `oura`, `google_health` or `renpho` (also
+a `CHECK` constraint) and `date` is the local calendar day `YYYY-MM-DD` (the day the sleep
 ends on, the day the activity happened on). Every metric is nullable:
 
 | Field | Meaning |
@@ -44,6 +47,7 @@ ends on, the day the activity happened on). Every metric is nullable:
 | `sleepScore`, `readinessScore` | Provider scores |
 | `hrvMs`, `restingHeartRate` | Nightly HRV and resting heart rate |
 | `steps`, `activeCalories`, `totalCalories` | Daily activity |
+| `weightKg` | Body weight in kilograms, one value per day: the day's [lowest weigh-in](#one-weight-per-day). Zero is "no weight", not a value |
 | `sourceUpdatedAt` | The provider's own last-modified stamp, when it gives one |
 | `fetchedAt` | When TrackDidia fetched the row (ISO instant with an explicit `Z`/offset) |
 
@@ -89,6 +93,7 @@ metric `{ value, chosenSource, alternatives, disagreement }`.
   | `sleepDuration`, `sleepTiming` | Google Health, Oura |
   | `sleepStages`, `sleepScore`, `readinessScore`, `hrv`, `restingHeartRate` | Oura, Google Health |
   | `steps`, `activeCalories`, `totalCalories` | Google Health, Oura |
+  | `weight` | RENPHO (the only source that can give it) |
 
 - **Normalization of preferences** (`normalizeHealthMergePreferences`): unknown sources,
   duplicates and unknown metrics are dropped; a missing or empty metric entry takes the
@@ -105,7 +110,7 @@ metric `{ value, chosenSource, alternatives, disagreement }`.
 
 `listHealthDailyRecords({ from, to, source? })` (inclusive, ordered by date then source),
 `upsertHealthDailyRecords(records)`, `deleteHealthDailyRecords(source)`,
-`getHealthConnection(source)`, `listHealthConnections()` (both sources, `oura` first),
+`getHealthConnection(source)`, `listHealthConnections()` (every source, `oura` first),
 `saveHealthConnection(connection)`, `getHealthMergePreferences()`,
 `saveHealthMergePreferences(preferences)`.
 
@@ -120,7 +125,7 @@ queue as the writes, so a read never observes a batch that later rolls back (it 
 is [daily-entry decoration](#daily-entry-integration), which reads like the other decoration
 sources, outside the queue.
 `deleteHealthDailyRecords` removes one source's records and leaves its connection
-row and the other source untouched (it is the data half of a disconnect; the caller also
+row and the other sources untouched (it is the data half of a disconnect; the caller also
 updates the connection).
 
 ## Privacy
@@ -135,7 +140,8 @@ updates the connection).
   [daily-entry integration](#daily-entry-integration)), so when AI is enabled, steps, calories
   and the sleep score can be part of the metrics sent to the configured AI provider, under the
   same `aiPayloadScope` rules as typed ones
-  ([ai-settings-and-privacy.md](ai-settings-and-privacy.md)). It **is included in full database
+  ([ai-settings-and-privacy.md](ai-settings-and-privacy.md)). The weight is no daily metric, so it
+  leaves only as the value of an [annual goal](#annual-goal) bound to it. Health data **is included in full database
   backups** (below): a backup is a
   complete copy of the database, so if the backup destination is a cloud-managed folder (for
   example Google Drive for Desktop), the health tables are written there, and that folder's
@@ -402,17 +408,122 @@ SQLite, settings, backups or logs. Disconnect revokes the grant at Google (best 
 refresh token and the cached access token, and keeps the client id/secret unless `forgetClient` is
 set; deleting stored records remains `deleteHealthDailyRecords("google_health")`.
 
+## RENPHO client
+
+`src/lib/renpho/` reads the body weight of a RENPHO smart scale from RENPHO's cloud. **There is no
+official API**: the protocol comes from public reverse-engineering notes
+([danvaneijck/renpho-api](https://github.com/danvaneijck/renpho-api)), none of whose code is used.
+It can stop working without notice; the other sources are not affected.
+
+| Concern | File |
+|---|---|
+| Public API (`connectRenpho`, `disconnectRenpho`, `fetchRenphoDailyRecords`, `describeRenphoError`) | `index.ts`, `service.ts` |
+| Endpoints and protocol constants | `constants.ts` |
+| One request: wrapping, headers, error classification | `api.ts` |
+| AES-128-ECB payloads over WebCrypto | `crypto.ts` |
+| JSON with 19-digit ids kept as text | `json.ts` |
+| Rows to one weight per day | `mappers.ts` |
+| Vault entries | `credential-store.ts` |
+
+Every call is a `POST` to `https://cloud.renpho.com` whose body and answer are encrypted with a fixed
+key that is the same in every copy of the RENPHO app and published in the notes above. It protects
+nothing; HTTPS does. The native transport allows that host over HTTPS only and never follows a
+redirect for it, since the session token travels in headers of its own.
+
+### One session per account
+
+RENPHO keeps **one session per account**: logging in anywhere ends the previous one. So:
+
+- Connecting TrackDidia with the account used on the phone **signs the phone app out**, and signing
+  in again on the phone ends TrackDidia's session.
+- Only the user's click on Connect or Reconnect ever logs in. A sync reuses the stored session (about
+  90 days) and, when it has ended, sets `needsReconnect` and stops. It never logs in by itself.
+- **Recommended: a secondary account.** The user creates a second RENPHO account, makes it a friend of
+  the main one in the RENPHO app, and gives TrackDidia the secondary account plus the e-mail or name of
+  the main one. The phone stays signed in. RENPHO gives a friend one weight per day, the day's last
+  weigh-in, instead of all of them.
+
+An account created with Google or Apple has no password and cannot be used directly.
+
+### Connecting again
+
+The stored days are about one person: the **subject** a session reads, which is the friend in
+secondary-account mode and the signed-in account otherwise. They are told apart by RENPHO's user id,
+kept in the vault session, never by the masked label, which two accounts can share.
+
+| Reconnect | Stored days |
+|---|---|
+| Same subject (also the same person read directly, then as a friend) | Kept, then replaced by the first import |
+| Another account, or another friend to read | Deleted before the new session is stored |
+| No stored session to compare with | Deleted |
+
+So the weight page and goals never show the previous subject under the new one, also when the new
+first import is empty or fails; the next sync then takes the whole history. `connectRenpho` only logs
+in: it returns a `commit` that the [sync orchestrator](#connection-management-for-settings) runs in turn
+with the syncs, so a sync in flight finishes before the session changes and its days go with the rest.
+If the days cannot be deleted the previous session stays; if the session cannot be stored after they
+were, it still stays and its whole history is imported again.
+
+### Only the user's own weight
+
+Everyone who uses the scale is in the same tables. Requests name the signed-in user's id, and each
+returned row is checked again: a row of anyone else is dropped before it is mapped, a row that names
+nobody fails the whole fetch, and weigh-ins of a baby held on the scale are ignored. In secondary-account
+mode the friend must match the typed e-mail or name exactly and alone; it is never guessed. Only the
+weight is read; body composition is not.
+
+### One weight per day
+
+The day is the calendar day where the weigh-in happened (the time zone RENPHO stores with it, else the
+computer's). Of several weigh-ins in a day **the lowest counts**, as in
+[Happy Scale](https://happyscale.com/support).
+
+RENPHO is reported to send kilograms whatever unit its app displays, but does not document it. Since a
+BMI is always metric, `sqrt(weight / BMI)` is the person's height; when its median over a fetch exceeds
+2.3 m the weights were in pounds and are converted. Without any BMI, kilograms are assumed.
+
+### Paging and errors
+
+Own rows are in the tables the account's table list names for it, in two stores (body composition and
+plain scale). That list is known to count 0 rows for a table that has some, so a 0 rules nothing out:
+every store that lists a table is read, and both stores when none of them counts a row (or when no
+table is listed, for the table of the user id). A store that does not list a table another one counts
+rows in is not asked for it.
+
+Own rows come 50 a page, with no date filter and no documented order, and one page in order says
+nothing about the next: **every page is read on every sync**, up to the short or repeated page that ends
+the table. Only the days of the [window](#what-a-run-does) are written. A friend's points come about
+four weeks at a time and are paged by end date, back to the first wanted day or to an empty answer. An
+answer with rows but no readable weight older than those already read (an end date ignored, say) does
+not end the history: it fails the fetch (`history_stalled`). Any failure, or 400 pages of one store or
+of a friend's points without an end, fails the fetch: a partial history is never stored as complete.
+
+An ended session (401 or 403) gives `{ records: [], needsReconnect: true }`; everything else throws a
+`RenphoError`, whose message is its machine code only. Connect and disconnect bump a connection epoch, so
+a slow login or fetch of a previous connection is discarded (`connection_changed`).
+
+### What is stored where
+
+| Data | Where |
+|---|---|
+| E-mail, password, account to read (JSON) | OS vault kind `renpho_client` (native key `health-renpho-client`) |
+| Session token, user id, friend id, expiry (JSON) | OS vault kind `renpho_session` (native key `health-renpho-session`) |
+| Daily weight | `health_daily_records.weight_kg` |
+
+The password is kept so that reconnecting is one click. Disconnecting forgets the session (RENPHO
+documents no way to revoke it) and, if asked, the account.
+
 ## Sync
 
-`src/lib/health-sync/` is the orchestrator between the two clients and the repository; it has
+`src/lib/health-sync/` is the orchestrator between the provider clients and the repository; it has
 no React. The provider clients sit behind the injectable `HealthProvider` interface
-(`providers.ts`: `createHealthProviders()` wires the real Oura and Google Health clients, tests
+(`providers.ts`: `createHealthProviders()` wires the real clients, tests
 pass fakes), so nothing in it needs the network, tokens or Tauri to be tested.
 
 ### What a run does
 
 `syncHealthSources({ repository, providers?, now?, force?, sources?, minIntervalMs? })` runs, in
-order `oura` then `google_health`, every source that is `enabled && connected &&
+order `oura`, `google_health`, `renpho`, every source that is `enabled && connected &&
 !needsReconnect`; others are reported as `skipped` with a `skipReason` (`disabled`,
 `not_connected`, `needs_reconnect`, `throttled`). It resolves a typed `HealthSyncSummary`
 (`results` per source with `status`, window, `recordCount`, `changed`, `warnings`, `error`, plus
@@ -421,6 +532,8 @@ order `oura` then `google_health`, every source that is `enabled && connected &&
 | Rule | Behavior |
 |---|---|
 | Window | Local calendar dates only (`src/lib/date.ts`, no UTC arithmetic), ending today. First sync, or after a failed attempt (`lastSyncStatus !== "ok"`): the last `HEALTH_BACKFILL_DAYS` = 30 days. Otherwise the last `HEALTH_REFETCH_DAYS` = 7 days (providers revise recent sleep and activity); if the previous successful sync was on an earlier day, the window starts 6 days before that day instead, so a laptop that slept for two weeks leaves no gap, capped at the 30-day backfill. |
+| Window, RENPHO | The whole history (`HEALTH_FULL_HISTORY_FROM`) until a first import is stored, then from 6 days before the newest stored day. After a failed later sync the window stays; a new connection takes the whole history again (see [connecting again](#connecting-again)). Own rows are paged in full whatever the window ([paging](#paging-and-errors)). |
+| Deleted at the source | RENPHO fetches are complete, so a stored day of the window that is no longer returned is emptied. A fetch that returns nothing at all empties nothing. |
 | `fetchedAt` | One stamp per source run (the run's `now`), written on every record; the record `source` is forced to the source being synced. |
 | Automatic throttle | An automatic run (no `force`) skips a source whose `lastSyncAt` (the last attempt, successful or not) is younger than `HEALTH_MIN_AUTO_SYNC_INTERVAL_MS` = 30 minutes. The first automatic run of a new local day always goes through, as does a `lastSyncAt` in the future (clock set back). |
 | `force` (manual) | Bypasses the throttle. It never bypasses `needsReconnect`: a source that needs the user stays skipped until reconnected. |
@@ -429,7 +542,7 @@ order `oura` then `google_health`, every source that is `enabled && connected &&
 
 ### Single-flight and ordering
 
-All writers for one repository (a sync, `connectHealthSource`'s row write,
+All writers for one repository (a sync, `connectHealthSource`'s `commit` and row write,
 `disconnectHealthSource`, `setHealthSourceEnabled`) go through one serial queue. A second
 `syncHealthSources` call while an equivalent run is queued or running **joins it** (it receives
 the same promise); a forced call behind an automatic run waits for it and then runs forced, so a
@@ -442,7 +555,7 @@ during a sync waits for it, so the run's upsert can never resurrect records afte
 | Outcome | Stored in the connection row |
 |---|---|
 | Success | `lastSyncStatus: "ok"`, `lastSyncAt`, `lastError: null`, `needsReconnect: false` |
-| Provider throws | `lastSyncStatus: "error"`, `lastSyncAt`, `lastError` = the provider's French UI-safe message (`describeOuraError` / `describeGoogleHealthError`), `needsReconnect: false`. The next run retries the full backfill. |
+| Provider throws | `lastSyncStatus: "error"`, `lastSyncAt`, `lastError` = the provider's French UI-safe message (`describeOuraError` / `describeGoogleHealthError` / `describeRenphoError`), `needsReconnect: false`. The next run retries the full backfill. |
 | Provider reports `needsReconnect` | Nothing is written, even if Google returned partial records (an upsert replaces whole days; reconnecting backfills 30 days). `lastSyncStatus: "error"`, `needsReconnect: true`, `lastError` = `HEALTH_NEEDS_RECONNECT_MESSAGE`. |
 | Provider did not read some data groups (Google scope not granted or group refused) | The fetch lists those fields in `unfetchedFields`; for each returned day the stored values of exactly those fields are kept (`preserveHealthFields`), and fields that were read are replaced, `null` included. A day the fetch did not return is left as it is. |
 | Local storage fails | `lastError` = `HEALTH_STORAGE_ERROR_MESSAGE`; the row bookkeeping is attempted, and a failure of even that is logged by source name only. |
@@ -453,7 +566,11 @@ per-source `warnings`; they are not persisted. No token, secret or response body
 
 ### Connection management (for Settings)
 
-- `connectHealthSource(source, { clientId?, clientSecret? }, options)`: saves the client
+- For RENPHO the client id and secret are the e-mail and password (sent untrimmed), `readAccount` is the
+  friend to read or `null`, and there is no consent flow: connecting logs in. Its grant is not stored
+  by the login: `connect` returns a `commit`, which the orchestrator runs inside the queue, before the
+  row is written, with the call that deletes this source's days ([connecting again](#connecting-again)).
+- `connectHealthSource(source, { clientId?, clientSecret?, readAccount? }, options)`: saves the client
   id/secret in the provider's vault store when given (both or neither; omit to reuse the saved
   ones), runs the consent flow **outside** the queue (it can take minutes), then writes the row
   (`enabled`, `connected`, `accountLabel`, `connectedAt`, `needsReconnect: false`, `lastError:
@@ -515,13 +632,14 @@ browser preview, on the work profile, and whenever health sync is not running in
 
 ### Source cards
 
-One card per source (Oura Ring, Google Health), plus the redirect URI to register at the provider
-(`http://localhost:47822/oauth/callback`) shown once above them. The Google card warns that Google
+One card per source (Oura Ring, Google Health, RENPHO), plus the redirect URI to register at Oura and
+Google (`http://localhost:47822/oauth/callback`) shown once above them. The Google card warns that Google
 may show an "unverified app" screen for the user's own OAuth client.
 
 | Control | Behavior |
 |---|---|
 | Client id, client secret | The saved client **id** is pre-filled from the vault; the secret is a password field that is never read back into the UI and is cleared on submit. Leaving it empty with an unchanged id reuses the saved pair; changing or clearing the id requires both. |
+| RENPHO fields | A choice between **Un compte secondaire (conseillé)** and **Mon compte principal**, each with what it does to the phone app, then e-mail, password and, for a secondary account, the e-mail or name of the account to read. The same saved-pair rule applies; changing any of them requires the password again. |
 | Connect / Reconnect | `connectHealthSource` (consent in the system browser, then a first backfill). Warnings (partial scopes, refused data groups, a failed backfill) are listed; failures show the provider's message, for `account_not_linked` the instruction to sign in to the Google Health mobile app first. While one source is in consent, the other source's connect button is disabled (shared loopback port). |
 | Enable toggle | `setHealthSourceEnabled`; a disabled source keeps its data and is not synced. |
 | Synchroniser maintenant | `triggerHealthSync({ force: true, sources: [source] })`; disabled while a sync runs, when the source is disabled or when it needs reconnection. |
@@ -563,7 +681,59 @@ the last merged value of the past 30 days, its age in days and the source it cam
 even while the card still says connected. When enabled sources need reconnecting it says which, with
 a single **Reconnecter** button that runs their consent flows one after the other, stops at the first
 failure and shows the same warnings as a card. A source you turned off is left alone, and the button
-is locked while a card's consent flow is open.
+is locked while a card's consent flow is open. RENPHO is never part of that button: a new login can sign
+the phone out, so it is reconnected from its own card, which says so.
+
+## Weight page
+
+`/poids` (**Poids**, personal profile only, group Vie) shows the smoothed weight. It reads the stored
+records only and works offline.
+
+- **Tendance**, the main figure: the trend at the last weigh-in. Then the weekly rate and the last
+  weigh-in itself.
+- **Évolution**: weigh-ins as dots and the trend as a line, over 1 month, 3 months, 1 year or everything.
+  The range only hides older days; the trend always uses the whole history. Pointer, touch or arrow keys
+  read one day; **Voir les pesées** lists the same days as a table.
+- **Synchroniser** syncs RENPHO now. An ended session or a failed sync is said at the top.
+
+Weights are shown in kilograms.
+
+### Trend
+
+`buildWeightTrend` (`src/domain/weight-trend.ts`) follows **Happy Scale's recommended smoothing**. Happy
+Scale [publishes](https://happyscale.com/support) no formula, only that this method uses past and later
+weigh-ins. The rule below was inferred from 60 figures shown by the app and
+gives 59 of them to the decimal. It then predicted five newer ones, up to the latest weigh-in, exactly. It
+is not Happy Scale's code.
+
+For one day:
+
+1. Take the lowest weight of each day, and fill missing days on a straight line.
+2. Read up to 30 days before it and as many after it. Near the first or last weigh-in both sides shrink to
+   the shorter one.
+3. Run `average = average + 0.1 × (weight − average)` from the oldest of the days before up to the day, and
+   again from the furthest of the days after back to it. Each starts from the mean of its own side.
+4. The trend is the average of the two.
+
+| Case | Rule |
+|---|---|
+| First and last weigh-in | No day on one side, so the trend equals the weight |
+| Recent days | The trend of the last 30 days moves as weigh-ins arrive |
+| Missing days | Filled for the calculation only: no point is shown or stored for them |
+| Break of more than 30 days | The trend starts again after it. This is TrackDidia's choice: a line drawn over months would bend the days on both sides |
+| Import out of order | Recomputed from all the days in date order, so the order does not matter |
+| Impossible date or weight | Ignored |
+
+The **weekly rate** (`weeklyChangeKg`) is the trend minus the trend 14 days earlier, divided by 2, also as
+in Happy Scale. Until a stretch is 14 days long the page says so instead of showing a rate.
+
+### Annual goal
+
+The source **Poids (tendance lissée, kg)** (`health_weight_trend`) gives an
+[annual goal](reviews-and-goals.md) the trend at the last weigh-in of its year: in the current
+year that is the latest weight itself ([Trend](#trend)). It reads the same trend as the page, including the
+weigh-ins just after the date asked when there are some. Health data is
+device-local, so a laptop where RENPHO is not connected shows no value for that goal.
 
 ## Daily-entry integration
 
@@ -591,7 +761,7 @@ merged but not shown on daily screens.
 explicit value ?? GTD/Pomodoro suggestion ?? health suggestion ?? null
 ```
 
-Between the two providers, the [merge rules](#merge-rules) and the saved preferences decide
+Between providers, the [merge rules](#merge-rules) and the saved preferences decide
 which value is suggested. No metric currently has both a GTD/Pomodoro and a health source; the
 order above is what the code does if one ever did. A real `0` is a value; a missing value
 suggests nothing. Total calories and steps for **today** are the provider's partial figures at

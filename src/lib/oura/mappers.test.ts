@@ -55,6 +55,7 @@ describe("mapOuraToDailyRecords", () => {
         steps: 8421,
         activeCalories: 412,
         totalCalories: 2385,
+        weightKg: null,
         sourceUpdatedAt: null,
         fetchedAt: FETCHED_AT,
       },

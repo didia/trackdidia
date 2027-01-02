@@ -109,6 +109,22 @@ export const buildHealthConnectInput = (
   return { clientId, clientSecret };
 };
 
+/**
+ * The same rule for the RENPHO account, plus the account to read: an unchanged form reuses the saved
+ * entry, any change needs the password again. The password is passed on untrimmed.
+ */
+export const buildRenphoConnectInput = (
+  draft: { email: string; password: string; readAccount: string | null },
+  saved: { email: string; readAccount: string | null },
+): ConnectHealthSourceInput => {
+  const email = draft.email.trim();
+  const readAccount = draft.readAccount?.trim() || null;
+  const unchanged = email === saved.email.trim() && readAccount === saved.readAccount;
+  return !draft.password && email && unchanged
+    ? {}
+    : { clientId: email, clientSecret: draft.password, readAccount };
+};
+
 // ---------------------------------------------------------------------------------------------
 // "Dernières données" preview
 // ---------------------------------------------------------------------------------------------

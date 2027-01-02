@@ -1,12 +1,15 @@
 /**
- * Health sources (Oura Ring, Google Health): normalized daily records and the pure per-metric
+ * Health sources (Oura Ring, Google Health, RENPHO): normalized daily records and the pure per-metric
  * merge engine. No I/O. Provider clients and sync normalize into `HealthDailyRecord`; the Today
  * and review screens read `MergedHealthDay` values as SUGGESTIONS only (an explicit daily-entry
  * value always wins; see docs/health-sources.md).
  */
 
-export const HEALTH_SOURCES = ["oura", "google_health"] as const;
+export const HEALTH_SOURCES = ["oura", "google_health", "renpho"] as const;
 export type HealthSource = (typeof HEALTH_SOURCES)[number];
+
+/** Before any connected scale or ring: where a read or an import of the whole history starts. */
+export const HEALTH_FULL_HISTORY_FROM = "2000-01-01";
 
 export const HEALTH_METRICS = [
   "sleepDuration",
@@ -19,6 +22,7 @@ export const HEALTH_METRICS = [
   "steps",
   "activeCalories",
   "totalCalories",
+  "weight",
 ] as const;
 export type HealthMetric = (typeof HEALTH_METRICS)[number];
 
@@ -57,11 +61,38 @@ export interface HealthDailyRecord {
   steps: number | null;
   activeCalories: number | null;
   totalCalories: number | null;
+  /** Body weight in kilograms: the lowest weigh-in of the day. */
+  weightKg: number | null;
   /** The provider's own last-modified stamp for the day, when it gives one. */
   sourceUpdatedAt: string | null;
   /** When this app fetched the row (ISO UTC). A newer `fetchedAt` replaces an older row. */
   fetchedAt: string;
 }
+
+/** A day's row without any value yet. */
+export const emptyHealthDailyRecord = (
+  source: HealthSource,
+  date: string,
+  fetchedAt: string,
+): HealthDailyRecord => ({
+  source,
+  date,
+  sleepMinutes: null,
+  sleepStart: null,
+  sleepEnd: null,
+  sleepStages: null,
+  sleepEfficiency: null,
+  sleepScore: null,
+  readinessScore: null,
+  hrvMs: null,
+  restingHeartRate: null,
+  steps: null,
+  activeCalories: null,
+  totalCalories: null,
+  weightKg: null,
+  sourceUpdatedAt: null,
+  fetchedAt,
+});
 
 export type HealthSyncStatus = "never" | "ok" | "error";
 
@@ -252,6 +283,8 @@ export const normalizeHealthDailyRecord = (record: HealthDailyRecord): HealthDai
     steps: finiteNonNegative(record.steps),
     activeCalories: finiteNonNegative(record.activeCalories),
     totalCalories: finiteNonNegative(record.totalCalories),
+    // Nobody weighs nothing: a zero is a missing value here.
+    weightKg: finiteNonNegative(record.weightKg) || null,
     sourceUpdatedAt: nonEmptyString(record.sourceUpdatedAt),
     fetchedAt: new Date(fetchedAtMs).toISOString(),
   };
@@ -326,6 +359,8 @@ export const DEFAULT_HEALTH_MERGE_PREFERENCES: Readonly<
   steps: ["google_health", "oura"],
   activeCalories: ["google_health", "oura"],
   totalCalories: ["google_health", "oura"],
+  // The only source that reports it.
+  weight: ["renpho"],
 };
 
 export const defaultHealthMergePreferences = (): HealthMergePreferences =>
@@ -396,6 +431,8 @@ export interface HealthMetricValues {
   steps: number;
   activeCalories: number;
   totalCalories: number;
+  /** Kilograms. */
+  weight: number;
 }
 
 export interface HealthMetricAlternative<M extends HealthMetric> {
@@ -439,6 +476,7 @@ const extractors: {
   steps: (record) => record.steps,
   activeCalories: (record) => record.activeCalories,
   totalCalories: (record) => record.totalCalories,
+  weight: (record) => record.weightKg,
 };
 
 /** |a - b| / max(|a|, |b|); 0 when both are 0. */
@@ -518,6 +556,7 @@ export const mergeHealthDay = (
       steps: mergeMetric("steps", byRecordSource, prefs.steps),
       activeCalories: mergeMetric("activeCalories", byRecordSource, prefs.activeCalories),
       totalCalories: mergeMetric("totalCalories", byRecordSource, prefs.totalCalories),
+      weight: mergeMetric("weight", byRecordSource, prefs.weight),
     },
   };
 };

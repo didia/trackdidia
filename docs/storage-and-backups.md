@@ -250,6 +250,7 @@ its existing idempotent `dimancheNotesRelocatedAt` marker.
 | 55 | `add_task_estimate` | Adds nullable `estimate_minutes` to `gtd_tasks`. No data change. Synced with the task, merged as its own field |
 | 54 | `add_assistant_action_edited` | Adds `edited` (integer, default 0) to the device-local `assistant_actions`: whether you changed a proposal before accepting it. Guarded `ALTER TABLE`, no backfill. See [assistant.md](assistant.md#earning-autonomy) |
 | 56 | `add_commitments` | Adds `principle_details_json` to `daily_entries` and creates `weekly_commitments` (primary key `week_start_date, line_id`) and `ai_trials`. Additive only: no existing row changes. All synced between personal laptops, merged field by field. See [commitments.md](commitments.md) |
+| 57 | `add_renpho_weight` | Accepts `renpho` as a `source` in `health_daily_records` and `health_connections`, and adds nullable `weight_kg` to the first. SQLite cannot alter a `CHECK`, so both tables are rebuilt and every row copied, in the migration's transaction. Still device-local (never synced) and covered by `VACUUM INTO` backups. See [health-sources.md](health-sources.md#renpho-client) |
 
 ## Table reference
 
@@ -293,7 +294,7 @@ use `updateSettings` to read, apply a synchronous updater and persist in one wri
 transaction. See [settings storage](ai-settings-and-privacy.md#settings-storage)
 for field ownership and form behavior.
 
-`healthMergePreferences` (per-metric Oura / Google Health source order, always complete
+`healthMergePreferences` (per-metric source order, always complete
 after normalization) is a device-scope key of this JSON; see
 [health-sources.md](health-sources.md#merge-preferences).
 
@@ -435,15 +436,15 @@ edit on an event that already exists becomes a planner update (not a create).
 
 ### Health source tables
 
-Migration 50 (`create_health_sources`) adds two device-local tables, documented in
+Migrations 50 (`create_health_sources`) and 57 (`add_renpho_weight`) define two device-local tables, documented in
 [health-sources.md](health-sources.md):
 
 - `health_daily_records`: one normalized row per `(source, date)` (`date` is a local
-  `YYYY-MM-DD`; `source` is `oura` or `google_health`). Metric columns are nullable `REAL`
+  `YYYY-MM-DD`; `source` is `oura`, `google_health` or `renpho`). Metric columns are nullable `REAL`
   (`sleep_minutes`, `sleep_start`/`sleep_end` as ISO `TEXT`, `sleep_deep_min`,
   `sleep_rem_min`, `sleep_light_min`, `sleep_awake_min`, `sleep_efficiency`, `sleep_score`,
   `readiness_score`, `hrv_ms`, `resting_heart_rate`, `steps`, `active_calories`,
-  `total_calories`), plus `source_updated_at` and `fetched_at` (canonical `toISOString()`;
+  `total_calories`, `weight_kg`), plus `source_updated_at` and `fetched_at` (canonical `toISOString()`;
   an upsert keeps the stored row when its `fetched_at` is newer). No raw provider payload.
 - `health_connections`: one row per source with connection state and last-sync status; no
   token, secret or credential column.

@@ -26,6 +26,7 @@ export const makeRecord = (
   steps: 8000,
   activeCalories: null,
   totalCalories: null,
+  weightKg: null,
   sourceUpdatedAt: null,
   fetchedAt: "2000-01-01T00:00:00.000Z",
   ...overrides,
@@ -74,11 +75,12 @@ export const makeFakeProvider = (source: HealthSource): FakeProvider => {
 export const makeFakeProviders = () => {
   const oura = makeFakeProvider("oura");
   const google = makeFakeProvider("google_health");
-  const providers: HealthProviders = { oura, google_health: google };
-  return { oura, google, providers };
+  const renpho = makeFakeProvider("renpho");
+  const providers: HealthProviders = { oura, google_health: google, renpho };
+  return { oura, google, renpho, providers };
 };
 
-/** A repository with both sources enabled and connected. */
+/** A repository with Oura and Google Health enabled and connected. */
 export const makeConnectedRepository = async (): Promise<MemoryRepository> => {
   const repository = new MemoryRepository();
   await repository.initialize();

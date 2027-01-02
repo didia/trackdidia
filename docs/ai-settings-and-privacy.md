@@ -64,10 +64,10 @@ Default highlights:
 The settings object also holds internal timestamps for GTD bootstrap normalizations,
 the last backup, and per-category relationship processing.
 
-## Health sources connection (Oura, Google Health)
+## Health sources connection (Oura, Google Health, RENPHO)
 
 The desktop Settings page (personal profile only) connects Oura Ring and Google Health with the
-user's own OAuth client; see [health-sources.md](health-sources.md#settings) for the controls.
+user's own OAuth client, and RENPHO with an account's e-mail and password; see [health-sources.md](health-sources.md#settings) for the controls.
 
 - **What leaves the machine:** the OAuth consent (client id, requested read-only scopes) in the
   system browser, the token exchange (client id, client secret, authorization code or refresh
@@ -77,8 +77,11 @@ user's own OAuth client; see [health-sources.md](health-sources.md#settings) for
 - **The AI coach:** when AI is enabled, a suggested value counts as that day's metric value, so
   steps, total calories and the sleep score derived from health data can be sent to the configured
   AI provider, under the same `aiPayloadScope` rules as typed metrics
-  ([health-sources.md](health-sources.md#daily-entry-integration)).
-- **Where secrets live:** client id/secret and tokens are in the OS credential vault (Google's
+  ([health-sources.md](health-sources.md#daily-entry-integration)). The weight is sent only as the
+  value of an annual goal bound to it, like any goal value.
+- **RENPHO:** the e-mail and password are sent to RENPHO only when Connect or Reconnect is pressed; a
+  login [ends the account's other session](health-sources.md#one-session-per-account).
+- **Where secrets live:** client id/secret, the RENPHO password and tokens are in the OS credential vault (Google's
   access token stays in memory), never in SQLite, settings, backups, sync bundles or logs. The
   Settings page reads back the client id only; the secret field is cleared on submit.
 - **Local data:** the derived daily numbers are plaintext in the local database and in full

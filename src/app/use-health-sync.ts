@@ -112,10 +112,11 @@ export const useHealthSync = (
         });
         // The repository may have been replaced or sync switched off while this ran.
         if (aliveRef.current && activeRef.current && repositoryRef.current === candidate) {
-          const allThrottled = summary.results.every(
-            (result) => result.status === "skipped" && result.skipReason === "throttled",
-          );
-          if (request.force || !allThrottled) {
+          // A run that only found sources read moments ago (or not connected) has nothing to report.
+          const onlyThrottled =
+            summary.results.every((result) => result.status === "skipped") &&
+            summary.results.some((result) => result.skipReason === "throttled");
+          if (request.force || !onlyThrottled) {
             setState((current) => ({
               // A manual run other than this one may still be queued or fetching.
               status: visibleRunsRef.current > (request.force ? 1 : 0) ? current.status : "idle",

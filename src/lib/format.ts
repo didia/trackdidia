@@ -16,3 +16,18 @@ export const formatDuration = (totalMinutes: number): string => {
   const rest = minutes % 60;
   return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, "0")}`;
 };
+
+const kilograms = new Intl.NumberFormat("fr-CA", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+/** "80,4 kg", with a no-break space so the unit never wraps alone. */
+export const formatWeight = (weightKg: number): string => `${kilograms.format(weightKg)}\u00a0kg`;
+
+/** "+0,3 kg", "−0,3 kg"; a change that rounds to nothing has no sign. */
+export const formatWeightChange = (changeKg: number): string => {
+  const size = Math.round(Math.abs(changeKg) * 10) / 10;
+  const sign = size === 0 ? "" : changeKg < 0 ? "−" : "+";
+  return `${sign}${formatWeight(size)}`;
+};

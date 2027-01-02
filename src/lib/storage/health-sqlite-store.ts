@@ -28,6 +28,7 @@ interface RecordRow {
   steps: number | null;
   active_calories: number | null;
   total_calories: number | null;
+  weight_kg: number | null;
   source_updated_at: string | null;
   fetched_at: string;
 }
@@ -58,6 +59,7 @@ export const mapHealthRecordRow = (row: RecordRow): HealthDailyRecord => ({
   steps: row.steps,
   activeCalories: row.active_calories,
   totalCalories: row.total_calories,
+  weightKg: row.weight_kg,
   sourceUpdatedAt: row.source_updated_at,
   fetchedAt: row.fetched_at,
 });
@@ -90,7 +92,7 @@ export const mapHealthConnectionRow = (row: ConnectionRow): HealthConnection =>
   });
 
 /**
- * SQLite-backed store for health daily records and connection state (migration 50). Constructed
+ * SQLite-backed store for health daily records and connection state (migrations 50 and 57). Constructed
  * with `() => this.getDb()`; its methods never enter the writer queue themselves, the repository's
  * public mutators wrap them in `writeExclusive`/`writeTransaction`.
  */
@@ -129,8 +131,8 @@ export class HealthSqliteStore {
           source, date, sleep_minutes, sleep_start, sleep_end,
           sleep_deep_min, sleep_rem_min, sleep_light_min, sleep_awake_min,
           sleep_efficiency, sleep_score, readiness_score, hrv_ms, resting_heart_rate,
-          steps, active_calories, total_calories, source_updated_at, fetched_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+          steps, active_calories, total_calories, weight_kg, source_updated_at, fetched_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
         ON CONFLICT(source, date) DO UPDATE SET
           sleep_minutes = excluded.sleep_minutes,
           sleep_start = excluded.sleep_start,
@@ -147,6 +149,7 @@ export class HealthSqliteStore {
           steps = excluded.steps,
           active_calories = excluded.active_calories,
           total_calories = excluded.total_calories,
+          weight_kg = excluded.weight_kg,
           source_updated_at = excluded.source_updated_at,
           fetched_at = excluded.fetched_at
         WHERE excluded.fetched_at >= health_daily_records.fetched_at`,
@@ -168,6 +171,7 @@ export class HealthSqliteStore {
           record.steps,
           record.activeCalories,
           record.totalCalories,
+          record.weightKg,
           record.sourceUpdatedAt,
           record.fetchedAt,
         ],

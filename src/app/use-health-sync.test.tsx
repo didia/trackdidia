@@ -66,7 +66,11 @@ describe("useHealthSync", () => {
     expect(oura.fetches).toHaveLength(1);
     expect(google.fetches).toHaveLength(1);
     expect(latest.state.status).toBe("idle");
-    expect(latest.state.lastRun?.results.map((r) => r.status)).toEqual(["synced", "synced"]);
+    expect(latest.state.lastRun?.results.map((r) => r.status)).toEqual([
+      "synced",
+      "synced",
+      "skipped",
+    ]);
     expect(latest.revision).toBe(1);
   });
 

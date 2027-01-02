@@ -12,6 +12,7 @@ import type { DailyEntry, HealthSuggestionProvenance, MetricKey } from "./types"
 export const HEALTH_SOURCE_LABELS: Readonly<Record<HealthSource, string>> = {
   oura: "Oura",
   google_health: "Google Health",
+  renpho: "RENPHO",
 };
 
 /**
