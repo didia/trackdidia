@@ -39,7 +39,7 @@
     },
     "none": "Aucune pesée dans cette période.",
     "readout": "{{date}} : pesée {{weight}}, tendance {{trend}}",
-    "method": "Tendance : calcul déduit de celui de Happy Scale. Elle fait la moyenne des 30 jours avant et des 30 jours après, avec un poids qui baisse de 10 % par jour d'écart. Près de la dernière pesée, il y a moins de jours à lire : la tendance du jour même est égale à la pesée, puis elle se corrige. Les jours sans pesée sont estimés en ligne droite ; s'il y a plusieurs pesées dans la journée, la plus basse est retenue."
+    "method": "Tendance : calcul déduit de celui de Happy Scale. Elle fait la moyenne des 30 jours avant et des 30 jours après, avec un poids qui baisse de 10 % par jour d'écart. Pour les derniers jours, les jours à venir sont estimés avec la droite des deux dernières semaines, puis la tendance se corrige avec tes pesées. Après une longue pause, elle repart de la pesée du jour. Les jours sans pesée sont estimés en ligne droite ; s'il y a plusieurs pesées dans la journée, la plus basse est retenue."
   },
   "table": {
     "show": "Voir les pesées",

@@ -702,22 +702,25 @@ Weights are shown in kilograms.
 
 `buildWeightTrend` (`src/domain/weight-trend.ts`) follows **Happy Scale's recommended smoothing**. Happy
 Scale [publishes](https://happyscale.com/support) no formula, only that this method uses past and later
-weigh-ins. The rule below was inferred from 60 figures shown by the app and
-gives 59 of them to the decimal. It then predicted five newer ones, up to the latest weigh-in, exactly. It
-is not Happy Scale's code.
+weigh-ins. The rule below was inferred from 71 figures shown by the app and gives 70 of them to the
+decimal. The part about the newest days rests on two readings only (the newest weigh-in, right after a
+17-day gap and again a day later), so it is the least certain. It is not Happy Scale's code.
 
 For one day:
 
 1. Take the lowest weight of each day, and fill missing days on a straight line.
 2. Read up to 30 days before it and as many after it. Near the first or last weigh-in both sides shrink to
-   the shorter one.
+   the shorter one, but not below 14 days near the last. The later days that do not exist yet are read on
+   the least-squares line through the newest day and the 14 before it.
 3. Run `average = average + 0.1 × (weight − average)` from the oldest of the days before up to the day, and
    again from the furthest of the days after back to it. Each starts from the mean of its own side.
 4. The trend is the average of the two.
 
 | Case | Rule |
 |---|---|
-| First and last weigh-in | No day on one side, so the trend equals the weight |
+| First weigh-in | No day before it, so the trend equals the weight |
+| Newest weigh-in | An average: a morning 1 kg off a steady weight moves it by about 0.3 kg. It does not run late on a steady loss or gain |
+| First weigh-in after a gap of two weeks or more | Practically the weight itself: the filled days are a straight line to it |
 | Recent days | The trend of the last 30 days moves as weigh-ins arrive |
 | Missing days | Filled for the calculation only: no point is shown or stored for them |
 | Break of more than 30 days | The trend starts again after it. This is TrackDidia's choice: a line drawn over months would bend the days on both sides |
@@ -731,7 +734,7 @@ in Happy Scale. Until a stretch is 14 days long the page says so instead of show
 
 The source **Poids (tendance lissée, kg)** (`health_weight_trend`) gives an
 [annual goal](reviews-and-goals.md) the trend at the last weigh-in of its year: in the current
-year that is the latest weight itself ([Trend](#trend)). It reads the same trend as the page, including the
+year that is the newest smoothed weight ([Trend](#trend)). It reads the same trend as the page, including the
 weigh-ins just after the date asked when there are some. Health data is
 device-local, so a laptop where RENPHO is not connected shows no value for that goal.
 

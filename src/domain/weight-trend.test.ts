@@ -14,15 +14,46 @@ const daily = (start: string, weights: number[]): WeightPoint[] =>
 const trendOf = (points: WeightPoint[]) => buildWeightTrend(points).map(({ trendKg }) => trendKg);
 
 describe("buildWeightTrend", () => {
-  it("equals the weight at both ends and reads equally far on each side between them", () => {
-    const [first, second, middle, , last] = trendOf(daily("2026-03-01", [80, 82, 84, 82, 80]));
+  it("starts on the weight itself, then reads equally far on each side", () => {
+    const [first, second, middle] = trendOf(daily("2026-03-01", [80, 82, 84, 82, 80]));
     expect(first).toBe(80);
-    expect(last).toBe(80);
     // One day each side. Past: mean 81, then 80, then 82. Future: mean 83, then 84, then 82.
     expect(second).toBeCloseTo((81.01 + 82.99) / 2, 10);
     // Two days each side, both reading 80, 82, 84 towards the middle.
     const side = [80, 82, 84].reduce((average, weight) => average + 0.1 * (weight - average), 82);
     expect(middle).toBeCloseTo(side, 10);
+  });
+
+  it("ends on an average, not on the last weight", () => {
+    const steady = Array<number>(40).fill(80);
+    const newest = trendOf(daily("2026-03-01", [...steady, 81])).at(-1);
+    expect(newest).toBeGreaterThan(80.2);
+    expect(newest).toBeLessThan(80.4);
+  });
+
+  it("reads the missing later days on the line of the last two weeks", () => {
+    // Least squares over three days: mean 82 on the middle day, 0.85 more each day.
+    const weights = [81, 82.3, 82.7];
+    const ema = (values: number[]): number =>
+      values.reduce(
+        (average, weight) => average + 0.1 * (weight - average),
+        values.reduce((sum, weight) => sum + weight, 0) / values.length,
+      );
+    const before = ema(weights);
+    const after = ema([82 + 3 * 0.85, 82 + 2 * 0.85, 82.7]);
+    expect(trendOf(daily("2026-03-01", weights)).at(-1)).toBeCloseTo((before + after) / 2, 10);
+  });
+
+  it("goes back to the weight of the day after two weeks or more without one", () => {
+    const points = daily(
+      "2026-03-01",
+      Array.from({ length: 40 }, (_, index) => 80 + (index % 3)),
+    );
+    const resumed = [...points, { date: addDays("2026-03-01", 57), weightKg: 84 }];
+    expect(Math.abs((trendOf(resumed).at(-1) as number) - 84)).toBeLessThan(0.05);
+    // The next morning is averaged with it again.
+    const next = trendOf([...resumed, { date: addDays("2026-03-01", 58), weightKg: 83 }]).at(-1);
+    expect(next).toBeGreaterThan(83.5);
   });
 
   it("is empty without weights, stays flat on a constant weight and follows a straight line", () => {
