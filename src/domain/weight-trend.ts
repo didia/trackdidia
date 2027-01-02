@@ -87,7 +87,7 @@ const daysAhead = (weights: readonly number[]): number[] => {
 const trendAt = (weights: readonly number[], ahead: readonly number[], day: number): number => {
   const daysAfter = Math.max(WEIGHT_TREND_MIN_REACH_DAYS, weights.length - 1 - day);
   const reach = Math.min(WEIGHT_TREND_REACH_DAYS, day, daysAfter);
-  const days = [...weights.slice(day - reach), ...ahead];
+  const days = [...weights.slice(day - reach, day + reach + 1), ...ahead];
   const before = days.slice(0, reach + 1);
   const after = days.slice(reach, 2 * reach + 1).reverse();
   return (exponentialAverage(before) + exponentialAverage(after)) / 2;
@@ -100,8 +100,8 @@ const trendAt = (weights: readonly number[], ahead: readonly number[], day: numb
  * - Both sides of a day reach equally far: 30 days, or less near the first or last weigh-in, but not
  *   less than 14 near the last. There the missing later days follow the line of the last two weeks, so
  *   the last 30 days move as weigh-ins arrive.
- * - The first trend equals the weight itself. So, nearly, does the first one after a long gap: the
- *   filled days lead straight to it, and there is nothing else to average.
+ * - The first trend equals the weight itself. So, nearly, does the first one after a long gap while it
+ *   is the newest: the filled days lead straight to it. Later weigh-ins then move it like any other.
  * - Missing days: filled for the calculation only, no point is returned for them.
  * - A break of more than 30 days: the trend starts again, or a line drawn over months would bend it.
  * - Invalid dates and weights are ignored.

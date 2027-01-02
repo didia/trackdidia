@@ -720,7 +720,7 @@ For one day:
 |---|---|
 | First weigh-in | No day before it, so the trend equals the weight |
 | Newest weigh-in | An average: a morning 1 kg off a steady weight moves it by about 0.3 kg. It does not run late on a steady loss or gain |
-| First weigh-in after a gap of two weeks or more | Practically the weight itself: the filled days are a straight line to it |
+| First weigh-in after a gap of two weeks or more | Practically the weight itself while it is the newest: the filled days are a straight line to it. Later weigh-ins then move it like any other recent day |
 | Recent days | The trend of the last 30 days moves as weigh-ins arrive |
 | Missing days | Filled for the calculation only: no point is shown or stored for them |
 | Break of more than 30 days | The trend starts again after it. This is TrackDidia's choice: a line drawn over months would bend the days on both sides |
