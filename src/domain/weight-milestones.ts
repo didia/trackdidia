@@ -44,7 +44,9 @@ export type WeightMilestoneDraft = Pick<
   "startKg" | "targetKg" | "count" | "rewards"
 >;
 
-export type WeightMilestoneError = "weights" | "order" | "count" | "step" | "rewards";
+export type WeightMilestoneError = "weights" | "precision" | "order" | "count" | "step" | "rewards";
+
+const hundredths = (value: number): number => Math.round(value * 100);
 
 const isWeight = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0 && value <= MAX_WEIGHT_KG;
@@ -56,6 +58,8 @@ export const validateWeightMilestones = ({
   rewards,
 }: WeightMilestoneDraft): WeightMilestoneError | null => {
   if (!isWeight(startKg) || !isWeight(targetKg)) return "weights";
+  // Milestones are worked out in hundredths; a finer weight would be rounded without saying so.
+  if ([startKg, targetKg].some((value) => hundredths(value) / 100 !== value)) return "precision";
   if (targetKg >= startKg) return "order";
   if (!Number.isInteger(count) || count < 1 || count > MAX_MILESTONE_COUNT) return "count";
   // The margin absorbs binary rounding: 80 to 78 in 20 is a step of exactly 0.1.
@@ -70,7 +74,6 @@ export const parseRewards = (text: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-const hundredths = (value: number): number => Math.round(value * 100);
 /** The trend as it is displayed, so "75,0 kg" on screen always means that 75 kg is reached. */
 const toTenth = (value: number): number => Math.round(value * 10) / 10;
 
@@ -84,12 +87,13 @@ export interface WeightMilestone {
 
 /**
  * Every milestone, from the starting weight down to the target. Those at or above the lowest one
- * already won count as reached: changing the objective never gives the same kilos a second reward.
+ * already won, or less than one smallest step under it, count as reached: changing the objective
+ * never gives the same kilos a second reward.
  */
 export const listWeightMilestones = (plan: WeightMilestonePlan): WeightMilestone[] => {
   const lowestWon = Math.min(...plan.unlocked.map(({ weightKg }) => weightKg));
-  // Whole hundredths up to the one division: the same weight must come out identical from two
-  // different objectives, or a milestone already won would look like a new one.
+  const sameAsWon = hundredths(lowestWon) - hundredths(MIN_MILESTONE_STEP_KG);
+  // Whole hundredths up to the one division: the same weight comes out identical from two objectives.
   const start = hundredths(plan.startKg);
   const distance = start - hundredths(plan.targetKg);
   return Array.from({ length: plan.count }, (_, index) => {
@@ -99,7 +103,7 @@ export const listWeightMilestones = (plan: WeightMilestonePlan): WeightMilestone
       number: index + 1,
       weightKg,
       reward: won?.reward ?? plan.rewards[index % plan.rewards.length],
-      reached: weightKg >= lowestWon,
+      reached: hundredths(weightKg) > sameAsWon,
     };
   });
 };

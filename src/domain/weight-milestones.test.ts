@@ -123,6 +123,31 @@ describe("saveWeightMilestones", () => {
   });
 });
 
+describe("an edited objective", () => {
+  const won = unlockWeightRewards(plan(), trendOf(...days(7, 79)));
+  // One milestone only, at the target.
+  const moved = (targetKg: number) =>
+    unlockWeightRewards(
+      saveWeightMilestones(won, { ...plan(), targetKg, count: 1 }, START),
+      trendOf(...days(7, 78)),
+    );
+
+  it("does not reward a milestone moved by less than 0.1 kg", () => {
+    expect(wonWeights(moved(78.99))).toEqual([79.5, 79]);
+    expect(wonWeights(moved(78.91))).toEqual([79.5, 79]);
+    expect(wonWeights(moved(78.9))).toEqual([79.5, 79, 78.9]);
+  });
+
+  it("keeps every milestone of the tightest objective apart", () => {
+    const tight = plan({ targetKg: 77.99 });
+    expect(wonWeights(unlockWeightRewards(tight, trendOf(...days(7, 77.9))))).toHaveLength(20);
+    let oneByOne = tight;
+    for (const { weightKg } of listWeightMilestones(tight))
+      oneByOne = unlockWeightRewards(oneByOne, trendOf(...days(7, Math.floor(weightKg * 10) / 10)));
+    expect(oneByOne.unlocked).toHaveLength(20);
+  });
+});
+
 describe("claimWeightReward", () => {
   it("marks one reward, and keeps its first date", () => {
     const won = unlockWeightRewards(plan(), trendOf(...days(7, 79)));
@@ -137,6 +162,8 @@ describe("validation", () => {
     [{}, null],
     [{ startKg: Number.NaN }, "weights"],
     [{ targetKg: 0 }, "weights"],
+    [{ targetKg: 70.125 }, "precision"],
+    [{ startKg: 79.99, targetKg: 70.07 }, null],
     [{ targetKg: 80 }, "order"],
     [{ count: 2.5 }, "count"],
     [{ count: 101 }, "count"],

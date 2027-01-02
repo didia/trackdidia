@@ -91,6 +91,7 @@
     },
     "errors": {
       "weights": "Entre un poids de départ et un objectif valides, en kilogrammes.",
+      "precision": "Entre des poids avec deux décimales au plus.",
       "order": "L'objectif doit être plus bas que le poids de départ.",
       "count": "Entre un nombre de jalons de 1 à {{max}}.",
       "step": "Les jalons sont trop serrés : il faut au moins {{value}} entre deux jalons.",
