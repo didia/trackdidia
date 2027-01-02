@@ -123,6 +123,11 @@ export const plannedPrincipleKeys = (plan: YearPlan | null): Set<PrincipleKey> =
     ...(plan?.aims.map(({ key }) => key) ?? []),
   ]);
 
+/** The commitments that ask for a principle, directly or through `implies`, hidden or not. */
+export const commitmentsReading = (plan: YearPlan | null, key: PrincipleKey): Commitment[] =>
+  plan?.commitments.filter(({ keys, implies }) => keys.includes(key) || implies.includes(key)) ??
+  [];
+
 // --- One day -------------------------------------------------------------------------------------
 
 /**

@@ -387,6 +387,13 @@ scored like the built-in ones, but the morning screen and the coach's verse cata
 built-in keys. Names shown are this year's. Removing a built-in metric only hides it: formulas
 that read its stored values still do.
 
+Unchecking a principle does not stop a [commitment](commitments.md#daily-commitments) from asking
+it: the commitments card reads the plan's `keys` and `implies` whether or not the principle is
+tracked. Under each principle that a commitment of the edited year's plan reads, the editor names
+those commitments and says so. Adding a replacement principle therefore asks the same thing twice:
+the question stops only when the commitment stops reading the old one, which `/plan` cannot edit,
+only [another import of the plan](commitments.md#plan-file). The note changes no answer or score.
+
 ## Trends beside each item
 
 Every metric and principle field shows its last 14 days, ending on the day being edited

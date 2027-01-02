@@ -4,6 +4,7 @@ import {
   buildAims,
   buildCommitmentPeriod,
   commitmentStatus,
+  commitmentsReading,
   consecutiveMisses,
   coverageOf,
   isProvisional,
@@ -279,5 +280,22 @@ describe("reading a stored plan", () => {
   it("a year without a plan follows the closest earlier one", () => {
     expect(yearPlanFor(plans, "2028-03-01")).toBe(plan);
     expect(yearPlanFor(plans, "2026-12-31")).toBeNull();
+  });
+});
+
+describe("the commitments that read a principle", () => {
+  it("counts both the keys and what a Oui implies", () => {
+    const read = normalizeYearPlan({
+      commitments: [
+        { id: "a", label: "A", keys: ["ecriture"], implies: ["priereDuMatin"] },
+        { id: "b", label: "B", keys: ["priereDuMatin", "apprentissage"] },
+      ],
+      aims: [{ key: "priereDuSoir", months: [3] }],
+    });
+    const ids = (key: PrincipleKey) => commitmentsReading(read, key).map(({ id }) => id);
+    expect(ids("priereDuMatin")).toEqual(["a", "b"]);
+    expect(ids("ecriture")).toEqual(["a"]);
+    expect(ids("priereDuSoir")).toEqual([]);
+    expect(commitmentsReading(null, "ecriture")).toEqual([]);
   });
 });
